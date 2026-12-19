@@ -1,5 +1,29 @@
 # bw-circuit-ui — plan
 
+## Lane claims — schematic readability session (2026-12-19)
+
+Claimed by the schematic-readability agent (worktree
+`bw-circuit-ui-schem-quality`). Other agents: do not start these; message
+first if you need to touch them.
+
+- **SCHEM-4E-4I** *(CLAIMED 2026-12-19)* — PR for schematic stages 4e–4i
+  (`feat/schematic-readability-oracle`): defect-free drawings 2,081 → 2,217
+  of 2,547, text-on-text 0. #260 merged at stage 4d only.
+- **SCHEM-CHANNEL-ROUTE** *(CLAIMED 2026-12-19)* — channel routing for the
+  large sheets (pc109–pc118, `60-retro-console`, `61-console-pong`), where most
+  remaining net labels sit. Plan and ledger: `docs/SCHEMATIC-READABILITY-PLAN.md`.
+- **SCHEM-O3-GOLDENS** *(CLAIMED 2026-12-19)* — golden comparator (O3) and
+  more goldens; a subagent drafts, the agent referees.
+- **LANE-PR-SERVO-UNO** *(CLAIMED 2026-12-19)* — open PRs for the
+  PR-less branches `feat/orange-servo-palette` and `feat/uno-kit-water-module`
+  (merge cleanly on `integrate/2026-12-19-schem-lanes`). Landing only, no
+  new feature work in them.
+- **LAND-386-IRQ** *(CLAIMED 2026-12-19)* — land the existing
+  `integrate/wired-386dx-irq-pico2` branches: first in cw-board (its 8
+  commits of 2026-12-14 are not on master; coordinate with cw-board #918,
+  the package rename), then repin here. Landing only; ENG-22 itself stays
+  unclaimed.
+
 ## Breadboard computers and experiment controls
 
 The [editor roadmap](docs/BREADBOARD-ROADMAP.md) defines UI-01 through UI-20.
