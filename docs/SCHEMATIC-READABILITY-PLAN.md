@@ -463,6 +463,134 @@ cannot hold both. The goldens draw their own `pinLayout`, so they still pass
 unchanged (12/12) and did not need redrawing. The L, M mutation fixtures now
 only use stored segments.
 
+### Stage 4e, fewer nets drawn as labels
+
+| metric | stage 4d | stage 4e | |
+|---|---|---|---|
+| defect-free drawings | 2,081 | **2,117** | |
+| islands | 991 | 748 | |
+| brokenPairs | 1,002 | 820 | |
+| autoNames | 731 | 616 | |
+| railLabels | 201 | 172 | |
+| lonePower | 47 | 39 | |
+| textOnCopper | 5 | 4 | |
+| textOnText | 19 | 17 | |
+| **crossings** | 409 | **547** | **+138, a trade**: labels became wires that cross one other wire |
+| **leaderEndNear** | 9 | **12** | **+3, a trade** |
+
+Three changes, each measured alone (defect-free / islands / crossings):
+- **A detour tree may cross one wire** (it crossed none before): 2,107 /
+  803 / 492. Two crossings: same defect-free, text-on-text 19 → 31, so 1.
+- **In a dense hub sheet a blocked two-pin net may cross one wire**: 2,124
+  / 753 / 584. Allowing trunks there one crossing as well gained 50 islands
+  for 78 crossings and a label over a body (class X), so trunks stay clean.
+- **A part goes to the free spot nearest its target height**, above or below,
+  not only under the last part in its column. In `pc109` every
+  `led_addrN` / `rlaN` and `led_tN` / `rltN` pair now sits side by side and
+  is drawn as one wire; before, the resistors were stacked a screen below
+  and joined by labels. 2,117 / 748 / 547: crossings and every label count
+  fall, autoNames rises 25 and defect-free falls 7 against the step before.
+
+The judgement behind the crossing trade: a net drawn as copper with one
+crossing is read by following a line; the same net as labels must be read
+by matching text across the sheet. Both count as defects here, one each for
+a crossing and one or more for labels, so the totals cannot settle it alone.
+
+### Stage 4f, label text measured with descenders; every box faces its partners
+
+| metric | stage 4e | stage 4f |
+|---|---|---|
+| defect-free drawings | 2,117 | **2,153** |
+| islands | 748 | 561 |
+| brokenPairs | 820 | 622 |
+| autoNames | 616 | 607 |
+| textOnText | 17 | **0** |
+| leaderEndNear | 12 | 21 (+9, a trade) |
+| crossings | 547 | 558 (+11, a trade) |
+| textOnCopper | 4 | 5 (+1, a trade) |
+
+- **Label boxes include descenders.** The projection measured net-label
+  text from cap height to baseline; the scorer (and the screen) from
+  0.75 em above to 0.2 em below. Labels 0.5 px apart by the first box
+  touched on screen: all 17 text-on-text overlaps were this. A planned
+  second pass that widens crowded gaps was built, measured and dropped:
+  with true boxes it never fired.
+- **Every generic box faces its partners**, not just the hub. After
+  placement each pin goes to the side whose column holds its partners,
+  each side sorted by the partners' heights, supply pins neutral (drawn as
+  ports, so their rail's other ends say nothing) and placed top (VCC) or
+  bottom (GND). A side holds at most its old count, so the box keeps its
+  height and nothing around it moves. First run counted supply pins'
+  partners: a DS3231's VCC and GND took the MCU-facing side and pushed SDA
+  and SCL away (20 drawings lost their clean state); with supply neutral,
+  1 drawing is worse and 37 better. Gains by sheet size were positive in
+  every band.
+- **Labels search further before covering a body** (nudges to ±72, leaders
+  to 104 px, only before the last tier): pc114's XOR outputs now all face
+  one gap and two labels fell onto a box (class X) without it.
+
+### Stage 4g, a box beside the hub runs in the hub's pin order
+
+| metric | stage 4f | stage 4g |
+|---|---|---|
+| defect-free drawings | 2,153 | **2,165** |
+| brokenPairs | 622 | 554 |
+| crossings | 558 | 468 |
+| leaderEndNear | 21 | 14 |
+| islands | 561 | 560 |
+
+- **Partner height is the hub's pin row**, not the hub's centre, when the
+  partner is the hub. Every pin of a box wired to an MCU sat at the same
+  partner height before, so the side kept terminal order; now it follows
+  the MCU's rows. 12 drawings became clean, none got worse.
+
+Measured and dropped (kept here so they are not tried again blind):
+- **Placing a part above the hub's top row.** An I2C pull-up pair below a
+  two-wire bus always crosses once; above the bus, the SDA pull-up would
+  not. Allowing any part above: defect-free 2,153 → 1,983. Only to dodge a
+  hub-row crossing, at 60 or 300 px of cost: 2,047 or 2,117. The crossing
+  cost alone, without going above: 2,152, nothing gained. The I2C sheets
+  (`49-lcd-hello`, `55-oled-hello`, `i2c-scanner`, `eeprom-start-counter`,
+  `disp-lcd`, `disp-mono-lcd`, `disp-oled`) keep their one crossing; they are 76 of the 125 drawings whose
+  only defect is crossings.
+- **Shifting a box so its pins share the hub's rows.** It fired almost
+  nowhere (no free room in the column) and added 5 crossings.
+
+### Stage 4h, transistors on the hub's left are drawn mirrored
+
+| metric | stage 4g | stage 4h |
+|---|---|---|
+| defect-free drawings | 2,165 | **2,185** |
+| islands | 560 | 505 |
+| autoNames | 607 | 501 |
+| crossings | 468 | 480 (+12, a trade) |
+
+A part with fixed lead positions (transistor: base left; collector and
+emitter right) on the hub's left side is mirrored when the lead toward its
+parent is on the far side, as two-lead parts already were. The base then
+faces the hub, and the motor and diode on the collector sit beyond it, wired
+(`arduino-sk-p10-zoetrope`). The art is mirrored by `placedShape`, as for
+LEDs; the emitter arrow keeps its direction relative to the base.
+
+Also tried on the hub's right side, by whichever lead meets the parent:
+same 2,185, but crossings 494, and half of one column of transistors
+turned (`lab-transistor-two-diodes`, 1 → 9 crossings). Left side only.
+
+### Stage 4i, a box may put every pin on the side it faces
+
+| metric | stage 4h | stage 4i |
+|---|---|---|
+| defect-free drawings | 2,185 | **2,217** |
+| brokenPairs | 554 | 438 |
+| crossings | 480 | 464 |
+
+A side held at most half a box's pins, so its height never changed. When
+no other part in the box's column is in the way, it may now hold all of
+them. `blinkenrocket-pendant`'s 8×8 matrix, every pin wired to the MCU on
+its right, put its rows on the far side as six labels (`D30`–`D35`); now
+all sixteen pins run to the MCU as one crossing-free staircase. 32 drawings
+became clean, none got worse, and the largest sheet did not grow.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).

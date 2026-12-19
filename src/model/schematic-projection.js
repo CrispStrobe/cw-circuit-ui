@@ -40,6 +40,11 @@ const HUB_MIN_NEIGHBOURS = 1;
 // MIRRORED (placedShape), so the bar stays on the cathode lead.
 const FLIPPABLE = new Set(['resistor', 'ldr', 'ntc', 'capacitor', 'inductor', 'fuse', 'button', 'switch', 'crystal',
   'led', 'diode', 'zener', 'polarized_cap', 'buzzer', 'piezo', 'dc_motor']);
+const TREE_MAX_CROSSINGS = 1; // one crossing reads better than a net of labels (measured, stage 4e)
+// In a dense hub sheet a blocked two-pin net may cross one wire rather than
+// become two labels. Trunks stay crossing-free there: allowing them one cost
+// 78 crossings and a label over a body for 50 fewer islands (stage 4e).
+const STRICT_PAIR_CROSSINGS = 1;
 const PAIR_REACH = 2 * COL_W; // dense sheets: two-pin nets this close stay copper
 
 const SOURCE_KINDS = new Set(['vsource', 'isource', 'vcc']);
@@ -165,6 +170,7 @@ export function projectSchematic(parts, nets) {
   const layoutCol = new Map();
   const flipped = new Set(); // two-terminal parts drawn right-to-left
   let hubPlaced = false;
+  const hubPinY = new Map(); // netId -> {y, hub}: the hub's pin row on that net
   // A graph rank can contain dozens of parallel LEDs, bus devices or display
   // segments. One unbounded rank column produced 390×3356 schematics which
   // looked empty at fit scale and were impractical to pan. Preserve rank
@@ -303,9 +309,9 @@ export function projectSchematic(parts, nets) {
   // connects to, at that pin's height, and a branch's deeper parts continue
   // outward in line with their parent, so a chain reads straight.
   // Supply nets do not join a branch (they are drawn as ports).
+  const isSupplyLike = (netId) => (netPins.get(netId) ?? []).some(t =>
+    ['gnd', 'vcc'].includes(partById.get(t.part)?.kind) || /^(gnd|vcc|5v|3v3|vdd|vss)$/i.test(t.terminal));
   {
-    const isSupplyLike = (netId) => (netPins.get(netId) ?? []).some(t =>
-      ['gnd', 'vcc'].includes(partById.get(t.part)?.kind) || /^(gnd|vcc|5v|3v3|vdd|vss)$/i.test(t.terminal));
     const placeable = electrical.filter(p => !PORT_KINDS.has(p.kind));
     const neighbours = (id) => {
       const out = new Set();
@@ -347,6 +353,7 @@ export function projectSchematic(parts, nets) {
         // everything to its right. Measured cost against no source rule:
         // 8 fewer defect-free drawings, 14 more crossings (ledger, stage 4).
         pinOf.set(netId, {side: hub.src ? 'right' : side, y: hubY + offset * PIN_PITCH});
+        hubPinY.set(netId, {y: hubY + offset * PIN_PITCH, hub: h.id});
       });
       // Depth from the hub, and for each part the hub pin it hangs from and
       // the parent it continues.
@@ -376,13 +383,35 @@ export function projectSchematic(parts, nets) {
       const colOf = (p) => hubCol + (attach.get(p.id).side === 'left' ? -1 : 1) * depth.get(p.id);
       const newCol = new Map([[h.id, hubCol]]);
       const newY = new Map([[h.id, hubY]]);
-      const cursor = new Map(); // column -> next free top y
-      cursor.set(hubCol, hubY + halfHeight(h) + SYMBOL_GAP_Y);
+      // Each column keeps its occupied spans. A part goes to the free spot
+      // CLOSEST to its target height, above or below, not merely under the
+      // last part placed: with a top-down cursor, a resistor whose LED sat
+      // half-way down a busy sheet landed a screen below it and the pair
+      // became two labels (pc109: led_addr0 / rla0).
+      const used = new Map(); // column -> [[top, bottom]] incl. the gap
+      const occupy = (col, top, bottom) => {
+        if (!used.has(col)) used.set(col, []);
+        used.get(col).push([top, bottom]);
+      };
+      occupy(hubCol, hubY - halfHeight(h) - SYMBOL_GAP_Y / 2, hubY + halfHeight(h) + SYMBOL_GAP_Y / 2);
+      const freeAt = (col, y, half) => (used.get(col) ?? []).every(([t, b]) =>
+        y + half + SYMBOL_GAP_Y / 2 <= t || y - half - SYMBOL_GAP_Y / 2 >= b);
       const place = (p, col, target) => {
         const half = halfHeight(p);
-        const y = Math.max(target, (cursor.get(col) ?? MARGIN_Y) + half);
+        const lo = MARGIN_Y + half;
+        const want = Math.max(lo, target);
+        let y = want;
+        if (!freeAt(col, y, half)) {
+          // candidates: just above or just below each occupied span
+          const cands = [];
+          for (const [t, b] of used.get(col) ?? []) {
+            cands.push(t - SYMBOL_GAP_Y / 2 - half, b + SYMBOL_GAP_Y / 2 + half);
+          }
+          y = cands.filter(c => c >= lo && freeAt(col, c, half))
+            .sort((a, b) => Math.abs(a - want) - Math.abs(b - want) || a - b)[0];
+        }
         newCol.set(p.id, col); newY.set(p.id, y);
-        cursor.set(col, y + half + SYMBOL_GAP_Y);
+        occupy(col, y - half - SYMBOL_GAP_Y / 2, y + half + SYMBOL_GAP_Y / 2);
       };
       const order = [...reached].sort((a, b) => depth.get(a.id) - depth.get(b.id) ||
         attach.get(a.id).y - attach.get(b.id).y || a.id.localeCompare(b.id));
@@ -404,6 +433,28 @@ export function projectSchematic(parts, nets) {
             const want = attach.get(p.id).side === 'right' ? 0 : 1; // index of the lead on the hub side
             if (facing >= 0 && facing !== want) flipped.add(p.id);
           }
+        } else {
+          // A part with fixed lead positions (a transistor's base left,
+          // collector and emitter right) turns the same way when the lead
+          // toward its parent is on the far side: on the hub's left a
+          // driver transistor's base faces the hub and its collector the
+          // motor and diode beyond it, instead of both leaving as labels
+          // (arduino-sk-p10-zoetrope).
+          // Only on the hub's left: on its right the part already faces it
+          // the textbook way, and turning by whichever lead meets the
+          // parent flipped half of a column of transistors (8 crossings in
+          // lab-transistor-two-diodes).
+          const anchors = shapeFor(p.kind, p.params ?? {})?.anchors;
+          if (anchors && attach.get(p.id).side === 'left') {
+            const from = parent.get(p.id) ?? h.id;
+            const facing = connectedTerms(p).find(name => {
+              const netId = findPinNet(nets, p.id, name);
+              return !isSupplyLike(netId) && (netPins.get(netId) ?? []).some(t => t.part === from);
+            });
+            const side = facing != null ? anchors[String(facing).toLowerCase()]?.side : null;
+            const want = attach.get(p.id).side === 'right' ? 'left' : 'right';
+            if ((side === 'left' || side === 'right') && side !== want) flipped.add(p.id);
+          }
         }
       }
       // Parts the hub never reaches (other sub-circuits, parts tied only by
@@ -420,6 +471,63 @@ export function projectSchematic(parts, nets) {
       for (const [id, col] of newCol) layoutCol.set(id, col);
       for (const [id, y] of newY) yOf.set(id, y);
     }
+  }
+
+  // Every other generic box gets its pin sides from where its partners
+  // were placed: a pin faces the column its partner sits in, and each side
+  // runs top to bottom in the partners' order. In terminal order a seven-
+  // segment display's a..d sat left and e..g right while every resistor
+  // they drive sat to its right: 11 crossings in a sheet that needs none.
+  // The box keeps its height (each side holds at most its old count), so
+  // nothing placed around it moves.
+  for (const p of electrical) {
+    if (pinSides.has(p.id) || !layoutCol.has(p.id) || PORT_KINDS.has(p.kind)) continue;
+    if (shapeFor(p.kind, p.params ?? {})) continue;
+    const terms = connectedTerms(p);
+    if (terms.length < 3) continue;
+    const col = layoutCol.get(p.id), y0 = yOf.get(p.id) ?? 0;
+    // A side holds half the pins, unless the column has room for the box
+    // to grow to all of them: an 8x8 matrix left of its MCU, every pin
+    // wired to it, put its rows on the far side as six labels
+    // (blinkenrocket-pendant).
+    const halfFor = (perSide) => Math.max(20, ((perSide - 1) * PIN_PITCH) / 2 + 16);
+    const roomFor = (perSide) => !electrical.some(o => o.id !== p.id && layoutCol.get(o.id) === col &&
+      yOf.has(o.id) && Math.abs(yOf.get(o.id) - y0) < halfHeight(o) + halfFor(perSide) + SYMBOL_GAP_Y);
+    const cap = roomFor(terms.length) ? terms.length : Math.ceil(terms.length / 2);
+    const info = terms.map((name, i) => {
+      const netId = findPinNet(nets, p.id, name);
+      const supply = netId && isSupplyLike(netId);
+      let pull = 0, ys = [];
+      // A supply pin is drawn as a port glyph: where the other ends of its
+      // rail sit says nothing about which side it should face.
+      if (!supply) for (const t of netPins.get(netId) ?? []) {
+        if (t.part === p.id || !layoutCol.has(t.part)) continue;
+        const dc = layoutCol.get(t.part) - col;
+        pull += Math.sign(dc);
+        // The hub's own pin row, not its centre: a box beside an MCU then
+        // runs in the MCU's pin order (crossings 558 -> 468, stage 4g).
+        const hp = hubPinY.get(netId);
+        ys.push(hp && hp.hub === t.part ? hp.y : (yOf.get(t.part) ?? y0));
+      }
+      const y = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : y0;
+      return {name, i, supply, pull, y};
+    });
+    if (info.every(t => t.pull === 0)) continue; // nothing to face: keep terminal order
+    const L = [], R = [];
+    // strongest preferences first, so overflow pushes the weakest across
+    for (const t of [...info].sort((a, b) => a.supply - b.supply || Math.abs(b.pull) - Math.abs(a.pull) || a.i - b.i)) {
+      let side = t.pull < 0 ? L : t.pull > 0 ? R : (L.length <= R.length ? L : R);
+      if (side.length >= cap) side = side === L ? R : L;
+      side.push(t);
+    }
+    const supplyRank = (t) => !t.supply ? 1 : /^(gnd\d*|vss|neg|minus|-)$/i.test(t.name) ? 2 : 0;
+    const sortSide = (side) => side.sort((a, b) => supplyRank(a) - supplyRank(b) || a.y - b.y || a.i - b.i);
+    sortSide(L); sortSide(R);
+    const m = new Map();
+    L.forEach((t, index) => m.set(t.name, {side: 'left', index}));
+    R.forEach((t, index) => m.set(t.name, {side: 'right', index}));
+    m.perSide = Math.max(1, L.length, R.length);
+    pinSides.set(p.id, m);
   }
 
   // Symbols with pin geometry: 2-pin parts run left→right; more pins split
@@ -768,9 +876,12 @@ export function projectSchematic(parts, nets) {
       const tx = pin.x + vx * (len + 3) + (vy === 0 ? 0 : nudge);
       const ty = pin.y + vy * (len + 3) + (vy === 0 ? 2.5 + nudge : (vy < 0 ? -2 : 7));
       const w = TEXT_ADVANCE * LABEL_TEXT_SIZE * String(text).length;
-      const h = 0.7 * LABEL_TEXT_SIZE;
+      // Ascenders to 0.75em above the baseline, descenders (g, y, p) to
+      // 0.2em below it. With cap height only and no descent, ROW5 and
+      // dis2.COL7 sat 0.5 px apart by this box and touched on screen
+      // (17 text-on-text overlaps, all of this kind).
       const x1 = va === 'end' ? tx - w : va === 'middle' ? tx - w / 2 : tx;
-      return {x: tx, y: ty, x1, x2: x1 + w, y1: ty - h, y2: ty};
+      return {x: tx, y: ty, x1, x2: x1 + w, y1: ty - 0.75 * LABEL_TEXT_SIZE, y2: ty + 0.2 * LABEL_TEXT_SIZE};
     };
     // Primary direction first and unchanged, so every drawing that already
     // had a clear position renders byte-identically; the flip is reached only
@@ -827,9 +938,13 @@ export function projectSchematic(parts, nets) {
       [false, false, true], [true, false, true], [true, true, true]]) {
       for (const dir of [primary, ...AROUND]) {
         if (chosen) break;
-        for (const nudge of [...LABEL_NUDGES, -18, 18, -27, 27, -36, 36, -45, 45]) {
+        // The far reach (nudge past ±45, leader past 74) only before the
+        // last tier gives up a body: pc114's XOR outputs all face one gap
+        // since boxes face their partners (stage 4f).
+        const far = bodyOk ? [] : [-54, 54, -63, 63, -72, 72];
+        for (const nudge of [...LABEL_NUDGES, -18, 18, -27, 27, -36, 36, -45, 45, ...far]) {
           if (chosen) break;
-          for (const l of [...LEADER_LENGTHS, 26, 30, 36, 44, 52, 62, 74]) {
+          for (const l of [...LEADER_LENGTHS, 26, 30, 36, 44, 52, 62, 74, ...(bodyOk ? [] : [88, 104])]) {
             if (!leaderClear(dir, l)) continue;
             if (!endOk && endNearForeign({x: pin.x + dir[0] * l, y: pin.y + dir[1] * l}, r.netId)) continue;
             const b = textBox(l, nudge, dir);
@@ -1226,6 +1341,7 @@ export function projectSchematic(parts, nets) {
     const legs = [];
     const degree = new Map(pins.map(p => [p, 0]));
     const own = [];
+    let crossed = 0;
     const meetsOwn = (segs, from, to) => segs.some(([a, b]) => own.some(([c, d]) => {
       const lo = (u, v, k) => Math.min(u[k], v[k]), hi = (u, v, k) => Math.max(u[k], v[k]);
       const overlap = lo(a, b, 'x') <= hi(c, d, 'x') && lo(c, d, 'x') <= hi(a, b, 'x') &&
@@ -1242,7 +1358,9 @@ export function projectSchematic(parts, nets) {
         if (!best || dist < best.dist) best = {q, t, dist};
       }
       const segs = obstacleRoute(best.t, best.q, r.netId);
-      if (!segs || segs.crossings > 0 || meetsOwn(segs, best.t, best.q)) return null;
+      if (!segs || meetsOwn(segs, best.t, best.q)) return null;
+      crossed += segs.crossings;
+      if (crossed > TREE_MAX_CROSSINGS) return null;
       legs.push(segs);
       own.push(...segs);
       degree.set(best.t, degree.get(best.t) + 1);
@@ -1393,7 +1511,7 @@ export function projectSchematic(parts, nets) {
     }
     if (r.pins.length === 2) {
       const segments = obstacleRoute(r.pins[0], r.pins[1], r.netId);
-      if (segments && !(strictTrunks && segments.crossings > 0)) {
+      if (segments && !(strictTrunks && segments.crossings > STRICT_PAIR_CROSSINGS)) {
         const detour = {netId: r.netId, segments};
         wires.push(detour);
         registerRoute(detour);
