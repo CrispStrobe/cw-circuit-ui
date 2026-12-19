@@ -1219,7 +1219,7 @@ function projectOnce(parts, nets, gapExtra) {
   const dotCrowded = (x, y, netId) => {
     const near = (o) => {
       const dx = Math.max(o.x1 - x, 0, x - o.x2), dy = Math.max(o.y1 - y, 0, y - o.y2);
-      return Math.hypot(dx, dy) < DOT_CLEAR;
+      return dx * dx + dy * dy < DOT_CLEAR * DOT_CLEAR; // exact in every engine, unlike Math.hypot
     };
     for (const o of bucket(vByX, x, DOT_CLEAR + 1)) if (o.netId !== netId && near(o)) return true;
     for (const o of bucket(hByY, y, DOT_CLEAR + 1)) if (o.netId !== netId && near(o)) return true;
