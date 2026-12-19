@@ -78,6 +78,9 @@ import { updateBuzzerAudio, stopBuzzer, stopAllBuzzers } from '../audio/buzzer-a
 import { CubeScanAccumulator } from '../model/cube-scan.js';
 import { DebugStatus } from './DebugStatus.jsx';
 import { VdpScreen } from './VdpScreen.jsx';
+import { DecodedMapPanel } from './DecodedMapPanel.jsx';
+import { AyFace } from './AyFace.jsx';
+import { shouldInvalidateExtraction, selectionForDecodedRow, selectionForDecodedConflict } from '../model/decoded-map.js';
 import { Circuit } from '../model/circuit.js';
 import { canBootZ80SwitchMirror, extractMachine, machineBootDetail } from '../model/machine-extract.js';
 import { OrientationInput } from './OrientationInput.jsx';
@@ -413,15 +416,31 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
   const hasMcuPins = !!(projectData?.pins?.length > 0);
   const [machineResult, setMachineResult] = useState(null); // extractMachine result
   const activeExtraction = useRef(null);
+  const builtSignatureRef = useRef(null);
   const machineHelp = useRef(null);
   const mediaRequest = useRef(0);
   const [loaderNote, setLoaderNote] = useState(null); // Machine Loader feedback line
   const replaceMachineResult = useCallback(result => {
     activeExtraction.current = result;
+    if (!result) builtSignatureRef.current = null;
     mediaRequest.current += 1;
     setMachineResult(result);
     setLoaderNote(null);
   }, []);
+
+  // UI-02: an edit to parts or wires invalidates the previously built map and
+  // machine output. The host gets an event so a booted wired machine can stop.
+  useEffect(() => {
+    if (!machineResult) return;
+    const current = circuitSignature(parts, wires);
+    if (!shouldInvalidateExtraction(machineResult, builtSignatureRef.current, current)) return;
+    replaceMachineResult(null);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('bw-machine-invalidated', {
+        detail: { reason: 'circuit-edited', kind: machineResult.kind || null },
+      }));
+    }
+  }, [parts, wires, machineResult, replaceMachineResult]);
 
   // Detect retro CPU on the board for the Build Machine action
   const hasCp1 = parts.some(p => p.kind === 'kosmos-cp1');
@@ -462,6 +481,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
 
     const result = extractMachine(flatCircuit, extractors);
     replaceMachineResult(result);
+    builtSignatureRef.current = result ? circuitSignature(scene.parts, scene.wires) : null;
 
     // On success, notify the host so it can boot the machine. The two
     // extractors shape their bus differently — 6502 memory-maps its
@@ -1461,6 +1481,21 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
     }
   }, [circuitData, handleLoad, projectData, circuit, handleBuildMachine, onWiredBootReady, replaceMachineResult]);
 
+  const handleBreadboardLayout = useCallback(async (seated) => {
+    const {autoSeatCircuit, floatCircuit} = await import('../model/seat-circuit.js');
+    const current = circuit.toJSON();
+    const parts = new Set(current.parts.filter(part => part.kind !== 'breadboard').map(part => part.id));
+    const connectivity = nets => JSON.stringify(nets.map(net => [...new Set(net.terminals
+      .filter(pin => parts.has(pin.part)).map(pin => `${pin.part}:${pin.terminal}`))].sort().join(','))
+      .filter(net => net.includes(',')).sort());
+    const original = connectivity(circuit.board.nets);
+    const floating = current.parts.some(part => part.kind === 'breadboard') ?
+      floatCircuit(current, circuit.board.nets) : current;
+    const result = seated ? autoSeatCircuit(floating).circuit : floating;
+    if (!result || connectivity(Circuit.fromJSON(result).board.nets) !== original) return false;
+    return handleFileLoad(result);
+  }, [circuit, handleFileLoad]);
+
   // ── Main-menu File/ integration ─────────────────────────────────
   // The host's menu bar dispatches 'bw-circuit-file' CustomEvents with
   // detail.action = 'load'|'save'|'import'|'export'. Map each to the
@@ -2044,6 +2079,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
           onUndo={handleUndo}
           onRedo={handleRedo}
           onSelectAll={handleSelectAll}
+          onBreadboardLayout={handleBreadboardLayout}
           onSaveCircuit={handleSave}
           onClearCircuit={handleClear}
           onImport={handleFileLoad}
@@ -2082,7 +2118,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
               // 104 for three views, 138 since the fourth (Plate).
               flexShrink: 0,
               boxSizing: 'border-box',
-              width: 138, height: 34,
+              width: plateEnabled ? 138 : 104, height: 34,
               border: '1px solid #64748b', borderRadius: 5,
               overflow: 'hidden', background: '#0f172a',
           }}>
@@ -2190,7 +2226,13 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
           />
         )}
         {debugState && typeof debugState.video === 'function' && (
-          <VdpScreen videoFn={debugState.video} setButtonsFn={debugState.setButtons} setKeysFn={debugState.setKeys} sendScancodeFn={debugState.sendScancode} loadSnapshotFn={debugState.loadSnapshot} lang={lang} />
+          <VdpScreen videoFn={debugState.video} setButtonsFn={debugState.setButtons} setKeysFn={debugState.setKeys} sendScancodeFn={debugState.sendScancode} loadSnapshotFn={debugState.loadSnapshot} videoSource={debugState.videoSource || 'machine-video'} videoRendering={debugState.videoRendering || 'register'} lang={lang} />
+        )}
+        {debugState && typeof debugState.audio === 'function' &&
+          (parts.some((p) => p.kind === 'ay8912') || (machineResult?.chips || []).some((c) => c.kind === 'psg8912')) && (
+          <AyFace audioFn={debugState.audio} readMemFn={debugState.readMem}
+            viaAt={(machineResult?.chips || []).find((c) => c.kind === 'via')?.at}
+            registerLines={machineResult?.lines || []} lang={lang} />
         )}
         {debugState && typeof debugState.onSerial === 'function' && (
           <section style={{width: '100%', flex: '0 0 auto', boxSizing: 'border-box'}}>
@@ -2302,12 +2344,38 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
                     {machineResult.lines && machineResult.lines.map((l, i) =>
                       <div key={i} style={{color: '#94a3b8', marginLeft: 8}}>{l}</div>
                     )}
+                    <DecodedMapPanel result={machineResult} lang={lang}
+                      onSelectRow={(row) => {
+                        const sel = selectionForDecodedRow(row, parts, wires);
+                        if (!sel) return;
+                        handleSelectPart(sel.partId, false);
+                        setSelectedWire(sel.wireId || null);
+                      }}
+                      onSelectConflict={(conflict) => {
+                        const sel = selectionForDecodedConflict(conflict, parts, wires);
+                        if (!sel) return;
+                        setSelectedParts(new Set(sel.parts));
+                        setSelectedWire(sel.firstWireId || null);
+                      }} />
                   </div>
                 ) : (
                   <div style={{color: '#f87171'}}>
                     {machineResult.reasons.map((r, i) =>
                       <div key={i} style={{color: '#fbbf24', marginLeft: 8, marginTop: 2}}>{r}</div>
                     )}
+                    <DecodedMapPanel result={machineResult} lang={lang}
+                      onSelectRow={(row) => {
+                        const sel = selectionForDecodedRow(row, parts, wires);
+                        if (!sel) return;
+                        handleSelectPart(sel.partId, false);
+                        setSelectedWire(sel.wireId || null);
+                      }}
+                      onSelectConflict={(conflict) => {
+                        const sel = selectionForDecodedConflict(conflict, parts, wires);
+                        if (!sel) return;
+                        setSelectedParts(new Set(sel.parts));
+                        setSelectedWire(sel.firstWireId || null);
+                      }} />
                   </div>
                 )}
                 {machineResult.notes && machineResult.notes.length > 0 && (

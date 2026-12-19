@@ -101,6 +101,9 @@ const DIP_CHIP_LABELS = {
 import { routeWire, routeWireWithWaypoints, partBBoxes, getPartBBox } from '../model/wire-router.js';
 import { findSnapTarget } from '../model/snap.js';
 import { PartTooltip } from './PartTooltip.jsx';
+import { PinHudOverlay } from './PinHudOverlay.jsx';
+import { BoardAnnotations } from './BoardAnnotations.jsx';
+import { isMcuKind } from '../model/pin-hud.js';
 import { ContextMenu } from './ContextMenu.jsx';
 import { InlineEditor } from './InlineEditor.jsx';
 import { getMeterReading } from '../model/meter-reading.js';
@@ -272,6 +275,7 @@ function terminalOffsetsForPart(part) {
     case 'led_matrix': return { a: r(-20, 0), b: r(20, 0) };
     case 'temp_sensor': return { dq: r(0, 15), vcc: r(-10, -10), gnd: r(10, -10) };
     case 'eeprom': return { sda: r(-10, 15), scl: r(10, 15) };
+    case 'sh1106':
     case 'ssd1306': return { vcc: r(-12, 24), gnd: r(-4, 24), sda: r(4, 24), scl: r(12, 24) };
     case 'sevenseg8': return {
       vcc: r(-52, 35), gnd: r(-44, 35),
@@ -1300,7 +1304,8 @@ function SvgParts({ cpxState, onCpxInput, esp32S040PartId, onEsp32S040Input, par
         );
       }
 
-      // ── SSD1306 128×64 monochrome OLED ───────────────────────────
+      // ── 128×64 monochrome OLED ───────────────────────────
+      case 'sh1106':
       case 'ssd1306': {
         const ds = deviceStates?.get(id);
         const dark = ds && !ds.displayOn;
@@ -1317,38 +1322,11 @@ function SvgParts({ cpxState, onCpxInput, esp32S040PartId, onEsp32S040Input, par
             {/* Screen area — 128×64 rendered into 48×24 */}
             <rect x={-W/2} y={-H/2 + 2} width={W} height={H - 4} rx={1}
               fill={dark ? '#111' : '#000'} stroke="#333" strokeWidth={0.5} />
-            {ds && ds.fb && !dark && (
-              <foreignObject x={-W/2} y={-H/2 + 2} width={W} height={H - 4}>
-                <canvas
-                  ref={el => {
-                    if (!el) return;
-                    const FW = 128, FH = 64;
-                    const rgba = new Uint8ClampedArray(FW * FH * 4);
-                    const inv = ds.inverted;
-                    for (let page = 0; page < 8; page++) {
-                      for (let col = 0; col < FW; col++) {
-                        const byte = ds.fb[page * FW + col];
-                        for (let bit = 0; bit < 8; bit++) {
-                          const y = page * 8 + bit;
-                          const on = ((byte >> bit) & 1) !== 0;
-                          const lit = inv ? !on : on;
-                          const idx = (y * FW + col) * 4;
-                          rgba[idx] = rgba[idx + 1] = rgba[idx + 2] = lit ? 255 : 0;
-                          rgba[idx + 3] = 255;
-                        }
-                      }
-                    }
-                    if (el.width !== FW) el.width = FW;
-                    if (el.height !== FH) el.height = FH;
-                    el.style.width = `${W}px`;
-                    el.style.height = `${H - 4}px`;
-                    el.style.imageRendering = 'pixelated';
-                    const ctx = el.getContext('2d');
-                    ctx.putImageData(new ImageData(rgba, FW, FH), 0, 0);
-                  }}
-                  style={{ width: W, height: H - 4, imageRendering: 'pixelated' }}
-                />
-              </foreignObject>
+            {ds?.fb && !dark && (
+              <svg data-oled-pixels x={-W/2} y={-H/2 + 2} width={W} height={H - 4}
+                viewBox="0 0 128 64" preserveAspectRatio="none" shapeRendering="crispEdges" pointerEvents="none">
+                <path d={oledPixelRuns(ds.fb, ds.inverted)} fill="none" stroke="#fff" />
+              </svg>
             )}
             {dark && (
               <text x={0} y={2} textAnchor="middle" fill="#333" fontSize={6}
@@ -4112,6 +4090,26 @@ export function FileMenu({ circuit, lang, onLoad, onSave, onImport, onClear, onD
 
 // ── Main BoardCanvas ─────────────────────────────────────────────
 
+// Keep the pixels in the SVG so WebKit positions them with the rest of the
+// part. An HTML canvas in a transformed foreignObject can paint at the origin.
+function oledPixelRuns(framebuffer, inverted) {
+  let path = '';
+  for (let y = 0; y < 64; y++) {
+    const page = (y >> 3) * 128;
+    const mask = 1 << (y & 7);
+    let start = -1;
+    for (let x = 0; x <= 128; x++) {
+      const lit = x < 128 && Boolean(framebuffer[page + x] & mask) !== Boolean(inverted);
+      if (lit && start < 0) start = x;
+      if (!lit && start >= 0) {
+        path += `M${start} ${y + 0.5}h${x - start}`;
+        start = -1;
+      }
+    }
+  }
+  return path;
+}
+
 export function BoardCanvas({
   cpxState, onCpxInput,
   esp32S040PartId, onEsp32S040Input,
@@ -4133,7 +4131,7 @@ export function BoardCanvas({
   surface = null, onDuplicatePart, onRotatePart, onFlipPart, onBindPhysicalPackage, onSetCarrier, onDropPart, onUpdateParams, onSaveHistory, onCopy, onPaste, onUpdateWire, onNudgePart, onNudgeSeated, onUndo, onRedo, onSelectAll, warnings, annotations, cubeScans, activePartIds,
   circuit, engineBoard, videoFn, fitToken, sevenSegments, sevenSeg3,
   placing, onPlacingDone, onSeatPart, onUnseatPart, onAddHoleWire, onAddTapWire, simulate,
-  onSaveCircuit, onLoadCircuit, onClearCircuit, onRewire, onImport,
+  onSaveCircuit, onLoadCircuit, onClearCircuit, onRewire, onImport, onBreadboardLayout,
   fileAction, onFileActionDone, onEditorMenuActions, canUndo = false, canRedo = false, canPaste = true,
   drcWarnings, panelNav, viewNav, rightOpen, theme = 'light', lang = 'en',
   performanceProbe = null,
@@ -4182,6 +4180,7 @@ export function BoardCanvas({
   // then follow the highlighted conductor with your eyes and your mouse.
   const [pinnedNet, setPinnedNet] = useState(null);
   const [hoveredPart, setHoveredPart] = useState(null);
+  const [hoveredPin, setHoveredPin] = useState(null); // { partId, pin, x, y }
   const [hoverPos, setHoverPos] = useState({ x: 0, y: 0 });
   const [snapTarget, setSnapTarget] = useState(null);
   const [contextMenu, setContextMenu] = useState(null); // { x, y, type }
@@ -4804,6 +4803,17 @@ export function BoardCanvas({
     const wid = m.hit.wireAt(x, y, 8 / zoomRef.current);
     const hoverWire = wid ? wiresRef.current.find(w => w.id === wid) : null;
     setHoveredNet(hoverWire ? hoverWire.netId : null);
+    const hitTerm = m.hit.terminalAt(x, y, 14 / zoomRef.current);
+    if (hitTerm) {
+      const hitPart = partsRef.current.find(p => p.id === hitTerm.partId);
+      if (hitPart && isMcuKind(hitPart.kind)) {
+        setHoveredPin({ partId: hitPart.id, pin: hitTerm.terminal, x: e.clientX, y: e.clientY });
+      } else {
+        setHoveredPin(null);
+      }
+    } else {
+      setHoveredPin(null);
+    }
   }, [panning, eventToWorld, simulate]);
 
   const handlePointerUp = useCallback((e) => {
@@ -5477,6 +5487,22 @@ export function BoardCanvas({
             fileAction={requestedFileMenu || fileAction}
             onFileActionDone={() => {setRequestedFileMenu(null); onFileActionDone?.();}}
             onReport={setTransferReport} onDone={() => setToolbarMoreOpen(false)} />
+          {onBreadboardLayout && <>
+            <CircuitMenuHeading>{/^de/i.test(lang) ? 'Steckbrett-Anordnung' : 'Breadboard layout'}</CircuitMenuHeading>
+            {[true, false].map(seated => (
+              <button key={String(seated)} type="button" className="circuit-menu-row" role="menuitem"
+                disabled={!canEditParts || !parts.length || (!seated && !parts.some(part => part.kind === 'breadboard'))}
+                onClick={async () => {
+                  setToolbarMoreOpen(false);
+                  const applied = await onBreadboardLayout(seated).catch(() => false);
+                  if (!applied) setTransferReport({kind: 'import', title: /^de/i.test(lang) ? 'Steckbrett-Anordnung' : 'Breadboard layout',
+                    error: /^de/i.test(lang) ? 'Diese Schaltung kann nicht ohne Änderung der Verbindungen neu angeordnet werden.' : 'This circuit cannot be rearranged while preserving its connections.'});
+                }}>
+                {seated ? (/^de/i.test(lang) ? 'Auf Steckbretter setzen' : 'Seat on breadboards') :
+                  (/^de/i.test(lang) ? 'Ohne Steckbretter anordnen' : 'Lay out without breadboards')}
+              </button>
+            ))}
+          </>}
           {[
             ['history', /^de/i.test(lang) ? 'Bearbeiten' : 'Edit'],
             ['clipboard', /^de/i.test(lang) ? 'Zwischenablage' : 'Clipboard'],
@@ -5954,7 +5980,7 @@ export function BoardCanvas({
               if (!eb) return null;
               const m = new Map();
               for (const p of parts) {
-                if (p.kind === 'mcu' || p.kind === 'servo' || p.kind === 'st7735r' || p.kind === 'ili9341' || p.kind === 'ili9341_par' || p.kind === 'ili9341_parallel' || p.kind === 'char_lcd' || p.kind === 'hd44780' || p.kind === 'char_lcd_i2c' || p.kind === 'matrix8x8' || p.kind === 'matrix16x8' || p.kind === 'matrix9x9' || p.kind === 'ssd1306' || p.kind === 'max7219' || p.kind === 'bargraph' || p.kind === 'keypad' || p.kind === 'sevenseg8' || p.kind === 'ledbank8' || p.kind === 'joystick' || p.kind === 'slider' || p.kind === 'gauge' || p.kind === 'mono_lcd' || p.kind === 'rgb_light') {
+                if (p.kind === 'mcu' || p.kind === 'servo' || p.kind === 'st7735r' || p.kind === 'ili9341' || p.kind === 'ili9341_par' || p.kind === 'ili9341_parallel' || p.kind === 'char_lcd' || p.kind === 'hd44780' || p.kind === 'char_lcd_i2c' || p.kind === 'matrix8x8' || p.kind === 'matrix16x8' || p.kind === 'matrix9x9' || p.kind === 'ssd1306' || p.kind === 'sh1106' || p.kind === 'max7219' || p.kind === 'bargraph' || p.kind === 'keypad' || p.kind === 'sevenseg8' || p.kind === 'ledbank8' || p.kind === 'joystick' || p.kind === 'slider' || p.kind === 'gauge' || p.kind === 'mono_lcd' || p.kind === 'rgb_light') {
                   let ds = eb.getDeviceState(p.id);
                   // Bargraph brightness is a magnitude-only visual property;
                   // raw branch current itself remains signed positive OUT.
@@ -6234,6 +6260,16 @@ export function BoardCanvas({
           {drcWarnings && drcWarnings.length > 0 && (
             <DrcOverlay warnings={drcWarnings} parts={parts} lang={lang} />
           )}
+
+          {/* Lightweight draggable board text notes (UI-ANNOTATE) */}
+          {circuit && Array.isArray(circuit.annotations) && circuit.annotations.length > 0 && (
+            <BoardAnnotations
+              annotations={circuit.annotations}
+              eventToWorld={eventToWorld}
+              onMove={(id, nx, ny) => { circuit.moveAnnotation(id, nx, ny); }}
+              onRemove={(id) => { circuit.removeAnnotation(id); }}
+            />
+          )}
         </svg>
 
         {/* What the last import or export had to say, drawn over the canvas
@@ -6394,7 +6430,19 @@ export function BoardCanvas({
           );
         })()}
 
-        {hoveredPart && (
+        {hoveredPin && (
+          <PinHudOverlay
+            part={parts.find(p => p.id === hoveredPin.partId)}
+            pin={hoveredPin.pin}
+            circuit={circuit}
+            visible={true}
+            x={hoveredPin.x}
+            y={hoveredPin.y}
+            lang={lang}
+          />
+        )}
+
+        {hoveredPart && !hoveredPin && (
           <PartTooltip
             part={parts.find(p => p.id === hoveredPart)}
             circuit={circuit}

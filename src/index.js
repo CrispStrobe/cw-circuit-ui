@@ -59,6 +59,10 @@ export { FramebufferFace } from './components/FramebufferFace.jsx';
 export { MediaPanel } from './components/MediaPanel.jsx';
 export { PortLeds } from './components/PortLeds.jsx';
 export { SwitchPanel } from './components/SwitchPanel.jsx';
+export { EnergyOverlay } from './components/EnergyOverlay.jsx';
+export { SpectrumPanel } from './components/SpectrumPanel.jsx';
+export { CalculatorsModal, CALCULATOR_TABS } from './components/CalculatorsModal.jsx';
+export { DesignReportModal } from './components/DesignReportModal.jsx';
 
 // Panel data functions
 export { runDrc, setExtractors } from './model/drc.js';
@@ -82,14 +86,63 @@ export { svgToPngBlob, svgStringToPngBlob, serializeSvgStandalone, exportSvgAsPn
 export {
   IMPORT_FORMATS, importCircuit, getSupportedFormats, parseLtspiceAscDocument, parseLtspiceAsy,
 } from './importers/index.js';
+export {
+  importSpiceDeckToCircuit, exportCircuitToSpiceDeck, parseSpiceDeckValue, formatSpiceDeckValue,
+} from './model/spice-deck-io.js';
 
 // Machine extraction (wired-bus → bootable config)
 export { extractMachine } from './model/machine-extract.js';
+export { describeDecodedMap, shouldInvalidateExtraction, selectionForDecodedRow, selectionForDecodedConflict } from './model/decoded-map.js';
+export { DecodedMapPanel } from './components/DecodedMapPanel.jsx';
+export { AyFace } from './components/AyFace.jsx';
 export { reseatOnto8086 } from './model/reseat.js';
 
 // Audio — share the host's AudioContext so circuit buzzers and Scratch
 // sound blocks don't fight over the browser's audio thread.
 export { setSharedAudioContext } from './audio/buzzer-audio.js';
+
+// Energy canvas, spectrum analysis & engineering calculators
+export {
+  VOLTAGE_COLOR_LEGEND, DEFAULT_POWER_RATINGS_W,
+  voltageToLogColor, currentToDashSpec, computeEnergyLedger,
+} from './model/energy-view.js';
+export {
+  computeFft, analyzeSpectrum, evaluateWaveformExpr,
+} from './model/spectrum.js';
+export {
+  E24_VALUES, E96_VALUES, snapToESeries, stepESeries,
+  calcVoltageDivider, calcRcFilter, calcLcFilter,
+  calcOpAmpGain, calcLedResistor, calcBuckBoost,
+  stampCalculatorCircuit,
+} from './model/calculators.js';
+
+// Tolerance-band envelope shading & self-contained HTML design reports / sharing
+export {
+  DEFAULT_TOLERANCES,
+  buildCornerParameterSets,
+  computeToleranceEnvelope,
+  envelopeToSvgPoints,
+  envelopeToSvgPolygon,
+} from './model/tolerance-bands.js';
+export {
+  REPORT_SECTIONS, SHARE_FRAGMENT_VERSION, SHARE_FRAGMENT_PREFIX, DEFAULT_MAX_SHARE_BYTES,
+  escapeHtml, sanitizeSvg,
+  generateHtmlDesignReport,
+  encodeCircuitShareFragment,
+  decodeCircuitShareFragment,
+} from './model/design-report.js';
+
+// GPU-accelerated scope decimation, smart offset axes & solver-notes chip
+export {
+  MIN_AXIS_SIG_FIGS, MAX_AXIS_SIG_FIGS, DEFAULT_AXIS_SIG_FIGS,
+  createColumnBuffer,
+  decimateToPixelColumns,
+  appendColumnSamples,
+  formatSmartAxis,
+  summarizeSolverNotes,
+  buildColumnStripVertices,
+  createScopeTraceRenderer,
+} from './model/scope-gpu.js';
 
 // i18n
 export { t } from './i18n/strings.js';

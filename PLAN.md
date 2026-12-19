@@ -1,5 +1,37 @@
 # bw-circuit-ui — plan
 
+## Lane claims — schematic readability session (2026-12-19)
+
+Claimed by the schematic-readability agent (worktree
+`bw-circuit-ui-schem-quality`). Other agents: do not start these; message
+first if you need to touch them.
+
+- **SCHEM-4E-4I** *(CLAIMED 2026-12-19)* — PR for schematic stages 4e–4i
+  (`feat/schematic-readability-oracle`): defect-free drawings 2,081 → 2,217
+  of 2,547, text-on-text 0. #260 merged at stage 4d only.
+- **SCHEM-CHANNEL-ROUTE** *(CLAIMED 2026-12-19)* — channel routing for the
+  large sheets (pc109–pc118, `60-retro-console`, `61-console-pong`), where most
+  remaining net labels sit. Plan and ledger: `docs/SCHEMATIC-READABILITY-PLAN.md`.
+- **SCHEM-O3-GOLDENS** *(CLAIMED 2026-12-19)* — golden comparator (O3) and
+  more goldens; a subagent drafts, the agent referees.
+- **LANE-PR-SERVO-UNO** *(CLAIMED 2026-12-19)* — open PRs for the
+  PR-less branches `feat/orange-servo-palette` and `feat/uno-kit-water-module`
+  (merge cleanly on `integrate/2026-12-19-schem-lanes`). Landing only, no
+  new feature work in them.
+- **LAND-386-IRQ** *(CLAIMED 2026-12-19)* — land the existing
+  `integrate/wired-386dx-irq-pico2` branches: first in cw-board (its 8
+  commits of 2026-12-14 are not on master; coordinate with cw-board #918,
+  the package rename), then repin here. Landing only; ENG-22 itself stays
+  unclaimed.
+
+## Breadboard computers and experiment controls
+
+The [editor roadmap](docs/BREADBOARD-ROADMAP.md) defines UI-01 through UI-20.
+Start with DIP-16 seating and the missing stack lessons, then expose the
+decoded map used by the W65C02 and Z80 builds. Each step needs an edited
+circuit, a visible result and a wiring fault with recovery. Preserve the
+instrument campaign and its independent measurements.
+
 ## What this is
 
 The circuit designer panel for Brickwright: drag parts onto a board, wire them,
@@ -430,3 +462,31 @@ candidate list, not a defect list: most of these genuinely have one ground.
 documented with VSS on two pins. **Not asserted here** — no datasheet was
 available on this machine, and the attiny88 case is exactly what guessing from
 memory produces.
+
+## Next wave: Instruments, PinViewer HUD, canvas ergonomics & `cw-*` rename
+
+- **SCOPE-VCD-DEC — Logic-analyzer protocol decoders & VCD export in `ScopePanel`:** Add a Digital/Bus decode lane (UART, I2C, SPI, 1-Wire) over engine sample/edge data and an **Export `.vcd`** action alongside CSV export.
+  *Done when:* a circuit running an I2C/UART exchange displays decoded hex frames/ACKs in `ScopePanel` and downloads a valid IEEE-1364 `.vcd` file accepted by `bw-board`'s VCD parser test.
+- **HUD-PINVIEW — Live `PinViewer` HUD & functional pin-alias overlay:** Add a toggleable compact pin-matrix HUD showing live direction, voltage, PWM duty, and functional pin aliases (`SDA`, `TX1`, `SCK`) for the active MCU/board.
+  *Done when:* stepping or running a board updates pin mode/duty live in the HUD and shows correct aliases for Uno, Pico, STM32F103, and ESP32-C3.
+- **UI-ANNOTATE — Canvas note card & parameterized multi-gang parts:** Add a non-electrical `note_card` canvas annotation part (text + safe link) and N-element bank sizing (`N = 1..8`) for LEDs, switches, buttons, and pots.
+  *Done when:* `circuit.json` round-trips note cards and N-gang parts cleanly through save/load, schematic exclusion, and DRC.
+- **UI-MAKER-PARTS — Physical faces & footprints for `mcp23017`, `pcd8544`, `adxl345`, `sht3x`, `ds1621`, `w5500`, `blue_pill`, `esp32_devkit`, `esp32_c3`:** Author SVG art, terminal coordinates, breadboard footprints, and BOM entries for the newly modeled `bw-board` parts.
+  *Done when:* every new part passes seat/footprint/DRC tests and wires cleanly onto a breadboard.
+- **RENAME-CW — Final repository & package prefix rename (`bw-*` → `cw-*`):** Rename `bw-circuit-ui` → `cw-circuit-ui` and update sibling pins/imports atomically in the coordinated rename wave.
+
+## Next wave: Live Energy Canvas, GPU Scope, Tolerance Bands, Calculators & Portable Reports
+
+- **UI-ENERGY-CANVAS** *(models merged in #257; React UI panel wiring CLAIMED by antigravity, 2026-12-19)* **— Perceptual live voltage/current rendering & Energy/Power-Flow overlay:** Implement a fixed logarithmic voltage color scale (1 mV–1 kV) with compact legend, current-proportional wire dashes, live over-rating pulse indicators, and a toggleable Energy overlay displaying wire power bands plus a live source/load/loss efficiency ledger synced to scope scrubbing.
+  *Done when:* toggling Energy view renders balanced source/load/loss totals matching `cw-board` branch power and flags over-rated parts visually.
+- **UI-SCOPE-GPU** *(models merged in #259; React UI wiring CLAIMED by antigravity, 2026-12-19)* **— WebGL2 min/max scope, smart offset axes & solver-notes chip:** Add WebGL2 pixel-column min/max trace rendering (with Canvas2D fallback), incremental live-scope column updates, offset-base axis formatting (showing large DC biases once in the corner and ticks as small deltas), a 3–9 significant-digit selector, and a deduplicated solver-notes legend chip.
+  *Done when:* 1M-point transient traces pan/zoom smoothly at 60 fps and small ripples on large DC biases render with legible delta ticks.
+- **UI-SIGNALS-SPECTRUM** *(models merged in #257; React UI panel wiring CLAIMED by antigravity, 2026-12-19)* **— All-Signals drawer, waveform math & Spectrum/THD tab:** Build a filterable signal browser (hover-to-highlight net on canvas, drag-to-pane, dashed reference-run overlays), waveform math expressions, one-click empty-scope probe suggestions, and an FFT/THD/SNR/SINAD/SFDR/ENOB spectrum tab.
+  *Done when:* users can drag signals onto panes, compare against a pinned reference run, evaluate math traces, and read accurate THD/SNR/ENOB on a sine test fixture.
+- **UI-TOLERANCE-BANDS** *(models merged in #258; React UI wiring CLAIMED by antigravity, 2026-12-19)* **— Live tolerance-band envelope shading:** Add an optional live tolerance-band toggle that runs background corner workers behind the active schematic and shades min/max trace envelopes in real time as component values are edited.
+  *Done when:* toggling tolerance bands renders bounded min/max envelopes around active scope traces without blocking UI interaction.
+- **UI-INSPECTOR-CALC** *(models merged in #257; React UI modal wiring CLAIMED by antigravity, 2026-12-19)* **— Grouped inspector ergonomics, curve editor & engineering calculators:** Group inspector parameters with reset-to-default, `Alt+Wheel` E24/E96 value stepping, non-destructive Open/Short bypass toggle, an inline datasheet curve table/plot editor (with CSV paste), and keyboard-invoked bidirectional engineering calculators (divider, RC/LC filter, op-amp, buck/boost, LED, thermal, IPC-2152 trace) that stamp circuits + `.measure` limits onto the canvas in one undo step.
+  *Done when:* calculator stamping creates a valid simulatable circuit + pass/fail `.measure` limits undoable in a single step and E24/E96 stepping snaps cleanly.
+- **UI-REPORTS-SHARE** *(models merged in #258; React UI modal wiring CLAIMED by antigravity, 2026-12-19)* **— Self-contained HTML verification reports & zero-backend sharing:** Add a selectable-section HTML design report generator (schematic SVG, derating table, analyses, tolerance yield, pass/fail verdicts, diagnostics) with progress/cancel, plus URL-fragment share links and single-file interactive HTML export.
+  *Done when:* generated HTML reports open offline with zero external dependencies and URL-fragment links round-trip a circuit losslessly.
+
