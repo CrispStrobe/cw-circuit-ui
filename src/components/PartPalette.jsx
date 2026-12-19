@@ -213,6 +213,8 @@ const CATEGORIES = [
     // ferrite coil and the tuning capacitor, the 1N34A (Passive) as detector.
     name: 'Radio',
     parts: [
+      { kind: 'mfrc522', label: 'MFRC522 RFID', params: {}, color: '#245981',
+        tooltip: '3.3 V SPI classroom tag reader. SDA is chip select in SPI mode.' },
       { kind: 'antenna', label: 'Antenna (long wire)', params: { heightM: 5, ohms: 50, farads: 200e-12 }, color: '#b87333',
         tooltip: 'Long-wire antenna: picks up the bench broadcast stations; heightM is the effective height (m). Wire its earth to the Earth part' },
       { kind: 'earth', label: 'Earth', params: { ohms: 30 }, color: '#b87333',
@@ -340,6 +342,10 @@ const CATEGORIES = [
   {
     name: 'Sensors',
     parts: [
+      { kind: 'ds1307', label: 'DS1307 RTC', params: {}, color: '#245b55',
+        tooltip: '5 V I²C real-time clock with a backup cell and square-wave output' },
+      { kind: 'qmi8658c', label: 'QMI8658C IMU', params: {}, color: '#245981',
+        tooltip: '3.3 V I²C accelerometer, gyroscope and temperature sensor with address select' },
       { kind: 'ldr', label: 'LDR', params: { rDark: 200000, rLight: 500 }, color: '#e67e22', tooltip: 'Light-dependent resistor' },
       { kind: 'ntc', label: 'NTC Thermistor', params: { rCold: 10000, rHot: 1000 }, color: '#16a085', tooltip: 'Temperature sensor' },
       { kind: 'ntc', label: 'NTC 10k (thermal)', params: { r25: 10000, beta: 3950, rth: 500, thermalTau: 10, heatedBy: '', thermalCoupling: 0.5 },
@@ -372,6 +378,8 @@ const CATEGORIES = [
       { kind: 'pir_sensor', label: 'PIR Sensor', params: {}, color: '#27ae60', tooltip: 'Motion detector' },
       { kind: 'ultrasonic', label: 'Ultrasonic', params: {}, color: '#3498db', tooltip: 'HC-SR04 distance sensor' },
       { kind: 'soil_moisture', label: 'Soil Moisture', params: {}, color: '#8B4513' },
+      { kind: 'water_level_probe', label: 'Water Level Probe', params: { wetness: 0 }, color: '#9c302a',
+        tooltip: 'Exposed-trace water level probe with an analog output. Adjust Probe wetness in simulation.' },
       { kind: 'gas_sensor', label: 'Gas Sensor', params: {}, color: '#7f8c8d', tooltip: 'MQ series' },
       { kind: 'tilt_sensor', label: 'Tilt Sensor', params: {}, color: '#95a5a6' },
       { kind: 'dht22', label: 'DHT22', params: {}, color: '#16a085',
@@ -395,6 +403,9 @@ const CATEGORIES = [
       // the engine's defaults, here so the inspector can load the shaft.
       { kind: 'motor_encoder', label: 'Motor + Encoder', params: { J: 5e-7, loadTorque: 0, friction: 0 }, color: '#3498db', tooltip: 'Quadrature output' },
       { kind: 'servo', label: 'Micro Servo', params: {}, color: '#f39c12' },
+      { kind: 'servo', label: '360° Continuous Servo', color: '#f39c12',
+        params: { mode: 'continuous', minPulseUs: 1000, neutralPulseUs: 1500, maxPulseUs: 2000 },
+        tooltip: 'Orange building-block servo with PWM speed, direction and neutral trim' },
       { kind: 'vibration_motor', label: 'Vibration Motor', params: {}, color: '#e67e22' },
     ],
   },

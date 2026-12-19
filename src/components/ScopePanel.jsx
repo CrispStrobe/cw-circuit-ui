@@ -77,6 +77,7 @@ import {
   SCOPE_PROBE_PRESETS, scopeProbeLabel, scopeProbeOptions,
 } from '../model/scope-probes.js';
 import { downloadText } from '../model/exporters/download.js';
+import { SpectrumPanel } from './SpectrumPanel.jsx';
 
 const CHANNEL_COLORS = ['#2ecc71', '#3498db'];
 const W = 260;
@@ -189,6 +190,7 @@ export function ScopePanel({ board, nets = [], lang = 'en', audioEnabled = true,
   const invalidAudioBandwidth = audioBandwidthHz !== undefined && audioBandwidthHz > audioCaptureRate * .45;
   const [specChannels, setSpecChannels] = useState([]); // [{netId, handle}]
   const [spectra, setSpectra] = useState([]); // [{netId, spec}|{netId, reason}]
+  const [specMathInput, setSpecMathInput] = useState({ samples: null, sampleRate: 10_000, traces: {} });
   const [specCopied, setSpecCopied] = useState('');
   const specCanvasRef = useRef(null);
   const [captureErrors, setCaptureErrors] = useState([]);
@@ -426,7 +428,8 @@ export function ScopePanel({ board, nets = [], lang = 'en', audioEnabled = true,
   useEffect(() => {
     // A held transform belongs to its old acquisition, never to a new mode.
     setSpectra([]);
-    if (view !== 'spectrum' || !board || !board.addScopeChannel) { setSpecChannels([]); return undefined; }
+    setSpecMathInput({ samples: null, sampleRate: specRateHz, traces: {} });
+    if ((view !== 'spectrum' && view !== 'math') || !board || !board.addScopeChannel) { setSpecChannels([]); return undefined; }
     const opened = channels.map(c => ({
       netId: c.netId,
       handle: board.addScopeChannel({
@@ -449,11 +452,18 @@ export function ScopePanel({ board, nets = [], lang = 'en', audioEnabled = true,
   // Recompute the spectra on a slow clock, into state, so the table and the
   // plot and the CSV are all reading the same numbers.
   useEffect(() => {
-    if (view !== 'spectrum' || specChannels.length === 0) { setSpectra([]); return undefined; }
+    if ((view !== 'spectrum' && view !== 'math') || specChannels.length === 0) {
+      setSpectra([]);
+      setSpecMathInput({ samples: null, sampleRate: specRateHz, traces: {} });
+      return undefined;
+    }
     const tick = () => {
       if (!running) return;
       const readouts = [];
-      const next = specChannels.map((c) => {
+      let primarySamples = null;
+      let primaryRate = specRateHz;
+      const traces = {};
+      const next = specChannels.map((c, idx) => {
         let data = null;
         try { data = board.getScopeData(c.handle); } catch { data = null; }
         const series = specCapture === 'average' ? seriesFromApertureData(data) : seriesFromScopeData(data);
@@ -462,6 +472,13 @@ export function ScopePanel({ board, nets = [], lang = 'en', audioEnabled = true,
         const start = data ? ((data.writeIndex - window) % depth + depth) % depth : 0;
         readouts.push(scopeDisplayStatus(data, {start, windowSamples: window}));
         if (!series.ok) return { netId: c.netId, reason: series.reason };
+        traces[c.netId] = series.values;
+        traces[`V(${c.netId})`] = series.values;
+        traces[`CH${idx + 1}`] = series.values;
+        if (!primarySamples) {
+          primarySamples = series.values;
+          primaryRate = series.sampleRateHz || specRateHz;
+        }
         const spec = spectrum(series.values, series.sampleRateHz, { window: fftWindow });
         return spec.ok ? { netId: c.netId, spec, capture: data.capture,
           ...(series.apertureNs ? {apertureNs: String(series.apertureNs)} : {}) }
@@ -470,11 +487,12 @@ export function ScopePanel({ board, nets = [], lang = 'en', audioEnabled = true,
       displayedReadouts.current.spectrum = readouts;
       setSpectrumReadouts(previous => JSON.stringify(previous) === JSON.stringify(readouts) ? previous : readouts);
       setSpectra(next);
+      setSpecMathInput({ samples: primarySamples, sampleRate: primaryRate, traces });
     };
     tick();
     const id = setInterval(tick, SPECTRUM_PERIOD_MS);
     return () => clearInterval(id);
-  }, [view, specChannels, board, fftWindow, running, specCapture]);
+  }, [view, specChannels, board, fftWindow, running, specCapture, specRateHz]);
 
   // Draw the spectra: log frequency axis, dBV vertical, one trace per channel.
   useEffect(() => {
@@ -760,10 +778,11 @@ export function ScopePanel({ board, nets = [], lang = 'en', audioEnabled = true,
         </select>
       </div>
 
-      {/* Time or spectrum (D24). The two are different taps on the same nets,
-          not two drawings of one buffer — see the second-tap effect above. */}
+      {/* Time, spectrum (D24), or interactive FFT/Math analyzer. The spectrum tabs
+          use a second tap on the same nets, not two drawings of one buffer — see
+          the second-tap effect above. */}
       <div style={{ display: 'flex', gap: 4, marginBottom: '6px' }} data-testid="bw-scope-view">
-        {['time', 'spectrum'].map(v => (
+        {['time', 'spectrum', 'math'].map(v => (
           <button key={v} onClick={() => setView(v)} data-testid={`bw-scope-view-${v}`}
             style={{
               flex: 1, padding: '2px 4px', fontFamily: 'monospace', fontSize: 9,
@@ -771,7 +790,9 @@ export function ScopePanel({ board, nets = [], lang = 'en', audioEnabled = true,
               border: '1px solid #2c3e50', borderRadius: 3,
               color: view === v ? '#ecf0f1' : '#7f8c8d', cursor: 'pointer',
             }}>
-            {v === 'time' ? t('scopeViewTime', lang) : t('scopeViewSpectrum', lang)}
+            {v === 'time' ? t('scopeViewTime', lang)
+              : v === 'spectrum' ? t('scopeViewSpectrum', lang)
+                : (/^de/i.test(lang) ? 'FFT / Mathe' : 'FFT / Math')}
           </button>
         ))}
       </div>
@@ -1026,7 +1047,19 @@ export function ScopePanel({ board, nets = [], lang = 'en', audioEnabled = true,
         style={{color: '#f39c12', marginBottom: 5}}>
         {captureErrors.map(c => `${c.netId}: ${c.reason}`).join('; ')}
       </div>}
-      {view === 'spectrum' ? (
+      {view === 'math' ? (
+        <div data-testid="bw-scope-spectrum-panel">
+          <SpectrumPanel
+            samples={specMathInput.samples}
+            sampleRate={specMathInput.sampleRate}
+            traces={specMathInput.traces}
+            solverNotes={captureErrors.map(e => `${e.netId}: ${e.reason}`)}
+            width={W}
+            height={140}
+            lang={lang}
+          />
+        </div>
+      ) : view === 'spectrum' ? (
         <div data-testid="bw-scope-spectrum">
           {channels.length === 0 ? (
             <div style={{

@@ -251,6 +251,20 @@ test('command-scoped --current guard omission reproduces successful unrequested 
   }
 });
 
+// cw-board 78719c94 reports how the automatic tmax was chosen (autoTmax),
+// and that record names the profile: its `profile` and each profile-ceiling
+// contributor's `reason`. Check each side names its OWN profile, then return
+// the explicit side's record renamed to the default's, so every other field
+// of it must still match exactly. An engine without autoTmax passes through.
+function autoTmaxAsDefault(defaultAuto,legacyAuto) {
+  if (defaultAuto === undefined && legacyAuto === undefined) return undefined;
+  assert.equal(defaultAuto.profile,'interactive-v2');
+  assert.equal(legacyAuto.profile,'interactive-v1');
+  const rename = v => typeof v === 'string' ? v.replaceAll('interactive-v1','interactive-v2') : v;
+  return {...legacyAuto,profile:defaultAuto.profile,
+    contributors:(legacyAuto.contributors ?? []).map(c => ({...c,reason:rename(c.reason)}))};
+}
+
 function assertDefaultAndLegacyProfiles(defaultPolicy,legacyPolicy) {
   // v2-only policy fields. richardsonLte arrived with bw-board 74d42338
   // (2026-11-23, Richardson-corrected step control: the step-doubling
@@ -474,7 +488,8 @@ test('measure max-step preserves defaults and the requested observation clock',(
   assert.equal(explicit.requestedTransientProfile,'interactive-v1');
   assertDefaultAndLegacyProfiles(legacy.transient.profile,explicit.transient.profile);
   assert.deepEqual({...explicit,requestedTransientProfile:null,
-    transient:{...explicit.transient,profile:legacy.transient.profile}},legacy,
+    transient:{...explicit.transient,profile:legacy.transient.profile,
+      ...('autoTmax' in legacy.transient ? {autoTmax:autoTmaxAsDefault(legacy.transient.autoTmax,explicit.transient.autoTmax)} : {})}},legacy,
     'ideal-source observations and non-profile status/work remain equal');
   const bounded=invoke(['--max-step','2us']);
   const {summary:boundedSummary,...boundedMetadata}=bounded.scope[0];
@@ -2557,7 +2572,8 @@ test('explicit legacy and default v2 acquisition preserve ideal-source scope val
     assert.equal(report.claims.independentOracle,false);
   }
   assert.deepEqual(explicit.scope,implicit.scope);
-  assert.deepEqual({...explicit.transient,profile:implicit.transient.profile},implicit.transient,
+  assert.deepEqual({...explicit.transient,profile:implicit.transient.profile,
+    ...('autoTmax' in implicit.transient ? {autoTmax:autoTmaxAsDefault(implicit.transient.autoTmax,explicit.transient.autoTmax)} : {})},implicit.transient,
     'only the explicitly checked policy differs, not work or qualification');
 });
 

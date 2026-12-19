@@ -36,6 +36,7 @@ import {
   encodeCircuitShareFragment,
   decodeCircuitShareFragment,
 } from '../src/model/design-report.js';
+import { Circuit, resetIds } from '../src/model/circuit.js';
 
 const read = (rel) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 
@@ -215,5 +216,62 @@ describe('UI panels wiring & exports', () => {
     assert.ok(frag.startsWith('#cw1='));
     const decoded = decodeCircuitShareFragment(frag);
     assert.deepEqual(decoded, circuit);
+  });
+
+  it('mounts EnergyOverlay, CalculatorsModal, and DesignReportModal in BoardCanvas & CircuitDesigner with bilingual toolbar toggles', () => {
+    const canvasSrc = read('src/components/BoardCanvas.jsx');
+    assert.match(canvasSrc, /import\s*\{\s*EnergyOverlay\s*\}\s*from\s*'\.\/EnergyOverlay\.jsx'/);
+    assert.match(canvasSrc, /data-energy-overlay-toggle/);
+    assert.match(canvasSrc, /data-calculators-toggle/);
+    assert.match(canvasSrc, /data-design-report-toggle/);
+    // Bilingual EN/DE toolbar labels
+    assert.match(canvasSrc, /⚡ Energie/);
+    assert.match(canvasSrc, /⚡ Energy/);
+    assert.match(canvasSrc, /⊞ Rechner/);
+    assert.match(canvasSrc, /⊞ Calculators/);
+    assert.match(canvasSrc, /▤ Bericht/);
+    assert.match(canvasSrc, /▤ Report/);
+    assert.match(canvasSrc, /<EnergyOverlay[\s\S]*?branchCurrents=/);
+
+    const designerSrc = read('src/components/CircuitDesigner.jsx');
+    assert.match(designerSrc, /import\s*\{\s*CalculatorsModal\s*\}\s*from\s*'\.\/CalculatorsModal\.jsx'/);
+    assert.match(designerSrc, /import\s*\{\s*DesignReportModal\s*\}\s*from\s*'\.\/DesignReportModal\.jsx'/);
+    assert.match(designerSrc, /<CalculatorsModal[\s\S]*?onStampCircuit=\{handleStampCalculatorCircuit\}/);
+    assert.match(designerSrc, /<DesignReportModal[\s\S]*?payload=\{designReportData\.payload\}[\s\S]*?circuitJson=\{designReportData\.circuitJson\}/);
+    assert.match(designerSrc, /renderSchematicSvg/);
+    assert.match(designerSrc, /generateBom/);
+    assert.match(designerSrc, /computeEnergyLedger/);
+  });
+
+  it('mounts SpectrumPanel as an optional tab inside ScopePanel feeding live channel samples', () => {
+    const scopeSrc = read('src/components/ScopePanel.jsx');
+    assert.match(scopeSrc, /import\s*\{\s*SpectrumPanel\s*\}\s*from\s*'\.\/SpectrumPanel\.jsx'/);
+    assert.match(scopeSrc, /\['time',\s*'spectrum',\s*'math'\]/);
+    assert.match(scopeSrc, /FFT \/ Mathe/);
+    assert.match(scopeSrc, /FFT \/ Math/);
+    assert.match(scopeSrc, /data-testid="bw-scope-spectrum-panel"/);
+    assert.match(scopeSrc, /<SpectrumPanel[\s\S]*?samples=\{specMathInput\.samples\}[\s\S]*?traces=\{specMathInput\.traces\}/);
+  });
+
+  it('appends calculator stamped circuits onto the active Circuit in one undoable history step', () => {
+    resetIds();
+    const circuit = new Circuit(5.0);
+    const existing = circuit.addPart('resistor', { ohms: 470 }, 100, 100);
+    assert.equal(circuit.parts.length, 1);
+    assert.equal(circuit.wires.length, 0);
+
+    const stamped = stampCalculatorCircuit('voltage-divider', { vin: 5, vout: 3.3, r1: 10000 });
+    const res = circuit.stampCircuit(stamped);
+    assert.equal(res.partIds.length, stamped.parts.length);
+    assert.equal(res.wireIds.length, stamped.wires.length);
+    assert.equal(circuit.parts.length, 1 + stamped.parts.length);
+    assert.equal(circuit.wires.length, stamped.wires.length);
+    assert.ok(!res.partIds.includes(existing.id), 'stamped parts must not collide with existing IDs');
+
+    // A single undo reverts the entire stamped subcircuit atomically
+    assert.equal(circuit.undo(), true);
+    assert.equal(circuit.parts.length, 1);
+    assert.equal(circuit.wires.length, 0);
+    assert.equal(circuit.parts[0].id, existing.id);
   });
 });

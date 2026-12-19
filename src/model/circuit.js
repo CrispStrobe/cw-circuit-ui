@@ -539,6 +539,58 @@ export class Circuit {
   }
 
   /**
+   * Append a stamped subcircuit (`{ parts, wires }`, e.g. from `stampCalculatorCircuit`)
+   * onto the active circuit in ONE undoable history step. Remaps part IDs to avoid
+   * collisions and offsets placement clear of existing parts when the canvas is non-empty.
+   *
+   * @param {{ parts?: Array<object>, wires?: Array<object> }} stamped
+   * @param {{ offsetX?: number, offsetY?: number }} [opts]
+   * @returns {{ partIds: string[], wireIds: string[], idMap: Map<string, string> }}
+   */
+  stampCircuit(stamped, opts = {}) {
+    const srcParts = Array.isArray(stamped?.parts) ? stamped.parts : [];
+    const srcWires = Array.isArray(stamped?.wires) ? stamped.wires : [];
+    const idMap = new Map();
+    const partIds = [];
+    const wireIds = [];
+    if (srcParts.length === 0) return { partIds, wireIds, idMap };
+
+    let dx = Number.isFinite(opts.offsetX) ? opts.offsetX : 0;
+    const dy = Number.isFinite(opts.offsetY) ? opts.offsetY : 0;
+    if (!Number.isFinite(opts.offsetX) && this.parts.length > 0) {
+      const maxExistingX = Math.max(...this.parts.map(p => (Number.isFinite(p.x) ? p.x : 0)));
+      const minStampX = Math.min(...srcParts.map(p => (Number.isFinite(p.x) ? p.x : 0)));
+      dx = Math.round(((maxExistingX + 120) - minStampX) / 20) * 20;
+    }
+
+    this.batch(() => {
+      for (const src of srcParts) {
+        const x = Math.round(((Number.isFinite(src.x) ? src.x : 100) + dx) / 20) * 20;
+        const y = Math.round(((Number.isFinite(src.y) ? src.y : 100) + dy) / 20) * 20;
+        const p = this.addPart(src.kind, { ...(src.params || {}) }, x, y, src.declName);
+        if (p) {
+          if (src.rotation) p.rotation = src.rotation;
+          idMap.set(src.id, p.id);
+          partIds.push(p.id);
+        }
+      }
+      for (const w of srcWires) {
+        // wireEndpoint reads every wire dialect (and rejects board holes),
+        // as the endpoint ratchet in wire-endpoint-adoption.test.js requires.
+        const from = wireEndpoint(w, 'from'), to = wireEndpoint(w, 'to');
+        const fromId = idMap.get(from?.part);
+        const toId = idMap.get(to?.part);
+        if (fromId && toId && from.terminal && to.terminal) {
+          const added = this.addWire(fromId, from.terminal, toId, to.terminal);
+          if (added?.id) wireIds.push(added.id);
+        }
+      }
+    });
+
+    return { partIds, wireIds, idMap };
+  }
+
+  /**
    * Set the Plate view's piece overrides as ONE undo step. Placement only:
    * the caller has already proved the plate keeps the circuit's nets.
    * @param {{overrides: Array<{key: string, x: number, y: number, rot: number, level: number}>}|null} studgrid

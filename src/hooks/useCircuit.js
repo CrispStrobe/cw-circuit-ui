@@ -120,6 +120,13 @@ export function useCircuit(vcc = 5.0) {
     return ok;
   }, [circuit, bump]);
 
+  // Append a stamped subcircuit (e.g. from CalculatorsModal) in one undo step.
+  const stampCircuit = useCallback((stamped, opts) => {
+    const res = circuit.stampCircuit(stamped, opts);
+    if (res.partIds.length > 0) bump();
+    return res;
+  }, [circuit, bump]);
+
   const addWire = useCallback((fromPart, fromTerm, toPart, toTerm) => {
     const w = circuit.addWire(fromPart, fromTerm, toPart, toTerm);
     if (w) bump();
@@ -302,6 +309,7 @@ export function useCircuit(vcc = 5.0) {
     setPcbOverrides,
     setStudGrid,
     replaceFromPlate,
+    stampCircuit,
     addWire,
     removeWire,
     addHoleWire,
