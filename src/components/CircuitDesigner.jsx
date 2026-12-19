@@ -63,6 +63,11 @@ import { SweepPanel } from './SweepPanel.jsx';
 import { OperatingPointPanel } from './OperatingPointPanel.jsx';
 import { SourceAnalysisPanel } from './SourceAnalysisPanel.jsx';
 import { SchematicPanel } from './SchematicPanel.jsx';
+import { CalculatorsModal } from './CalculatorsModal.jsx';
+import { DesignReportModal } from './DesignReportModal.jsx';
+import { computeEnergyLedger } from '../model/energy-view.js';
+import { generateBom } from '../model/bom.js';
+import { renderSchematicSvg } from '../model/schematic-svg.js';
 import BoardPanel from './BoardPanel.jsx';
 import { StudGridPanel } from './StudGridPanel.jsx';
 import { plateModuleFor } from '../model/studgrid/catalogue.js';
@@ -162,7 +167,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
   const projectData = project || stc;
   const {
     parts, wires, powered, rev,
-    addPart, removePart, nudgeSeated, movePart, duplicatePart, rotatePart, flipPart, updateParams, setPartLimits, bindPhysicalPackage, setCarrier, setPcbOverrides, setStudGrid, replaceFromPlate,
+    addPart, removePart, nudgeSeated, movePart, duplicatePart, rotatePart, flipPart, updateParams, setPartLimits, bindPhysicalPackage, setCarrier, setPcbOverrides, setStudGrid, replaceFromPlate, stampCircuit,
     addWire, removeWire, addHoleWire, addTapWire, updateWire,
     setControl, setPartParam, setPin, advanceTo, advanceBy, advanceToLive, setPower,
     loadInferred, undo, redo, canUndo, canRedo, saveHistory,
@@ -418,6 +423,9 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
     try { return localStorage.getItem('bw-instr-sweep') === '1'; } catch { return false; }
   });
   const toggleSweep = () => setShowSweep(v => { const n = !v; try { localStorage.setItem('bw-instr-sweep', n ? '1' : '0'); } catch {} return n; });
+  const [energyOverlayOpen, setEnergyOverlayOpen] = useState(false);
+  const [calculatorsOpen, setCalculatorsOpen] = useState(false);
+  const [designReportOpen, setDesignReportOpen] = useState(false);
   // warningsOpen state removed — warnings now live in the toolbar chip (BoardCanvas)
   const hasMcuPins = !!(projectData?.pins?.length > 0);
   const [machineResult, setMachineResult] = useState(null); // extractMachine result
@@ -1094,6 +1102,16 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
     setSelectedParts(new Set(newIds));
   }, [parts, addPart, addWire, setCarrier, setSelectedParts]);
 
+  // Append a stamped calculator subcircuit onto the active circuit in one undo step.
+  const handleStampCalculatorCircuit = useCallback((stamped) => {
+    const res = stampCircuit(stamped);
+    if (res.partIds.length > 0) {
+      setSelectedParts(new Set(res.partIds));
+      setSelectedWire(null);
+    }
+    setCalculatorsOpen(false);
+  }, [stampCircuit, setSelectedParts]);
+
   // Node voltages and warnings from getRenderState (if available)
   const nodeVoltages = {};
   const warnings = [];
@@ -1625,6 +1643,90 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
     } catch (e) { return []; }
   }, [rev, parts, circuit, warnStamp]);
 
+  // Live branch currents and terminal-keyed node voltages for EnergyOverlay
+  // and DesignReportModal — only computed while one of those surfaces is open.
+  const energyData = React.useMemo(() => {
+    if (!energyOverlayOpen && !designReportOpen) {
+      return { branchCurrents: {}, nodeVoltages: {} };
+    }
+    const nv = { ...effectiveNodeVoltages };
+    const bc = {};
+    if (hasSimulation && activeBoard) {
+      let nets = [];
+      try { nets = activeBoard.getNets ? activeBoard.getNets() : []; } catch { nets = []; }
+      for (const net of nets) {
+        const netId = net?.id;
+        let v = netId != null ? nv[netId] : undefined;
+        if (v === undefined && netId != null && activeBoard.nodeVoltage) {
+          try { v = activeBoard.nodeVoltage(netId); } catch { v = undefined; }
+        }
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          if (netId != null) nv[netId] = v;
+          for (const term of net.terminals || []) {
+            if (term?.part && term?.terminal) {
+              nv[`${term.part}:${term.terminal}`] = v;
+            }
+          }
+        }
+      }
+      if (typeof activeBoard.branchCurrent === 'function') {
+        for (const p of parts) {
+          const terms = Array.isArray(p.terminals) && p.terminals.length > 0
+            ? p.terminals.map(term => (typeof term === 'string' ? term : term.name))
+            : null;
+          if (!terms) continue;
+          const perTerm = {};
+          let anyFinite = false;
+          for (const termName of terms) {
+            try {
+              const raw = activeBoard.branchCurrent(p.id, termName);
+              if (typeof raw === 'number' && Number.isFinite(raw)) {
+                // Public engine current is positive OUT; negate to passive sign convention (INTO terminal).
+                perTerm[termName] = -raw;
+                anyFinite = true;
+              }
+            } catch { /* part not in active netlist */ }
+          }
+          if (anyFinite) bc[p.id] = perTerm;
+        }
+      }
+    }
+    return { branchCurrents: bc, nodeVoltages: nv };
+  }, [energyOverlayOpen, designReportOpen, hasSimulation, activeBoard, parts, effectiveNodeVoltages, renderState, rev]);
+
+  const designReportData = React.useMemo(() => {
+    if (!designReportOpen) return { payload: {}, circuitJson: null };
+    let schematicSvg = '';
+    try {
+      const nets = (activeBoard && activeBoard.getNets) ? activeBoard.getNets() : null;
+      if (parts.length > 0) {
+        schematicSvg = renderSchematicSvg({ parts, wires, nets });
+      }
+    } catch { schematicSvg = ''; }
+
+    const bom = generateBom(parts).map(line => ({
+      ref: (line.ids || []).join(', '),
+      kind: line.kind,
+      value: line.label || '',
+      qty: line.qty,
+    }));
+
+    const energyLedger = computeEnergyLedger(parts, energyData.branchCurrents, energyData.nodeVoltages);
+    let circuitJson = null;
+    try { circuitJson = circuit.toJSON(); } catch { circuitJson = null; }
+
+    return {
+      payload: {
+        title: circuit.name || (/^de/i.test(lang) ? 'Schaltungs-Verifikationsbericht' : 'Circuit Design Verification Report'),
+        schematicSvg,
+        bom,
+        energyLedger,
+        diagnostics: drcWarningsMemo,
+      },
+      circuitJson,
+    };
+  }, [designReportOpen, activeBoard, parts, wires, energyData, circuit, lang, drcWarningsMemo]);
+
   let statusText = null;
   if (!hasSimulation && externalBoard) {
     statusText = 'HARDWARE — voltage/current readings need the simulator';
@@ -2106,6 +2208,14 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
           panelNav={panelNav}
           benchTemperature={benchTemperature}
           onBenchTemperatureChange={onBenchTemperatureChange}
+          energyOverlayOpen={energyOverlayOpen}
+          onToggleEnergyOverlay={() => setEnergyOverlayOpen(v => !v)}
+          branchCurrents={energyData.branchCurrents}
+          energyNodeVoltages={energyData.nodeVoltages}
+          calculatorsOpen={calculatorsOpen}
+          onOpenCalculators={() => setCalculatorsOpen(true)}
+          designReportOpen={designReportOpen}
+          onOpenDesignReport={() => setDesignReportOpen(true)}
           rightOpen={rightOpen}
           lang={lang}
           viewNav={(
@@ -2179,6 +2289,43 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
       )}
       <TransferReport report={hostTransferReport} lang={lang}
         onClose={() => setHostTransferReport(null)} />
+
+      {calculatorsOpen && (
+        <div
+          data-calculators-backdrop=""
+          onPointerDown={e => { if (e.target === e.currentTarget) setCalculatorsOpen(false); }}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 1050, display: 'grid', placeItems: 'center',
+            background: 'rgba(2,6,23,.62)', padding: 12,
+          }}
+        >
+          <CalculatorsModal
+            open={calculatorsOpen}
+            onStampCircuit={handleStampCalculatorCircuit}
+            onClose={() => setCalculatorsOpen(false)}
+            lang={lang}
+          />
+        </div>
+      )}
+
+      {designReportOpen && (
+        <div
+          data-design-report-backdrop=""
+          onPointerDown={e => { if (e.target === e.currentTarget) setDesignReportOpen(false); }}
+          style={{
+            position: 'fixed', inset: 0, zIndex: 1050, display: 'grid', placeItems: 'center',
+            background: 'rgba(2,6,23,.62)', padding: 12,
+          }}
+        >
+          <DesignReportModal
+            open={designReportOpen}
+            payload={designReportData.payload}
+            circuitJson={designReportData.circuitJson}
+            onClose={() => setDesignReportOpen(false)}
+            lang={lang}
+          />
+        </div>
+      )}
 
       {/* Right sidebar — collapsible */}
       {/* ON A PHONE THE INSTRUMENTS TAKE THE WIDTH instead of standing beside
