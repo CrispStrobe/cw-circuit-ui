@@ -575,10 +575,13 @@ export class Circuit {
         }
       }
       for (const w of srcWires) {
-        const fromId = idMap.get(w?.from?.part);
-        const toId = idMap.get(w?.to?.part);
-        if (fromId && toId && w.from?.terminal && w.to?.terminal) {
-          const added = this.addWire(fromId, w.from.terminal, toId, w.to.terminal);
+        // wireEndpoint reads every wire dialect (and rejects board holes),
+        // as the endpoint ratchet in wire-endpoint-adoption.test.js requires.
+        const from = wireEndpoint(w, 'from'), to = wireEndpoint(w, 'to');
+        const fromId = idMap.get(from?.part);
+        const toId = idMap.get(to?.part);
+        if (fromId && toId && from.terminal && to.terminal) {
+          const added = this.addWire(fromId, from.terminal, toId, to.terminal);
           if (added?.id) wireIds.push(added.id);
         }
       }
