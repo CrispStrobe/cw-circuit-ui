@@ -51,6 +51,7 @@ const TRACK_PITCH = 4;
 const TRACK_EDGE = 8; // 4: trunks took label lanes; 12: 5 fewer clean drawings
 const GAP_WIDEN_PER_NET = 24; // px of extra gap per starved net (12: 3 fewer clean drawings)
 const GAP_WIDEN_MAX = 240;
+const CANDIDATE_LAYOUTS = true;
 const PAIR_REACH = 2 * COL_W; // dense sheets: two-pin nets this close stay copper
 
 const SOURCE_KINDS = new Set(['vsource', 'isource', 'vcc']);
@@ -72,22 +73,113 @@ const FUNCTION_NAME = /^(sda|scl|sck|sclk|mosi|miso|copi|cipo|cs|ss|ce|csn|nss|t
  *   The ENGINE nets — wires and breadboard strips already merged, so the
  *   schematic shows electrical truth, not drawing artifacts.
  */
+export function projectSchematic(parts, nets) {
+  const base = layoutWithWidening(parts, nets, {});
+  if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return base;
+  // Candidate layouts: placement decisions that are better for SOME sheets
+  // and worse for others are tried per sheet and judged by the sheet's own
+  // drawing, instead of being switched on or off for the whole corpus.
+  // `above`: a part may sit above the hub row. A pull-up on the upper of two
+  // bus lines then hangs above the bus instead of reaching down across the
+  // lower line (55-oled-hello: SDA crossing SCL). For all sheets at once it
+  // cost clean drawings (ledger, stage 4g); judged per sheet it cannot.
+  let best = base;
+  for (const opts of CANDIDATES) {
+    const cand = layoutWithWidening(parts, nets, opts);
+    if (layoutCost(cand) < layoutCost(best)) best = cand;
+  }
+  return best;
+}
+
+// A layout's cost is the readability scorer's own defect count
+// (scripts/schematic-readability.mjs), restricted to what a placement
+// changes: crossings, parts whose every live pin is a label (islands),
+// two-pin nets drawn only as labels (brokenPairs) and auto-named labels.
+// A weighted proxy (labelled nets x3 + crossings) still made 7 drawings
+// worse by the scorer's count; the same definitions cannot.
+// Measured (ledger, stage 5b): defect-free 2249 -> 2327, total defects
+// 1976 -> 1614, and no drawing worse by the scorer's count.
+const CANDIDATES = [{above: true}, {noSource: true}, {noFace: true}, {noFlip: true},
+  {above: true, noSource: true}, {above: true, noFace: true}];
+function layoutCost(r) {
+  if (r._cost != null) return r._cost;
+  const wireSegs = [];
+  for (const w of r.wires) {
+    const segs = w.segments || [[{x: w.trunk.x, y: w.trunk.y1}, {x: w.trunk.x, y: w.trunk.y2}], ...(w.stubs || [])];
+    for (const seg of segs) for (let i = 0; i + 1 < seg.length; i++) wireSegs.push({net: w.netId, a: seg[i], b: seg[i + 1]});
+  }
+  const byNet = new Map();
+  for (const sg of wireSegs) {
+    if (!byNet.has(sg.net)) byNet.set(sg.net, []);
+    byNet.get(sg.net).push(sg);
+  }
+  const onSeg = (p, sg) => {
+    const t = 0.5;
+    if (p.x < Math.min(sg.a.x, sg.b.x) - t || p.x > Math.max(sg.a.x, sg.b.x) + t) return false;
+    if (p.y < Math.min(sg.a.y, sg.b.y) - t || p.y > Math.max(sg.a.y, sg.b.y) + t) return false;
+    return Math.abs(sg.a.y - sg.b.y) < t || Math.abs(sg.a.x - sg.b.x) < t;
+  };
+  const hasCopper = (p) => (byNet.get(p.netId) || []).some(sg => onSeg(p, sg));
+  const pinsByNet = new Map();
+  for (const sym of r.symbols) for (const p of sym.pins || []) {
+    if (!p.netId) continue;
+    if (!pinsByNet.has(p.netId)) pinsByNet.set(p.netId, []);
+    pinsByNet.get(p.netId).push(p);
+  }
+  const portNets = new Set(r.netLabels.filter(l => l.port).map(l => l.netId));
+  const labelled = new Set(r.netLabels.map(l => l.netId));
+  let n = drawnCrossings(r, wireSegs);
+  for (const sym of r.symbols) {
+    const live = (sym.pins || []).filter(p => p.netId && !portNets.has(p.netId) && (pinsByNet.get(p.netId) || []).length >= 2);
+    if (live.length && !live.some(hasCopper)) n++;
+  }
+  for (const [net, pins] of pinsByNet) {
+    if (portNets.has(net)) continue;
+    if (pins.length === 2 && labelled.has(net) && !(byNet.get(net) || []).length) n++;
+  }
+  for (const l of r.netLabels) if (/^N\d+$/.test(l.text)) n++;
+  Object.defineProperty(r, '_cost', {value: n, enumerable: false});
+  return n;
+}
+
+// Proper X crossings between different nets' wires, as the scorer counts
+// them: a horizontal and a vertical segment meeting strictly inside both.
+function drawnCrossings(r, wireSegs) {
+  if (!wireSegs) {
+    wireSegs = [];
+    for (const w of r.wires) {
+      const segs = w.segments || [[{x: w.trunk.x, y: w.trunk.y1}, {x: w.trunk.x, y: w.trunk.y2}], ...(w.stubs || [])];
+      for (const seg of segs) for (let i = 0; i + 1 < seg.length; i++) wireSegs.push({net: w.netId, a: seg[i], b: seg[i + 1]});
+    }
+  }
+  const h = wireSegs.filter(sg => sg.a.y === sg.b.y && sg.a.x !== sg.b.x);
+  const v = wireSegs.filter(sg => sg.a.x === sg.b.x && sg.a.y !== sg.b.y);
+  let n = 0;
+  for (const a of h) for (const b of v) {
+    if (a.net === b.net) continue;
+    const x = b.a.x, y = a.a.y;
+    if (x > Math.min(a.a.x, a.b.x) && x < Math.max(a.a.x, a.b.x) &&
+        y > Math.min(b.a.y, b.b.y) && y < Math.max(b.a.y, b.b.y)) n++;
+  }
+  return n;
+}
+
 // Channel routing, second half: a gap whose nets found no free track is
 // WIDENED and the sheet laid out again. Every column right of it moves; the
 // layout is otherwise unchanged. The second layout is kept only if fewer
 // nets fall back to labels.
-export function projectSchematic(parts, nets) {
-  const first = projectOnce(parts, nets, new Map());
+function layoutWithWidening(parts, nets, opts) {
+  const first = projectOnce(parts, nets, new Map(), opts);
   const starved = first.starvedGaps;
   delete first.starvedGaps;
   if (!starved.size) return first;
   const extra = new Map([...starved].map(([g, n]) => [g, Math.min(GAP_WIDEN_MAX, n * GAP_WIDEN_PER_NET)]));
-  const second = projectOnce(parts, nets, extra);
+  const second = projectOnce(parts, nets, extra, opts);
   delete second.starvedGaps;
   return second.collisionRoutedNets.length < first.collisionRoutedNets.length ? second : first;
 }
 
-function projectOnce(parts, nets, gapExtra) {
+function projectOnce(parts, nets, gapExtra, opts = {}) {
   // x of column c on the grid, plus every widening at or before it.
   const colX = (c) => {
     let x = MARGIN_X + c * COL_W;
@@ -381,7 +473,7 @@ function projectOnce(parts, nets, gapExtra) {
         // A source hub keeps the textbook convention: source on the left,
         // everything to its right. Measured cost against no source rule:
         // 8 fewer defect-free drawings, 14 more crossings (ledger, stage 4).
-        pinOf.set(netId, {side: hub.src ? 'right' : side, y: hubY + offset * PIN_PITCH});
+        pinOf.set(netId, {side: hub.src && !opts.noSource ? 'right' : side, y: hubY + offset * PIN_PITCH});
         hubPinY.set(netId, {y: hubY + offset * PIN_PITCH, hub: h.id});
       });
       // Depth from the hub, and for each part the hub pin it hangs from and
@@ -427,7 +519,7 @@ function projectOnce(parts, nets, gapExtra) {
         y + half + SYMBOL_GAP_Y / 2 <= t || y - half - SYMBOL_GAP_Y / 2 >= b);
       const place = (p, col, target) => {
         const half = halfHeight(p);
-        const lo = MARGIN_Y + half;
+        const lo = opts.above ? -Infinity : MARGIN_Y + half;
         const want = Math.max(lo, target);
         let y = want;
         if (!freeAt(col, y, half)) {
@@ -449,7 +541,9 @@ function projectOnce(parts, nets, gapExtra) {
         place(p, colOf(p), target);
         // A non-polar two-terminal part turns its hub-facing lead toward the
         // hub, so the chain reads straight instead of looping round itself.
-        if (FLIPPABLE.has(p.kind)) {
+        if (opts.noFlip) {
+          // candidate layout: leads keep their terminal order
+        } else if (FLIPPABLE.has(p.kind)) {
           const ts = connectedTerms(p);
           if (ts.length === 2) {
             const from = parent.get(p.id) ?? h.id;
@@ -510,7 +604,7 @@ function projectOnce(parts, nets, gapExtra) {
   // The box keeps its height (each side holds at most its old count), so
   // nothing placed around it moves.
   for (const p of electrical) {
-    if (pinSides.has(p.id) || !layoutCol.has(p.id) || PORT_KINDS.has(p.kind)) continue;
+    if (opts.noFace || pinSides.has(p.id) || !layoutCol.has(p.id) || PORT_KINDS.has(p.kind)) continue;
     if (shapeFor(p.kind, p.params ?? {})) continue;
     const terms = connectedTerms(p);
     if (terms.length < 3) continue;
