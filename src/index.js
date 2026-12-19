@@ -59,6 +59,10 @@ export { FramebufferFace } from './components/FramebufferFace.jsx';
 export { MediaPanel } from './components/MediaPanel.jsx';
 export { PortLeds } from './components/PortLeds.jsx';
 export { SwitchPanel } from './components/SwitchPanel.jsx';
+export { EnergyOverlay } from './components/EnergyOverlay.jsx';
+export { SpectrumPanel } from './components/SpectrumPanel.jsx';
+export { CalculatorsModal, CALCULATOR_TABS } from './components/CalculatorsModal.jsx';
+export { DesignReportModal } from './components/DesignReportModal.jsx';
 
 // Panel data functions
 export { runDrc, setExtractors } from './model/drc.js';
