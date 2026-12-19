@@ -102,6 +102,7 @@ import { routeWire, routeWireWithWaypoints, partBBoxes, getPartBBox } from '../m
 import { findSnapTarget } from '../model/snap.js';
 import { PartTooltip } from './PartTooltip.jsx';
 import { PinHudOverlay } from './PinHudOverlay.jsx';
+import { EnergyOverlay } from './EnergyOverlay.jsx';
 import { BoardAnnotations } from './BoardAnnotations.jsx';
 import { isMcuKind } from '../model/pin-hud.js';
 import { ContextMenu } from './ContextMenu.jsx';
@@ -4138,6 +4139,11 @@ export function BoardCanvas({
   // The host's bench temperature (whole degrees C) and its setter: when given,
   // the "More circuit controls" menu carries the control (BenchTemperature.jsx).
   benchTemperature, onBenchTemperatureChange,
+  // Live Energy Canvas overlay, Engineering Calculators modal, and Design Report modal.
+  energyOverlayOpen = false, onToggleEnergyOverlay,
+  branchCurrents = null, energyNodeVoltages = null,
+  calculatorsOpen = false, onOpenCalculators,
+  designReportOpen = false, onOpenDesignReport,
 }) {
   // Seated parts render, hit-test and wire at their HOLES — resolved once,
   // consumed by everything below (partsRef included, so what you see is
@@ -5479,6 +5485,48 @@ export function BoardCanvas({
             {'V\u26a1'}
           </button>
         ) : null}
+        {typeof onToggleEnergyOverlay === 'function' ? (
+          <button type="button" data-energy-overlay-toggle
+            aria-pressed={Boolean(energyOverlayOpen)}
+            onClick={onToggleEnergyOverlay}
+            title={/^de/i.test(lang) ? 'Energie- & Leistungs-Overlay ein-/ausblenden' : 'Toggle Energy & Power overlay'}
+            aria-label={/^de/i.test(lang) ? 'Energie' : 'Energy'}
+            style={{flex: '0 0 auto', height: 30, boxSizing: 'border-box', padding: '4px 8px',
+              fontSize: 10.5, fontWeight: 700, fontFamily: 'monospace', whiteSpace: 'nowrap',
+              color: energyOverlayOpen ? '#052e16' : '#e2e8f0',
+              background: energyOverlayOpen ? '#4ade80' : '#334155',
+              border: `1px solid ${energyOverlayOpen ? '#22c55e' : '#64748b'}`, borderRadius: 4, cursor: 'pointer'}}>
+            {/^de/i.test(lang) ? '⚡ Energie' : '⚡ Energy'}
+          </button>
+        ) : null}
+        {typeof onOpenCalculators === 'function' ? (
+          <button type="button" data-calculators-toggle
+            aria-pressed={Boolean(calculatorsOpen)}
+            onClick={onOpenCalculators}
+            title={/^de/i.test(lang) ? 'Elektronik-Rechner öffnen' : 'Open Engineering Calculators'}
+            aria-label={/^de/i.test(lang) ? 'Rechner' : 'Calculators'}
+            style={{flex: '0 0 auto', height: 30, boxSizing: 'border-box', padding: '4px 8px',
+              fontSize: 10.5, fontWeight: 700, fontFamily: 'monospace', whiteSpace: 'nowrap',
+              color: calculatorsOpen ? '#f0f9ff' : '#e2e8f0',
+              background: calculatorsOpen ? '#0369a1' : '#334155',
+              border: `1px solid ${calculatorsOpen ? '#38bdf8' : '#64748b'}`, borderRadius: 4, cursor: 'pointer'}}>
+            {/^de/i.test(lang) ? '⊞ Rechner' : '⊞ Calculators'}
+          </button>
+        ) : null}
+        {typeof onOpenDesignReport === 'function' ? (
+          <button type="button" data-design-report-toggle
+            aria-pressed={Boolean(designReportOpen)}
+            onClick={onOpenDesignReport}
+            title={/^de/i.test(lang) ? 'Designbericht & Teilen öffnen' : 'Open Design Report & Share'}
+            aria-label={/^de/i.test(lang) ? 'Bericht' : 'Report'}
+            style={{flex: '0 0 auto', height: 30, boxSizing: 'border-box', padding: '4px 8px',
+              fontSize: 10.5, fontWeight: 700, fontFamily: 'monospace', whiteSpace: 'nowrap',
+              color: designReportOpen ? '#f0f9ff' : '#e2e8f0',
+              background: designReportOpen ? '#0369a1' : '#334155',
+              border: `1px solid ${designReportOpen ? '#38bdf8' : '#64748b'}`, borderRadius: 4, cursor: 'pointer'}}>
+            {/^de/i.test(lang) ? '▤ Bericht' : '▤ Report'}
+          </button>
+        ) : null}
         </div>
         {/* Pinned at the end, outside the scroller: always reachable. */}
         <CircuitMenuPopup data-toolbar-more-menu open={toolbarMoreOpen} onOpenChange={setToolbarMoreOpen} lang={lang}>
@@ -6429,6 +6477,20 @@ export function BoardCanvas({
             </div>
           );
         })()}
+
+        {energyOverlayOpen && (
+          <div style={{ position: 'absolute', top: 10, right: 10, zIndex: 25, pointerEvents: 'auto' }}>
+            <EnergyOverlay
+              parts={parts}
+              branchCurrents={branchCurrents || {}}
+              nodeVoltages={energyNodeVoltages || nodeVoltages || {}}
+              visible={energyOverlayOpen}
+              compact={true}
+              lang={lang}
+              onSelectPart={(partId) => onSelectPart?.(partId, false)}
+            />
+          </div>
+        )}
 
         {hoveredPin && (
           <PinHudOverlay
