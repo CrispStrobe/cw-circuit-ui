@@ -575,10 +575,12 @@ export class Circuit {
         }
       }
       for (const w of srcWires) {
-        const fromId = idMap.get(w?.from?.part);
-        const toId = idMap.get(w?.to?.part);
-        if (fromId && toId && w.from?.terminal && w.to?.terminal) {
-          const added = this.addWire(fromId, w.from.terminal, toId, w.to.terminal);
+        const fromEp = wireEndpoint(w, 'from');
+        const toEp = wireEndpoint(w, 'to');
+        const fromId = fromEp ? idMap.get(fromEp.part) : null;
+        const toId = toEp ? idMap.get(toEp.part) : null;
+        if (fromId && toId && fromEp.terminal && toEp.terminal) {
+          const added = this.addWire(fromId, fromEp.terminal, toId, toEp.terminal);
           if (added?.id) wireIds.push(added.id);
         }
       }
