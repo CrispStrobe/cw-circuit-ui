@@ -591,6 +591,35 @@ its right, put its rows on the far side as six labels (`D30`–`D35`); now
 all sixteen pins run to the MCU as one crossing-free staircase. 32 drawings
 became clean, none got worse, and the largest sheet did not grow.
 
+### Stage 5a, channel routing: trunks search their gap, crowded gaps widen
+
+Why the big sheets (pc109–pc118, 60-retro-console, 61-console-pong) were mostly labels: room was not the problem. Of the nets that fell back to labels there, 172 of 344 were blocked by a FOREIGN obstacle on their one planned slot, most often another net's label text or a VCC/GND port glyph in the gap. Another 172 would have crossed copper there. 66+53 of them ran between two adjacent, facing columns.
+
+- **Track search.** A trunk tries its planned slot first. Then it tries every track across the gap, `TRACK_PITCH` 4 px apart and at least `TRACK_EDGE` 8 px from the pin tips, nearest first.
+- **Text clearance.** Route checks now grow label boxes by `TEXT_CLEAR`, as label placement already did. With the search alone, a trunk ran along a label edge 0 px from its text: textOnCopper rose to 46, then fell to 1 with this rule.
+- **Corner clearance.** Every turn of a search-placed trunk keeps `DOT_CLEAR` 3 px from foreign copper. A junction dot is a 2.4 px disc: pc106 had two corners of different nets 1.35 px apart on one row, and audit class R fired.
+- **Gap widening.** A gap whose nets found no track gets 24 px per starved net, up to 240 px, and the sheet is laid out again with every column right of it shifted. The second layout is kept only if fewer nets fall back to labels.
+
+| metric | 4i | 5a |
+|---|---|---|
+| defect-free | 2217 | 2249 |
+| islands | 505 | 432 |
+| brokenPairs | 438 | 335 |
+| textOnCopper | 5 | 1 |
+| leaderEndNear | 14 | 8 |
+| crossings | 464 | 493 |
+| textOnText | 0 | 1 |
+
+Audit A–Y stays at 0, Q2 at 89; goldens 12/12.
+
+**Accepted regressions:**
+- crossings +29: label pairs became wires, and a few of those cross.
+- textOnText +1 (60-retro-console): the routed wires take the space a label used, and placement falls back to its designed tier (text over text before text over a body).
+
+**Tried and set:**
+- `TRACK_EDGE` 4: trunks took the label lanes beside the pins. 12: 5 fewer clean drawings than 8.
+- `GAP_WIDEN_PER_NET` 12: 3 fewer clean drawings than 24.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).

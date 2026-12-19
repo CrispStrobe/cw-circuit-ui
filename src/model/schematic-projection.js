@@ -45,6 +45,12 @@ const TREE_MAX_CROSSINGS = 1; // one crossing reads better than a net of labels 
 // become two labels. Trunks stay crossing-free there: allowing them one cost
 // 78 crossings and a label over a body for 50 fewer islands (stage 4e).
 const STRICT_PAIR_CROSSINGS = 1;
+// Channel routing: a trunk may take any track across its gap, TRACK_PITCH
+// apart, keeping TRACK_EDGE clear of the pin tips on both sides.
+const TRACK_PITCH = 4;
+const TRACK_EDGE = 8; // 4: trunks took label lanes; 12: 5 fewer clean drawings
+const GAP_WIDEN_PER_NET = 24; // px of extra gap per starved net (12: 3 fewer clean drawings)
+const GAP_WIDEN_MAX = 240;
 const PAIR_REACH = 2 * COL_W; // dense sheets: two-pin nets this close stay copper
 
 const SOURCE_KINDS = new Set(['vsource', 'isource', 'vcc']);
@@ -66,7 +72,30 @@ const FUNCTION_NAME = /^(sda|scl|sck|sclk|mosi|miso|copi|cipo|cs|ss|ce|csn|nss|t
  *   The ENGINE nets — wires and breadboard strips already merged, so the
  *   schematic shows electrical truth, not drawing artifacts.
  */
+// Channel routing, second half: a gap whose nets found no free track is
+// WIDENED and the sheet laid out again. Every column right of it moves; the
+// layout is otherwise unchanged. The second layout is kept only if fewer
+// nets fall back to labels.
 export function projectSchematic(parts, nets) {
+  const first = projectOnce(parts, nets, new Map());
+  const starved = first.starvedGaps;
+  delete first.starvedGaps;
+  if (!starved.size) return first;
+  const extra = new Map([...starved].map(([g, n]) => [g, Math.min(GAP_WIDEN_MAX, n * GAP_WIDEN_PER_NET)]));
+  const second = projectOnce(parts, nets, extra);
+  delete second.starvedGaps;
+  return second.collisionRoutedNets.length < first.collisionRoutedNets.length ? second : first;
+}
+
+function projectOnce(parts, nets, gapExtra) {
+  // x of column c on the grid, plus every widening at or before it.
+  const colX = (c) => {
+    let x = MARGIN_X + c * COL_W;
+    for (const [g, w] of gapExtra) if (g <= c) x += w;
+    return x;
+  };
+  const gapWidth = (g) => COL_W + (gapExtra.get(g) ?? 0);
+  const gapCenterOf = (g) => colX(g) - gapWidth(g) / 2;
   const electrical = parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter');
   const partById = new Map(electrical.map(p => [p.id, p]));
 
@@ -598,7 +627,7 @@ export function projectSchematic(parts, nets) {
     if (PORT_KINDS.has(p.kind)) continue;
     const col = layoutCol.get(p.id);
     const row = rowOf.get(p.id);
-    const x = MARGIN_X + col * COL_W;
+    const x = colX(col);
     const y = yOf.get(p.id) ?? (MARGIN_Y + row * ROW_H);
     // ONE definition of "which terminals get pins", shared with halfHeight
     // above. It used to be written twice; two copies of a rule are two rules.
@@ -727,7 +756,9 @@ export function projectSchematic(parts, nets) {
     if (supply && (netPins.get(netId) ?? []).length < 2 && netId !== implicitGroundNetId) continue;
     const midX = (Math.min(...pins.map(p => p.x)) + Math.max(...pins.map(p => p.x))) / 2;
     // Gap g sits at MARGIN_X + g*COL_W - COL_W/2; choose the nearest.
-    const gap = Math.max(0, Math.round((midX - MARGIN_X + COL_W / 2) / COL_W));
+    let gap = Math.max(0, Math.round((midX - MARGIN_X + COL_W / 2) / COL_W));
+    while (gap > 0 && Math.abs(gapCenterOf(gap - 1) - midX) < Math.abs(gapCenterOf(gap) - midX)) gap--;
+    while (Math.abs(gapCenterOf(gap + 1) - midX) < Math.abs(gapCenterOf(gap) - midX)) gap++;
     if (!supply) {
       if (!gapUse.has(gap)) gapUse.set(gap, []);
       gapUse.get(gap).push(netId);
@@ -1184,6 +1215,16 @@ export function projectSchematic(parts, nets) {
     for (const [a, b] of segments) registerConductor(a, b, route.netId);
   };
   const inSpan = (v, lo, hi) => v >= lo - TOUCH && v <= hi + TOUCH;
+  const DOT_CLEAR = 3; // junction dot radius 2.4 (schematic-svg.js) plus margin
+  const dotCrowded = (x, y, netId) => {
+    const near = (o) => {
+      const dx = Math.max(o.x1 - x, 0, x - o.x2), dy = Math.max(o.y1 - y, 0, y - o.y2);
+      return dx * dx + dy * dy < DOT_CLEAR * DOT_CLEAR; // exact in every engine, unlike Math.hypot
+    };
+    for (const o of bucket(vByX, x, DOT_CLEAR + 1)) if (o.netId !== netId && near(o)) return true;
+    for (const o of bucket(hByY, y, DOT_CLEAR + 1)) if (o.netId !== netId && near(o)) return true;
+    return false;
+  };
   const segmentTouchesForeignConductor = (a, b, netId) => {
     const horizontal = Math.abs(a.y - b.y) < 0.5;
     const vertical = Math.abs(a.x - b.x) < 0.5;
@@ -1258,8 +1299,13 @@ export function projectSchematic(parts, nets) {
     }
     if (segments.some(([a, b]) => segmentHitsForeignPin(a, b, route.netId))) hits.push('__foreign_pin__');
     if (segments.some(([a, b]) => segmentTouchesForeignConductor(a, b, route.netId))) hits.push('__foreign_conductor__');
+    // Text keeps TEXT_CLEAR from foreign copper, as label placement does:
+    // with the track search a trunk could otherwise run along a label's
+    // edge, 0 px from its text (pc81: the 555 output trunk through VCC).
+    const grow = (bx) => ({left: bx.left - TEXT_CLEAR, right: bx.right + TEXT_CLEAR,
+      top: bx.top - TEXT_CLEAR, bottom: bx.bottom + TEXT_CLEAR});
     if (segments.some(([a, b]) => labelBoxes.some(bx => !bx.symText && bx.netId !== route.netId
-      && segmentCrossesBody(a, b, bx)))) hits.push('__label_text__');
+      && segmentCrossesBody(a, b, grow(bx))))) hits.push('__label_text__');
     return hits;
   };
   const collisionRoutedNets = [];
@@ -1383,9 +1429,10 @@ export function projectSchematic(parts, nets) {
     const span = (r) => [Math.min(...r.pins.map(p => p.y)), Math.max(...r.pins.map(p => p.y))];
     for (const [gap, mates] of gapUse) {
       if (mates.length < 2 || mates.length > 24) continue;
-      const gapCenter = MARGIN_X + gap * COL_W - COL_W / 2;
+      const gapCenter = gapCenterOf(gap);
+      const band = BAND + (gapExtra.get(gap) ?? 0);
       const cost = (order) => {
-        const step = Math.min(18, BAND / order.length);
+        const step = Math.min(18, band / order.length);
         const xs = order.map((_, i) => gapCenter + (i - (order.length - 1) / 2) * step);
         let n = 0;
         order.forEach((a, i) => order.forEach((b, j) => {
@@ -1456,6 +1503,7 @@ export function projectSchematic(parts, nets) {
     }
   }
   const deferred = [];
+  const starvedGaps = new Map(); // gap -> nets that found no free track in it
   for (const [routeIndex, r] of routed.entries()) {
     if (supplyKindOf(r.netId) || copperPairs.has(r.netId)) continue;
     if (labelledRouting) {
@@ -1465,29 +1513,59 @@ export function projectSchematic(parts, nets) {
     }
     const mates = gapUse.get(r.gap);
     const slot = mates.indexOf(r.netId);
-    const gapCenter = MARGIN_X + r.gap * COL_W - COL_W / 2;
-    const spread = mates.length > 1 ? (slot - (mates.length - 1) / 2) * Math.min(18, BAND / mates.length) : 0;
-    const trunkX = gapCenter + spread;
+    const gapCenter = gapCenterOf(r.gap);
+    const band = BAND + (gapExtra.get(r.gap) ?? 0);
+    const spread = mates.length > 1 ? (slot - (mates.length - 1) / 2) * Math.min(18, band / mates.length) : 0;
     const minY = Math.min(...r.pins.map(p => p.y));
     const maxY = Math.max(...r.pins.map(p => p.y));
-    const points = [];
-    for (const pin of r.pins.sort((a, b) => a.y - b.y || a.x - b.x)) {
-      points.push([{ x: pin.x, y: pin.y }, { x: trunkX, y: pin.y }]);
-    }
-    const route = {
+    r.pins.sort((a, b) => a.y - b.y || a.x - b.x);
+    const build = (trunkX) => ({
       netId: r.netId,
       trunk: { x: trunkX, y1: minY, y2: maxY },
-      stubs: points,
+      stubs: r.pins.map(pin => [{ x: pin.x, y: pin.y }, { x: trunkX, y: pin.y }]),
+    });
+    const problems = (route) => {
+      const collisions = routeCollisions(route);
+      if (strictTrunks && !collisions.length) {
+        const segs = [[{x: route.trunk.x, y: minY}, {x: route.trunk.x, y: maxY}], ...route.stubs];
+        if (segs.some(([a, b]) => crossCount(a, b, r.netId) > 0)) collisions.push('__crossing__');
+      }
+      return collisions;
     };
-    const collisions = routeCollisions(route);
-    if (strictTrunks && !collisions.length) {
-      const segs = [[{x: trunkX, y: minY}, {x: trunkX, y: maxY}], ...points];
-      if (segs.some(([a, b]) => crossCount(a, b, r.netId) > 0)) collisions.push('__crossing__');
+    // Track search: the planned slot first, then every other track across
+    // the gap's full width, nearest first. In dense chip sheets each box
+    // puts VCC/GND port glyphs into the gap beside its pins; a long trunk
+    // on its one fixed slot ran through one of them and the whole net
+    // became labels (pc109..pc118: label text was the obstacle for most).
+    const planned = gapCenter + spread;
+    const half = gapWidth(r.gap) / 2 - PIN_HALF - TRACK_EDGE;
+    const tracks = [planned];
+    for (let x = gapCenter - half; x <= gapCenter + half + 1e-9; x += TRACK_PITCH) {
+      if (Math.abs(x - planned) > 1e-6) tracks.push(x);
     }
-    if (collisions.length) {
-      deferred.push({r, collisions});
+    tracks.sort((a, b) => Math.abs(a - planned) - Math.abs(b - planned) || a - b);
+    let route = null, collisions = null;
+    for (const x of tracks) {
+      // a stub must reach its trunk without passing back over its own pin
+      // (the planned slot keeps the old rule, so nothing routed before moves)
+      if (x !== planned && r.pins.some(pin => (pin.side === 'right' && x <= pin.x) || (pin.side === 'left' && x >= pin.x))) continue;
+      const cand = build(x);
+      const pr = problems(cand);
+      // Off the planned slot a trunk can come to rest 1-2 px from another
+      // net's copper where its stubs turn: a junction dot (2.4 px disc) then
+      // covers it, and even a bare corner reads as joined (pc106: two corners
+      // 1.35 px apart on one row). Keep every turn DOT_CLEAR from foreign copper.
+      if (!pr.length && x !== planned && r.pins.some(pin => dotCrowded(x, pin.y, r.netId))) pr.push('__dot__');
+      if (!pr.length) { route = cand; collisions = null; break; }
+      if (!collisions) collisions = pr;
+    }
+    if (!route) {
+      deferred.push({r, collisions: collisions ?? problems(build(planned))});
+      starvedGaps.set(r.gap, (starvedGaps.get(r.gap) ?? 0) + 1);
       continue;
     }
+    const trunkX = route.trunk.x;
+    const points = route.stubs;
     wires.push(route);
     registerRoute(route);
     if (r.pins.length > 2) {
@@ -1619,7 +1697,7 @@ export function projectSchematic(parts, nets) {
   const width = (maxX - minX) + MARGIN_X * 2;
   const height = (maxY - minY) + MARGIN_Y * 2;
 
-  return { symbols, wires, junctions, netLabels, labelledRouting, collisionRoutedNets,
+  return { starvedGaps, symbols, wires, junctions, netLabels, labelledRouting, collisionRoutedNets,
     detouredRoutingNets, width, height };
 }
 
