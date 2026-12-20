@@ -13,8 +13,13 @@ first if you need to touch them.
   per terminal, hub pins in runs, anchor-less art facing its partners:
   defect-free 2,217 → 2,353 of 2,547, total defects 1,976 → 1,424. Ledger:
   `docs/SCHEMATIC-READABILITY-PLAN.md`.
-- **SCHEM-O3-GOLDENS** *(CLAIMED 2026-12-19)* — golden comparator (O3) and
-  more goldens; a subagent drafts, the agent referees.
+- **SCHEM-O3-GOLDENS** *(DONE 2026-12-20, #270)* — golden comparator
+  `scripts/golden-compare.mjs` (structure: relative position, copper vs label,
+  ports, orientation; report-only) and goldens batch 2 (24 in all), drafted by a
+  subagent and refereed by the agent. It found what the defect counts miss:
+  left/right flow agrees 35%, orientation 46% (after stage 6b, from 39%).
+- **SCHEM-FLOW** *(OPEN)* — next for O3: signal flow left to right from an
+  MCU/IC, and LED/resistor chains dropping to ground upright (01-blink golden).
 - **LANE-PR-SERVO-UNO** *(DONE 2026-12-19, #263)* — `feat/orange-servo-palette`
   and `feat/uno-kit-water-module` landed; their engine halves in cw-board #919.
 - **LAND-386-IRQ** *(DONE 2026-12-19, #263 + cw-board #919)* —
