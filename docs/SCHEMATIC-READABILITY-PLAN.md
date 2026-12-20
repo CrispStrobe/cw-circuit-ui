@@ -718,6 +718,27 @@ No drawing gets worse.
 
 Audit A–Y stays at 0 and Q2 at 89; goldens 13/13 (one batch-2 draft included, not yet refereed); suites 145/145.
 
+### Stage 6a, pendants; goldens batch 2
+
+**Pendants.** A two-terminal part with one lead on a supply rail and the other on a net shared with exactly ONE other pin (an LED's series resistor, a pull-down) belongs to that pin. Placed a column away, the dense sheets ran trunks between the two, and the pair became two labels (pc109: `rla1` and `led_addr1`, two islands and a broken pair). After placement such a part now moves beside the pin it serves, facing it 24 px away on the same row, if that space is free. Only parts with the plain two-lead layout move: art with its own anchors has its leads elsewhere (audit class Q caught one). Above the candidate cap (30 symbols) this is the default. Below it, it is a candidate layout, because on some small sheets it cost more than it saved (disp-bargraph 0 → 8 as a default). Allowing a pair two crossings instead was tried and rejected: −10 defects, four sheets worse.
+
+**PWL supplies.** A piecewise-linear source that rises to its peak and holds it is a power-on ramp, so it is a supply (school-miniorgan, 10 rail labels). One that falls back is a signal (lab-phase-shift).
+
+| metric | 5f | 6a |
+|---|---|---|
+| defect-free | 2375 | 2383 |
+| total defects | 859 | 669 |
+| islands | 396 | 309 |
+| brokenPairs | 262 | 212 |
+| crossings | 175 | 137 |
+| railLabels | 14 | 4 |
+
+No drawing gets worse.
+
+**Goldens batch 2.** Twelve more goldens (24 in all), drafted by a subagent and refereed here from the PNGs; see `docs/schematic-goldens/README.md`. golden-compare mean over all 24: 61%. Left/right agreement 35%, orientation 39%: the engine still never stands a part upright. That is the next large stage, and the defect counts cannot see it.
+
+Audit A–Y stays at 0 and Q2 at 89; goldens 24/24; suites 145/145.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).

@@ -1,0 +1,449 @@
+{
+  "format": "bw-schematic-golden/1",
+  "source": {
+    "corpus": "lite-work/overlay/scratch-gui/examples",
+    "path": "lab-astable-blinker/circuit.json",
+    "sha256": "cabc32d8d31485751eedb47c8e8cf67035e58b4360e86c878e1e1b6b8206dc2d"
+  },
+  "stratum": 1,
+  "why": "Classic two-transistor astable multivibrator from a 9 V battery: two collector loads (R+LED), two base-bias resistors (one trimmed by a pot), two cross-coupling electrolytics. Exercises the symmetric two-column layout, a battery rail drawn as +9V ports, implicit ground, and the unavoidable X of the cross-coupling.",
+  "sheet": {
+    "x": -40,
+    "y": 10,
+    "width": 630,
+    "height": 460
+  },
+  "symbols": [
+    {
+      "id": "vsource_2",
+      "kind": "vsource",
+      "x": 50,
+      "y": 220,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "pos",
+          "x": 50,
+          "y": 190
+        },
+        {
+          "name": "neg",
+          "x": 50,
+          "y": 250
+        }
+      ]
+    },
+    {
+      "id": "resistor_5",
+      "kind": "resistor",
+      "x": 140,
+      "y": 110,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 140,
+          "y": 80
+        },
+        {
+          "name": "b",
+          "x": 140,
+          "y": 140
+        }
+      ]
+    },
+    {
+      "id": "led_6",
+      "kind": "led",
+      "x": 140,
+      "y": 190,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 140,
+          "y": 160
+        },
+        {
+          "name": "cathode",
+          "x": 140,
+          "y": 220
+        }
+      ]
+    },
+    {
+      "id": "npn_3",
+      "kind": "npn",
+      "x": 170,
+      "y": 380,
+      "rot": 0,
+      "mirror": true,
+      "pins": [
+        {
+          "name": "base",
+          "x": 200,
+          "y": 380
+        },
+        {
+          "name": "collector",
+          "x": 140,
+          "y": 368
+        },
+        {
+          "name": "emitter",
+          "x": 140,
+          "y": 392
+        }
+      ]
+    },
+    {
+      "id": "resistor_9",
+      "kind": "resistor",
+      "x": 260,
+      "y": 110,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 260,
+          "y": 80
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 140
+        }
+      ]
+    },
+    {
+      "id": "potentiometer_10",
+      "kind": "potentiometer",
+      "x": 260,
+      "y": 200,
+      "rot": 270,
+      "mirror": true,
+      "pins": [
+        {
+          "name": "a",
+          "x": 260,
+          "y": 170
+        },
+        {
+          "name": "wiper",
+          "x": 230,
+          "y": 200
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 230
+        }
+      ]
+    },
+    {
+      "id": "resistor_11",
+      "kind": "resistor",
+      "x": 380,
+      "y": 110,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 380,
+          "y": 80
+        },
+        {
+          "name": "b",
+          "x": 380,
+          "y": 140
+        }
+      ]
+    },
+    {
+      "id": "polarized_cap_12",
+      "kind": "polarized_cap",
+      "x": 320,
+      "y": 270,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "pos",
+          "x": 290,
+          "y": 270
+        },
+        {
+          "name": "neg",
+          "x": 350,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "id": "polarized_cap_13",
+      "kind": "polarized_cap",
+      "x": 320,
+      "y": 310,
+      "rot": 180,
+      "textSide": "below",
+      "pins": [
+        {
+          "name": "pos",
+          "x": 350,
+          "y": 310
+        },
+        {
+          "name": "neg",
+          "x": 290,
+          "y": 310
+        }
+      ]
+    },
+    {
+      "id": "resistor_7",
+      "kind": "resistor",
+      "x": 500,
+      "y": 110,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 500,
+          "y": 80
+        },
+        {
+          "name": "b",
+          "x": 500,
+          "y": 140
+        }
+      ]
+    },
+    {
+      "id": "led_8",
+      "kind": "led",
+      "x": 500,
+      "y": 190,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 500,
+          "y": 160
+        },
+        {
+          "name": "cathode",
+          "x": 500,
+          "y": 220
+        }
+      ]
+    },
+    {
+      "id": "npn_4",
+      "kind": "npn",
+      "x": 470,
+      "y": 380,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "base",
+          "x": 440,
+          "y": 380
+        },
+        {
+          "name": "collector",
+          "x": 500,
+          "y": 368
+        },
+        {
+          "name": "emitter",
+          "x": 500,
+          "y": 392
+        }
+      ]
+    }
+  ],
+  "omitted": [],
+  "wires": [
+    {
+      "netId": "breadboard_1:n-col-b11",
+      "points": [
+        [140, 140],
+        [140, 160]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b12",
+      "points": [
+        [140, 220],
+        [140, 368]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b18",
+      "points": [
+        [500, 140],
+        [500, 160]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b3",
+      "points": [
+        [500, 220],
+        [500, 368]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-t24",
+      "points": [
+        [260, 140],
+        [260, 170]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b5",
+      "points": [
+        [260, 230],
+        [260, 380],
+        [200, 380]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b5",
+      "points": [
+        [230, 200],
+        [230, 250],
+        [260, 250]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b24",
+      "points": [
+        [380, 140],
+        [380, 380],
+        [440, 380]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b12",
+      "points": [
+        [140, 270],
+        [290, 270]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b24",
+      "points": [
+        [350, 270],
+        [380, 270]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b5",
+      "points": [
+        [290, 310],
+        [260, 310]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b3",
+      "points": [
+        [350, 310],
+        [500, 310]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 260,
+      "y": 250,
+      "netId": "breadboard_1:n-col-b5"
+    },
+    {
+      "x": 140,
+      "y": 270,
+      "netId": "breadboard_1:n-col-b12"
+    },
+    {
+      "x": 380,
+      "y": 270,
+      "netId": "breadboard_1:n-col-b24"
+    },
+    {
+      "x": 260,
+      "y": 310,
+      "netId": "breadboard_1:n-col-b5"
+    },
+    {
+      "x": 500,
+      "y": 310,
+      "netId": "breadboard_1:n-col-b3"
+    }
+  ],
+  "powerPorts": [
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 50,
+      "y": 190,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 50,
+      "y": 250,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 140,
+      "y": 80,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 260,
+      "y": 80,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 380,
+      "y": 80,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 500,
+      "y": 80,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 140,
+      "y": 392,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 500,
+      "y": 392,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    }
+  ],
+  "netLabels": [],
+  "notes": "Textbook symmetric astable: four vertical columns hanging from local +9V ports (LED1 load, Q1 base bias R9+pot, Q2 base bias R11, LED2 load), Q1 mirrored so both bases face the middle, emitters to local GND ports. The cross-coupling caps C12 (Q1 collector -> Q2 base) and C13 (Q2 collector -> Q1 base) sit stacked horizontally between the bias columns; their runs cross one bias column each (plain crossings, no dots), the X every astable drawing has. The pot wiper is tied to its own lower end with a short loop on its left (pot mirrored so the wiper faces away from the caps), as drawn on the breadboard. The 9 V battery stands alone at the left with a +9V port on + and GND on -; the battery + net is a source rail (5 terminals) so ports are allowed there, and - is the implicit ground."
+}

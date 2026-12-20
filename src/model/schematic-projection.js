@@ -45,6 +45,7 @@ const TREE_MAX_CROSSINGS = 1; // one crossing reads better than a net of labels 
 // become two labels. Trunks stay crossing-free there: allowing them one cost
 // 78 crossings and a label over a body for 50 fewer islands (stage 4e).
 const STRICT_PAIR_CROSSINGS = 1;
+const PENDANT_LINK = 24;
 // Channel routing: a trunk may take any track across its gap, TRACK_PITCH
 // apart, keeping TRACK_EDGE clear of the pin tips on both sides.
 const TRACK_PITCH = 4;
@@ -107,7 +108,7 @@ export function projectSchematic(parts, nets) {
 const CANDIDATES = [{above: true}, {noSource: true}, {noFace: true}, {noFlip: true},
   {above: true, noSource: true}, {above: true, noFace: true}, {above: true, nearEdge: true}]
   // every placement variant also with the box-facing rule of before stage 5e
-  .flatMap(o => [o, {...o, shapeNoFace: true}]).concat([{shapeNoFace: true}]);
+  .flatMap(o => [o, {...o, shapeNoFace: true}]).concat([{shapeNoFace: true}, {pendant: true}, {above: true, pendant: true}]);
 function layoutCost(r) {
   if (r._cost != null) return r._cost;
   const wireSegs = [];
@@ -842,6 +843,92 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
   }
 
+  // A DC source's + terminal is a supply rail, drawn as ports named for its
+  // voltage (+9V), as its - terminal already is ground. A battery-powered
+  // bench without a VCC post drew its rail as N08 labels: 25 sheets, 407
+  // defects (lab-astable-blinker). Not an AC or signal source: its +
+  // terminal is a signal.
+  const sourceRailName = (netId) => {
+    // A + net joining the source to ONE part is a wire, not a rail: a
+    // battery-LED loop is drawn as a loop (golden 47-battery-led).
+    if ((netPins.get(netId) ?? []).length < 3) return null;
+    for (const t of netPins.get(netId) ?? []) {
+      const part = partById.get(t.part);
+      if (!part || !['vsource', 'battery'].includes(part.kind)) continue;
+      if (!/^(pos|plus|\+|p)$/i.test(t.terminal)) continue;
+      const wave = part.params?.wave;
+      let v = Number(part.params?.volts);
+      // A piecewise-linear source that rises and holds its peak is a power-on
+      // ramp, i.e. a supply (school-miniorgan: 0 -> 9 V in 10 us); one that
+      // falls back is a signal (lab-phase-shift).
+      if (wave === 'spice-pwl') {
+        const pts = part.params?.points ?? [];
+        const last = Number(pts.at(-1)?.[1]);
+        if (!(last > 0) || pts.some(q => Number(q[1]) > last)) continue;
+        v = last;
+      } else if (wave && wave !== 'dc') continue;
+      return Number.isFinite(v) && v > 0 ? `+${v}V` : 'VCC';
+    }
+    return null;
+  };
+  const supplyKindOf = (netId) => {
+    if (netId === implicitGroundNetId) return 'gnd';
+    const terms = netPins.get(netId) || [];
+    if (terms.some(t => partById.get(t.part)?.kind === 'gnd' || /^gnd$/i.test(t.terminal))) return 'gnd';
+    if (terms.some(t => partById.get(t.part)?.kind === 'vcc' || /^(vcc|5v|3v3)$/i.test(t.terminal))) return 'vcc';
+    if (sourceRailName(netId)) return 'vcc';
+    return null;
+  };
+  const isSupplyNet = (netId) => supplyKindOf(netId) !== null;
+  // Stage 6a, pendants. A two-terminal part with one end on a supply rail
+  // and the other on a net it shares with ONE other pin (an LED's series
+  // resistor, a pull-down) is part of that pin, not a column of its own:
+  // drawn a column away, trunks ran between the two and the pair became two
+  // labels (pc109: rla1 and led_addr1, 2 islands and a broken pair). It
+  // moves beside the pin it serves, facing it, when the space is free.
+  // By default only above the candidate cap; below it, the candidate
+  // layouts choose (on small sheets the move cost more than it saved:
+  // disp-bargraph 0 -> 8).
+  if (opts.pendant || symbols.length > CANDIDATE_MAX_SYMBOLS) {
+    const symById = new Map(symbols.map(s => [s.id, s]));
+    const boxOf = (s) => {
+      const xs = [s.x - PIN_HALF, s.x + PIN_HALF, ...s.pins.map(p => p.x)];
+      const ys = s.pins.map(p => p.y);
+      const half = s.pins.length > 2 ? Math.max(20, ((s.pinsPerSide || 1) - 1) * PIN_PITCH / 2 + 16) : 14;
+      return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4,
+        t: Math.min(s.y - half, ...ys) - 16, b: Math.max(s.y + half, ...ys) + 12};
+    };
+    const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    for (const s of symbols) {
+      if (s.pins.length !== 2 || PORT_KINDS.has(s.kind)) continue;
+      // only the plain two-lead layout (leads at +-PIN_HALF on the centre
+      // row): art with its own anchors puts leads elsewhere (audit class Q)
+      if (!s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
+        Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9)) continue;
+      const sup = s.pins.filter(p => p.netId && isSupplyNet(p.netId));
+      if (sup.length !== 1) continue;
+      const sig = s.pins.find(p => p !== sup[0]);
+      if (!sig.netId || (netPins.get(sig.netId) ?? []).length !== 2) continue;
+      const t = (netPins.get(sig.netId) ?? []).find(t => t.part !== s.id);
+      const target = t && symById.get(t.part);
+      const q = target?.pins.find(p => p.netId === sig.netId);
+      if (!q || (q.side !== 'left' && q.side !== 'right')) continue;
+      const want = q.side === 'left' ? 'right' : 'left';
+      const nx = q.side === 'left' ? q.x - PENDANT_LINK - PIN_HALF : q.x + PENDANT_LINK + PIN_HALF;
+      const ny = q.y;
+      const moved = {...s, x: nx, y: ny, pins: s.pins.map(p => {
+        const side = p === sig ? want : (want === 'left' ? 'right' : 'left');
+        return {...p, side, x: nx + (side === 'left' ? -PIN_HALF : PIN_HALF), y: ny};
+      })};
+      const mb = boxOf(moved);
+      if (symbols.some(o => o !== s && hit(mb, boxOf(o)))) continue;
+      const flip = sig.side !== want;
+      s.x = nx; s.y = ny; s.pins = moved.pins;
+      if (flip) { if (s.flipped) delete s.flipped; else s.flipped = true; }
+      s.pendant = true;
+    }
+  }
+
   // Net routing: every trunk lives in a GAP between symbol columns, never
   // inside one — a trunk snapped to a pin midpoint used to run straight
   // through neighbouring symbols, and two nets in the same band drew as
@@ -880,35 +967,6 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
   }
   const netIds = [...netPins.keys()].sort();
-  // A DC source's + terminal is a supply rail, drawn as ports named for its
-  // voltage (+9V), as its - terminal already is ground. A battery-powered
-  // bench without a VCC post drew its rail as N08 labels: 25 sheets, 407
-  // defects (lab-astable-blinker). Not an AC or signal source: its +
-  // terminal is a signal.
-  const sourceRailName = (netId) => {
-    // A + net joining the source to ONE part is a wire, not a rail: a
-    // battery-LED loop is drawn as a loop (golden 47-battery-led).
-    if ((netPins.get(netId) ?? []).length < 3) return null;
-    for (const t of netPins.get(netId) ?? []) {
-      const part = partById.get(t.part);
-      if (!part || !['vsource', 'battery'].includes(part.kind)) continue;
-      if (!/^(pos|plus|\+|p)$/i.test(t.terminal)) continue;
-      const wave = part.params?.wave;
-      if (wave && wave !== 'dc') continue;
-      const v = Number(part.params?.volts);
-      return Number.isFinite(v) && v > 0 ? `+${v}V` : 'VCC';
-    }
-    return null;
-  };
-  const supplyKindOf = (netId) => {
-    if (netId === implicitGroundNetId) return 'gnd';
-    const terms = netPins.get(netId) || [];
-    if (terms.some(t => partById.get(t.part)?.kind === 'gnd' || /^gnd$/i.test(t.terminal))) return 'gnd';
-    if (terms.some(t => partById.get(t.part)?.kind === 'vcc' || /^(vcc|5v|3v3)$/i.test(t.terminal))) return 'vcc';
-    if (sourceRailName(netId)) return 'vcc';
-    return null;
-  };
-  const isSupplyNet = (netId) => supplyKindOf(netId) !== null;
   // First pass: pick each net's gap (between column g-1 and g).
   const routed = [];
   const gapUse = new Map(); // gap index → nets in it

@@ -1,0 +1,3198 @@
+{
+  "format": "bw-schematic-golden/1",
+  "source": {
+    "corpus": "lite-work/overlay/scratch-gui/examples",
+    "path": "pc114-alu-flags/circuit.json",
+    "sha256": "2221904f6cdbbf5b4c919634e5943ae300fb46e9516b2eef167338c021a8f480"
+  },
+  "stratum": 6,
+  "why": "8-bit add/subtract ALU from discrete logic: four 4-way DIP switches with pull-downs for A and B, a mode switch M, two 74HC86 XOR packages (B xor M), two cascaded 74HC283 adders, a 74HC688 comparator as zero-flag detector (Q tied low), and LEDs for S0..S7, carry and zero. 47 parts on four buses (A, B, M, S): the dense bus-machine stratum without a CPU.",
+  "sheet": {
+    "x": -10,
+    "y": 10,
+    "width": 1670,
+    "height": 870
+  },
+  "symbols": [
+    {
+      "id": "a_lo",
+      "kind": "dip_switch_spst",
+      "x": 100,
+      "y": 150,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "1a",
+          null,
+          "2a",
+          null,
+          "3a",
+          null,
+          "4a"
+        ],
+        "right": [
+          "1b",
+          null,
+          "2b",
+          null,
+          "3b",
+          null,
+          "4b"
+        ]
+      },
+      "pins": [
+        {
+          "name": "1a",
+          "x": 70,
+          "y": 96
+        },
+        {
+          "name": "2a",
+          "x": 70,
+          "y": 132
+        },
+        {
+          "name": "3a",
+          "x": 70,
+          "y": 168
+        },
+        {
+          "name": "4a",
+          "x": 70,
+          "y": 204
+        },
+        {
+          "name": "1b",
+          "x": 130,
+          "y": 96
+        },
+        {
+          "name": "2b",
+          "x": 130,
+          "y": 132
+        },
+        {
+          "name": "3b",
+          "x": 130,
+          "y": 168
+        },
+        {
+          "name": "4b",
+          "x": 130,
+          "y": 204
+        }
+      ]
+    },
+    {
+      "id": "r_a_lo0",
+      "kind": "resistor",
+      "x": 230,
+      "y": 96,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 96
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 96
+        }
+      ]
+    },
+    {
+      "id": "r_a_lo1",
+      "kind": "resistor",
+      "x": 230,
+      "y": 132,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 132
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 132
+        }
+      ]
+    },
+    {
+      "id": "r_a_lo2",
+      "kind": "resistor",
+      "x": 230,
+      "y": 168,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 168
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 168
+        }
+      ]
+    },
+    {
+      "id": "r_a_lo3",
+      "kind": "resistor",
+      "x": 230,
+      "y": 204,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 204
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 204
+        }
+      ]
+    },
+    {
+      "id": "a_hi",
+      "kind": "dip_switch_spst",
+      "x": 100,
+      "y": 320,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "1a",
+          null,
+          "2a",
+          null,
+          "3a",
+          null,
+          "4a"
+        ],
+        "right": [
+          "1b",
+          null,
+          "2b",
+          null,
+          "3b",
+          null,
+          "4b"
+        ]
+      },
+      "pins": [
+        {
+          "name": "1a",
+          "x": 70,
+          "y": 266
+        },
+        {
+          "name": "2a",
+          "x": 70,
+          "y": 302
+        },
+        {
+          "name": "3a",
+          "x": 70,
+          "y": 338
+        },
+        {
+          "name": "4a",
+          "x": 70,
+          "y": 374
+        },
+        {
+          "name": "1b",
+          "x": 130,
+          "y": 266
+        },
+        {
+          "name": "2b",
+          "x": 130,
+          "y": 302
+        },
+        {
+          "name": "3b",
+          "x": 130,
+          "y": 338
+        },
+        {
+          "name": "4b",
+          "x": 130,
+          "y": 374
+        }
+      ]
+    },
+    {
+      "id": "r_a_hi0",
+      "kind": "resistor",
+      "x": 230,
+      "y": 266,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 266
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 266
+        }
+      ]
+    },
+    {
+      "id": "r_a_hi1",
+      "kind": "resistor",
+      "x": 230,
+      "y": 302,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 302
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 302
+        }
+      ]
+    },
+    {
+      "id": "r_a_hi2",
+      "kind": "resistor",
+      "x": 230,
+      "y": 338,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 338
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 338
+        }
+      ]
+    },
+    {
+      "id": "r_a_hi3",
+      "kind": "resistor",
+      "x": 230,
+      "y": 374,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 374
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 374
+        }
+      ]
+    },
+    {
+      "id": "b_lo",
+      "kind": "dip_switch_spst",
+      "x": 100,
+      "y": 490,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "1a",
+          null,
+          "2a",
+          null,
+          "3a",
+          null,
+          "4a"
+        ],
+        "right": [
+          "1b",
+          null,
+          "2b",
+          null,
+          "3b",
+          null,
+          "4b"
+        ]
+      },
+      "pins": [
+        {
+          "name": "1a",
+          "x": 70,
+          "y": 436
+        },
+        {
+          "name": "2a",
+          "x": 70,
+          "y": 472
+        },
+        {
+          "name": "3a",
+          "x": 70,
+          "y": 508
+        },
+        {
+          "name": "4a",
+          "x": 70,
+          "y": 544
+        },
+        {
+          "name": "1b",
+          "x": 130,
+          "y": 436
+        },
+        {
+          "name": "2b",
+          "x": 130,
+          "y": 472
+        },
+        {
+          "name": "3b",
+          "x": 130,
+          "y": 508
+        },
+        {
+          "name": "4b",
+          "x": 130,
+          "y": 544
+        }
+      ]
+    },
+    {
+      "id": "r_b_lo0",
+      "kind": "resistor",
+      "x": 230,
+      "y": 436,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 436
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 436
+        }
+      ]
+    },
+    {
+      "id": "r_b_lo1",
+      "kind": "resistor",
+      "x": 230,
+      "y": 472,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 472
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 472
+        }
+      ]
+    },
+    {
+      "id": "r_b_lo2",
+      "kind": "resistor",
+      "x": 230,
+      "y": 508,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 508
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 508
+        }
+      ]
+    },
+    {
+      "id": "r_b_lo3",
+      "kind": "resistor",
+      "x": 230,
+      "y": 544,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 544
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 544
+        }
+      ]
+    },
+    {
+      "id": "b_hi",
+      "kind": "dip_switch_spst",
+      "x": 100,
+      "y": 660,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "1a",
+          null,
+          "2a",
+          null,
+          "3a",
+          null,
+          "4a"
+        ],
+        "right": [
+          "1b",
+          null,
+          "2b",
+          null,
+          "3b",
+          null,
+          "4b"
+        ]
+      },
+      "pins": [
+        {
+          "name": "1a",
+          "x": 70,
+          "y": 606
+        },
+        {
+          "name": "2a",
+          "x": 70,
+          "y": 642
+        },
+        {
+          "name": "3a",
+          "x": 70,
+          "y": 678
+        },
+        {
+          "name": "4a",
+          "x": 70,
+          "y": 714
+        },
+        {
+          "name": "1b",
+          "x": 130,
+          "y": 606
+        },
+        {
+          "name": "2b",
+          "x": 130,
+          "y": 642
+        },
+        {
+          "name": "3b",
+          "x": 130,
+          "y": 678
+        },
+        {
+          "name": "4b",
+          "x": 130,
+          "y": 714
+        }
+      ]
+    },
+    {
+      "id": "r_b_hi0",
+      "kind": "resistor",
+      "x": 230,
+      "y": 606,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 606
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 606
+        }
+      ]
+    },
+    {
+      "id": "r_b_hi1",
+      "kind": "resistor",
+      "x": 230,
+      "y": 642,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 642
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 642
+        }
+      ]
+    },
+    {
+      "id": "r_b_hi2",
+      "kind": "resistor",
+      "x": 230,
+      "y": 678,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 678
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 678
+        }
+      ]
+    },
+    {
+      "id": "r_b_hi3",
+      "kind": "resistor",
+      "x": 230,
+      "y": 714,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 714
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 714
+        }
+      ]
+    },
+    {
+      "id": "swm",
+      "kind": "dip_switch_spst",
+      "x": 100,
+      "y": 790,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "1a",
+          "x": 70,
+          "y": 790
+        },
+        {
+          "name": "1b",
+          "x": 130,
+          "y": 790
+        }
+      ]
+    },
+    {
+      "id": "r_swm",
+      "kind": "resistor",
+      "x": 230,
+      "y": 790,
+      "rot": 0,
+      "textSide": "compact",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 790
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 790
+        }
+      ]
+    },
+    {
+      "id": "xor_lo",
+      "kind": "74hc86",
+      "x": 420,
+      "y": 300,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "vcc",
+          null,
+          "1b",
+          "2b",
+          "3b",
+          "4b",
+          "1a",
+          "2a",
+          "3a",
+          "4a",
+          null,
+          null,
+          "gnd"
+        ],
+        "right": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "1y",
+          "2y",
+          "3y",
+          "4y"
+        ]
+      },
+      "pins": [
+        {
+          "name": "vcc",
+          "x": 390,
+          "y": 192
+        },
+        {
+          "name": "1b",
+          "x": 390,
+          "y": 228
+        },
+        {
+          "name": "2b",
+          "x": 390,
+          "y": 246
+        },
+        {
+          "name": "3b",
+          "x": 390,
+          "y": 264
+        },
+        {
+          "name": "4b",
+          "x": 390,
+          "y": 282
+        },
+        {
+          "name": "1a",
+          "x": 390,
+          "y": 300
+        },
+        {
+          "name": "2a",
+          "x": 390,
+          "y": 318
+        },
+        {
+          "name": "3a",
+          "x": 390,
+          "y": 336
+        },
+        {
+          "name": "4a",
+          "x": 390,
+          "y": 354
+        },
+        {
+          "name": "gnd",
+          "x": 390,
+          "y": 408
+        },
+        {
+          "name": "1y",
+          "x": 450,
+          "y": 300
+        },
+        {
+          "name": "2y",
+          "x": 450,
+          "y": 318
+        },
+        {
+          "name": "3y",
+          "x": 450,
+          "y": 336
+        },
+        {
+          "name": "4y",
+          "x": 450,
+          "y": 354
+        }
+      ]
+    },
+    {
+      "id": "add_lo",
+      "kind": "74hc283",
+      "x": 600,
+      "y": 300,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "vcc",
+          "a0",
+          "a1",
+          "a2",
+          "a3",
+          null,
+          "b0",
+          "b1",
+          "b2",
+          "b3",
+          null,
+          "cin",
+          "gnd"
+        ],
+        "right": [
+          null,
+          null,
+          "s0",
+          "s1",
+          "s2",
+          "s3",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "cout"
+        ]
+      },
+      "pins": [
+        {
+          "name": "vcc",
+          "x": 570,
+          "y": 192
+        },
+        {
+          "name": "a0",
+          "x": 570,
+          "y": 210
+        },
+        {
+          "name": "a1",
+          "x": 570,
+          "y": 228
+        },
+        {
+          "name": "a2",
+          "x": 570,
+          "y": 246
+        },
+        {
+          "name": "a3",
+          "x": 570,
+          "y": 264
+        },
+        {
+          "name": "b0",
+          "x": 570,
+          "y": 300
+        },
+        {
+          "name": "b1",
+          "x": 570,
+          "y": 318
+        },
+        {
+          "name": "b2",
+          "x": 570,
+          "y": 336
+        },
+        {
+          "name": "b3",
+          "x": 570,
+          "y": 354
+        },
+        {
+          "name": "cin",
+          "x": 570,
+          "y": 390
+        },
+        {
+          "name": "gnd",
+          "x": 570,
+          "y": 408
+        },
+        {
+          "name": "s0",
+          "x": 630,
+          "y": 228
+        },
+        {
+          "name": "s1",
+          "x": 630,
+          "y": 246
+        },
+        {
+          "name": "s2",
+          "x": 630,
+          "y": 264
+        },
+        {
+          "name": "s3",
+          "x": 630,
+          "y": 282
+        },
+        {
+          "name": "cout",
+          "x": 630,
+          "y": 408
+        }
+      ]
+    },
+    {
+      "id": "xor_hi",
+      "kind": "74hc86",
+      "x": 420,
+      "y": 624,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "vcc",
+          null,
+          "1b",
+          "2b",
+          "3b",
+          "4b",
+          "1a",
+          "2a",
+          "3a",
+          "4a",
+          null,
+          null,
+          "gnd"
+        ],
+        "right": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "1y",
+          "2y",
+          "3y",
+          "4y"
+        ]
+      },
+      "pins": [
+        {
+          "name": "vcc",
+          "x": 390,
+          "y": 516
+        },
+        {
+          "name": "1b",
+          "x": 390,
+          "y": 552
+        },
+        {
+          "name": "2b",
+          "x": 390,
+          "y": 570
+        },
+        {
+          "name": "3b",
+          "x": 390,
+          "y": 588
+        },
+        {
+          "name": "4b",
+          "x": 390,
+          "y": 606
+        },
+        {
+          "name": "1a",
+          "x": 390,
+          "y": 624
+        },
+        {
+          "name": "2a",
+          "x": 390,
+          "y": 642
+        },
+        {
+          "name": "3a",
+          "x": 390,
+          "y": 660
+        },
+        {
+          "name": "4a",
+          "x": 390,
+          "y": 678
+        },
+        {
+          "name": "gnd",
+          "x": 390,
+          "y": 732
+        },
+        {
+          "name": "1y",
+          "x": 450,
+          "y": 624
+        },
+        {
+          "name": "2y",
+          "x": 450,
+          "y": 642
+        },
+        {
+          "name": "3y",
+          "x": 450,
+          "y": 660
+        },
+        {
+          "name": "4y",
+          "x": 450,
+          "y": 678
+        }
+      ]
+    },
+    {
+      "id": "add_hi",
+      "kind": "74hc283",
+      "x": 600,
+      "y": 624,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "vcc",
+          "a0",
+          "a1",
+          "a2",
+          "a3",
+          null,
+          "b0",
+          "b1",
+          "b2",
+          "b3",
+          null,
+          null,
+          "gnd"
+        ],
+        "right": [
+          "cin",
+          null,
+          "s0",
+          "s1",
+          "s2",
+          "s3",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "cout"
+        ]
+      },
+      "pins": [
+        {
+          "name": "vcc",
+          "x": 570,
+          "y": 516
+        },
+        {
+          "name": "a0",
+          "x": 570,
+          "y": 534
+        },
+        {
+          "name": "a1",
+          "x": 570,
+          "y": 552
+        },
+        {
+          "name": "a2",
+          "x": 570,
+          "y": 570
+        },
+        {
+          "name": "a3",
+          "x": 570,
+          "y": 588
+        },
+        {
+          "name": "b0",
+          "x": 570,
+          "y": 624
+        },
+        {
+          "name": "b1",
+          "x": 570,
+          "y": 642
+        },
+        {
+          "name": "b2",
+          "x": 570,
+          "y": 660
+        },
+        {
+          "name": "b3",
+          "x": 570,
+          "y": 678
+        },
+        {
+          "name": "gnd",
+          "x": 570,
+          "y": 732
+        },
+        {
+          "name": "cin",
+          "x": 630,
+          "y": 516
+        },
+        {
+          "name": "s0",
+          "x": 630,
+          "y": 552
+        },
+        {
+          "name": "s1",
+          "x": 630,
+          "y": 570
+        },
+        {
+          "name": "s2",
+          "x": 630,
+          "y": 588
+        },
+        {
+          "name": "s3",
+          "x": 630,
+          "y": 606
+        },
+        {
+          "name": "cout",
+          "x": 630,
+          "y": 732
+        }
+      ]
+    },
+    {
+      "id": "zero",
+      "kind": "74hc688",
+      "x": 900,
+      "y": 417,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "p0",
+          "p1",
+          "p2",
+          "p3",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "p4",
+          "p5",
+          "p6",
+          "p7"
+        ],
+        "right": [
+          "vcc",
+          null,
+          "pqb",
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          "q0",
+          "q1",
+          "q2",
+          "q3",
+          "q4",
+          "q5",
+          "q6",
+          "q7",
+          "gb",
+          "gnd"
+        ]
+      },
+      "pins": [
+        {
+          "name": "p0",
+          "x": 870,
+          "y": 228
+        },
+        {
+          "name": "p1",
+          "x": 870,
+          "y": 246
+        },
+        {
+          "name": "p2",
+          "x": 870,
+          "y": 264
+        },
+        {
+          "name": "p3",
+          "x": 870,
+          "y": 282
+        },
+        {
+          "name": "p4",
+          "x": 870,
+          "y": 552
+        },
+        {
+          "name": "p5",
+          "x": 870,
+          "y": 570
+        },
+        {
+          "name": "p6",
+          "x": 870,
+          "y": 588
+        },
+        {
+          "name": "p7",
+          "x": 870,
+          "y": 606
+        },
+        {
+          "name": "vcc",
+          "x": 930,
+          "y": 228
+        },
+        {
+          "name": "pqb",
+          "x": 930,
+          "y": 264
+        },
+        {
+          "name": "q0",
+          "x": 930,
+          "y": 444
+        },
+        {
+          "name": "q1",
+          "x": 930,
+          "y": 462
+        },
+        {
+          "name": "q2",
+          "x": 930,
+          "y": 480
+        },
+        {
+          "name": "q3",
+          "x": 930,
+          "y": 498
+        },
+        {
+          "name": "q4",
+          "x": 930,
+          "y": 516
+        },
+        {
+          "name": "q5",
+          "x": 930,
+          "y": 534
+        },
+        {
+          "name": "q6",
+          "x": 930,
+          "y": 552
+        },
+        {
+          "name": "q7",
+          "x": 930,
+          "y": 570
+        },
+        {
+          "name": "gb",
+          "x": 930,
+          "y": 588
+        },
+        {
+          "name": "gnd",
+          "x": 930,
+          "y": 606
+        }
+      ]
+    },
+    {
+      "id": "led_zero",
+      "kind": "led",
+      "x": 1010,
+      "y": 264,
+      "rot": 180,
+      "textSide": "below",
+      "pins": [
+        {
+          "name": "anode",
+          "x": 1040,
+          "y": 264
+        },
+        {
+          "name": "cathode",
+          "x": 980,
+          "y": 264
+        }
+      ]
+    },
+    {
+      "id": "rl_zero",
+      "kind": "resistor",
+      "x": 1070,
+      "y": 234,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 1070,
+          "y": 204
+        },
+        {
+          "name": "b",
+          "x": 1070,
+          "y": 264
+        }
+      ]
+    },
+    {
+      "id": "led_carry",
+      "kind": "led",
+      "x": 700,
+      "y": 732,
+      "rot": 0,
+      "textSide": "below",
+      "pins": [
+        {
+          "name": "anode",
+          "x": 670,
+          "y": 732
+        },
+        {
+          "name": "cathode",
+          "x": 730,
+          "y": 732
+        }
+      ]
+    },
+    {
+      "id": "rl_carry",
+      "kind": "resistor",
+      "x": 760,
+      "y": 762,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 760,
+          "y": 732
+        },
+        {
+          "name": "b",
+          "x": 760,
+          "y": 792
+        }
+      ]
+    },
+    {
+      "id": "led_s0",
+      "kind": "led",
+      "x": 1060,
+      "y": 520,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 1060,
+          "y": 490
+        },
+        {
+          "name": "cathode",
+          "x": 1060,
+          "y": 550
+        }
+      ]
+    },
+    {
+      "id": "rls0",
+      "kind": "resistor",
+      "x": 1060,
+      "y": 600,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 1060,
+          "y": 570
+        },
+        {
+          "name": "b",
+          "x": 1060,
+          "y": 630
+        }
+      ]
+    },
+    {
+      "id": "led_s1",
+      "kind": "led",
+      "x": 1135,
+      "y": 520,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 1135,
+          "y": 490
+        },
+        {
+          "name": "cathode",
+          "x": 1135,
+          "y": 550
+        }
+      ]
+    },
+    {
+      "id": "rls1",
+      "kind": "resistor",
+      "x": 1135,
+      "y": 600,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 1135,
+          "y": 570
+        },
+        {
+          "name": "b",
+          "x": 1135,
+          "y": 630
+        }
+      ]
+    },
+    {
+      "id": "led_s2",
+      "kind": "led",
+      "x": 1210,
+      "y": 520,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 1210,
+          "y": 490
+        },
+        {
+          "name": "cathode",
+          "x": 1210,
+          "y": 550
+        }
+      ]
+    },
+    {
+      "id": "rls2",
+      "kind": "resistor",
+      "x": 1210,
+      "y": 600,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 1210,
+          "y": 570
+        },
+        {
+          "name": "b",
+          "x": 1210,
+          "y": 630
+        }
+      ]
+    },
+    {
+      "id": "led_s3",
+      "kind": "led",
+      "x": 1285,
+      "y": 520,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 1285,
+          "y": 490
+        },
+        {
+          "name": "cathode",
+          "x": 1285,
+          "y": 550
+        }
+      ]
+    },
+    {
+      "id": "rls3",
+      "kind": "resistor",
+      "x": 1285,
+      "y": 600,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 1285,
+          "y": 570
+        },
+        {
+          "name": "b",
+          "x": 1285,
+          "y": 630
+        }
+      ]
+    },
+    {
+      "id": "led_s4",
+      "kind": "led",
+      "x": 1360,
+      "y": 520,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 1360,
+          "y": 490
+        },
+        {
+          "name": "cathode",
+          "x": 1360,
+          "y": 550
+        }
+      ]
+    },
+    {
+      "id": "rls4",
+      "kind": "resistor",
+      "x": 1360,
+      "y": 600,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 1360,
+          "y": 570
+        },
+        {
+          "name": "b",
+          "x": 1360,
+          "y": 630
+        }
+      ]
+    },
+    {
+      "id": "led_s5",
+      "kind": "led",
+      "x": 1435,
+      "y": 520,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 1435,
+          "y": 490
+        },
+        {
+          "name": "cathode",
+          "x": 1435,
+          "y": 550
+        }
+      ]
+    },
+    {
+      "id": "rls5",
+      "kind": "resistor",
+      "x": 1435,
+      "y": 600,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 1435,
+          "y": 570
+        },
+        {
+          "name": "b",
+          "x": 1435,
+          "y": 630
+        }
+      ]
+    },
+    {
+      "id": "led_s6",
+      "kind": "led",
+      "x": 1510,
+      "y": 520,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 1510,
+          "y": 490
+        },
+        {
+          "name": "cathode",
+          "x": 1510,
+          "y": 550
+        }
+      ]
+    },
+    {
+      "id": "rls6",
+      "kind": "resistor",
+      "x": 1510,
+      "y": 600,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 1510,
+          "y": 570
+        },
+        {
+          "name": "b",
+          "x": 1510,
+          "y": 630
+        }
+      ]
+    },
+    {
+      "id": "led_s7",
+      "kind": "led",
+      "x": 1585,
+      "y": 520,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 1585,
+          "y": 490
+        },
+        {
+          "name": "cathode",
+          "x": 1585,
+          "y": 550
+        }
+      ]
+    },
+    {
+      "id": "rls7",
+      "kind": "resistor",
+      "x": 1585,
+      "y": 600,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 1585,
+          "y": 570
+        },
+        {
+          "name": "b",
+          "x": 1585,
+          "y": 630
+        }
+      ]
+    }
+  ],
+  "omitted": [
+    {
+      "id": "vcc1",
+      "kind": "vcc",
+      "reason": "drawn as power ports at the pins on its net"
+    },
+    {
+      "id": "gnd1",
+      "kind": "gnd",
+      "reason": "drawn as power ports at the pins on its net"
+    }
+  ],
+  "wires": [
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [50, 76],
+        [50, 204],
+        [70, 204]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 96],
+        [50, 96]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 132],
+        [50, 132]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 168],
+        [50, 168]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b15",
+      "points": [
+        [130, 96],
+        [200, 96]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b13",
+      "points": [
+        [130, 132],
+        [200, 132]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b54",
+      "points": [
+        [130, 168],
+        [200, 168]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b55",
+      "points": [
+        [130, 204],
+        [200, 204]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [50, 246],
+        [50, 374],
+        [70, 374]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 266],
+        [50, 266]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 302],
+        [50, 302]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 338],
+        [50, 338]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b47",
+      "points": [
+        [130, 266],
+        [200, 266]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b4",
+      "points": [
+        [130, 302],
+        [200, 302]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b49",
+      "points": [
+        [130, 338],
+        [200, 338]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b50",
+      "points": [
+        [130, 374],
+        [200, 374]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [50, 416],
+        [50, 544],
+        [70, 544]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 436],
+        [50, 436]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 472],
+        [50, 472]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 508],
+        [50, 508]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b28",
+      "points": [
+        [130, 436],
+        [200, 436]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b31",
+      "points": [
+        [130, 472],
+        [200, 472]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t33",
+      "points": [
+        [130, 508],
+        [200, 508]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t30",
+      "points": [
+        [130, 544],
+        [200, 544]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [50, 586],
+        [50, 714],
+        [70, 714]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 606],
+        [50, 606]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 642],
+        [50, 642]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [70, 678],
+        [50, 678]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b20",
+      "points": [
+        [130, 606],
+        [200, 606]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b23",
+      "points": [
+        [130, 642],
+        [200, 642]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b59",
+      "points": [
+        [130, 678],
+        [200, 678]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b60",
+      "points": [
+        [130, 714],
+        [200, 714]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [50, 770],
+        [50, 790],
+        [70, 790]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b17",
+      "points": [
+        [130, 790],
+        [200, 790]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 96],
+        [290, 96],
+        [290, 820]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 132],
+        [290, 132]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 168],
+        [290, 168]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 204],
+        [290, 204]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 266],
+        [290, 266]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 302],
+        [290, 302]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 338],
+        [290, 338]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 374],
+        [290, 374]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 436],
+        [290, 436]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 472],
+        [290, 472]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 508],
+        [290, 508]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 544],
+        [290, 544]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 606],
+        [290, 606]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 642],
+        [290, 642]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 678],
+        [290, 678]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 714],
+        [290, 714]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [260, 790],
+        [290, 790]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [390, 192],
+        [370, 192]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [390, 408],
+        [370, 408]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b17",
+      "points": [
+        [390, 228],
+        [360, 228],
+        [360, 282],
+        [390, 282]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b17",
+      "points": [
+        [390, 246],
+        [360, 246]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b17",
+      "points": [
+        [390, 264],
+        [360, 264]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b16",
+      "points": [
+        [450, 300],
+        [570, 300]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b12",
+      "points": [
+        [450, 318],
+        [570, 318]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t12",
+      "points": [
+        [450, 336],
+        [570, 336]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t16",
+      "points": [
+        [450, 354],
+        [570, 354]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [570, 192],
+        [550, 192]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [570, 408],
+        [550, 408]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b14",
+      "points": [
+        [630, 228],
+        [870, 228]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b11",
+      "points": [
+        [630, 246],
+        [870, 246]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b41",
+      "points": [
+        [630, 264],
+        [870, 264]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b43",
+      "points": [
+        [630, 282],
+        [870, 282]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [390, 516],
+        [370, 516]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [390, 732],
+        [370, 732]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b17",
+      "points": [
+        [390, 552],
+        [360, 552],
+        [360, 606],
+        [390, 606]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b17",
+      "points": [
+        [390, 570],
+        [360, 570]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b17",
+      "points": [
+        [390, 588],
+        [360, 588]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b22",
+      "points": [
+        [450, 624],
+        [570, 624]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b25",
+      "points": [
+        [450, 642],
+        [570, 642]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t26",
+      "points": [
+        [450, 660],
+        [570, 660]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t23",
+      "points": [
+        [450, 678],
+        [570, 678]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [570, 516],
+        [550, 516]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [570, 732],
+        [550, 732]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b5",
+      "points": [
+        [630, 552],
+        [870, 552]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b2",
+      "points": [
+        [630, 570],
+        [870, 570]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t41",
+      "points": [
+        [630, 588],
+        [870, 588]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t39",
+      "points": [
+        [630, 606],
+        [870, 606]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b8",
+      "points": [
+        [630, 408],
+        [650, 408],
+        [650, 516],
+        [630, 516]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [930, 228],
+        [950, 228]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [930, 444],
+        [950, 444],
+        [950, 626]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [930, 462],
+        [950, 462]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [930, 480],
+        [950, 480]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [930, 498],
+        [950, 498]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [930, 516],
+        [950, 516]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [930, 534],
+        [950, 534]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [930, 552],
+        [950, 552]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [930, 570],
+        [950, 570]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [930, 588],
+        [950, 588]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b18",
+      "points": [
+        [930, 606],
+        [950, 606]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t37",
+      "points": [
+        [930, 264],
+        [980, 264]
+      ]
+    },
+    {
+      "netId": "bb2:n-col-t39",
+      "points": [
+        [1040, 264],
+        [1070, 264]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t9",
+      "points": [
+        [630, 732],
+        [670, 732]
+      ]
+    },
+    {
+      "netId": "bb2:n-col-t13",
+      "points": [
+        [730, 732],
+        [760, 732]
+      ]
+    },
+    {
+      "netId": "bb2:n-col-t16",
+      "points": [
+        [1060, 550],
+        [1060, 570]
+      ]
+    },
+    {
+      "netId": "bb2:n-col-t19",
+      "points": [
+        [1135, 550],
+        [1135, 570]
+      ]
+    },
+    {
+      "netId": "bb2:n-col-t22",
+      "points": [
+        [1210, 550],
+        [1210, 570]
+      ]
+    },
+    {
+      "netId": "bb2:n-col-t25",
+      "points": [
+        [1285, 550],
+        [1285, 570]
+      ]
+    },
+    {
+      "netId": "bb2:n-col-t28",
+      "points": [
+        [1360, 550],
+        [1360, 570]
+      ]
+    },
+    {
+      "netId": "bb2:n-col-t31",
+      "points": [
+        [1435, 550],
+        [1435, 570]
+      ]
+    },
+    {
+      "netId": "bb2:n-col-t34",
+      "points": [
+        [1510, 550],
+        [1510, 570]
+      ]
+    },
+    {
+      "netId": "bb2:n-col-t37",
+      "points": [
+        [1585, 550],
+        [1585, 570]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 50,
+      "y": 96,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 50,
+      "y": 132,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 50,
+      "y": 168,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 50,
+      "y": 266,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 50,
+      "y": 302,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 50,
+      "y": 338,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 50,
+      "y": 436,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 50,
+      "y": 472,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 50,
+      "y": 508,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 50,
+      "y": 606,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 50,
+      "y": 642,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 50,
+      "y": 678,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 290,
+      "y": 132,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 168,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 204,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 266,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 302,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 338,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 374,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 436,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 472,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 508,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 544,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 606,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 642,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 678,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 714,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 290,
+      "y": 790,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 360,
+      "y": 246,
+      "netId": "bb1:n-col-b17"
+    },
+    {
+      "x": 360,
+      "y": 264,
+      "netId": "bb1:n-col-b17"
+    },
+    {
+      "x": 360,
+      "y": 570,
+      "netId": "bb1:n-col-b17"
+    },
+    {
+      "x": 360,
+      "y": 588,
+      "netId": "bb1:n-col-b17"
+    },
+    {
+      "x": 950,
+      "y": 462,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 950,
+      "y": 480,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 950,
+      "y": 498,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 950,
+      "y": 516,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 950,
+      "y": 534,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 950,
+      "y": 552,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 950,
+      "y": 570,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 950,
+      "y": 588,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "x": 950,
+      "y": 606,
+      "netId": "bb1:n-col-b18"
+    }
+  ],
+  "powerPorts": [
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 50,
+      "y": 76,
+      "rot": 0,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 50,
+      "y": 246,
+      "rot": 0,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 50,
+      "y": 416,
+      "rot": 0,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 50,
+      "y": 586,
+      "rot": 0,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 50,
+      "y": 770,
+      "rot": 0,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 290,
+      "y": 820,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 370,
+      "y": 192,
+      "rot": 0,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 370,
+      "y": 408,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 550,
+      "y": 192,
+      "rot": 0,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 550,
+      "y": 408,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 370,
+      "y": 516,
+      "rot": 0,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 370,
+      "y": 732,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 550,
+      "y": 516,
+      "rot": 0,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 550,
+      "y": 732,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 950,
+      "y": 228,
+      "rot": 0,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 950,
+      "y": 626,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 1070,
+      "y": 204,
+      "rot": 0,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 760,
+      "y": 792,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 1060,
+      "y": 630,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 1135,
+      "y": 630,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 1210,
+      "y": 630,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 1285,
+      "y": 630,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 1360,
+      "y": 630,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 1435,
+      "y": 630,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 1510,
+      "y": 630,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 1585,
+      "y": 630,
+      "rot": 0,
+      "netId": "bb1:n-col-b18"
+    }
+  ],
+  "netLabels": [
+    {
+      "text": "A0",
+      "netId": "bb1:n-col-b15",
+      "x": 160,
+      "y": 96,
+      "side": "up"
+    },
+    {
+      "text": "A1",
+      "netId": "bb1:n-col-b13",
+      "x": 160,
+      "y": 132,
+      "side": "up"
+    },
+    {
+      "text": "A2",
+      "netId": "bb1:n-col-b54",
+      "x": 160,
+      "y": 168,
+      "side": "up"
+    },
+    {
+      "text": "A3",
+      "netId": "bb1:n-col-b55",
+      "x": 160,
+      "y": 204,
+      "side": "up"
+    },
+    {
+      "text": "A4",
+      "netId": "bb1:n-col-b47",
+      "x": 160,
+      "y": 266,
+      "side": "up"
+    },
+    {
+      "text": "A5",
+      "netId": "bb1:n-col-b4",
+      "x": 160,
+      "y": 302,
+      "side": "up"
+    },
+    {
+      "text": "A6",
+      "netId": "bb1:n-col-b49",
+      "x": 160,
+      "y": 338,
+      "side": "up"
+    },
+    {
+      "text": "A7",
+      "netId": "bb1:n-col-b50",
+      "x": 160,
+      "y": 374,
+      "side": "up"
+    },
+    {
+      "text": "B0",
+      "netId": "bb1:n-col-b28",
+      "x": 160,
+      "y": 436,
+      "side": "up"
+    },
+    {
+      "text": "B1",
+      "netId": "bb1:n-col-b31",
+      "x": 160,
+      "y": 472,
+      "side": "up"
+    },
+    {
+      "text": "B2",
+      "netId": "bb1:n-col-t33",
+      "x": 160,
+      "y": 508,
+      "side": "up"
+    },
+    {
+      "text": "B3",
+      "netId": "bb1:n-col-t30",
+      "x": 160,
+      "y": 544,
+      "side": "up"
+    },
+    {
+      "text": "B4",
+      "netId": "bb1:n-col-b20",
+      "x": 160,
+      "y": 606,
+      "side": "up"
+    },
+    {
+      "text": "B5",
+      "netId": "bb1:n-col-b23",
+      "x": 160,
+      "y": 642,
+      "side": "up"
+    },
+    {
+      "text": "B6",
+      "netId": "bb1:n-col-b59",
+      "x": 160,
+      "y": 678,
+      "side": "up"
+    },
+    {
+      "text": "B7",
+      "netId": "bb1:n-col-b60",
+      "x": 160,
+      "y": 714,
+      "side": "up"
+    },
+    {
+      "text": "M",
+      "netId": "bb1:n-col-b17",
+      "x": 160,
+      "y": 790,
+      "side": "up"
+    },
+    {
+      "text": "M",
+      "netId": "bb1:n-col-b17",
+      "x": 360,
+      "y": 228,
+      "side": "left"
+    },
+    {
+      "text": "B0",
+      "netId": "bb1:n-col-b28",
+      "x": 390,
+      "y": 300,
+      "side": "left"
+    },
+    {
+      "text": "B1",
+      "netId": "bb1:n-col-b31",
+      "x": 390,
+      "y": 318,
+      "side": "left"
+    },
+    {
+      "text": "B2",
+      "netId": "bb1:n-col-t33",
+      "x": 390,
+      "y": 336,
+      "side": "left"
+    },
+    {
+      "text": "B3",
+      "netId": "bb1:n-col-t30",
+      "x": 390,
+      "y": 354,
+      "side": "left"
+    },
+    {
+      "text": "A0",
+      "netId": "bb1:n-col-b15",
+      "x": 570,
+      "y": 210,
+      "side": "left"
+    },
+    {
+      "text": "A1",
+      "netId": "bb1:n-col-b13",
+      "x": 570,
+      "y": 228,
+      "side": "left"
+    },
+    {
+      "text": "A2",
+      "netId": "bb1:n-col-b54",
+      "x": 570,
+      "y": 246,
+      "side": "left"
+    },
+    {
+      "text": "A3",
+      "netId": "bb1:n-col-b55",
+      "x": 570,
+      "y": 264,
+      "side": "left"
+    },
+    {
+      "text": "M",
+      "netId": "bb1:n-col-b17",
+      "x": 570,
+      "y": 390,
+      "side": "left"
+    },
+    {
+      "text": "S0",
+      "netId": "bb1:n-col-b14",
+      "x": 700,
+      "y": 228,
+      "side": "up"
+    },
+    {
+      "text": "S1",
+      "netId": "bb1:n-col-b11",
+      "x": 700,
+      "y": 246,
+      "side": "up"
+    },
+    {
+      "text": "S2",
+      "netId": "bb1:n-col-b41",
+      "x": 700,
+      "y": 264,
+      "side": "up"
+    },
+    {
+      "text": "S3",
+      "netId": "bb1:n-col-b43",
+      "x": 700,
+      "y": 282,
+      "side": "up"
+    },
+    {
+      "text": "M",
+      "netId": "bb1:n-col-b17",
+      "x": 360,
+      "y": 552,
+      "side": "left"
+    },
+    {
+      "text": "B4",
+      "netId": "bb1:n-col-b20",
+      "x": 390,
+      "y": 624,
+      "side": "left"
+    },
+    {
+      "text": "B5",
+      "netId": "bb1:n-col-b23",
+      "x": 390,
+      "y": 642,
+      "side": "left"
+    },
+    {
+      "text": "B6",
+      "netId": "bb1:n-col-b59",
+      "x": 390,
+      "y": 660,
+      "side": "left"
+    },
+    {
+      "text": "B7",
+      "netId": "bb1:n-col-b60",
+      "x": 390,
+      "y": 678,
+      "side": "left"
+    },
+    {
+      "text": "A4",
+      "netId": "bb1:n-col-b47",
+      "x": 570,
+      "y": 534,
+      "side": "left"
+    },
+    {
+      "text": "A5",
+      "netId": "bb1:n-col-b4",
+      "x": 570,
+      "y": 552,
+      "side": "left"
+    },
+    {
+      "text": "A6",
+      "netId": "bb1:n-col-b49",
+      "x": 570,
+      "y": 570,
+      "side": "left"
+    },
+    {
+      "text": "A7",
+      "netId": "bb1:n-col-b50",
+      "x": 570,
+      "y": 588,
+      "side": "left"
+    },
+    {
+      "text": "S4",
+      "netId": "bb1:n-col-b5",
+      "x": 700,
+      "y": 552,
+      "side": "up"
+    },
+    {
+      "text": "S5",
+      "netId": "bb1:n-col-b2",
+      "x": 700,
+      "y": 570,
+      "side": "up"
+    },
+    {
+      "text": "S6",
+      "netId": "bb1:n-col-t41",
+      "x": 700,
+      "y": 588,
+      "side": "up"
+    },
+    {
+      "text": "S7",
+      "netId": "bb1:n-col-t39",
+      "x": 700,
+      "y": 606,
+      "side": "up"
+    },
+    {
+      "text": "S0",
+      "netId": "bb1:n-col-b14",
+      "x": 1060,
+      "y": 490,
+      "side": "up"
+    },
+    {
+      "text": "S1",
+      "netId": "bb1:n-col-b11",
+      "x": 1135,
+      "y": 490,
+      "side": "up"
+    },
+    {
+      "text": "S2",
+      "netId": "bb1:n-col-b41",
+      "x": 1210,
+      "y": 490,
+      "side": "up"
+    },
+    {
+      "text": "S3",
+      "netId": "bb1:n-col-b43",
+      "x": 1285,
+      "y": 490,
+      "side": "up"
+    },
+    {
+      "text": "S4",
+      "netId": "bb1:n-col-b5",
+      "x": 1360,
+      "y": 490,
+      "side": "up"
+    },
+    {
+      "text": "S5",
+      "netId": "bb1:n-col-b2",
+      "x": 1435,
+      "y": 490,
+      "side": "up"
+    },
+    {
+      "text": "S6",
+      "netId": "bb1:n-col-t41",
+      "x": 1510,
+      "y": 490,
+      "side": "up"
+    },
+    {
+      "text": "S7",
+      "netId": "bb1:n-col-t39",
+      "x": 1585,
+      "y": 490,
+      "side": "up"
+    }
+  ],
+  "notes": "Grouped in functional blocks, data flowing left to right. INPUT (far left): the four DIP switches A_lo, A_hi, B_lo, B_hi and the mode switch M, each re-pinned on a two-slot pitch; their \"a\" contacts share a short VCC comb per package, each \"b\" contact runs right through its 10k pull-down (horizontal, compact name+value) into one common vertical GND comb, and each line carries a net label named for the bit (A0..A7, B0..B7, M). LOGIC (middle): per nibble one 74HC86 and one 74HC283 side by side on the same rows: the XOR package is re-pinned so its four M inputs are combed together under one M label, its B inputs carry B labels, and its outputs 1Y..4Y run straight across into the adder's B0..B3; the adder's A0..A3 carry A labels and the low adder's CIN the M label (subtract = invert B and add 1). The carry chain is copper: low COUT drops straight down into high CIN. FLAGS (right): the four low and four high sums run straight right into the 74HC688 P0..P7 (re-pinned with a gap so both nibbles stay on their rows), labelled S0..S7 on the way; its Q0..Q7, /G and GND are combed into one GND port; /P=Q sinks the zero LED from VCC. The carry LED hangs off the high COUT. The eight sum LEDs form a bank on the far right fed by S0..S7 labels. Every package VCC/GND is a short stub to a local port. Deviations: labels are used for A, B, M and S (genuine buses crossing between blocks) and the generic package boxes are tall because pin rows are kept aligned for straight copper rather than compact; the app has no per-gate symbol for the 74HC86, so XOR sections are drawn as one package box."
+}

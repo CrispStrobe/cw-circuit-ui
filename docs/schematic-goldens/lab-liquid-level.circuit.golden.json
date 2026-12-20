@@ -1,0 +1,301 @@
+{
+  "format": "bw-schematic-golden/1",
+  "source": {
+    "corpus": "lite-work/overlay/scratch-gui/examples",
+    "path": "lab-liquid-level/circuit.json",
+    "sha256": "1d68849b4740715401c9f97f39fc854b6b2881f843918467e5977e081018f7d9"
+  },
+  "stratum": 1,
+  "why": "Optical liquid-level sensor from a 9 V battery: an emitter LED shines through the liquid (light_path part) onto a phototransistor that pulls an NPN base low; the NPN drives an indicator LED. Stratum 1: three rail-to-ground columns and one transistor stage; adds a pinless coupling part (the light path) that has to be placed meaningfully.",
+  "sheet": {
+    "x": -80,
+    "y": 10,
+    "width": 560,
+    "height": 340
+  },
+  "symbols": [
+    {
+      "id": "vsource_2",
+      "kind": "vsource",
+      "x": 0,
+      "y": 170,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "pos",
+          "x": 0,
+          "y": 140
+        },
+        {
+          "name": "neg",
+          "x": 0,
+          "y": 200
+        }
+      ]
+    },
+    {
+      "id": "resistor_3",
+      "kind": "resistor",
+      "x": 100,
+      "y": 100,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 100,
+          "y": 70
+        },
+        {
+          "name": "b",
+          "x": 100,
+          "y": 130
+        }
+      ]
+    },
+    {
+      "id": "led_4",
+      "kind": "led",
+      "x": 100,
+      "y": 250,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 100,
+          "y": 220
+        },
+        {
+          "name": "cathode",
+          "x": 100,
+          "y": 280
+        }
+      ]
+    },
+    {
+      "id": "light_path_10",
+      "kind": "light_path",
+      "x": 190,
+      "y": 260,
+      "rot": 0,
+      "pins": []
+    },
+    {
+      "id": "resistor_5",
+      "kind": "resistor",
+      "x": 280,
+      "y": 100,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 280,
+          "y": 70
+        },
+        {
+          "name": "b",
+          "x": 280,
+          "y": 130
+        }
+      ]
+    },
+    {
+      "id": "phototransistor_6",
+      "kind": "phototransistor",
+      "x": 280,
+      "y": 260,
+      "rot": 90,
+      "textSide": {
+        "dx": 26,
+        "dy": 34,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "collector",
+          "x": 280,
+          "y": 230
+        },
+        {
+          "name": "emitter",
+          "x": 280,
+          "y": 290
+        }
+      ]
+    },
+    {
+      "id": "npn_7",
+      "kind": "npn",
+      "x": 370,
+      "y": 222,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "base",
+          "x": 340,
+          "y": 222
+        },
+        {
+          "name": "collector",
+          "x": 400,
+          "y": 210
+        },
+        {
+          "name": "emitter",
+          "x": 400,
+          "y": 234
+        }
+      ]
+    },
+    {
+      "id": "resistor_8",
+      "kind": "resistor",
+      "x": 400,
+      "y": 100,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 400,
+          "y": 70
+        },
+        {
+          "name": "b",
+          "x": 400,
+          "y": 130
+        }
+      ]
+    },
+    {
+      "id": "led_9",
+      "kind": "led",
+      "x": 400,
+      "y": 170,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 400,
+          "y": 140
+        },
+        {
+          "name": "cathode",
+          "x": 400,
+          "y": 200
+        }
+      ]
+    }
+  ],
+  "omitted": [],
+  "wires": [
+    {
+      "netId": "breadboard_1:n-col-b3",
+      "points": [
+        [100, 130],
+        [100, 220]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b10",
+      "points": [
+        [280, 130],
+        [280, 230]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b10",
+      "points": [
+        [280, 222],
+        [340, 222]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b16",
+      "points": [
+        [400, 130],
+        [400, 140]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b14",
+      "points": [
+        [400, 200],
+        [400, 210]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 280,
+      "y": 222,
+      "netId": "breadboard_1:n-col-b10"
+    }
+  ],
+  "powerPorts": [
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 0,
+      "y": 140,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 0,
+      "y": 200,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 100,
+      "y": 70,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 280,
+      "y": 70,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 400,
+      "y": 70,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 100,
+      "y": 280,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 280,
+      "y": 290,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 400,
+      "y": 234,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    }
+  ],
+  "netLabels": [],
+  "notes": "Three columns hang from local +9V ports: the emitter LED (R3 + LED4), the sensor (R5 + phototransistor, collector up) and the indicator (R8 + LED9 into the NPN collector); every bottom end has its own GND port. The emitter LED and the phototransistor face each other at the same height with the pinless light_path box between them, which is how a person shows the optical link (the app has no dashed-arrow coupling symbol). The sensor node taps across into the NPN base. The phototransistor is a generic box (the app has no bespoke art for it), stood vertical. Battery alone at the left with +9V / GND ports (+ is a 4-terminal source rail; - is implicit ground)."
+}

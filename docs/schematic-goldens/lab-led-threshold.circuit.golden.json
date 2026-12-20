@@ -1,0 +1,575 @@
+{
+  "format": "bw-schematic-golden/1",
+  "source": {
+    "corpus": "lite-work/overlay/scratch-gui/examples",
+    "path": "lab-led-threshold/circuit.json",
+    "sha256": "67f26d1a78bb2ce834dc3c8d7c10b25854767955b6b48410702f86f9706632c6"
+  },
+  "stratum": 1,
+  "why": "Adjustable voltage source (divider + pot into an LM358 voltage follower) driving four parallel R+LED branches of different colours, with an ammeter in series and a voltmeter across the red LED, to compare forward thresholds. Stratum 1: analog with one IC; exercises a fan-out bank, an instrument pair and an op-amp package with an unused section.",
+  "sheet": {
+    "x": 120,
+    "y": 90,
+    "width": 810,
+    "height": 520
+  },
+  "symbols": [
+    {
+      "id": "r_top",
+      "kind": "resistor",
+      "x": 200,
+      "y": 192,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 162
+        },
+        {
+          "name": "b",
+          "x": 200,
+          "y": 222
+        }
+      ]
+    },
+    {
+      "id": "pot",
+      "kind": "potentiometer",
+      "x": 200,
+      "y": 282,
+      "rot": 90,
+      "textSide": "left",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 252
+        },
+        {
+          "name": "wiper",
+          "x": 230,
+          "y": 282
+        },
+        {
+          "name": "b",
+          "x": 200,
+          "y": 312
+        }
+      ]
+    },
+    {
+      "id": "u1",
+      "kind": "lm358",
+      "x": 400,
+      "y": 300,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "vcc",
+          "1_neg",
+          "1_pos",
+          null,
+          "2_pos",
+          "2_neg",
+          "gnd"
+        ],
+        "right": [
+          null,
+          null,
+          "1_out"
+        ]
+      },
+      "pins": [
+        {
+          "name": "vcc",
+          "x": 370,
+          "y": 246
+        },
+        {
+          "name": "1_neg",
+          "x": 370,
+          "y": 264
+        },
+        {
+          "name": "1_pos",
+          "x": 370,
+          "y": 282
+        },
+        {
+          "name": "2_pos",
+          "x": 370,
+          "y": 318
+        },
+        {
+          "name": "2_neg",
+          "x": 370,
+          "y": 336
+        },
+        {
+          "name": "gnd",
+          "x": 370,
+          "y": 354
+        },
+        {
+          "name": "1_out",
+          "x": 430,
+          "y": 282
+        }
+      ]
+    },
+    {
+      "id": "r_red",
+      "kind": "resistor",
+      "x": 520,
+      "y": 342,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 520,
+          "y": 312
+        },
+        {
+          "name": "b",
+          "x": 520,
+          "y": 372
+        }
+      ]
+    },
+    {
+      "id": "am",
+      "kind": "ammeter",
+      "x": 520,
+      "y": 422,
+      "rot": 90,
+      "textSide": {
+        "dx": 34,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "a",
+          "x": 520,
+          "y": 392
+        },
+        {
+          "name": "b",
+          "x": 520,
+          "y": 452
+        }
+      ]
+    },
+    {
+      "id": "led_red",
+      "kind": "led",
+      "x": 520,
+      "y": 502,
+      "rot": 90,
+      "textSide": "left",
+      "pins": [
+        {
+          "name": "anode",
+          "x": 520,
+          "y": 472
+        },
+        {
+          "name": "cathode",
+          "x": 520,
+          "y": 532
+        }
+      ]
+    },
+    {
+      "id": "vm",
+      "kind": "voltmeter",
+      "x": 580,
+      "y": 502,
+      "rot": 90,
+      "textSide": {
+        "dx": 34,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "a",
+          "x": 580,
+          "y": 472
+        },
+        {
+          "name": "b",
+          "x": 580,
+          "y": 532
+        }
+      ]
+    },
+    {
+      "id": "r_yel",
+      "kind": "resistor",
+      "x": 680,
+      "y": 342,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 680,
+          "y": 312
+        },
+        {
+          "name": "b",
+          "x": 680,
+          "y": 372
+        }
+      ]
+    },
+    {
+      "id": "led_yel",
+      "kind": "led",
+      "x": 680,
+      "y": 502,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 680,
+          "y": 472
+        },
+        {
+          "name": "cathode",
+          "x": 680,
+          "y": 532
+        }
+      ]
+    },
+    {
+      "id": "r_grn",
+      "kind": "resistor",
+      "x": 760,
+      "y": 342,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 760,
+          "y": 312
+        },
+        {
+          "name": "b",
+          "x": 760,
+          "y": 372
+        }
+      ]
+    },
+    {
+      "id": "led_grn",
+      "kind": "led",
+      "x": 760,
+      "y": 502,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 760,
+          "y": 472
+        },
+        {
+          "name": "cathode",
+          "x": 760,
+          "y": 532
+        }
+      ]
+    },
+    {
+      "id": "r_blu",
+      "kind": "resistor",
+      "x": 840,
+      "y": 342,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 840,
+          "y": 312
+        },
+        {
+          "name": "b",
+          "x": 840,
+          "y": 372
+        }
+      ]
+    },
+    {
+      "id": "led_blu",
+      "kind": "led",
+      "x": 840,
+      "y": 502,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 840,
+          "y": 472
+        },
+        {
+          "name": "cathode",
+          "x": 840,
+          "y": 532
+        }
+      ]
+    }
+  ],
+  "omitted": [
+    {
+      "id": "vcc1",
+      "kind": "vcc",
+      "reason": "drawn as power ports at the pins on its net"
+    },
+    {
+      "id": "gnd1",
+      "kind": "gnd",
+      "reason": "drawn as power ports at the pins on its net"
+    }
+  ],
+  "wires": [
+    {
+      "netId": "bb1:n-col-t7",
+      "points": [
+        [200, 222],
+        [200, 252]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b17",
+      "points": [
+        [230, 282],
+        [370, 282]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b15",
+      "points": [
+        [430, 282],
+        [840, 282],
+        [840, 312]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b15",
+      "points": [
+        [450, 282],
+        [450, 210],
+        [330, 210],
+        [330, 264],
+        [370, 264]
+      ]
+    },
+    {
+      "netId": "bb1:rail-t+",
+      "points": [
+        [370, 246],
+        [350, 246]
+      ]
+    },
+    {
+      "netId": "bb1:rail-b-",
+      "points": [
+        [370, 318],
+        [350, 318],
+        [350, 374]
+      ]
+    },
+    {
+      "netId": "bb1:rail-b-",
+      "points": [
+        [370, 336],
+        [350, 336]
+      ]
+    },
+    {
+      "netId": "bb1:rail-b-",
+      "points": [
+        [370, 354],
+        [350, 354]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b15",
+      "points": [
+        [520, 282],
+        [520, 312]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b15",
+      "points": [
+        [680, 282],
+        [680, 312]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b15",
+      "points": [
+        [760, 282],
+        [760, 312]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t24",
+      "points": [
+        [520, 372],
+        [520, 392]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b20",
+      "points": [
+        [520, 452],
+        [520, 472]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b20",
+      "points": [
+        [520, 462],
+        [580, 462],
+        [580, 472]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b27",
+      "points": [
+        [680, 372],
+        [680, 472]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b29",
+      "points": [
+        [760, 372],
+        [760, 472]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b36",
+      "points": [
+        [840, 372],
+        [840, 472]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 450,
+      "y": 282,
+      "netId": "bb1:n-col-b15"
+    },
+    {
+      "x": 350,
+      "y": 336,
+      "netId": "bb1:rail-b-"
+    },
+    {
+      "x": 350,
+      "y": 354,
+      "netId": "bb1:rail-b-"
+    },
+    {
+      "x": 520,
+      "y": 282,
+      "netId": "bb1:n-col-b15"
+    },
+    {
+      "x": 680,
+      "y": 282,
+      "netId": "bb1:n-col-b15"
+    },
+    {
+      "x": 760,
+      "y": 282,
+      "netId": "bb1:n-col-b15"
+    },
+    {
+      "x": 520,
+      "y": 462,
+      "netId": "bb1:n-col-b20"
+    }
+  ],
+  "powerPorts": [
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 200,
+      "y": 162,
+      "rot": 0,
+      "netId": "bb1:rail-t+"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 350,
+      "y": 246,
+      "rot": 0,
+      "netId": "bb1:rail-t+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 200,
+      "y": 312,
+      "rot": 0,
+      "netId": "bb1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 350,
+      "y": 374,
+      "rot": 0,
+      "netId": "bb1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 520,
+      "y": 532,
+      "rot": 0,
+      "netId": "bb1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 580,
+      "y": 532,
+      "rot": 0,
+      "netId": "bb1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 680,
+      "y": 532,
+      "rot": 0,
+      "netId": "bb1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 760,
+      "y": 532,
+      "rot": 0,
+      "netId": "bb1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 840,
+      "y": 532,
+      "rot": 0,
+      "netId": "bb1:rail-b-"
+    }
+  ],
+  "netLabels": [],
+  "notes": "Left: the setpoint divider (R_top over the pot, VCC port on top, GND at the bottom) with the wiper running straight right into the LM358 1+ input. The LM358 is one generic box re-pinned (pinLayout) so the follower reads naturally: VCC at the top left (a short stub to its port, so the port glyph clears the box), then 1- and 1+, and 1out on the right level with 1+ so the setpoint passes straight through; the follower loop goes from the output over the top of the box back to 1-. The unused section (2+, 2-) and the package GND are tied by a short comb on the left down to one GND port. The output runs right as a bus with four identical branches dropping off it (R then LED, all LEDs on one row so the thresholds line up, each cathode at a local GND port); the red branch additionally has the ammeter in series between R and LED and the voltmeter across the LED to its right. No crossings, no labels."
+}

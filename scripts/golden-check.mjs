@@ -96,7 +96,13 @@ export function loadCircuit(file) {
   // (+9V): the projection's sourceRailName rule, restated.
   const sourceRails = new Set();
   for (const p of electrical) {
-    if (!['vsource', 'battery'].includes(p.kind) || (p.params?.wave && p.params.wave !== 'dc')) continue;
+    if (!['vsource', 'battery'].includes(p.kind)) continue;
+    const wave = p.params?.wave;
+    if (wave === 'spice-pwl') {
+      const pts = p.params?.points ?? [];
+      const last = Number(pts.at(-1)?.[1]);
+      if (!(last > 0) || pts.some(q => Number(q[1]) > last)) continue;
+    } else if (wave && wave !== 'dc') continue;
     for (const n of c.resolvedNets) {
       if ((netSize.get(n.id) ?? 0) >= 3 && n.terminals.some(t => t.part === p.id && /^(pos|plus|\+|p)$/i.test(t.terminal))) sourceRails.add(n.id);
     }

@@ -1,0 +1,483 @@
+{
+  "format": "bw-schematic-golden/1",
+  "source": {
+    "corpus": "lite-work/overlay/scratch-gui/examples",
+    "path": "lab-toggle-flip-flop/circuit.json",
+    "sha256": "9ca6f32f0744d91b4909650f579164fd07fe4dcef11c7b6b506d2255288a8fe9"
+  },
+  "stratum": 1,
+  "why": "Discrete bistable (two NPNs, cross-coupled collector-to-base resistors) with a push-button toggle steering network (R11 + C12 memory cap, two parallel buttons onto Q3 base). Stratum 1 because it is all two-terminal parts and transistors on one battery rail; it adds a feedback crossing and a parallel pair to the astable pattern.",
+  "sheet": {
+    "x": -130,
+    "y": 10,
+    "width": 720,
+    "height": 630
+  },
+  "symbols": [
+    {
+      "id": "vsource_2",
+      "kind": "vsource",
+      "x": -40,
+      "y": 220,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "pos",
+          "x": -40,
+          "y": 190
+        },
+        {
+          "name": "neg",
+          "x": -40,
+          "y": 250
+        }
+      ]
+    },
+    {
+      "id": "resistor_5",
+      "kind": "resistor",
+      "x": 140,
+      "y": 110,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 140,
+          "y": 80
+        },
+        {
+          "name": "b",
+          "x": 140,
+          "y": 140
+        }
+      ]
+    },
+    {
+      "id": "led_6",
+      "kind": "led",
+      "x": 140,
+      "y": 190,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 140,
+          "y": 160
+        },
+        {
+          "name": "cathode",
+          "x": 140,
+          "y": 220
+        }
+      ]
+    },
+    {
+      "id": "npn_3",
+      "kind": "npn",
+      "x": 170,
+      "y": 430,
+      "rot": 0,
+      "mirror": true,
+      "pins": [
+        {
+          "name": "base",
+          "x": 200,
+          "y": 430
+        },
+        {
+          "name": "collector",
+          "x": 140,
+          "y": 418
+        },
+        {
+          "name": "emitter",
+          "x": 140,
+          "y": 442
+        }
+      ]
+    },
+    {
+      "id": "resistor_7",
+      "kind": "resistor",
+      "x": 500,
+      "y": 110,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 500,
+          "y": 80
+        },
+        {
+          "name": "b",
+          "x": 500,
+          "y": 140
+        }
+      ]
+    },
+    {
+      "id": "led_8",
+      "kind": "led",
+      "x": 500,
+      "y": 190,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 500,
+          "y": 160
+        },
+        {
+          "name": "cathode",
+          "x": 500,
+          "y": 220
+        }
+      ]
+    },
+    {
+      "id": "npn_4",
+      "kind": "npn",
+      "x": 470,
+      "y": 430,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "base",
+          "x": 440,
+          "y": 430
+        },
+        {
+          "name": "collector",
+          "x": 500,
+          "y": 418
+        },
+        {
+          "name": "emitter",
+          "x": 500,
+          "y": 442
+        }
+      ]
+    },
+    {
+      "id": "resistor_9",
+      "kind": "resistor",
+      "x": 290,
+      "y": 280,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "a",
+          "x": 260,
+          "y": 280
+        },
+        {
+          "name": "b",
+          "x": 320,
+          "y": 280
+        }
+      ]
+    },
+    {
+      "id": "resistor_10",
+      "kind": "resistor",
+      "x": 380,
+      "y": 330,
+      "rot": 180,
+      "textSide": "below",
+      "pins": [
+        {
+          "name": "a",
+          "x": 410,
+          "y": 330
+        },
+        {
+          "name": "b",
+          "x": 350,
+          "y": 330
+        }
+      ]
+    },
+    {
+      "id": "resistor_11",
+      "kind": "resistor",
+      "x": 80,
+      "y": 330,
+      "rot": 90,
+      "textSide": "left",
+      "pins": [
+        {
+          "name": "a",
+          "x": 80,
+          "y": 300
+        },
+        {
+          "name": "b",
+          "x": 80,
+          "y": 360
+        }
+      ]
+    },
+    {
+      "id": "button_13",
+      "kind": "button",
+      "x": 260,
+      "y": 420,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 260,
+          "y": 390
+        },
+        {
+          "name": "b",
+          "x": 260,
+          "y": 450
+        }
+      ]
+    },
+    {
+      "id": "button_14",
+      "kind": "button",
+      "x": 350,
+      "y": 420,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 350,
+          "y": 390
+        },
+        {
+          "name": "b",
+          "x": 350,
+          "y": 450
+        }
+      ]
+    },
+    {
+      "id": "polarized_cap_12",
+      "kind": "polarized_cap",
+      "x": 200,
+      "y": 540,
+      "rot": 90,
+      "textSide": "left",
+      "pins": [
+        {
+          "name": "pos",
+          "x": 200,
+          "y": 510
+        },
+        {
+          "name": "neg",
+          "x": 200,
+          "y": 570
+        }
+      ]
+    }
+  ],
+  "omitted": [],
+  "wires": [
+    {
+      "netId": "breadboard_1:n-col-b7",
+      "points": [
+        [140, 140],
+        [140, 160]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b8",
+      "points": [
+        [140, 220],
+        [140, 418]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b14",
+      "points": [
+        [500, 140],
+        [500, 160]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b16",
+      "points": [
+        [500, 220],
+        [500, 418]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b8",
+      "points": [
+        [140, 280],
+        [260, 280]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b4",
+      "points": [
+        [320, 280],
+        [440, 280],
+        [440, 430]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b16",
+      "points": [
+        [500, 330],
+        [410, 330]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b20",
+      "points": [
+        [350, 330],
+        [200, 330],
+        [200, 430]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b20",
+      "points": [
+        [200, 390],
+        [260, 390]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b20",
+      "points": [
+        [260, 390],
+        [350, 390]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b8",
+      "points": [
+        [140, 250],
+        [80, 250],
+        [80, 300]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b22",
+      "points": [
+        [80, 360],
+        [80, 510],
+        [200, 510]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b22",
+      "points": [
+        [200, 510],
+        [260, 510],
+        [260, 450]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b22",
+      "points": [
+        [260, 510],
+        [350, 510],
+        [350, 450]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 140,
+      "y": 280,
+      "netId": "breadboard_1:n-col-b8"
+    },
+    {
+      "x": 500,
+      "y": 330,
+      "netId": "breadboard_1:n-col-b16"
+    },
+    {
+      "x": 200,
+      "y": 390,
+      "netId": "breadboard_1:n-col-b20"
+    },
+    {
+      "x": 260,
+      "y": 390,
+      "netId": "breadboard_1:n-col-b20"
+    },
+    {
+      "x": 140,
+      "y": 250,
+      "netId": "breadboard_1:n-col-b8"
+    },
+    {
+      "x": 200,
+      "y": 510,
+      "netId": "breadboard_1:n-col-b22"
+    },
+    {
+      "x": 260,
+      "y": 510,
+      "netId": "breadboard_1:n-col-b22"
+    }
+  ],
+  "powerPorts": [
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": -40,
+      "y": 190,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": -40,
+      "y": 250,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 140,
+      "y": 80,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 500,
+      "y": 80,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 140,
+      "y": 442,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 500,
+      "y": 442,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 200,
+      "y": 570,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    }
+  ],
+  "netLabels": [],
+  "notes": "Bistable drawn symmetric: LED loads (R5+LED6, R7+LED8) hang from local +9V ports over the two collectors, Q3 mirrored so both bases face the middle, emitters to local GND ports. Cross-coupling: R9 runs from the Q3 collector column over to Q4 base, R10 back from the Q4 collector column to Q3 base; the two runs cross once (plain crossing, no dot), the flip-flop X. The toggle network is below-left: R11 taps the Q3 collector column, drops on the far left to the steering node, which carries C12 to ground and the two parallel push buttons up to the Q3 base node. The battery stands alone at the far left with +9V / GND ports (+ is a 3-terminal source rail; - is implicit ground)."
+}

@@ -1,0 +1,634 @@
+{
+  "format": "bw-schematic-golden/1",
+  "source": {
+    "corpus": "lite-work/overlay/scratch-gui/examples",
+    "path": "lab-2bit-dac/circuit.json",
+    "sha256": "faedc66dcc52b4549df68cca2ec311a8aef996cfcc5183d0bf2c3268b7bfcd50"
+  },
+  "stratum": 1,
+  "why": "Two-bit binary-weighted DAC: two slide switches pick GND or a 1.5 V reference into 15k/30k summing resistors on an LM324 inverting summer, followed by a unity inverting stage and a voltmeter; split +/-9 V supply from two batteries, unused op-amp sections tied as grounded followers. Stratum 1 (analog loops with an IC) rather than 5: no logic gates, the bits are switch positions.",
+  "sheet": {
+    "x": -60,
+    "y": 20,
+    "width": 840,
+    "height": 510
+  },
+  "symbols": [
+    {
+      "id": "vsource_5",
+      "kind": "vsource",
+      "x": 40,
+      "y": 255,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "pos",
+          "x": 40,
+          "y": 225
+        },
+        {
+          "name": "neg",
+          "x": 40,
+          "y": 285
+        }
+      ]
+    },
+    {
+      "id": "slide_switch_6",
+      "kind": "slide_switch",
+      "x": 130,
+      "y": 219,
+      "rot": 180,
+      "textSide": {
+        "dx": 0,
+        "dy": -30,
+        "anchor": "middle"
+      },
+      "pins": [
+        {
+          "name": "a",
+          "x": 100,
+          "y": 227
+        },
+        {
+          "name": "com",
+          "x": 160,
+          "y": 219
+        },
+        {
+          "name": "b",
+          "x": 100,
+          "y": 213
+        }
+      ]
+    },
+    {
+      "id": "resistor_8",
+      "kind": "resistor",
+      "x": 220,
+      "y": 219,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "a",
+          "x": 190,
+          "y": 219
+        },
+        {
+          "name": "b",
+          "x": 250,
+          "y": 219
+        }
+      ]
+    },
+    {
+      "id": "slide_switch_7",
+      "kind": "slide_switch",
+      "x": 130,
+      "y": 291,
+      "rot": 180,
+      "textSide": {
+        "dx": 0,
+        "dy": 40,
+        "anchor": "middle"
+      },
+      "pins": [
+        {
+          "name": "a",
+          "x": 100,
+          "y": 299
+        },
+        {
+          "name": "com",
+          "x": 160,
+          "y": 291
+        },
+        {
+          "name": "b",
+          "x": 100,
+          "y": 285
+        }
+      ]
+    },
+    {
+      "id": "resistor_9",
+      "kind": "resistor",
+      "x": 220,
+      "y": 291,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "a",
+          "x": 190,
+          "y": 291
+        },
+        {
+          "name": "b",
+          "x": 250,
+          "y": 291
+        }
+      ]
+    },
+    {
+      "id": "lm324_13",
+      "kind": "lm324",
+      "x": 400,
+      "y": 300,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "vcc",
+          null,
+          "1_neg",
+          "1_pos",
+          null,
+          "3_neg",
+          "3_out",
+          "3_pos",
+          null,
+          "4_neg",
+          "4_out",
+          "4_pos",
+          null,
+          "gnd"
+        ],
+        "right": [
+          null,
+          null,
+          "1_out",
+          null,
+          null,
+          "2_neg",
+          null,
+          "2_out",
+          "2_pos"
+        ]
+      },
+      "pins": [
+        {
+          "name": "vcc",
+          "x": 370,
+          "y": 183
+        },
+        {
+          "name": "1_neg",
+          "x": 370,
+          "y": 219
+        },
+        {
+          "name": "1_pos",
+          "x": 370,
+          "y": 237
+        },
+        {
+          "name": "3_neg",
+          "x": 370,
+          "y": 273
+        },
+        {
+          "name": "3_out",
+          "x": 370,
+          "y": 291
+        },
+        {
+          "name": "3_pos",
+          "x": 370,
+          "y": 309
+        },
+        {
+          "name": "4_neg",
+          "x": 370,
+          "y": 345
+        },
+        {
+          "name": "4_out",
+          "x": 370,
+          "y": 363
+        },
+        {
+          "name": "4_pos",
+          "x": 370,
+          "y": 381
+        },
+        {
+          "name": "gnd",
+          "x": 370,
+          "y": 417
+        },
+        {
+          "name": "1_out",
+          "x": 430,
+          "y": 219
+        },
+        {
+          "name": "2_neg",
+          "x": 430,
+          "y": 273
+        },
+        {
+          "name": "2_out",
+          "x": 430,
+          "y": 309
+        },
+        {
+          "name": "2_pos",
+          "x": 430,
+          "y": 327
+        }
+      ]
+    },
+    {
+      "id": "resistor_10",
+      "kind": "resistor",
+      "x": 390,
+      "y": 110,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "a",
+          "x": 360,
+          "y": 110
+        },
+        {
+          "name": "b",
+          "x": 420,
+          "y": 110
+        }
+      ]
+    },
+    {
+      "id": "resistor_11",
+      "kind": "resistor",
+      "x": 510,
+      "y": 219,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "a",
+          "x": 480,
+          "y": 219
+        },
+        {
+          "name": "b",
+          "x": 540,
+          "y": 219
+        }
+      ]
+    },
+    {
+      "id": "resistor_12",
+      "kind": "resistor",
+      "x": 600,
+      "y": 264,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 600,
+          "y": 234
+        },
+        {
+          "name": "b",
+          "x": 600,
+          "y": 294
+        }
+      ]
+    },
+    {
+      "id": "voltmeter_14",
+      "kind": "voltmeter",
+      "x": 680,
+      "y": 339,
+      "rot": 90,
+      "textSide": {
+        "dx": 34,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "a",
+          "x": 680,
+          "y": 309
+        },
+        {
+          "name": "b",
+          "x": 680,
+          "y": 369
+        }
+      ]
+    },
+    {
+      "id": "vsource_3",
+      "kind": "vsource",
+      "x": 60,
+      "y": 420,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "pos",
+          "x": 60,
+          "y": 390
+        },
+        {
+          "name": "neg",
+          "x": 60,
+          "y": 450
+        }
+      ]
+    },
+    {
+      "id": "vsource_4",
+      "kind": "vsource",
+      "x": 160,
+      "y": 420,
+      "rot": 270,
+      "pins": [
+        {
+          "name": "pos",
+          "x": 160,
+          "y": 450
+        },
+        {
+          "name": "neg",
+          "x": 160,
+          "y": 390
+        }
+      ]
+    }
+  ],
+  "omitted": [
+    {
+      "id": "gnd_2",
+      "kind": "gnd",
+      "reason": "drawn as power ports at the pins on its net"
+    }
+  ],
+  "wires": [
+    {
+      "netId": "breadboard_1:n-col-t4",
+      "points": [
+        [160, 219],
+        [190, 219]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b11",
+      "points": [
+        [250, 219],
+        [370, 219]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b4",
+      "points": [
+        [160, 291],
+        [190, 291]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b11",
+      "points": [
+        [250, 291],
+        [310, 291],
+        [310, 219]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b11",
+      "points": [
+        [360, 110],
+        [330, 110],
+        [330, 219]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b13",
+      "points": [
+        [430, 219],
+        [450, 219],
+        [450, 110],
+        [420, 110]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b13",
+      "points": [
+        [450, 219],
+        [480, 219]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b17",
+      "points": [
+        [540, 219],
+        [600, 219],
+        [600, 234]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b17",
+      "points": [
+        [570, 219],
+        [570, 273],
+        [430, 273]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b31",
+      "points": [
+        [430, 309],
+        [680, 309]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b31",
+      "points": [
+        [600, 294],
+        [600, 309]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-t30",
+      "points": [
+        [370, 273],
+        [350, 273],
+        [350, 291],
+        [370, 291]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-t25",
+      "points": [
+        [370, 345],
+        [350, 345],
+        [350, 363],
+        [370, 363]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 310,
+      "y": 219,
+      "netId": "breadboard_1:n-col-b11"
+    },
+    {
+      "x": 330,
+      "y": 219,
+      "netId": "breadboard_1:n-col-b11"
+    },
+    {
+      "x": 450,
+      "y": 219,
+      "netId": "breadboard_1:n-col-b13"
+    },
+    {
+      "x": 570,
+      "y": 219,
+      "netId": "breadboard_1:n-col-b17"
+    },
+    {
+      "x": 600,
+      "y": 309,
+      "netId": "breadboard_1:n-col-b31"
+    }
+  ],
+  "powerPorts": [
+    {
+      "kind": "vcc",
+      "name": "+1.5V",
+      "x": 40,
+      "y": 225,
+      "rot": 0,
+      "netId": "breadboard_1:n-col-b5"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 40,
+      "y": 285,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "vcc",
+      "name": "+1.5V",
+      "x": 100,
+      "y": 213,
+      "rot": 0,
+      "netId": "breadboard_1:n-col-b5"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 100,
+      "y": 227,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "vcc",
+      "name": "+1.5V",
+      "x": 100,
+      "y": 285,
+      "rot": 0,
+      "netId": "breadboard_1:n-col-b5"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 100,
+      "y": 299,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 370,
+      "y": 237,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 430,
+      "y": 327,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 370,
+      "y": 309,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 370,
+      "y": 381,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 680,
+      "y": 369,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 60,
+      "y": 450,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 160,
+      "y": 450,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    }
+  ],
+  "netLabels": [
+    {
+      "text": "+9V",
+      "netId": "breadboard_1:rail-b+",
+      "x": 370,
+      "y": 183,
+      "side": "left"
+    },
+    {
+      "text": "+9V",
+      "netId": "breadboard_1:rail-b+",
+      "x": 60,
+      "y": 390,
+      "side": "up"
+    },
+    {
+      "text": "-9V",
+      "netId": "breadboard_1:n-col-t28",
+      "x": 370,
+      "y": 417,
+      "side": "left"
+    },
+    {
+      "text": "-9V",
+      "netId": "breadboard_1:n-col-t28",
+      "x": 160,
+      "y": 390,
+      "side": "up"
+    }
+  ],
+  "notes": "Signal flows left to right: the two bit switches (com facing right, GND throw below, +1.5V reference throw above as local ports; the 1.5 V cell is a 3-terminal source rail so it is drawn as +1.5V ports with the cell standing alone at the far left) feed R8 (15k, MSB) and R9 (30k, LSB) into the summing node at the LM324 1- input; R10 closes the loop over the top of the package. The second (unity, inverting) stage is drawn on the package's RIGHT side via pinLayout (2-, 2+, 2out all on the right) so R11 continues straight right from 1out and R12 feeds back vertically, then the output runs to the voltmeter, which hangs to GND. The quad package is one generic box (the app has no per-section op-amp symbol); unused sections 3 and 4 are on the left, each drawn as a short out-to-minus loop with + to a GND port. Deviation: the +/-9 V supply pins are joined to their batteries by net labels +9V/-9V instead of copper, because each supply net has only two terminals (so no vcc port is allowed) and a long run around the inputs would cross the signal path; the two batteries stand bottom-left as a supply block (the -9 V cell drawn - up, + to GND)."
+}
