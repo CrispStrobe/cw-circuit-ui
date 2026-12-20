@@ -1,0 +1,113 @@
+{
+  "kind": "dac0832",
+  "w": 146,
+  "h": 38,
+  "dip": {
+    "label": "DAC0832",
+    "subtitle": "8-BIT DAC"
+  },
+  "terminals": [
+    {
+      "name": "csb",
+      "x": 10,
+      "y": 38
+    },
+    {
+      "name": "wr1b",
+      "x": 24,
+      "y": 38
+    },
+    {
+      "name": "gnd",
+      "x": 38,
+      "y": 38
+    },
+    {
+      "name": "d3",
+      "x": 52,
+      "y": 38
+    },
+    {
+      "name": "d2",
+      "x": 66,
+      "y": 38
+    },
+    {
+      "name": "d1",
+      "x": 80,
+      "y": 38
+    },
+    {
+      "name": "d0",
+      "x": 94,
+      "y": 38
+    },
+    {
+      "name": "vref",
+      "x": 108,
+      "y": 38
+    },
+    {
+      "name": "rfbb",
+      "x": 122,
+      "y": 38
+    },
+    {
+      "name": "gnd2",
+      "x": 136,
+      "y": 38
+    },
+    {
+      "name": "iout1",
+      "x": 136,
+      "y": 0
+    },
+    {
+      "name": "iout2",
+      "x": 122,
+      "y": 0
+    },
+    {
+      "name": "d7",
+      "x": 108,
+      "y": 0
+    },
+    {
+      "name": "d6",
+      "x": 94,
+      "y": 0
+    },
+    {
+      "name": "d5",
+      "x": 80,
+      "y": 0
+    },
+    {
+      "name": "d4",
+      "x": 66,
+      "y": 0
+    },
+    {
+      "name": "xferb",
+      "x": 52,
+      "y": 0
+    },
+    {
+      "name": "wr2b",
+      "x": 38,
+      "y": 0
+    },
+    {
+      "name": "ile",
+      "x": 24,
+      "y": 0
+    },
+    {
+      "name": "vcc",
+      "x": 10,
+      "y": 0
+    }
+  ],
+  "variants": null,
+  "_note": "National Semiconductor DAC0832 8-bit double-buffered multiplying DAC. DIP-20. Data d0-d7, input latch strobes csb/wr1b, transfer strobes xferb/wr2b, ile, vref and current outputs iout1/iout2 plus feedback rfbb. Pinout audited against the DAC0832 datasheet."
+}
