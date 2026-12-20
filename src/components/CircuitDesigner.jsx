@@ -2553,6 +2553,52 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
                 : machineResult.kind === 'z80' ? 'z80'
                 : machineResult.kind === 'i8086' ? 'i8086'
                 : machineResult.kind === 'cp1' ? 'cp1' : null;
+              const classicKind = ['i8085', 'cdp1802', 'm6809'].includes(machineResult.kind)
+                ? machineResult.kind : null;
+              if (classicKind) {
+                const loadRom = async file => {
+                  const board = circuit.board;
+                  const isCurrent = () => activeExtraction.current === machineResult && circuit.board === board;
+                  if (!board || !isCurrent()) return;
+                  const request = ++mediaRequest.current;
+                  try {
+                    const bytes = new Uint8Array(await file.arrayBuffer());
+                    if (request !== mediaRequest.current || !isCurrent()) return;
+                    if (!bytes.length) throw new Error(german ? 'Die ROM-Datei ist leer.' : 'The ROM file is empty.');
+                    const bootCompletion = {
+                      resolve: () => {
+                        if (isCurrent() && request === mediaRequest.current) {
+                          setLoaderNote(file.name + ' (' + bytes.length + ' bytes)');
+                        }
+                      },
+                      reject: error => {
+                        if (isCurrent() && request === mediaRequest.current) setLoaderNote(error.message);
+                      }
+                    };
+                    window.dispatchEvent(new CustomEvent('bw-machine-media-load', {detail: {
+                      slotId: 'rom', kind: classicKind, bytes, name: file.name,
+                      machineConfig: machineResult.config, wiredClassicBoard: board,
+                      wiredCircuitCurrent: isCurrent, keepCircuitView: true, startPaused: true, bootCompletion
+                    }}));
+                  } catch (error) {
+                    if (isCurrent() && request === mediaRequest.current) setLoaderNote(error.message);
+                  }
+                };
+                return (
+                  <div>
+                    <label>
+                      {german ? 'ROM-Datei öffnen' : 'Open ROM file'}
+                      <input type="file" accept=".bin,.rom" data-testid="bw-machine-load-file"
+                        onChange={event => {
+                          const file = event.target.files?.[0];
+                          event.target.value = '';
+                          if (file) void loadRom(file);
+                        }} />
+                    </label>
+                    {loaderNote && <div role="status" data-loader-note>{loaderNote}</div>}
+                  </div>
+                );
+              }
               // Each preset names its SLOT (machine-media routing) and its
               // boot PROFILE — the machine shape the image was built for.
               // Tali Forth is a py65mon build and MS BASIC an Eater-map/ACIA
