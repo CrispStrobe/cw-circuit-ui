@@ -253,9 +253,12 @@ const STRINGS = {
   catAnalog:           { en: 'Analog', de: 'Analog' },
   catDigital:          { en: 'Digital', de: 'Digital' },
   catMotors:           { en: 'Motors & Actuators', de: 'Motoren & Aktoren' },
-  diffBeginner:        { en: 'Beginner', de: 'Anfänger' },
-  diffIntermediate:    { en: 'Intermediate', de: 'Mittelstufe' },
-  diffAdvanced:        { en: 'Advanced', de: 'Fortgeschritten' },
+  // The five levels of intro-doc.jsx LEVEL_LABELS (levels, not ages).
+  level1:              { en: 'Discover', de: 'Einstieg' },
+  level2:              { en: 'Foundation', de: 'Grundlagen' },
+  level3:              { en: 'Practitioner', de: 'Anwendung' },
+  level4:              { en: 'Advanced', de: 'Fortgeschritten' },
+  level5:              { en: 'Research', de: 'Forschung' },
 
   // ── DebugStatus ───────────────────────────────────────────────────
   halted:              { en: 'HALTED', de: 'ANGEHALTEN' },
@@ -427,5 +430,5 @@ export function categoryLabels(lang = 'en') {
 
 /** Get the difficulty labels for the current lang. */
 export function difficultyLabels(lang = 'en') {
-  return ['', t('diffBeginner', lang), t('diffIntermediate', lang), t('diffAdvanced', lang)];
+  return ['', t('level1', lang), t('level2', lang), t('level3', lang), t('level4', lang), t('level5', lang)];
 }
