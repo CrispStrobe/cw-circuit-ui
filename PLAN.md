@@ -18,8 +18,14 @@ first if you need to touch them.
   ports, orientation; report-only) and goldens batch 2 (24 in all), drafted by a
   subagent and refereed by the agent. It found what the defect counts miss:
   left/right flow agrees 35%, orientation 46% (after stage 6b, from 39%).
-- **SCHEM-FLOW** *(OPEN)* — next for O3: signal flow left to right from an
+- **SCHEM-FLOW** *(CLAIMED 2026-12-20, schem-quality session, branch
+  `feat/schematic-flow` stacked on #270)* — signal flow left to right from an
   MCU/IC, and LED/resistor chains dropping to ground upright (01-blink golden).
+  Same claim covers: SCHEM-FLOOR (score the hand goldens with the readability
+  scorer: the realistic defect floor), SCHEM-BIG (layout search on the bus
+  sections of pc117/pc118) and SCHEM-ONE (last pass for the 80 one-defect
+  sheets). Files: `src/model/schematic-projection.js`, `scripts/schematic-*`,
+  `scripts/golden-*`, `docs/schematic-*`.
 - **LANE-PR-SERVO-UNO** *(DONE 2026-12-19, #263)* — `feat/orange-servo-palette`
   and `feat/uno-kit-water-module` landed; their engine halves in cw-board #919.
 - **LAND-386-IRQ** *(DONE 2026-12-19, #263 + cw-board #919)* —
