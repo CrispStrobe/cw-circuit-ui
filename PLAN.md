@@ -18,14 +18,15 @@ first if you need to touch them.
   ports, orientation; report-only) and goldens batch 2 (24 in all), drafted by a
   subagent and refereed by the agent. It found what the defect counts miss:
   left/right flow agrees 35%, orientation 46% (after stage 6b, from 39%).
-- **SCHEM-FLOW** *(CLAIMED 2026-12-20, schem-quality session, branch
-  `feat/schematic-flow` stacked on #270)* — signal flow left to right from an
-  MCU/IC, and LED/resistor chains dropping to ground upright (01-blink golden).
-  Same claim covers: SCHEM-FLOOR (score the hand goldens with the readability
-  scorer: the realistic defect floor), SCHEM-BIG (layout search on the bus
-  sections of pc117/pc118) and SCHEM-ONE (last pass for the 80 one-defect
-  sheets). Files: `src/model/schematic-projection.js`, `scripts/schematic-*`,
-  `scripts/golden-*`, `docs/schematic-*`.
+- **SCHEM-FLOW / -FLOOR / -ONE / -BIG** *(IN REVIEW 2026-12-20, schem-quality
+  session)* — stacked PRs #272 (7a: partly wired nets, hand-drawn floor via
+  `golden-compare --floor`, audit K refined), #276 (7b: signal flow out of
+  the MCU), #278 (7c: chains dropping to ground); each merges on a real
+  green `test`. Corpus 637 → 464 defects, O3 left/right 35 → 49%, mean
+  62 → 66%. SCHEM-ONE measured and stopped: the 63 one-defect sheets are
+  island/crossing trades (I²C pull-up across SDA, as the goldens draw it).
+  SCHEM-BIG still open: pc118 72 → 65 from 7a; no candidate search on 60+
+  symbol sheets yet (5 s a layout).
 - **LANE-PR-SERVO-UNO** *(DONE 2026-12-19, #263)* — `feat/orange-servo-palette`
   and `feat/uno-kit-water-module` landed; their engine halves in cw-board #919.
 - **LAND-386-IRQ** *(DONE 2026-12-19, #263 + cw-board #919)* —
