@@ -1,0 +1,213 @@
+{
+  "kind": "compactflash8",
+  "w": 286,
+  "h": 38,
+  "dip": {
+    "label": "CF8",
+    "subtitle": "8-BIT CF"
+  },
+  "terminals": [
+    {
+      "name": "vss",
+      "x": 10,
+      "y": 38
+    },
+    {
+      "name": "csb",
+      "x": 24,
+      "y": 38
+    },
+    {
+      "name": "rdb",
+      "x": 38,
+      "y": 38
+    },
+    {
+      "name": "wrb",
+      "x": 52,
+      "y": 38
+    },
+    {
+      "name": "a0",
+      "x": 66,
+      "y": 38
+    },
+    {
+      "name": "a1",
+      "x": 80,
+      "y": 38
+    },
+    {
+      "name": "a2",
+      "x": 94,
+      "y": 38
+    },
+    {
+      "name": "d0",
+      "x": 108,
+      "y": 38
+    },
+    {
+      "name": "d1",
+      "x": 122,
+      "y": 38
+    },
+    {
+      "name": "d2",
+      "x": 136,
+      "y": 38
+    },
+    {
+      "name": "d3",
+      "x": 150,
+      "y": 38
+    },
+    {
+      "name": "d4",
+      "x": 164,
+      "y": 38
+    },
+    {
+      "name": "d5",
+      "x": 178,
+      "y": 38
+    },
+    {
+      "name": "d6",
+      "x": 192,
+      "y": 38
+    },
+    {
+      "name": "d7",
+      "x": 206,
+      "y": 38
+    },
+    {
+      "name": "irq",
+      "x": 220,
+      "y": 38
+    },
+    {
+      "name": "nc1",
+      "x": 234,
+      "y": 38
+    },
+    {
+      "name": "nc2",
+      "x": 248,
+      "y": 38
+    },
+    {
+      "name": "nc3",
+      "x": 262,
+      "y": 38
+    },
+    {
+      "name": "nc4",
+      "x": 276,
+      "y": 38
+    },
+    {
+      "name": "vcc",
+      "x": 276,
+      "y": 0
+    },
+    {
+      "name": "nc5",
+      "x": 262,
+      "y": 0
+    },
+    {
+      "name": "nc6",
+      "x": 248,
+      "y": 0
+    },
+    {
+      "name": "nc7",
+      "x": 234,
+      "y": 0
+    },
+    {
+      "name": "nc8",
+      "x": 220,
+      "y": 0
+    },
+    {
+      "name": "nc9",
+      "x": 206,
+      "y": 0
+    },
+    {
+      "name": "nc10",
+      "x": 192,
+      "y": 0
+    },
+    {
+      "name": "nc11",
+      "x": 178,
+      "y": 0
+    },
+    {
+      "name": "nc12",
+      "x": 164,
+      "y": 0
+    },
+    {
+      "name": "nc13",
+      "x": 150,
+      "y": 0
+    },
+    {
+      "name": "nc14",
+      "x": 136,
+      "y": 0
+    },
+    {
+      "name": "nc15",
+      "x": 122,
+      "y": 0
+    },
+    {
+      "name": "nc16",
+      "x": 108,
+      "y": 0
+    },
+    {
+      "name": "nc17",
+      "x": 94,
+      "y": 0
+    },
+    {
+      "name": "nc18",
+      "x": 80,
+      "y": 0
+    },
+    {
+      "name": "nc19",
+      "x": 66,
+      "y": 0
+    },
+    {
+      "name": "nc20",
+      "x": 52,
+      "y": 0
+    },
+    {
+      "name": "nc21",
+      "x": 38,
+      "y": 0
+    },
+    {
+      "name": "nc22",
+      "x": 24,
+      "y": 0
+    },
+    {
+      "name": "nc23",
+      "x": 10,
+      "y": 0
+    }
+  ],
+  "variants": null,
+  "_note": "8-bit CompactFlash True-IDE task-file card (eight register offsets) on a 40-pin teaching surface. Engine port kind cf8 is configured by z80-machine.js; extractor reads csb and a0-a2. Package order simplified for breadboard teaching."
+}

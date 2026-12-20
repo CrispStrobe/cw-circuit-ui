@@ -140,6 +140,8 @@ const KNOWN_GAPS = {
   i8085: { palette: 'machine-class, not user-placeable' },
   cdp1802: { palette: 'machine-class, not user-placeable' },
   m6809: { palette: 'machine-class, not user-placeable' },
+  compactflash8: { palette: 'machine-class, not user-placeable' },
+  z80_ctc: { palette: 'machine-class, not user-placeable' },
   '62256': { palette: 'machine-class, not user-placeable' },
   '28c256': { palette: 'machine-class, not user-placeable' },
   bargraph: { palette: 'machine-class accessory' },
