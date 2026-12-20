@@ -20,12 +20,17 @@
  * metrics that have items. Report-only: a ratchet waits for a panel large
  * enough that one golden cannot hold the projection hostage.
  *
- * Usage: node scripts/golden-compare.mjs [--dir EXAMPLES] [--json] [golden.json ...]
+ * --floor scores each golden itself with the readability scorer (the
+ * font-independent classes), beside the projection: the hand drawing is the
+ * realistic floor for the defect count.
+ *
+ * Usage: node scripts/golden-compare.mjs [--dir EXAMPLES] [--json | --floor] [golden.json ...]
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { examplesDir, goldenFiles, loadCircuit } from './golden-check.mjs';
+import { scoreSchematic } from './schematic-readability.mjs';
 
 const LEVEL = 12;
 const METRICS = ['h', 'v', 'copper', 'ports', 'orient'];
@@ -93,12 +98,97 @@ export function compareGolden(golden, examples) {
   return { frac, tally, score };
 }
 
+/** Defect classes that do not depend on font metrics: comparable between a
+ *  hand drawing and the projection. */
+export const FLOOR_KEYS = ['islands', 'lonePower', 'brokenPairs', 'railLabels', 'crossings'];
+
+/**
+ * The golden as a projection-shaped object, so the readability scorer can
+ * score the hand drawing too: what a person accepts is the realistic floor.
+ * Pins get their nets from the circuit (part id + terminal name); wires,
+ * net labels and power ports come from the golden.
+ */
+export function goldenAsProjection(golden, c) {
+  const netOf = new Map();
+  for (const n of c.resolvedNets) for (const t of n.terminals) netOf.set(`${t.part}|${t.terminal}`, n.id);
+  const symbols = golden.symbols.map(s => ({
+    id: s.id, kind: s.kind, x: s.x, y: s.y,
+    pins: (s.pins || []).map(p => ({ name: p.name, x: p.x, y: p.y, netId: netOf.get(`${s.id}|${p.name}`) ?? null })),
+  }));
+  const wires = (golden.wires || []).map(w => ({ netId: w.netId, segments: [w.points.map(([x, y]) => ({ x, y }))] }));
+  const lab = (l, port) => ({ netId: l.netId, text: l.text ?? l.name, x: l.x, y: l.y, x1: l.x, y1: l.y, x2: l.x, y2: l.y, anchor: 'middle', port });
+  const netLabels = [...(golden.netLabels || []).map(l => lab(l, undefined)), ...(golden.powerPorts || []).map(p => lab(p, p.kind))];
+  return { symbols, wires, netLabels, width: golden.sheet?.width ?? 0, height: golden.sheet?.height ?? 0 };
+}
+
+/**
+ * Reach, stricter than the scorer's copper test (which is satisfied by a
+ * label on a stub): `apart` counts drawn parts none of whose signal pins
+ * shares a copper component with another part's pin; `split` counts
+ * two-pin signal nets whose two pins are not joined by copper.
+ */
+export function reachOf(proj) {
+  const supply = new Set(proj.netLabels.filter(l => l.port).map(l => l.netId));
+  for (const s of proj.symbols) if (['vcc', 'gnd', 'vsource'].includes(s.kind)) for (const p of s.pins || []) supply.add(p.netId);
+  const segs = [];
+  for (const w of proj.wires) {
+    const polys = w.segments ? w.segments : [[{ x: w.trunk.x, y: w.trunk.y1 }, { x: w.trunk.x, y: w.trunk.y2 }], ...(w.stubs || [])];
+    for (const poly of polys) for (let i = 0; i + 1 < poly.length; i++) segs.push({ net: w.netId, a: poly[i], b: poly[i + 1] });
+  }
+  const on = (p, s) => p.x >= Math.min(s.a.x, s.b.x) - 0.5 && p.x <= Math.max(s.a.x, s.b.x) + 0.5 &&
+    p.y >= Math.min(s.a.y, s.b.y) - 0.5 && p.y <= Math.max(s.a.y, s.b.y) + 0.5;
+  const up = segs.map((_, i) => i);
+  const find = (i) => (up[i] === i ? i : (up[i] = find(up[i])));
+  for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+    const s = segs[i], t = segs[j];
+    if (s.net === t.net && (on(s.a, t) || on(s.b, t) || on(t.a, s) || on(t.b, s))) up[find(i)] = find(j);
+  }
+  const compOf = (p) => { const i = segs.findIndex(s => s.net === p.netId && on(p, s)); return i < 0 ? null : find(i); };
+  const pinsByNet = new Map();
+  for (const s of proj.symbols) for (const p of s.pins || []) {
+    if (!p.netId || supply.has(p.netId)) continue;
+    if (!pinsByNet.has(p.netId)) pinsByNet.set(p.netId, []);
+    pinsByNet.get(p.netId).push({ sym: s.id, comp: compOf(p) });
+  }
+  let apart = 0, split = 0;
+  for (const s of proj.symbols) {
+    if (['vcc', 'gnd', 'vsource'].includes(s.kind)) continue;
+    const live = (s.pins || []).filter(p => p.netId && (pinsByNet.get(p.netId) || []).length >= 2);
+    if (!live.length) continue;
+    const joined = live.some(p => { const c = compOf(p); return c !== null && pinsByNet.get(p.netId).some(q => q.sym !== s.id && q.comp === c); });
+    if (!joined) apart++;
+  }
+  for (const pins of pinsByNet.values()) if (pins.length === 2 && (pins[0].comp === null || pins[0].comp !== pins[1].comp)) split++;
+  return { apart, split };
+}
+
+/** Floor defects of the golden and of the projection, same scorer. */
+export function floorOf(golden, examples) {
+  const { c, proj } = loadCircuit(path.join(examples, golden.source.path));
+  const pick = (p) => { const m = scoreSchematic(p); return { ...Object.fromEntries(FLOOR_KEYS.map(k => [k, m[k]])), ...reachOf(p) }; };
+  return { golden: pick(goldenAsProjection(golden, c)), proj: pick(proj) };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const opt = (k) => { const i = args.indexOf(k); return i >= 0 ? args[i + 1] : null; };
   const examples = examplesDir(opt('--dir'));
   const files = goldenFiles(args.filter((a, i) => args[i - 1] !== '--dir'));
   const rows = [];
+  if (args.includes('--floor')) {
+    const sum = (m) => FLOOR_KEYS.reduce((a, k) => a + m[k], 0);
+    const KEYS = [...FLOOR_KEYS, 'apart', 'split'];
+    const tot = { golden: Object.fromEntries(KEYS.map(k => [k, 0])), proj: Object.fromEntries(KEYS.map(k => [k, 0])) };
+    console.log(`${'golden'.padEnd(40)} ${'hand'.padStart(5)} ${'auto'.padStart(5)}   hand / auto per class (${KEYS.join(' ')})`);
+    for (const f of files) {
+      const golden = JSON.parse(readFileSync(f, 'utf8'));
+      const r = floorOf(golden, examples);
+      for (const w of ['golden', 'proj']) for (const k of KEYS) tot[w][k] += r[w][k];
+      console.log(`${path.basename(f).replace(/\.golden\.json$/, '').padEnd(40)} ${String(sum(r.golden)).padStart(5)} ${String(sum(r.proj)).padStart(5)}   ${KEYS.map(k => `${r.golden[k]}/${r.proj[k]}`).join(' ')}`);
+    }
+    console.log(`${'total'.padEnd(40)} ${String(sum(tot.golden)).padStart(5)} ${String(sum(tot.proj)).padStart(5)}   ${KEYS.map(k => `${tot.golden[k]}/${tot.proj[k]}`).join(' ')}`);
+    return;
+  }
   for (const f of files) {
     const golden = JSON.parse(readFileSync(f, 'utf8'));
     const name = path.basename(f).replace(/\.golden\.json$/, '');
