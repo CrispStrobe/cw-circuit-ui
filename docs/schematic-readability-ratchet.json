@@ -1,9 +1,9 @@
 {
   "corpusSha": "de3c53c83ba4df23478b35645b47ead76c43e2e6",
   "totals": {
-    "islands": 173,
+    "islands": 168,
     "lonePower": 0,
-    "brokenPairs": 204,
+    "brokenPairs": 202,
     "railLabels": 2,
     "autoNames": 0,
     "crossings": 90,

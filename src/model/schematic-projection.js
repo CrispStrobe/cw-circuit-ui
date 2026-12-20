@@ -76,6 +76,13 @@ const SOURCE_KINDS = new Set(['vsource', 'isource', 'vcc']);
 // 4,011 lone VCC/GND symbols and 19,983 rail labels over 2,547 circuits, with
 // ground drawn in the upper half of 1,862 sheets.
 const PORT_KINDS = new Set(['vcc', 'gnd']);
+// Stage 7b: which way a sub-circuit faces a hub, by what it holds.
+const OUTPUT_KINDS = new Set(['led', 'rgb_led', 'buzzer', 'piezo', 'speaker', 'earphone', 'dc_motor', 'servo', 'relay',
+  'seven_segment', 'seven_seg_3', 'matrix8x8', 'ssd1306', 'char_lcd_i2c', 'ili9341', 'max7219', 'ir_transmitter', 'h_bridge']);
+const INPUT_KINDS = new Set(['button', 'switch', 'slide_switch', 'potentiometer', 'ldr', 'ntc', 'tilt_sensor', 'pir',
+  'sound_module', 'ultrasonic', 'phototransistor', 'dip_switch_spst', 'ds18b20', 'microphone']);
+const MCU_KIND = /^(arduino_|mcu$|pi_pico|attiny|atmega|stm32|stc1|stc8|esp32|esp8266|microbit|calliope|rp2040)/;
+const FLOW_SLACK = 4; // pins one side may run ahead of the other for flow
 // Lead names of two-terminal and discrete parts: they say which END of a
 // part a pin is, not what signal the net carries.
 const GENERIC_TERMINAL = /^(a|b|k|pos|neg|plus|minus|anode|cathode|collector|base|emitter|gate|drain|source|wiper|common|com|in|out|p|n|t?[12]|pin\d*|\d+|vcc|vdd|gnd|vss|v\+|v-)$/i;
@@ -117,8 +124,12 @@ function bestFlatLayout(parts, nets) {
   const plain = (opts) => (big ? opts : {...opts, noForest: true});
   const tried = [];
   const tryOne = (opts) => { const layout = layoutWithWidening(parts, nets, plain(opts)); tried.push({layout, opts}); return layout; };
-  const base = tryOne({});
-  if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: plain({})};
+  // flow (7b) only up to CANDIDATE_MAX_SYMBOLS for now: bigger sheets keep
+  // their 7a layout; where flow ties the plain layout, flow is kept
+  const small = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length <= CANDIDATE_MAX_SYMBOLS;
+  const baseOpts = small ? {} : {noFlow: true};
+  const base = tryOne(baseOpts);
+  if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: plain(baseOpts)};
   // Each candidate is a full layout. Every drawing the candidates made clean
   // has at most 20 symbols, while a 100-symbol computer sheet took 14x its
   // (already long) layout time for a few defects (ledger, stage 5b).
@@ -132,7 +143,8 @@ function bestFlatLayout(parts, nets) {
   // lower line (55-oled-hello: SDA crossing SCL). For all sheets at once it
   // cost clean drawings (ledger, stage 4g); judged per sheet it cannot.
   const n = base.symbols.length;
-  const list = n > SHORT_FIRST_MAX_SYMBOLS ? [] : n > CANDIDATE_MAX_SYMBOLS ? [{shortFirst: true}] : CANDIDATES;
+  const list = n > SHORT_FIRST_MAX_SYMBOLS ? [] : n > CANDIDATE_MAX_SYMBOLS ? [{shortFirst: true, noFlow: true}]
+    : [{noFlow: true}, ...FLOW_CANDIDATES, ...CANDIDATES];
   for (const opts of list) tryOne(opts);
   let best = tried[0];
   for (const t of tried.slice(1)) if (layoutCost(t.layout) < layoutCost(best.layout)) best = t;
@@ -159,7 +171,11 @@ function bestFlatLayout(parts, nets) {
 const CANDIDATES = [{above: true}, {noSource: true}, {noFace: true}, {noFlip: true},
   {above: true, noSource: true}, {above: true, noFace: true}, {above: true, nearEdge: true}]
   // every placement variant also with the box-facing rule of before stage 5e
-  .flatMap(o => [o, {...o, shapeNoFace: true}]).concat([{shapeNoFace: true}, {pendant: true}, {above: true, pendant: true}, {shortFirst: true}]);
+  .flatMap(o => [o, {...o, shapeNoFace: true}]).concat([{shapeNoFace: true}, {pendant: true}, {above: true, pendant: true}, {shortFirst: true}])
+  // Stage 7b: the candidates above are the layouts as they were (no flow);
+  // flow is a variant of the plain and `above` layouts, preferred on a tie.
+  .map(o => ({...o, noFlow: true}));
+const FLOW_CANDIDATES = [{above: true}];
 function layoutCost(r) {
   if (r._cost != null) return r._cost;
   const wireSegs = [];
@@ -491,7 +507,34 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     });
     const left = [], right = [];
     const order = [...groups.values()].sort((a, b) => b.length - a.length || terms.indexOf(a[0]) - terms.indexOf(b[0]));
-    for (const g of order) (left.length <= right.length ? left : right).push(...g);
+    // Stage 7b, signal flow: inputs come in on the left, outputs leave on
+    // the right, as people draw an MCU (01-blink: LED and resistor to the
+    // right of D13, supply pins on the left). A group leans by the parts it
+    // reaches; an even or unknown group takes the emptier side, the right
+    // on a tie. A side may run at most FLOW_SLACK pins ahead of the other.
+    const lean = (g) => {
+      const roots = new Set();
+      for (const name of g) {
+        for (const t of netPins.get(findPinNet(nets, h.id, name)) ?? []) if (t.part !== h.id && comp.has(t.part)) roots.add(comp.get(t.part));
+      }
+      let n = 0;
+      for (const [id, root] of comp) {
+        if (!roots.has(root)) continue;
+        const k = partById.get(id)?.kind;
+        if (OUTPUT_KINDS.has(k)) n++;
+        else if (INPUT_KINDS.has(k)) n--;
+      }
+      return Math.sign(n);
+    };
+    for (const g of order) {
+      const want = opts.noFlow ? 0 : lean(g);
+      const emptier = left.length < right.length ? left : right;
+      let side = want > 0 ? right : want < 0 ? left : emptier;
+      const other = side === left ? right : left;
+      if (side.length > other.length + FLOW_SLACK) side = other;
+      if (opts.noFlow) side = left.length <= right.length ? left : right;
+      side.push(...g);
+    }
     const byTerm = (a, b) => terms.indexOf(a) - terms.indexOf(b);
     // keep each side in original order, groups contiguous by first terminal
     const sortSide = (side) => {
@@ -548,9 +591,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       // Next tie-break: the part that declares more terminals (an Arduino
       // over a 4-pin I2C display wired to the same four nets).
       const decl = declaredAndWired(p).length;
+      // Stage 7b: then a microcontroller -- the part a sheet is drawn
+      // around and flows out of (55-oled-hello: a 4-pin OLED tied an Uno
+      // on wired pins and won on its id, "OLED" < "uno1").
+      const mcu = !opts.noFlow && MCU_KIND.test(p.kind);
       const better = !hub || n > hub.n || (n === hub.n && (src !== hub.src ? src
+        : mcu !== hub.mcu ? mcu
         : decl !== hub.decl ? decl > hub.decl : p.id < hub.p.id));
-      if (better) hub = {p, n, src, decl};
+      if (better) hub = {p, n, src, decl, mcu};
     }
     if (hub) {
       hubPlaced = true;
