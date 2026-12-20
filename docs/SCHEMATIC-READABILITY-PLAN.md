@@ -696,6 +696,28 @@ No drawing gets worse. A candidate cap of 20 symbols, instead of 30, would make 
 
 Audit A–Y stays at 0 and Q2 at 89; goldens 12/12.
 
+### Stage 5f, battery rails, nets named after a pin, golden comparator
+
+**Battery rails.** A DC source's + net was a supply only for placement. Drawing treated only its − side as a rail (implicit ground), so a battery-powered bench without a VCC post drew its + rail as `N08` labels. It counted as rail labels, made-up names, a supply symbol without copper and crossings: 25 sheets, 407 defects (lab-astable-blinker 16 → 2). A + net with three or more pins is now drawn as power ports named for the voltage (`+9V`). A + net joining the source to one part stays a wire: golden 47-battery-led draws that loop as a loop.
+
+**Nets named after a pin.** A net with no usable pin name (only leads such as collector, anode, `1`) was `N02`. It is now named after the pin of its widest part, as KiCad does (`Net-(Q1-C)`): `npn_3.C`. A pin belongs to one net, so the name is unique. This removes the `autoNames` class (389) **by definition**, so the table below lists it apart.
+
+| metric | 5e | 5f |
+|---|---|---|
+| defect-free | 2353 | 2375 |
+| total defects | 1424 | 859 |
+| of which autoNames | 389 | 0 |
+| total without autoNames | 1035 | 859 |
+| railLabels | 119 | 14 |
+| lonePower | 25 | 2 |
+| crossings | 238 | 175 |
+
+No drawing gets worse.
+
+**Golden comparator (O3).** `scripts/golden-compare.mjs` measures the projection against each golden by structure: left/right and above/below of every pair of parts joined by a signal net, copper vs label per net, supply nets as ports, and the orientation of two-terminal parts. It reports only, for now. On the 12 goldens of batch 1 the mean is 63%. Copper/label and ports agree (98%, 100%). Left/right agrees on only 31% and orientation on 45%: the engine draws a peripheral chain left of an MCU and never stands a part upright. The defect counts cannot see either. `golden-check` accepts vcc ports on a source rail, restating the projection's rule.
+
+Audit A–Y stays at 0 and Q2 at 89; goldens 13/13 (one batch-2 draft included, not yet refereed); suites 145/145.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).

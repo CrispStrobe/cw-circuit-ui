@@ -880,11 +880,32 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
   }
   const netIds = [...netPins.keys()].sort();
+  // A DC source's + terminal is a supply rail, drawn as ports named for its
+  // voltage (+9V), as its - terminal already is ground. A battery-powered
+  // bench without a VCC post drew its rail as N08 labels: 25 sheets, 407
+  // defects (lab-astable-blinker). Not an AC or signal source: its +
+  // terminal is a signal.
+  const sourceRailName = (netId) => {
+    // A + net joining the source to ONE part is a wire, not a rail: a
+    // battery-LED loop is drawn as a loop (golden 47-battery-led).
+    if ((netPins.get(netId) ?? []).length < 3) return null;
+    for (const t of netPins.get(netId) ?? []) {
+      const part = partById.get(t.part);
+      if (!part || !['vsource', 'battery'].includes(part.kind)) continue;
+      if (!/^(pos|plus|\+|p)$/i.test(t.terminal)) continue;
+      const wave = part.params?.wave;
+      if (wave && wave !== 'dc') continue;
+      const v = Number(part.params?.volts);
+      return Number.isFinite(v) && v > 0 ? `+${v}V` : 'VCC';
+    }
+    return null;
+  };
   const supplyKindOf = (netId) => {
     if (netId === implicitGroundNetId) return 'gnd';
     const terms = netPins.get(netId) || [];
     if (terms.some(t => partById.get(t.part)?.kind === 'gnd' || /^gnd$/i.test(t.terminal))) return 'gnd';
     if (terms.some(t => partById.get(t.part)?.kind === 'vcc' || /^(vcc|5v|3v3)$/i.test(t.terminal))) return 'vcc';
+    if (sourceRailName(netId)) return 'vcc';
     return null;
   };
   const isSupplyNet = (netId) => supplyKindOf(netId) !== null;
@@ -928,7 +949,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   const netName = (r, index) => {
     const kind = supplyKindOf(r.netId);
     if (kind === 'gnd') return 'GND';
-    if (kind === 'vcc') return 'VCC';
+    if (kind === 'vcc') return sourceRailName(r.netId) ?? 'VCC';
     return `N${String(index + 1).padStart(2, '0')}`;
   };
   // A label text IS the connection when routing falls back to labels: a
@@ -962,6 +983,25 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
     return best;
   };
+  // A net with no usable pin name is named after one of its pins, as KiCad
+  // does (Net-(Q1-C)): npn_3.C says where the net goes, N02 says nothing.
+  // The pin of the widest part (a transistor or IC over a resistor), a
+  // lead's letter for well-known leads. A pin belongs to one net, so the
+  // name is unique.
+  const LEAD_LETTER = {collector: 'C', base: 'B', emitter: 'E', gate: 'G', drain: 'D', source: 'S',
+    anode: 'A', cathode: 'K', wiper: 'W', pos: '+', plus: '+', neg: '-', minus: '-'};
+  const pinNameOf = (r) => {
+    let best = null;
+    for (const t of netPins.get(r.netId) || []) {
+      const part = partById.get(t.part);
+      if (!part || PORT_KINDS.has(part.kind)) continue;
+      const width = declaredAndWired(part).length;
+      const id = part.declName || t.part;
+      if (!best || width > best.width || (width === best.width && id < best.id)) best = {width, id, term: String(t.terminal)};
+    }
+    if (!best) return null;
+    return `${best.id}.${LEAD_LETTER[best.term.toLowerCase()] ?? best.term.toUpperCase()}`;
+  };
   const routeName = new Map(); // netId -> label text
   {
     const signal = new Map();   // netId -> candidate
@@ -976,7 +1016,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     const used = new Map(); // text -> how many nets have claimed it
     for (const [i, r] of routed.entries()) {
       const c = signal.get(r.netId);
-      const base = c ? (claims.get(c.text) > 1 ? `${c.part}.${c.text}` : c.text) : netName(r, i);
+      const base = c ? (claims.get(c.text) > 1 ? `${c.part}.${c.text}` : c.text)
+        : (!supplyKindOf(r.netId) && pinNameOf(r)) || netName(r, i);
       const seen = used.get(base) ?? 0;
       used.set(base, seen + 1);
       routeName.set(r.netId, seen === 0 ? base : `${base}${seen + 1}`);

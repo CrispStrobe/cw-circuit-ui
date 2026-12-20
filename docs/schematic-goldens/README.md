@@ -84,7 +84,7 @@ golden-side pin geometry is `pinLayout`, documented above.
   electrical parts (breadboards and meters excluded, as in the projection).
 - `pwr`: gnd ports only on a gnd part's net or on the implicit-ground net
   (a vsource `neg` net when the circuit has no gnd part, the projection's
-  rule restated); vcc ports only on a net holding a vcc part; every undrawn
+  rule restated); vcc ports only on a net holding a vcc part or on a DC source's `pos` net of 3+ terminals (the projection's battery-rail rule); every undrawn
   vcc/gnd part's net carries a port of its kind.
 - `tag`: every wire, junction, port and label `netId` equals the net its
   geometry lands on.
