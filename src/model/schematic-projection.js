@@ -41,6 +41,15 @@ const HUB_MIN_NEIGHBOURS = 1;
 const FLIPPABLE = new Set(['resistor', 'ldr', 'ntc', 'capacitor', 'inductor', 'fuse', 'button', 'switch', 'crystal',
   'led', 'diode', 'zener', 'polarized_cap', 'buzzer', 'piezo', 'dc_motor']);
 const TREE_MAX_CROSSINGS = 1; // one crossing reads better than a net of labels (measured, stage 4e)
+// A collided net whose full tree fails is joined as far as clean legs reach;
+// only the pieces left over get a label, one each (stage 7a). Up to this many
+// pins: the pairwise search is quadratic in obstacle routes.
+const FOREST_MAX_PINS = 12;
+const FOREST_NEAR = 3; // candidate partners per pin
+const FOREST_ROUTE_BUDGET = 120; // obstacle routes per layout (pc118: 3 s -> 12 s unbounded)
+const FOREST_DIRECT_SYMBOLS = 60; // above: forests without a plain twin
+const FOREST_TRIES = 3;
+const FOREST_ALL_SYMBOLS = 20; // up to this size, every candidate gets a forest version // candidate layouts that also get a forest version
 // In a dense hub sheet a blocked two-pin net may cross one wire rather than
 // become two labels. Trunks stay crossing-free there: allowing them one cost
 // 78 crossings and a label over a body for 50 fewer islands (stage 4e).
@@ -91,19 +100,30 @@ export function projectSchematic(parts, nets) {
   return layoutCost(up) <= layoutCost(layout) ? up : layout;
 }
 
+// Would a forest change this layout? Only if some net of 3+ pins was left
+// to labels (forests touch nothing else), so the forest layout is skipped
+// where it would be the same drawing.
+const forestCould = (r) => r.collisionRoutedNets.some(c =>
+  (r.symbols.flatMap(s => s.pins || []).filter(p => p.netId === c.netId).length) > 2);
+
 function bestFlatLayout(parts, nets) {
-  const base = layoutWithWidening(parts, nets, {});
-  if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: {}};
+  // Stage 7a: every candidate is first laid out without forests (cheap: a
+  // forest layout costs ~3x), then the FOREST_TRIES cheapest get theirs;
+  // a forest version wins ties against its own plain version.
+  // Above FOREST_DIRECT_SYMBOLS every layout simply has its forests: there a
+  // second layout is seconds (pc118 3 -> 7.5 s), and in the corpus no sheet
+  // that size drew worse for them.
+  const big = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length > FOREST_DIRECT_SYMBOLS;
+  const plain = (opts) => (big ? opts : {...opts, noForest: true});
+  const tried = [];
+  const tryOne = (opts) => { const layout = layoutWithWidening(parts, nets, plain(opts)); tried.push({layout, opts}); return layout; };
+  const base = tryOne({});
+  if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: plain({})};
   // Each candidate is a full layout. Every drawing the candidates made clean
   // has at most 20 symbols, while a 100-symbol computer sheet took 14x its
   // (already long) layout time for a few defects (ledger, stage 5b).
-  if (base.symbols.length > CANDIDATE_MAX_SYMBOLS) {
-    // Above the cap, one alternative only: bundles routed first (6c), and
-    // not on a sheet past SHORT_FIRST_MAX_SYMBOLS (pc118: 6 s a layout).
-    if (base.symbols.length > SHORT_FIRST_MAX_SYMBOLS) return {layout: base, opts: {}};
-    const alt = layoutWithWidening(parts, nets, {shortFirst: true});
-    return layoutCost(alt) < layoutCost(base) ? {layout: alt, opts: {shortFirst: true}} : {layout: base, opts: {}};
-  }
+  // Above the cap, one alternative only: bundles routed first (6c), and
+  // not on a sheet past SHORT_FIRST_MAX_SYMBOLS (pc118: 6 s a layout).
   // Candidate layouts: placement decisions that are better for SOME sheets
   // and worse for others are tried per sheet and judged by the sheet's own
   // drawing, instead of being switched on or off for the whole corpus.
@@ -111,12 +131,21 @@ function bestFlatLayout(parts, nets) {
   // bus lines then hangs above the bus instead of reaching down across the
   // lower line (55-oled-hello: SDA crossing SCL). For all sheets at once it
   // cost clean drawings (ledger, stage 4g); judged per sheet it cannot.
-  let best = base, bestOpts = {};
-  for (const opts of CANDIDATES) {
-    const cand = layoutWithWidening(parts, nets, opts);
-    if (layoutCost(cand) < layoutCost(best)) { best = cand; bestOpts = opts; }
+  const n = base.symbols.length;
+  const list = n > SHORT_FIRST_MAX_SYMBOLS ? [] : n > CANDIDATE_MAX_SYMBOLS ? [{shortFirst: true}] : CANDIDATES;
+  for (const opts of list) tryOne(opts);
+  let best = tried[0];
+  for (const t of tried.slice(1)) if (layoutCost(t.layout) < layoutCost(best.layout)) best = t;
+  // small sheets are cheap to lay out: every candidate gets its forest there
+  const tries = n <= FOREST_ALL_SYMBOLS ? tried.length : FOREST_TRIES;
+  const ranked = [...tried].sort((a, b) => layoutCost(a.layout) - layoutCost(b.layout)).slice(0, tries);
+  for (const t of ranked) {
+    if (big || !forestCould(t.layout)) continue;
+    const f = layoutWithWidening(parts, nets, t.opts);
+    const fc = layoutCost(f), bc = layoutCost(best.layout);
+    if (fc < bc || (fc === bc && best === t)) best = {layout: f, opts: t.opts, forest: true};
   }
-  return {layout: best, opts: bestOpts};
+  return {layout: best.layout, opts: best.forest ? best.opts : plain(best.opts)};
 }
 
 // A layout's cost is the readability scorer's own defect count
@@ -174,6 +203,13 @@ function layoutCost(r) {
   for (const l of r.netLabels) if (/^N\d+$/.test(l.text)) n++;
   // rail labels: a supply net labelled as text instead of a port glyph
   for (const l of r.netLabels) if (powerNets.has(l.netId) && !l.port) n++;
+  // a leader ending beside another net's wire reads as running into it
+  // (the scorer's leaderEndNear; forest labels made it a placement matter)
+  for (const l of r.netLabels) {
+    const near = (sg) => l.x2 >= Math.min(sg.a.x, sg.b.x) - 6 && l.x2 <= Math.max(sg.a.x, sg.b.x) + 6 &&
+      l.y2 >= Math.min(sg.a.y, sg.b.y) - 6 && l.y2 <= Math.max(sg.a.y, sg.b.y) + 6;
+    if (wireSegs.some(sg => sg.net !== l.netId && near(sg))) n++;
+  }
   Object.defineProperty(r, '_cost', {value: n, enumerable: false});
   return n;
 }
@@ -1184,7 +1220,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // that needs no nudge renders byte-identically.
   const LABEL_NUDGES = [0, -7, 7, -12, 12];
   const LABEL_TEXT_SIZE = 6.5;
-  const labelPin = (r, text, pin, port = null) => {
+  // ownClear: the text must clear the net's OWN copper as well -- a label on
+  // a piece of a partly wired net (detourForest) sits beside wire it leads to.
+  const labelPin = (r, text, pin, port = null, ownClear = false) => {
+    const textNet = ownClear ? '\u0000own' : r.netId;
     const vectors = {
       left: [-1, 0, 'end'], right: [1, 0, 'start'],
       top: [0, -1, 'middle'], bottom: [0, 1, 'middle'],
@@ -1256,7 +1295,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           if (endNearForeign(b2, r.netId)) continue;
           if (isFlip && crossesAnyBody(a, b2)) continue;
           const b = textBox(l, nudge, dir);
-          if (boxTouchesForeignConductor(b.x1, b.y1, b.x2, b.y2, r.netId)) continue;
+          if (boxTouchesForeignConductor(b.x1, b.y1, b.x2, b.y2, textNet)) continue;
           // The primary direction points away from the pin's OWN body, not
           // from every body: a top-facing pin with a symbol stacked above it
           // put its text on that symbol (sb3 lab-beats: potentiometer
@@ -1306,7 +1345,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
             if (!leaderClear(dir, l)) continue;
             if (!endOk && endNearForeign({x: pin.x + dir[0] * l, y: pin.y + dir[1] * l}, r.netId)) continue;
             const b = textBox(l, nudge, dir);
-            if (boxTouchesForeignConductor(b.x1, b.y1, b.x2, b.y2, r.netId)) continue;
+            if (boxTouchesForeignConductor(b.x1, b.y1, b.x2, b.y2, textNet)) continue;
             if (!bodyOk && boxCrossesAnyBody(b)) continue;
             if (!labelOk && boxHitsLabel(b)) continue;
             chosen = {len: l, box: b, dir};
@@ -1789,6 +1828,59 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     return {legs, junctions: pins.filter(p => degree.get(p) >= 2)};
   };
 
+  // A forest, when a whole tree cannot be had: legs in order of length,
+  // each joining two pieces of the net, kept only if it is clean (no
+  // crossing, nothing over its own copper). What a person does with a net
+  // that cannot be wired whole: wire the near pins, label the far one.
+  let forestBudget = FOREST_ROUTE_BUDGET;
+  const detourForest = (r) => {
+    const pins = r.pins;
+    const up = pins.map((_, i) => i);
+    const find = (i) => (up[i] === i ? i : (up[i] = find(up[i])));
+    // each pin's FOREST_NEAR nearest partners only: a far pair is a long
+    // detour a label serves better, and every pair is an obstacle route
+    const d = (i, j) => Math.abs(pins[i].x - pins[j].x) + Math.abs(pins[i].y - pins[j].y);
+    const seen = new Set(), pairs = [];
+    for (let i = 0; i < pins.length; i++) {
+      const near = pins.map((_, j) => j).filter(j => j !== i).sort((a, b) => d(i, a) - d(i, b) || a - b).slice(0, FOREST_NEAR);
+      for (const j of near) {
+        const k = Math.min(i, j) + ',' + Math.max(i, j);
+        if (!seen.has(k)) { seen.add(k); pairs.push({i: Math.min(i, j), j: Math.max(i, j), dist: d(i, j)}); }
+      }
+    }
+    pairs.sort((a, b) => a.dist - b.dist || a.i - b.i || a.j - b.j);
+    const legs = [];
+    const own = [];
+    const degree = pins.map(() => 0);
+    const touchesOwn = (segs, from, to) => segs.some(([a, b]) => own.some(([c, d]) => {
+      const lo = (u, v, k) => Math.min(u[k], v[k]), hi = (u, v, k) => Math.max(u[k], v[k]);
+      const overlap = lo(a, b, 'x') <= hi(c, d, 'x') && lo(c, d, 'x') <= hi(a, b, 'x') &&
+        lo(a, b, 'y') <= hi(c, d, 'y') && lo(c, d, 'y') <= hi(a, b, 'y');
+      if (!overlap) return false;
+      const at = (pt) => [a, b].some(q => q.x === pt.x && q.y === pt.y) && [c, d].some(q => q.x === pt.x && q.y === pt.y);
+      return !(at(from) || at(to));
+    }));
+    let joins = 0;
+    for (const {i, j} of pairs) {
+      if (joins === pins.length - 1) break;
+      if (find(i) === find(j)) continue;
+      if (forestBudget <= 0) break;
+      forestBudget--;
+      const segs = obstacleRoute(pins[i], pins[j], r.netId);
+      if (!segs || segs.crossings > 0 || touchesOwn(segs, pins[i], pins[j])) continue;
+      legs.push(segs);
+      own.push(...segs);
+      degree[i]++; degree[j]++;
+      up[find(i)] = find(j);
+      joins++;
+    }
+    if (!legs.length) return null;
+    // one pin per piece carries the label: the first pin of each piece
+    const heads = new Map();
+    pins.forEach((p, i) => { if (!heads.has(find(i))) heads.set(find(i), p); });
+    return {legs, junctions: pins.filter((_, i) => degree[i] >= 2), labelled: heads.size > 1 ? [...heads.values()] : []};
+  };
+
   // Second pass: spread the nets of each gap across its usable band.
   const BAND = COL_W - 2 * PIN_HALF - 24; // free space between column pin tips
   // Slot ORDER inside a gap decides whether its trunks cross each other's
@@ -1955,6 +2047,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       for (const pin of r.pins) junctions.push({ x: trunkX, y: pin.y, netId: r.netId });
     }
   }
+  const forestLabels = [], forestNets = [];
   // Collided nets go LAST: every clean trunk is then on the sheet, so a
   // detour sees it and pays for crossing it, instead of a later trunk
   // crossing the detour unseen.
@@ -1981,6 +2074,28 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       }
     }
     collisionRoutedNets.push({netId: r.netId, symbols: collisions});
+  }
+  // Forests go after every whole tree and pair detour: a partial net takes
+  // only space no whole net wanted (laid earlier, its legs pushed later
+  // detours into crossings -- lab-astable-tone 2 -> 11).
+  for (const c of [...collisionRoutedNets]) {
+    const r = routed.find(x => x.netId === c.netId);
+    const forest = !opts.noForest && r.pins.length > 2 && r.pins.length <= FOREST_MAX_PINS ? detourForest(r) : null;
+    if (!forest) continue;
+    for (const leg of forest.legs) {
+      const detour = {netId: r.netId, segments: leg};
+      wires.push(detour);
+      registerRoute(detour);
+    }
+    for (const j of forest.junctions) junctions.push({x: j.x, y: j.y, netId: r.netId});
+    detouredRoutingNets.push(r.netId);
+    forestNets.push(r.netId);
+    if (forest.labelled.length) forestLabels.push({r, pins: forest.labelled});
+    collisionRoutedNets.splice(collisionRoutedNets.indexOf(c), 1);
+  }
+  for (const {r, pins} of forestLabels) {
+    const text = routeName.get(r.netId);
+    for (const pin of pins) labelPin(r, text, pin, null, true);
   }
   for (const {netId} of collisionRoutedNets) {
     const r = routed.find(x => x.netId === netId);
@@ -2085,7 +2200,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   const height = (maxY - minY) + MARGIN_Y * 2;
 
   return { starvedGaps, symbols, wires, junctions, netLabels, labelledRouting, collisionRoutedNets,
-    detouredRoutingNets, width, height };
+    detouredRoutingNets, forestNets, width, height };
 }
 
 function findPinNet(nets, partId, terminal) {
