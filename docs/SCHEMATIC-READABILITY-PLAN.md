@@ -655,6 +655,21 @@ The routing hot spots were also made cheaper, with byte-identical output on a 17
 | pc107-the-bus (28) | | 0.34 s | 1.08 s |
 | pc111-diode-keypad (30) | | 0.18 s | 0.48 s |
 
+### Stage 5c, one pin per terminal; hub pins in runs per partner
+
+**Duplicate pins (a truth bug).** A part may declare one terminal in two spellings: the STC12/15 MCUs list every port pin as `P0.0` and `p0.0`. Nets match terminals case-blind, so both spellings were drawn, as two pins of the same net. In 60-retro-console and 61-console-pong every MCU port pin appeared twice and the box stood twice its height. `declaredAndWired` now keeps the first spelling of each terminal.
+
+**Pin runs.** At its true height, the console's MCU showed the next problem. Its two LED matrices and the 7-segment display share their row nets, so they form one sub-circuit, one hub pin group, and that group kept MCU terminal order: dis2's `col0..2` (`P4.5`, `P2.7`, `P2.6`) sat at the bottom of the box while dis2 sat at the top. Inside a group, the hub's pins are now ordered in runs by the set of parts each pin leads to, in order of first appearance; within a run, terminal order is kept. The box-facing pass then lines each part up with its own run. The console went from 10 defects to 1 crossing.
+
+| metric | 5b | 5c |
+|---|---|---|
+| total defects | 1717 | 1666 |
+| brokenPairs | 329 | 293 |
+| islands | 423 | 407 |
+| textOnText | 1 | 0 |
+
+17 drawings change and none is worse. Audit A–Y stays at 0 and Q2 at 89; goldens 12/12.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).

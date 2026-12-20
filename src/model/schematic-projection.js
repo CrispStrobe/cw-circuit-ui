@@ -262,8 +262,17 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
   }
   const declaredAndWired = p => {
-    const all = [...(p.terminals ?? [])];
-    const seen = new Set(all.map(n => String(n).toLowerCase()));
+    // A part may declare one terminal in two spellings (STC12/15 port pins
+    // as P0.0 and p0.0, board-sidecar case); nets match them case-blind
+    // (findPinNet), so both drew as pins of the same net and the MCU box
+    // stood twice its height (60-retro-console: every port pin doubled).
+    // Keep the first spelling of each.
+    const all = [];
+    const seen = new Set();
+    for (const n of p.terminals ?? []) {
+      const lc = String(n).toLowerCase();
+      if (!seen.has(lc)) { seen.add(lc); all.push(n); }
+    }
     for (const [lc, name] of netTerms.get(p.id) ?? []) {
       if (!seen.has(lc)) { seen.add(lc); all.push(name); }
     }
@@ -391,6 +400,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
     const groups = new Map(); // key -> terms
     const vcc = [], gnd = [];
+    // Which parts each pin leads to: inside one group (one connected
+    // sub-circuit) a pin's partners decide its run, so two displays sharing
+    // their row nets still get their own column pins side by side
+    // (60-retro-console: dis2's col0..2 sat at the box's bottom, dis2 at the
+    // top, in MCU terminal order).
+    const partnersOf = new Map(), signatureRank = new Map();
+    terms.forEach(name => {
+      const netId = findPinNet(nets, h.id, name);
+      const sig = [...new Set((netPins.get(netId) ?? []).filter(t => t.part !== h.id).map(t => t.part))].sort().join('+');
+      partnersOf.set(name, sig);
+      if (!signatureRank.has(sig)) signatureRank.set(sig, signatureRank.size);
+    });
     terms.forEach(name => {
       const netId = findPinNet(nets, h.id, name);
       const sup = netId ? supplyOf(netId) : null;
@@ -408,7 +429,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     // keep each side in original order, groups contiguous by first terminal
     const sortSide = (side) => {
       const gs = order.filter(g => side.includes(g[0])).sort((a, b) => byTerm(a[0], b[0]));
-      return gs.flat();
+      const byPartner = (a, b) => signatureRank.get(partnersOf.get(a)) - signatureRank.get(partnersOf.get(b)) || byTerm(a, b);
+      return gs.map(g => [...g].sort(byPartner)).flat();
     };
     const L = sortSide(left), R = sortSide(right);
     for (const name of vcc) (L.length <= R.length ? L : R).unshift(name);
