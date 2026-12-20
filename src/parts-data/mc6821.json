@@ -1,0 +1,213 @@
+{
+  "kind": "mc6821",
+  "w": 286,
+  "h": 38,
+  "dip": {
+    "label": "6821",
+    "subtitle": "PIA"
+  },
+  "terminals": [
+    {
+      "name": "vss",
+      "x": 10,
+      "y": 38
+    },
+    {
+      "name": "pa0",
+      "x": 24,
+      "y": 38
+    },
+    {
+      "name": "pa1",
+      "x": 38,
+      "y": 38
+    },
+    {
+      "name": "pa2",
+      "x": 52,
+      "y": 38
+    },
+    {
+      "name": "pa3",
+      "x": 66,
+      "y": 38
+    },
+    {
+      "name": "pa4",
+      "x": 80,
+      "y": 38
+    },
+    {
+      "name": "pa5",
+      "x": 94,
+      "y": 38
+    },
+    {
+      "name": "pa6",
+      "x": 108,
+      "y": 38
+    },
+    {
+      "name": "pa7",
+      "x": 122,
+      "y": 38
+    },
+    {
+      "name": "pb0",
+      "x": 136,
+      "y": 38
+    },
+    {
+      "name": "pb1",
+      "x": 150,
+      "y": 38
+    },
+    {
+      "name": "pb2",
+      "x": 164,
+      "y": 38
+    },
+    {
+      "name": "pb3",
+      "x": 178,
+      "y": 38
+    },
+    {
+      "name": "pb4",
+      "x": 192,
+      "y": 38
+    },
+    {
+      "name": "pb5",
+      "x": 206,
+      "y": 38
+    },
+    {
+      "name": "pb6",
+      "x": 220,
+      "y": 38
+    },
+    {
+      "name": "pb7",
+      "x": 234,
+      "y": 38
+    },
+    {
+      "name": "cb1",
+      "x": 248,
+      "y": 38
+    },
+    {
+      "name": "cb2",
+      "x": 262,
+      "y": 38
+    },
+    {
+      "name": "vcc",
+      "x": 276,
+      "y": 38
+    },
+    {
+      "name": "rw",
+      "x": 276,
+      "y": 0
+    },
+    {
+      "name": "cs0",
+      "x": 262,
+      "y": 0
+    },
+    {
+      "name": "cs2b",
+      "x": 248,
+      "y": 0
+    },
+    {
+      "name": "cs1",
+      "x": 234,
+      "y": 0
+    },
+    {
+      "name": "e",
+      "x": 220,
+      "y": 0
+    },
+    {
+      "name": "d7",
+      "x": 206,
+      "y": 0
+    },
+    {
+      "name": "d6",
+      "x": 192,
+      "y": 0
+    },
+    {
+      "name": "d5",
+      "x": 178,
+      "y": 0
+    },
+    {
+      "name": "d4",
+      "x": 164,
+      "y": 0
+    },
+    {
+      "name": "d3",
+      "x": 150,
+      "y": 0
+    },
+    {
+      "name": "d2",
+      "x": 136,
+      "y": 0
+    },
+    {
+      "name": "d1",
+      "x": 122,
+      "y": 0
+    },
+    {
+      "name": "d0",
+      "x": 108,
+      "y": 0
+    },
+    {
+      "name": "resb",
+      "x": 94,
+      "y": 0
+    },
+    {
+      "name": "rs1",
+      "x": 80,
+      "y": 0
+    },
+    {
+      "name": "rs0",
+      "x": 66,
+      "y": 0
+    },
+    {
+      "name": "irqb",
+      "x": 52,
+      "y": 0
+    },
+    {
+      "name": "irqa",
+      "x": 38,
+      "y": 0
+    },
+    {
+      "name": "ca2",
+      "x": 24,
+      "y": 0
+    },
+    {
+      "name": "ca1",
+      "x": 10,
+      "y": 0
+    }
+  ],
+  "variants": null,
+  "_note": "Motorola MC6820/MC6821 Peripheral Interface Adapter. DIP-40. Three-chip selects cs0/cs1/cs2b, register selects rs1/rs0, R/W rw and enable e; ports PA/PB each with DDRA/DDRB and control lines CA1/CA2/CB1/CB2. Pinout audited against the Motorola MC6821 datasheet."
+}

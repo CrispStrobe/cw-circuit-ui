@@ -1,0 +1,113 @@
+{
+  "kind": "ne2000",
+  "w": 146,
+  "h": 38,
+  "dip": {
+    "label": "NE2000",
+    "subtitle": "ISA NIC"
+  },
+  "terminals": [
+    {
+      "name": "csb",
+      "x": 10,
+      "y": 38
+    },
+    {
+      "name": "a0",
+      "x": 24,
+      "y": 38
+    },
+    {
+      "name": "a1",
+      "x": 38,
+      "y": 38
+    },
+    {
+      "name": "a2",
+      "x": 52,
+      "y": 38
+    },
+    {
+      "name": "a3",
+      "x": 66,
+      "y": 38
+    },
+    {
+      "name": "a4",
+      "x": 80,
+      "y": 38
+    },
+    {
+      "name": "d0",
+      "x": 94,
+      "y": 38
+    },
+    {
+      "name": "d1",
+      "x": 108,
+      "y": 38
+    },
+    {
+      "name": "d2",
+      "x": 122,
+      "y": 38
+    },
+    {
+      "name": "d3",
+      "x": 136,
+      "y": 38
+    },
+    {
+      "name": "d4",
+      "x": 136,
+      "y": 0
+    },
+    {
+      "name": "d5",
+      "x": 122,
+      "y": 0
+    },
+    {
+      "name": "d6",
+      "x": 108,
+      "y": 0
+    },
+    {
+      "name": "d7",
+      "x": 94,
+      "y": 0
+    },
+    {
+      "name": "irq",
+      "x": 80,
+      "y": 0
+    },
+    {
+      "name": "vcc",
+      "x": 66,
+      "y": 0
+    },
+    {
+      "name": "gnd",
+      "x": 52,
+      "y": 0
+    },
+    {
+      "name": "nc1",
+      "x": 38,
+      "y": 0
+    },
+    {
+      "name": "nc2",
+      "x": 24,
+      "y": 0
+    },
+    {
+      "name": "nc3",
+      "x": 10,
+      "y": 0
+    }
+  ],
+  "variants": null,
+  "_note": "NE2000-compatible ISA Ethernet card, address/data register side: csb, a0-a4, d0-d7, irq, vcc and gnd. DIP-20 carrier art; the three trailing nc pins are package fill and not terminals of the engine model. Pinout matches bw-board retro-dips NE2000_CARD."
+}

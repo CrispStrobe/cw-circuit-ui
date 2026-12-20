@@ -1,0 +1,153 @@
+{
+  "kind": "adc0809",
+  "w": 202,
+  "h": 38,
+  "dip": {
+    "label": "ADC0809",
+    "subtitle": "8-BIT ADC"
+  },
+  "terminals": [
+    {
+      "name": "in3",
+      "x": 10,
+      "y": 38
+    },
+    {
+      "name": "in4",
+      "x": 24,
+      "y": 38
+    },
+    {
+      "name": "in5",
+      "x": 38,
+      "y": 38
+    },
+    {
+      "name": "in6",
+      "x": 52,
+      "y": 38
+    },
+    {
+      "name": "in7",
+      "x": 66,
+      "y": 38
+    },
+    {
+      "name": "start",
+      "x": 80,
+      "y": 38
+    },
+    {
+      "name": "eoc",
+      "x": 94,
+      "y": 38
+    },
+    {
+      "name": "d3",
+      "x": 108,
+      "y": 38
+    },
+    {
+      "name": "oe",
+      "x": 122,
+      "y": 38
+    },
+    {
+      "name": "clk",
+      "x": 136,
+      "y": 38
+    },
+    {
+      "name": "vcc",
+      "x": 150,
+      "y": 38
+    },
+    {
+      "name": "vrefp",
+      "x": 164,
+      "y": 38
+    },
+    {
+      "name": "gnd",
+      "x": 178,
+      "y": 38
+    },
+    {
+      "name": "d1",
+      "x": 192,
+      "y": 38
+    },
+    {
+      "name": "d2",
+      "x": 192,
+      "y": 0
+    },
+    {
+      "name": "vrefm",
+      "x": 178,
+      "y": 0
+    },
+    {
+      "name": "d0",
+      "x": 164,
+      "y": 0
+    },
+    {
+      "name": "d4",
+      "x": 150,
+      "y": 0
+    },
+    {
+      "name": "d5",
+      "x": 136,
+      "y": 0
+    },
+    {
+      "name": "d6",
+      "x": 122,
+      "y": 0
+    },
+    {
+      "name": "d7",
+      "x": 108,
+      "y": 0
+    },
+    {
+      "name": "ale",
+      "x": 94,
+      "y": 0
+    },
+    {
+      "name": "a2",
+      "x": 80,
+      "y": 0
+    },
+    {
+      "name": "a1",
+      "x": 66,
+      "y": 0
+    },
+    {
+      "name": "a0",
+      "x": 52,
+      "y": 0
+    },
+    {
+      "name": "in0",
+      "x": 38,
+      "y": 0
+    },
+    {
+      "name": "in1",
+      "x": 24,
+      "y": 0
+    },
+    {
+      "name": "in2",
+      "x": 10,
+      "y": 0
+    }
+  ],
+  "variants": null,
+  "_note": "National Semiconductor ADC0809 8-bit, 8-channel multiplying ADC. DIP-28. Analog inputs in0-in7, mux address a0-a2, ALE/START/EOC/OE control and d0-d7 data; vrefp/vrefm are the differential reference. Pinout audited against the ADC0809 datasheet."
+}
