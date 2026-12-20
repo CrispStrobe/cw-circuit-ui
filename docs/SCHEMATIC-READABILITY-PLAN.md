@@ -620,6 +620,41 @@ Audit A–Y stays at 0, Q2 at 89; goldens 12/12.
 - `TRACK_EDGE` 4: trunks took the label lanes beside the pins. 12: 5 fewer clean drawings than 8.
 - `GAP_WIDEN_PER_NET` 12: 3 fewer clean drawings than 24.
 
+### Stage 5b, candidate layouts judged per sheet
+
+After 5a, 128 of the 298 defective drawings had crossings as their only defect, 106 of them a single crossing. Most were I²C sheets (LCD, OLED, EEPROM, scanner). The hub's SDA row sits above its SCL row, both pull-ups were placed below the bus, and SDA's wire down to its resistor must cross SCL's row. No route avoids that; only placement does.
+
+Several placement rules lose for the corpus as a whole but win on some sheets: a part above the hub row (stage 4g, dropped), and the source-left, box-facing and lead-flip rules. A defective sheet is now also laid out with each of these variants: `above`, `noSource`, `noFace`, `noFlip`, `above+noSource`, `above+noFace`. The layout with the fewest defects is kept. "Defects" here means the scorer's own definitions, restricted to what placement changes: crossings, islands, two-pin label-only nets and auto-named labels. A clean sheet is never re-laid out.
+
+The first cost tried was a proxy, labelled nets × 1000 + crossings. It let lab-2bit-adc trade 3 fewer label texts for 12 more crossings. At × 3 it still left 7 drawings worse by the scorer's count. With the scorer's definitions, no drawing is worse in total.
+
+| metric | 5a | 5b |
+|---|---|---|
+| defect-free | 2249 | 2327 |
+| total defects | 1976 | 1717 |
+| crossings | 493 | 358 |
+| islands | 432 | 423 |
+| autoNames | 495 | 424 |
+| railLabels | 172 | 143 |
+| textOnCopper | 1 | 0 |
+
+Audit A–Y stays at 0 and Q2 at 89; goldens 12/12.
+
+Each candidate, measured alongside `above` (defect-free): `noSource` +5; `noFace` and `noFlip` +0, but fewer crossings (387, 386).
+
+**Size cap and speed.** Every drawing the candidates made clean has at most 20 symbols. Uncapped, the candidates also saved 103 defects on sheets above 30 symbols, but a 100-symbol computer sheet then took 14 full layouts: pc118 took 348 s. So candidates run only on sheets of at most `CANDIDATE_MAX_SYMBOLS` 30.
+
+The routing hot spots were also made cheaper, with byte-identical output on a 170-circuit sample:
+- `bodyBounds` is cached per symbol (`placedShape` re-mirrored the art on every test: 26%).
+- Pins are indexed by row and column for the foreign-pin test (13%).
+- `obstacleRoute` memoises segment clearance per call and skips a candidate whose length and bends alone already reach the best cost (exact, since crossings only add cost).
+
+| sheet (symbols) | 4i | 5a | 5b |
+|---|---|---|---|
+| pc118 (100+) | 17.9 s | 28.6 s | 6.3 s |
+| pc107-the-bus (28) | | 0.34 s | 1.08 s |
+| pc111-diode-keypad (30) | | 0.18 s | 0.48 s |
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).

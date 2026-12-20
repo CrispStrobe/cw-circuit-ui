@@ -52,6 +52,7 @@ const TRACK_EDGE = 8; // 4: trunks took label lanes; 12: 5 fewer clean drawings
 const GAP_WIDEN_PER_NET = 24; // px of extra gap per starved net (12: 3 fewer clean drawings)
 const GAP_WIDEN_MAX = 240;
 const CANDIDATE_LAYOUTS = true;
+const CANDIDATE_MAX_SYMBOLS = 30;
 const PAIR_REACH = 2 * COL_W; // dense sheets: two-pin nets this close stay copper
 
 const SOURCE_KINDS = new Set(['vsource', 'isource', 'vcc']);
@@ -76,6 +77,10 @@ const FUNCTION_NAME = /^(sda|scl|sck|sclk|mosi|miso|copi|cipo|cs|ss|ce|csn|nss|t
 export function projectSchematic(parts, nets) {
   const base = layoutWithWidening(parts, nets, {});
   if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return base;
+  // Each candidate is a full layout. Every drawing the candidates made clean
+  // has at most 20 symbols, while a 100-symbol computer sheet took 14x its
+  // (already long) layout time for a few defects (ledger, stage 5b).
+  if (base.symbols.length > CANDIDATE_MAX_SYMBOLS) return base;
   // Candidate layouts: placement decisions that are better for SOME sheets
   // and worse for others are tried per sheet and judged by the sheet's own
   // drawing, instead of being switched on or off for the whole corpus.
@@ -1111,11 +1116,23 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         top: Math.min(...ys) - 1, bottom: Math.max(...ys) + 1});
     }
   };
+  // Cached per symbol: placedShape mirrors the symbol's art paths on every
+  // call, and routing asks for every body on every candidate segment (26%
+  // of pc118's projection time). The key is everything the box depends on.
+  const boundsCache = new WeakMap();
   const bodyBounds = (s) => {
+    const key = `${s.x},${s.y},${s.pinsPerSide},${s.generic ? 1 : 0},${s.flipped ? 1 : 0},${s.kind}`;
+    const hit = boundsCache.get(s);
+    if (hit && hit.key === key) return hit.box;
     const art = s.generic ? null : placedShape(s);
-    if (art) return {left: s.x - 25, right: s.x + 25, top: s.y - 22, bottom: s.y + 22};
-    const halfH = Math.max(20, ((Math.max(1, s.pinsPerSide) - 1) * PIN_PITCH) / 2 + 16);
-    return {left: s.x - 26, right: s.x + 26, top: s.y - halfH, bottom: s.y + halfH};
+    let box;
+    if (art) box = {left: s.x - 25, right: s.x + 25, top: s.y - 22, bottom: s.y + 22};
+    else {
+      const halfH = Math.max(20, ((Math.max(1, s.pinsPerSide) - 1) * PIN_PITCH) / 2 + 16);
+      box = {left: s.x - 26, right: s.x + 26, top: s.y - halfH, bottom: s.y + halfH};
+    }
+    boundsCache.set(s, {key, box});
+    return box;
   };
   // A conductor may run through its OWN net's pins — that is what a stub does.
   // Through ANOTHER net's pin it must not: a line touching a pin reads as
@@ -1131,11 +1148,28 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   const PIN_CLEARANCE = 2; // a conductor within 2px of a pin reads as touching it
   const allPins = [];
   for (const s of symbols) for (const pin of s.pins) allPins.push(pin);
+  // Pins indexed by rounded y and x: a segment only needs the pins within
+  // PIN_CLEARANCE of its line, not every pin on the sheet (13% of pc118).
+  const pinsByY = new Map(), pinsByX = new Map();
+  for (const pin of allPins) {
+    for (const [map, k] of [[pinsByY, Math.round(pin.y)], [pinsByX, Math.round(pin.x)]]) {
+      if (!map.has(k)) map.set(k, []);
+      map.get(k).push(pin);
+    }
+  }
+  const pinsNear = (map, v) => {
+    const out = [];
+    for (let k = Math.round(v) - PIN_CLEARANCE - 1; k <= Math.round(v) + PIN_CLEARANCE + 1; k++) {
+      const hit = map.get(k);
+      if (hit) out.push(...hit);
+    }
+    return out;
+  };
   const segmentHitsForeignPin = (a, b, netId) => {
     const horizontal = Math.abs(a.y - b.y) < 0.5;
     const vertical = Math.abs(a.x - b.x) < 0.5;
     if (!horizontal && !vertical) return false;
-    for (const pin of allPins) {
+    for (const pin of horizontal ? pinsNear(pinsByY, a.y) : pinsNear(pinsByX, a.x)) {
       if (pin.netId && pin.netId === netId) continue;
       if (horizontal) {
         if (Math.abs(pin.y - a.y) >= PIN_CLEARANCE) continue;
@@ -1416,7 +1450,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     start = {x: start.x, y: start.y};
     end = {x: end.x, y: end.y};
     const boxes = symbols.map(bodyBounds);
-    const clear = ([a, b]) => (a.x === b.x || a.y === b.y) &&
+    // Candidates share most of their segments (every corner pair reuses the
+    // legs from start and to end), so a segment's verdict is memoised for
+    // this call; nothing is registered while the candidates are judged.
+    const clearMemo = new Map();
+    const clear = (seg) => {
+      const [a, b] = seg;
+      const k = `${a.x},${a.y},${b.x},${b.y}`;
+      let v = clearMemo.get(k);
+      if (v === undefined) { v = clearUncached(seg); clearMemo.set(k, v); }
+      return v;
+    };
+    const clearUncached = ([a, b]) => (a.x === b.x || a.y === b.y) &&
       !boxes.some(box => segmentCrossesBody(a, b, box)) &&
       !segmentHitsForeignPin(a, b, netId) &&
       !segmentTouchesForeignConductor(a, b, netId) &&
@@ -1461,8 +1506,12 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const segments = points.slice(1).map((point, i) => [
         {x: points[i].x, y: points[i].y}, {x: point.x, y: point.y},
       ]);
-      if (!segments.every(clear)) continue;
       const length = segments.reduce((n, [a, b]) => n + Math.abs(a.x - b.x) + Math.abs(a.y - b.y), 0);
+      // Crossings only add cost and only a strictly cheaper candidate wins,
+      // so one whose length and bends alone reach the best is skipped
+      // before its (costly) clearance check: same result, far less work.
+      if (length + Math.max(0, segments.length - 1) * 12 >= bestCost) continue;
+      if (!segments.every(clear)) continue;
       const crossings = segments.reduce((n, [a, b]) => n + crossCount(a, b, netId), 0);
       const cost = length + Math.max(0, segments.length - 1) * 12 + crossings * CROSS_COST;
       if (cost < bestCost) { best = segments; bestCost = cost; best.crossings = crossings; }
