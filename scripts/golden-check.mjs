@@ -153,11 +153,18 @@ export function localPins(projSym, gSym) {
     return out;
   }
   // A placement-flipped two-terminal part (stage 4) is the same part turned
-  // 180 degrees; the golden's model is the unflipped pinout.
+  // 180 degrees; the golden's model is the unflipped pinout. An upright part
+  // (stage 6b, `rot` 90/270) is turned back first: the golden applies its
+  // own `rot` to the flat pinout.
   const m = projSym.flipped ? -1 : 1;
   const unflip = { left: 'right', right: 'left' };
-  return projSym.pins.map(p => ({ name: p.name, side: projSym.flipped ? (unflip[p.side] ?? p.side) : p.side,
-    x: m * (p.x - projSym.x), y: p.y - projSym.y }));
+  const back = (x, y) => projSym.rot === 90 ? [y, -x] : projSym.rot === 270 ? [-y, x] : [x, y];
+  const unturn = { top: projSym.rot === 90 ? 'left' : 'right', bottom: projSym.rot === 90 ? 'right' : 'left' };
+  return projSym.pins.map(p => {
+    const [lx, ly] = back(p.x - projSym.x, p.y - projSym.y);
+    const side0 = projSym.rot ? (unturn[p.side] ?? p.side) : p.side;
+    return { name: p.name, side: projSym.flipped ? (unflip[side0] ?? side0) : side0, x: m * lx, y: ly };
+  });
 }
 
 /** Half height of a generic box, as schematic-svg.js computes it. */

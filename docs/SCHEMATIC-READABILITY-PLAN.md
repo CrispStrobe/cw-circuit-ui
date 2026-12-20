@@ -739,6 +739,25 @@ No drawing gets worse.
 
 Audit A–Y stays at 0 and Q2 at 89; goldens 24/24; suites 145/145.
 
+### Stage 6b, upright parts
+
+The golden comparator (5f) showed what the defect counts cannot: the projection never stood a part up, while the goldens draw two-lead parts between a rail and a node upright. A plain two-lead part with one lead on a supply and the other on a shared signal net (three or more pins: a bus pull-up, a pull-down, a shunt to ground) now stands. Its supply lead points outward, VCC above and GND below, and its name and value sit beside it. It stands only where the standing part, its port and its name fit.
+
+Rotation (`rot` 90 or 270) lives in one place, `rotateShape` in `placedShape`, so both renderers and the body bounds follow it. CircuiTikZ draws two-lead parts pin to pin and needed nothing. The audit got its own turn (`artToPage`), not the fix's, for strokes, glyph texts, the polarity check (now by point, not x) and the body box. golden-check turns an upright part's pins back before applying the golden's own rotation. Both renderers place the value at `valueAt`.
+
+Standing a part up is tried LAST, on the layout the candidates chose, and kept only if the sheet's cost does not rise. Folded into every candidate it lost the sheets where a flat variant was the clean one (5 drawings worse). For that judgement the layout cost now skips broken pairs on any power part's net, as the scorer does (a signal vsource's net counted in one and not the other). Sheets above 60 symbols are skipped: one more layout of pc118 costs 4 s.
+
+| metric | 6a | 6b |
+|---|---|---|
+| defect-free | 2383 | 2383 |
+| total defects | 669 | 668 |
+| golden-compare orientation | 39% | 46% |
+| golden-compare mean | 61% | 62% |
+
+No drawing gets worse. Also: capacitor and resistor values print with six significant digits (`3.3nF`, not `3.3000000000000003nF`; the panel printed `3nF`).
+
+Audit A–Y stays at 0 and Q2 at 89; goldens 24/24, and the rotate-symbol mutation is caught 24/24; suites 145/145.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).
