@@ -48,3 +48,34 @@ test('reach: a label on a stub does not join a part to anything', () => {
   proj.netLabels = [];
   assert.deepEqual(reachOf(proj), { apart: 0, split: 0 });
 });
+
+// Stage 7b: a sheet flows out of its microcontroller -- inputs come in on
+// the left, outputs leave on the right -- and an MCU is the hub when a
+// peripheral ties it on wired pins.
+import { projectSchematic } from '../src/model/schematic-projection.js';
+
+const part = (id, kind) => ({ id, kind, params: {}, x: 0, y: 0 });
+const net = (id, ...ts) => ({ id, terminals: ts.map(t => { const [part, terminal] = t.split('.'); return { part, terminal }; }) });
+
+test('flow: an LED driven by an MCU pin sits right of the MCU, a button left', () => {
+  const parts = [part('uno1', 'arduino_uno'), part('r1', 'resistor'), part('led1', 'led'), part('sw1', 'button'), part('g', 'gnd'), part('v', 'vcc')];
+  const nets = [
+    net('n13', 'uno1.d13', 'r1.a'), net('nled', 'r1.b', 'led1.anode'),
+    net('n2', 'uno1.d2', 'sw1.a'),
+    net('gnd', 'uno1.gnd2', 'led1.cathode', 'sw1.b', 'g.gnd'), net('vcc', 'uno1.5v', 'v.vcc'),
+  ];
+  const proj = projectSchematic(parts, nets);
+  const at = (id) => proj.symbols.find(s => s.id === id);
+  assert.ok(at('led1').x > at('uno1').x, 'LED right of the MCU');
+  assert.ok(at('r1').x > at('uno1').x, 'its resistor right of the MCU');
+  assert.ok(at('sw1').x < at('uno1').x, 'button left of the MCU');
+});
+
+test('flow: an MCU is the hub over a peripheral wired on as many pins', () => {
+  const parts = [part('OLED', 'ssd1306'), part('uno1', 'arduino_uno'), part('g', 'gnd'), part('v', 'vcc')];
+  const nets = [net('sda', 'uno1.a4', 'OLED.sda'), net('scl', 'uno1.a5', 'OLED.scl'),
+    net('gnd', 'uno1.gnd2', 'OLED.gnd', 'g.gnd'), net('vcc', 'uno1.5v', 'OLED.vcc', 'v.vcc')];
+  const proj = projectSchematic(parts, nets);
+  const at = (id) => proj.symbols.find(s => s.id === id);
+  assert.ok(at('OLED').x > at('uno1').x, 'display right of the MCU');
+});

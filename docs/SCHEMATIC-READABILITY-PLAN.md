@@ -792,6 +792,25 @@ pc110 66 → 52. No drawing gets worse. Audit A–Y stays at 0 and Q2 at 89; gol
 
 No drawing gets worse. Audit A–Y stays at 0 and Q2 at 89; goldens 24/24; suites 145/145. Time per sheet: pc118 3.6 → 5.5 s, pc110 3.3 → 5.7 s, pc107 1.4 → 2.0 s, small sheets +0.2 to 0.8 s. Trial without the size limits reached 460 at up to 12 s a sheet.
 
+### Stage 7b, signal flow out of the microcontroller
+
+O3 found the engine agreeing with the hand drawings on left/right placement only 35% of the time: an MCU's LED chain went off to its left, and a 4-pin display tied an Uno on wired pins and became the hub on its id ("OLED" < "uno1"). Two rules:
+
+- **Hub.** On a tie in wired pins, a microcontroller (`MCU_KIND`) is the hub, ahead of the declared-terminal tie-break.
+- **Sides.** The hub's pin groups lean by the sub-circuit each reaches: `OUTPUT_KINDS` (LEDs, buzzers, motors, displays, relays, ...) to the right, `INPUT_KINDS` (buttons, switches, pots, sensors) to the left. Even or unknown groups take the emptier side, the right on a tie. A side may run at most 4 pins ahead of the other. Supply pins then fill the emptier side, as before.
+
+Flow is a variant, not a rule. The plain layout and `above` get a flow version, and the other candidates run as before. A flow layout wins ties, because flow is what people draw; it loses when it costs a defect. Sheets above 30 symbols keep their 7a layout (in trial, flow on them made pc110 4 worse with no candidate to fall back on).
+
+| metric | 7a | 7b |
+|---|---|---|
+| total defects | 471 | 464 |
+| islands | 173 | 168 |
+| brokenPairs | 204 | 202 |
+| O3 h (left/right agreement) | 35% | 49% |
+| O3 mean score | 62% | 65% |
+
+No drawing gets worse. A naive version (flow inside every candidate, no fallback) gave 473 with 20 drawings worse. Goldens still disagree where people chose otherwise: 60-retro-console puts its matrices left of the MCU, and i2c-scanner its LED left. Audit A–Y stays at 0 and Q2 at 89; goldens 24/24.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).
