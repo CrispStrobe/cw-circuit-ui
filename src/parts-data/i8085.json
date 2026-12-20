@@ -1,0 +1,213 @@
+{
+  "kind": "i8085",
+  "w": 286,
+  "h": 38,
+  "dip": {
+    "label": "8085",
+    "subtitle": "CPU"
+  },
+  "terminals": [
+    {
+      "name": "vss",
+      "x": 10,
+      "y": 38
+    },
+    {
+      "name": "x1",
+      "x": 24,
+      "y": 38
+    },
+    {
+      "name": "x2",
+      "x": 38,
+      "y": 38
+    },
+    {
+      "name": "reset_out",
+      "x": 52,
+      "y": 38
+    },
+    {
+      "name": "sod",
+      "x": 66,
+      "y": 38
+    },
+    {
+      "name": "sid",
+      "x": 80,
+      "y": 38
+    },
+    {
+      "name": "trap",
+      "x": 94,
+      "y": 38
+    },
+    {
+      "name": "rst75",
+      "x": 108,
+      "y": 38
+    },
+    {
+      "name": "rst65",
+      "x": 122,
+      "y": 38
+    },
+    {
+      "name": "rst55",
+      "x": 136,
+      "y": 38
+    },
+    {
+      "name": "intr",
+      "x": 150,
+      "y": 38
+    },
+    {
+      "name": "ready",
+      "x": 164,
+      "y": 38
+    },
+    {
+      "name": "hold",
+      "x": 178,
+      "y": 38
+    },
+    {
+      "name": "hlda",
+      "x": 192,
+      "y": 38
+    },
+    {
+      "name": "clk_out",
+      "x": 206,
+      "y": 38
+    },
+    {
+      "name": "reset",
+      "x": 220,
+      "y": 38
+    },
+    {
+      "name": "clk",
+      "x": 234,
+      "y": 38
+    },
+    {
+      "name": "ale",
+      "x": 248,
+      "y": 38
+    },
+    {
+      "name": "iom",
+      "x": 262,
+      "y": 38
+    },
+    {
+      "name": "rdb",
+      "x": 276,
+      "y": 38
+    },
+    {
+      "name": "vcc",
+      "x": 276,
+      "y": 0
+    },
+    {
+      "name": "wrb",
+      "x": 262,
+      "y": 0
+    },
+    {
+      "name": "a8",
+      "x": 248,
+      "y": 0
+    },
+    {
+      "name": "a9",
+      "x": 234,
+      "y": 0
+    },
+    {
+      "name": "a10",
+      "x": 220,
+      "y": 0
+    },
+    {
+      "name": "a11",
+      "x": 206,
+      "y": 0
+    },
+    {
+      "name": "a12",
+      "x": 192,
+      "y": 0
+    },
+    {
+      "name": "a13",
+      "x": 178,
+      "y": 0
+    },
+    {
+      "name": "a14",
+      "x": 164,
+      "y": 0
+    },
+    {
+      "name": "a15",
+      "x": 150,
+      "y": 0
+    },
+    {
+      "name": "ad7",
+      "x": 136,
+      "y": 0
+    },
+    {
+      "name": "ad6",
+      "x": 122,
+      "y": 0
+    },
+    {
+      "name": "ad5",
+      "x": 108,
+      "y": 0
+    },
+    {
+      "name": "ad4",
+      "x": 94,
+      "y": 0
+    },
+    {
+      "name": "ad3",
+      "x": 80,
+      "y": 0
+    },
+    {
+      "name": "ad2",
+      "x": 66,
+      "y": 0
+    },
+    {
+      "name": "ad1",
+      "x": 52,
+      "y": 0
+    },
+    {
+      "name": "ad0",
+      "x": 38,
+      "y": 0
+    },
+    {
+      "name": "nc1",
+      "x": 24,
+      "y": 0
+    },
+    {
+      "name": "nc2",
+      "x": 10,
+      "y": 0
+    }
+  ],
+  "variants": null,
+  "_note": "Intel 8085A CPU, DIP-40 teaching pin surface. Signal names match bw-board i8085.js/i8085-adapter.js and the 8085 trainer circuits: multiplexed ad0-ad7 with ale, high address a8-a15, separate iom/rdb/wrb strobes and vectored interrupt pins. Package pin order is simplified for breadboard teaching, not a datasheet reproduction."
+}

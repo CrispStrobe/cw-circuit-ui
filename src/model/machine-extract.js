@@ -16,7 +16,7 @@ import { flatWire } from './wire-endpoints.js';
  * Extract a machine config from a circuit.
  *
  * @param {{ parts: Array, wires: Array }} circuit — the designer's circuit
- * @param {{ extract6502Machine?: Function, extractZ80Machine?: Function, extract8086Machine?: Function, extractCp1Machine?: Function }} extractors
+ * @param {{ extract6502Machine?: Function, extractZ80Machine?: Function, extract8086Machine?: Function, extractCp1Machine?: Function, extractI8085Machine?: Function, extractCdp1802Machine?: Function, extractM6809Machine?: Function }} extractors
  * @returns {{ ok: boolean, kind?: string, config?: object, lines?: string[], notes: string[], reasons: string[] }}
  */
 export function extractMachine(circuit, extractors = {}) {
@@ -38,6 +38,22 @@ export function extractMachine(circuit, extractors = {}) {
   const hasZ80 = parts.some(p => p.kind === 'z80');
   const has8086 = parts.some(p => p.kind === 'i8086' || p.kind === '8086'
     || p.kind === 'i8088' || p.kind === '8088');
+  const has8085 = parts.some(p => p.kind === 'i8085');
+  const has1802 = parts.some(p => p.kind === 'cdp1802');
+  const has6809 = parts.some(p => p.kind === 'm6809');
+
+  if (has8085 && extractors.extractI8085Machine) {
+    const result = extractors.extractI8085Machine(flatCircuit);
+    return { ...result, kind: 'i8085' };
+  }
+  if (has1802 && extractors.extractCdp1802Machine) {
+    const result = extractors.extractCdp1802Machine(flatCircuit);
+    return { ...result, kind: 'cdp1802' };
+  }
+  if (has6809 && extractors.extractM6809Machine) {
+    const result = extractors.extractM6809Machine(flatCircuit);
+    return { ...result, kind: 'm6809' };
+  }
 
   if (has6502 && extractors.extract6502Machine) {
     const result = extractors.extract6502Machine(flatCircuit);
@@ -58,18 +74,23 @@ export function extractMachine(circuit, extractors = {}) {
   // is a wiring failure in the app, not the student's circuit. Blaming the
   // circuit here sent a live debugging session hunting a missing W65C02
   // that was seated in plain sight (2026-08-16).
-  if (has6502 || hasZ80) {
+  if (has6502 || hasZ80 || has8085 || has1802 || has6809) {
+    const missing = has6502 ? ['W65C02', 'extract6502Machine']
+      : hasZ80 ? ['Z80', 'extractZ80Machine']
+      : has8085 ? ['8085', 'extractI8085Machine']
+      : has1802 ? ['CDP1802', 'extractCdp1802Machine']
+      : ['MC6809', 'extractM6809Machine'];
     return {
       ok: false,
       notes: [],
-      reasons: [`the ${has6502 ? 'W65C02' : 'Z80'} is on the board, but this build has no machine extractor wired — the host must inject extract${has6502 ? '6502' : 'Z80'}Machine via setEngine`],
+      reasons: [`the ${missing[0]} is on the board, but this build has no machine extractor wired — the host must inject ${missing[1]} via setEngine`],
     };
   }
 
   return {
     ok: false,
     notes: [],
-    reasons: ['no retro CPU found — place a W65C02 or Z80 with address-decoded memory and I/O chips'],
+    reasons: ['no retro CPU found — place a W65C02, Z80, 8085, CDP1802, MC6809 or 8086 with address-decoded memory and I/O chips'],
   };
 }
 
