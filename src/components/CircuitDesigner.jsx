@@ -469,7 +469,8 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
     if (trainerIds && rightOpen && narrowScreen) setSelectorsOpen(false);
   }, [trainerIds, rightOpen, narrowScreen]);
   const hasRetroCpu = hasCp1 || parts.some(p => p.kind === 'w65c02' || p.kind === 'z80'
-    || p.kind === 'i8086' || p.kind === '8086' || p.kind === 'i8088' || p.kind === '8088');
+    || p.kind === 'i8086' || p.kind === '8086' || p.kind === 'i8088' || p.kind === '8088'
+    || p.kind === 'i8085' || p.kind === 'cdp1802' || p.kind === 'm6809');
 
   // Build Machine action: run the extractor, show result, boot on success.
   // Extractors come from the engine (injected via setEngine) or via the
@@ -491,6 +492,9 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
       extractZ80Machine: eng.extractZ80Machine,
       extract8086Machine: eng.extract8086Machine,
       extractCp1Machine: eng.extractCp1Machine,
+      extractI8085Machine: eng.extractI8085Machine,
+      extractCdp1802Machine: eng.extractCdp1802Machine,
+      extractM6809Machine: eng.extractM6809Machine,
     };
 
     const result = extractMachine(flatCircuit, extractors);

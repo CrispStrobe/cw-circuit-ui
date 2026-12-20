@@ -1,0 +1,213 @@
+{
+  "kind": "m6809",
+  "w": 286,
+  "h": 38,
+  "dip": {
+    "label": "MC6809",
+    "subtitle": "CPU"
+  },
+  "terminals": [
+    {
+      "name": "vss",
+      "x": 10,
+      "y": 38
+    },
+    {
+      "name": "clk",
+      "x": 24,
+      "y": 38
+    },
+    {
+      "name": "resetb",
+      "x": 38,
+      "y": 38
+    },
+    {
+      "name": "rwb",
+      "x": 52,
+      "y": 38
+    },
+    {
+      "name": "a0",
+      "x": 66,
+      "y": 38
+    },
+    {
+      "name": "a1",
+      "x": 80,
+      "y": 38
+    },
+    {
+      "name": "a2",
+      "x": 94,
+      "y": 38
+    },
+    {
+      "name": "a3",
+      "x": 108,
+      "y": 38
+    },
+    {
+      "name": "a4",
+      "x": 122,
+      "y": 38
+    },
+    {
+      "name": "a5",
+      "x": 136,
+      "y": 38
+    },
+    {
+      "name": "a6",
+      "x": 150,
+      "y": 38
+    },
+    {
+      "name": "a7",
+      "x": 164,
+      "y": 38
+    },
+    {
+      "name": "a8",
+      "x": 178,
+      "y": 38
+    },
+    {
+      "name": "a9",
+      "x": 192,
+      "y": 38
+    },
+    {
+      "name": "a10",
+      "x": 206,
+      "y": 38
+    },
+    {
+      "name": "a11",
+      "x": 220,
+      "y": 38
+    },
+    {
+      "name": "a12",
+      "x": 234,
+      "y": 38
+    },
+    {
+      "name": "a13",
+      "x": 248,
+      "y": 38
+    },
+    {
+      "name": "a14",
+      "x": 262,
+      "y": 38
+    },
+    {
+      "name": "a15",
+      "x": 276,
+      "y": 38
+    },
+    {
+      "name": "vcc",
+      "x": 276,
+      "y": 0
+    },
+    {
+      "name": "d0",
+      "x": 262,
+      "y": 0
+    },
+    {
+      "name": "d1",
+      "x": 248,
+      "y": 0
+    },
+    {
+      "name": "d2",
+      "x": 234,
+      "y": 0
+    },
+    {
+      "name": "d3",
+      "x": 220,
+      "y": 0
+    },
+    {
+      "name": "d4",
+      "x": 206,
+      "y": 0
+    },
+    {
+      "name": "d5",
+      "x": 192,
+      "y": 0
+    },
+    {
+      "name": "d6",
+      "x": 178,
+      "y": 0
+    },
+    {
+      "name": "d7",
+      "x": 164,
+      "y": 0
+    },
+    {
+      "name": "nc1",
+      "x": 150,
+      "y": 0
+    },
+    {
+      "name": "nc2",
+      "x": 136,
+      "y": 0
+    },
+    {
+      "name": "nc3",
+      "x": 122,
+      "y": 0
+    },
+    {
+      "name": "nc4",
+      "x": 108,
+      "y": 0
+    },
+    {
+      "name": "nc5",
+      "x": 94,
+      "y": 0
+    },
+    {
+      "name": "nc6",
+      "x": 80,
+      "y": 0
+    },
+    {
+      "name": "nc7",
+      "x": 66,
+      "y": 0
+    },
+    {
+      "name": "nc8",
+      "x": 52,
+      "y": 0
+    },
+    {
+      "name": "nc9",
+      "x": 38,
+      "y": 0
+    },
+    {
+      "name": "nc10",
+      "x": 24,
+      "y": 0
+    },
+    {
+      "name": "nc11",
+      "x": 10,
+      "y": 0
+    }
+  ],
+  "variants": null,
+  "_note": "Motorola MC6809 CPU, DIP-40 teaching pin surface. Signal names match bw-board m6809-trainer.js and the M6809 card-trainer extractor: a0-a15 address, d0-d7 data, rwb read/write, clk and resetb. Package pin order is simplified for breadboard teaching, not a datasheet reproduction."
+}

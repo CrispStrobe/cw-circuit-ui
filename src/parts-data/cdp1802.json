@@ -1,0 +1,213 @@
+{
+  "kind": "cdp1802",
+  "w": 286,
+  "h": 38,
+  "dip": {
+    "label": "CDP1802",
+    "subtitle": "COSMAC"
+  },
+  "terminals": [
+    {
+      "name": "vss",
+      "x": 10,
+      "y": 38
+    },
+    {
+      "name": "clk",
+      "x": 24,
+      "y": 38
+    },
+    {
+      "name": "xtal",
+      "x": 38,
+      "y": 38
+    },
+    {
+      "name": "clearb",
+      "x": 52,
+      "y": 38
+    },
+    {
+      "name": "waitb",
+      "x": 66,
+      "y": 38
+    },
+    {
+      "name": "mrdb",
+      "x": 80,
+      "y": 38
+    },
+    {
+      "name": "mwrb",
+      "x": 94,
+      "y": 38
+    },
+    {
+      "name": "tpa",
+      "x": 108,
+      "y": 38
+    },
+    {
+      "name": "tpb",
+      "x": 122,
+      "y": 38
+    },
+    {
+      "name": "sc0",
+      "x": 136,
+      "y": 38
+    },
+    {
+      "name": "sc1",
+      "x": 150,
+      "y": 38
+    },
+    {
+      "name": "q",
+      "x": 164,
+      "y": 38
+    },
+    {
+      "name": "ef1",
+      "x": 178,
+      "y": 38
+    },
+    {
+      "name": "ef2",
+      "x": 192,
+      "y": 38
+    },
+    {
+      "name": "ef3",
+      "x": 206,
+      "y": 38
+    },
+    {
+      "name": "ef4",
+      "x": 220,
+      "y": 38
+    },
+    {
+      "name": "dma_in",
+      "x": 234,
+      "y": 38
+    },
+    {
+      "name": "dma_out",
+      "x": 248,
+      "y": 38
+    },
+    {
+      "name": "intb",
+      "x": 262,
+      "y": 38
+    },
+    {
+      "name": "runb",
+      "x": 276,
+      "y": 38
+    },
+    {
+      "name": "vcc",
+      "x": 276,
+      "y": 0
+    },
+    {
+      "name": "loadb",
+      "x": 262,
+      "y": 0
+    },
+    {
+      "name": "nc1",
+      "x": 248,
+      "y": 0
+    },
+    {
+      "name": "ma0",
+      "x": 234,
+      "y": 0
+    },
+    {
+      "name": "ma1",
+      "x": 220,
+      "y": 0
+    },
+    {
+      "name": "ma2",
+      "x": 206,
+      "y": 0
+    },
+    {
+      "name": "ma3",
+      "x": 192,
+      "y": 0
+    },
+    {
+      "name": "ma4",
+      "x": 178,
+      "y": 0
+    },
+    {
+      "name": "ma5",
+      "x": 164,
+      "y": 0
+    },
+    {
+      "name": "ma6",
+      "x": 150,
+      "y": 0
+    },
+    {
+      "name": "ma7",
+      "x": 136,
+      "y": 0
+    },
+    {
+      "name": "d0",
+      "x": 122,
+      "y": 0
+    },
+    {
+      "name": "d1",
+      "x": 108,
+      "y": 0
+    },
+    {
+      "name": "d2",
+      "x": 94,
+      "y": 0
+    },
+    {
+      "name": "d3",
+      "x": 80,
+      "y": 0
+    },
+    {
+      "name": "d4",
+      "x": 66,
+      "y": 0
+    },
+    {
+      "name": "d5",
+      "x": 52,
+      "y": 0
+    },
+    {
+      "name": "d6",
+      "x": 38,
+      "y": 0
+    },
+    {
+      "name": "d7",
+      "x": 24,
+      "y": 0
+    },
+    {
+      "name": "nc2",
+      "x": 10,
+      "y": 0
+    }
+  ],
+  "variants": null,
+  "_note": "RCA CDP1802 COSMAC, DIP-40 teaching pin surface. Signal names match bw-board cdp1802.js and the ELF front-panel example: q output, ef1-ef4 switch inputs, ma0-ma7 memory address, d0-d7 data, clearb/runb/loadb control. Package pin order is simplified for breadboard teaching, not a datasheet reproduction."
+}
