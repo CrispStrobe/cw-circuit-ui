@@ -1,0 +1,153 @@
+{
+  "kind": "z80_ctc",
+  "w": 202,
+  "h": 38,
+  "dip": {
+    "label": "Z8430",
+    "subtitle": "CTC"
+  },
+  "terminals": [
+    {
+      "name": "vss",
+      "x": 10,
+      "y": 38
+    },
+    {
+      "name": "csb",
+      "x": 24,
+      "y": 38
+    },
+    {
+      "name": "a0",
+      "x": 38,
+      "y": 38
+    },
+    {
+      "name": "a1",
+      "x": 52,
+      "y": 38
+    },
+    {
+      "name": "d0",
+      "x": 66,
+      "y": 38
+    },
+    {
+      "name": "d1",
+      "x": 80,
+      "y": 38
+    },
+    {
+      "name": "d2",
+      "x": 94,
+      "y": 38
+    },
+    {
+      "name": "d3",
+      "x": 108,
+      "y": 38
+    },
+    {
+      "name": "d4",
+      "x": 122,
+      "y": 38
+    },
+    {
+      "name": "d5",
+      "x": 136,
+      "y": 38
+    },
+    {
+      "name": "d6",
+      "x": 150,
+      "y": 38
+    },
+    {
+      "name": "d7",
+      "x": 164,
+      "y": 38
+    },
+    {
+      "name": "iorqb",
+      "x": 178,
+      "y": 38
+    },
+    {
+      "name": "intb",
+      "x": 192,
+      "y": 38
+    },
+    {
+      "name": "vcc",
+      "x": 192,
+      "y": 0
+    },
+    {
+      "name": "rdb",
+      "x": 178,
+      "y": 0
+    },
+    {
+      "name": "wrb",
+      "x": 164,
+      "y": 0
+    },
+    {
+      "name": "m1b",
+      "x": 150,
+      "y": 0
+    },
+    {
+      "name": "ce0",
+      "x": 136,
+      "y": 0
+    },
+    {
+      "name": "ce1",
+      "x": 122,
+      "y": 0
+    },
+    {
+      "name": "nc1",
+      "x": 108,
+      "y": 0
+    },
+    {
+      "name": "nc2",
+      "x": 94,
+      "y": 0
+    },
+    {
+      "name": "nc3",
+      "x": 80,
+      "y": 0
+    },
+    {
+      "name": "nc4",
+      "x": 66,
+      "y": 0
+    },
+    {
+      "name": "nc5",
+      "x": 52,
+      "y": 0
+    },
+    {
+      "name": "nc6",
+      "x": 38,
+      "y": 0
+    },
+    {
+      "name": "nc7",
+      "x": 24,
+      "y": 0
+    },
+    {
+      "name": "nc8",
+      "x": 10,
+      "y": 0
+    }
+  ],
+  "variants": null,
+  "_note": "Zilog Z8430 CTC four-channel counter/timer, DIP-28 teaching pin surface. Engine port kind ctc is configured by z80-machine.js; extractor reads csb, iorqb and a0/a1. Package order simplified for breadboard teaching."
+}
