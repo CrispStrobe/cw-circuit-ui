@@ -1,0 +1,379 @@
+{
+  "format": "bw-schematic-golden/1",
+  "source": {
+    "corpus": "lite-work/overlay/scratch-gui/examples",
+    "path": "lab-meter-shunt/circuit.json",
+    "sha256": "538eae38eb479a375fedaebe72c616868934a0c0f2803e4c571777c030aff083"
+  },
+  "stratum": 1,
+  "why": "Moving-coil meter range extension: a feed resistor into a meter with a switchable shunt, then two divider legs each ending in a meter paralleled by its own shunt. Stratum 1: pure resistive network with instruments; the interest is the parallel meter/shunt pairs and keeping three of them readable.",
+  "sheet": {
+    "x": 30,
+    "y": 10,
+    "width": 710,
+    "height": 400
+  },
+  "symbols": [
+    {
+      "id": "r_feed",
+      "kind": "resistor",
+      "x": 100,
+      "y": 100,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 100,
+          "y": 70
+        },
+        {
+          "name": "b",
+          "x": 100,
+          "y": 130
+        }
+      ]
+    },
+    {
+      "id": "mt_meter",
+      "kind": "analog_meter",
+      "x": 200,
+      "y": 160,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "a",
+          "x": 170,
+          "y": 160
+        },
+        {
+          "name": "b",
+          "x": 230,
+          "y": 160
+        }
+      ]
+    },
+    {
+      "id": "shunt_sw",
+      "kind": "slide_switch",
+      "x": 170,
+      "y": 228,
+      "rot": 0,
+      "textSide": "below",
+      "pins": [
+        {
+          "name": "a",
+          "x": 200,
+          "y": 220
+        },
+        {
+          "name": "com",
+          "x": 140,
+          "y": 228
+        }
+      ]
+    },
+    {
+      "id": "shunt_t",
+      "kind": "resistor",
+      "x": 260,
+      "y": 220,
+      "rot": 0,
+      "textSide": "below",
+      "pins": [
+        {
+          "name": "a",
+          "x": 230,
+          "y": 220
+        },
+        {
+          "name": "b",
+          "x": 290,
+          "y": 220
+        }
+      ]
+    },
+    {
+      "id": "r_a",
+      "kind": "resistor",
+      "x": 380,
+      "y": 220,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 380,
+          "y": 190
+        },
+        {
+          "name": "b",
+          "x": 380,
+          "y": 250
+        }
+      ]
+    },
+    {
+      "id": "ma_meter",
+      "kind": "analog_meter",
+      "x": 380,
+      "y": 320,
+      "rot": 90,
+      "textSide": {
+        "dx": -34,
+        "dy": 3,
+        "anchor": "end"
+      },
+      "pins": [
+        {
+          "name": "a",
+          "x": 380,
+          "y": 290
+        },
+        {
+          "name": "b",
+          "x": 380,
+          "y": 350
+        }
+      ]
+    },
+    {
+      "id": "shunt_a",
+      "kind": "resistor",
+      "x": 450,
+      "y": 320,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 450,
+          "y": 290
+        },
+        {
+          "name": "b",
+          "x": 450,
+          "y": 350
+        }
+      ]
+    },
+    {
+      "id": "r_b",
+      "kind": "resistor",
+      "x": 600,
+      "y": 220,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 600,
+          "y": 190
+        },
+        {
+          "name": "b",
+          "x": 600,
+          "y": 250
+        }
+      ]
+    },
+    {
+      "id": "mb_meter",
+      "kind": "analog_meter",
+      "x": 600,
+      "y": 320,
+      "rot": 90,
+      "textSide": {
+        "dx": -34,
+        "dy": 3,
+        "anchor": "end"
+      },
+      "pins": [
+        {
+          "name": "a",
+          "x": 600,
+          "y": 290
+        },
+        {
+          "name": "b",
+          "x": 600,
+          "y": 350
+        }
+      ]
+    },
+    {
+      "id": "shunt_b",
+      "kind": "resistor",
+      "x": 670,
+      "y": 320,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 670,
+          "y": 290
+        },
+        {
+          "name": "b",
+          "x": 670,
+          "y": 350
+        }
+      ]
+    }
+  ],
+  "omitted": [
+    {
+      "id": "vcc1",
+      "kind": "vcc",
+      "reason": "drawn as power ports at the pins on its net"
+    },
+    {
+      "id": "gnd1",
+      "kind": "gnd",
+      "reason": "drawn as power ports at the pins on its net"
+    }
+  ],
+  "wires": [
+    {
+      "netId": "bb1:n-col-t10",
+      "points": [
+        [100, 130],
+        [100, 228],
+        [140, 228]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t10",
+      "points": [
+        [100, 160],
+        [170, 160]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b3",
+      "points": [
+        [200, 220],
+        [230, 220]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b15",
+      "points": [
+        [290, 220],
+        [290, 160]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b15",
+      "points": [
+        [230, 160],
+        [600, 160],
+        [600, 190]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b15",
+      "points": [
+        [380, 160],
+        [380, 190]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b13",
+      "points": [
+        [380, 250],
+        [380, 290]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b13",
+      "points": [
+        [380, 270],
+        [450, 270],
+        [450, 290]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b19",
+      "points": [
+        [600, 250],
+        [600, 290]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b19",
+      "points": [
+        [600, 270],
+        [670, 270],
+        [670, 290]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 100,
+      "y": 160,
+      "netId": "bb1:n-col-t10"
+    },
+    {
+      "x": 290,
+      "y": 160,
+      "netId": "bb1:n-col-b15"
+    },
+    {
+      "x": 380,
+      "y": 160,
+      "netId": "bb1:n-col-b15"
+    },
+    {
+      "x": 380,
+      "y": 270,
+      "netId": "bb1:n-col-b13"
+    },
+    {
+      "x": 600,
+      "y": 270,
+      "netId": "bb1:n-col-b19"
+    }
+  ],
+  "powerPorts": [
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 100,
+      "y": 70,
+      "rot": 0,
+      "netId": "bb1:rail-t+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 380,
+      "y": 350,
+      "rot": 0,
+      "netId": "bb1:rail-t-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 450,
+      "y": 350,
+      "rot": 0,
+      "netId": "bb1:rail-t-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 600,
+      "y": 350,
+      "rot": 0,
+      "netId": "bb1:rail-t-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 670,
+      "y": 350,
+      "rot": 0,
+      "netId": "bb1:rail-t-"
+    }
+  ],
+  "netLabels": [],
+  "notes": "Signal flows left to right from the VCC port: R_feed vertical, then the test meter MT horizontal with its switchable shunt (slide switch + shunt_t in series) drawn parallel underneath. The common node b15 runs along the top and drops into two identical legs: R_a (resp. R_b) vertical, then the meter vertical directly beneath with its shunt in parallel to the right, both to local GND ports. Meters are generic boxes stood vertical; their names sit left of the box. The slide switch draws only com and a (its b throw is unconnected, the app does not draw it). No crossings, no labels."
+}

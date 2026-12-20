@@ -1,0 +1,914 @@
+{
+  "format": "bw-schematic-golden/1",
+  "source": {
+    "corpus": "lite-work/overlay/scratch-gui/examples",
+    "path": "school-miniorgan-107056/circuit.json",
+    "sha256": "6b9d5ff23da0cfcda75d1632b8cdc6840936806abbde1f04369a17b691847fb7"
+  },
+  "stratum": 1,
+  "why": "School mini organ: a complementary NPN/PNP relaxation oscillator driving an 8 ohm speaker, whose base charging resistance is selected by eight key buttons each in series with its own tuning pot (all wipers on one node into R7). 24 parts but only one loop topology: the test is drawing the 8-key ladder as a ladder and the oscillator as a compact block, with a non-DC supply rail that must be copper (no vcc ports allowed).",
+  "sheet": {
+    "x": -60,
+    "y": -40,
+    "width": 920,
+    "height": 740
+  },
+  "symbols": [
+    {
+      "id": "vcc_2",
+      "kind": "vsource",
+      "x": 40,
+      "y": 100,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "pos",
+          "x": 40,
+          "y": 70
+        },
+        {
+          "name": "neg",
+          "x": 40,
+          "y": 130
+        }
+      ]
+    },
+    {
+      "id": "button_28",
+      "kind": "button",
+      "x": 160,
+      "y": 100,
+      "rot": 180,
+      "pins": [
+        {
+          "name": "a",
+          "x": 190,
+          "y": 100
+        },
+        {
+          "name": "b",
+          "x": 130,
+          "y": 100
+        }
+      ]
+    },
+    {
+      "id": "potentiometer_27",
+      "kind": "potentiometer",
+      "x": 250,
+      "y": 100,
+      "rot": 180,
+      "textSide": {
+        "dx": 38,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "wiper",
+          "x": 250,
+          "y": 130
+        },
+        {
+          "name": "b",
+          "x": 220,
+          "y": 100
+        }
+      ]
+    },
+    {
+      "id": "button_35",
+      "kind": "button",
+      "x": 160,
+      "y": 170,
+      "rot": 180,
+      "pins": [
+        {
+          "name": "a",
+          "x": 190,
+          "y": 170
+        },
+        {
+          "name": "b",
+          "x": 130,
+          "y": 170
+        }
+      ]
+    },
+    {
+      "id": "potentiometer_34",
+      "kind": "potentiometer",
+      "x": 250,
+      "y": 170,
+      "rot": 180,
+      "textSide": {
+        "dx": 38,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "wiper",
+          "x": 250,
+          "y": 200
+        },
+        {
+          "name": "b",
+          "x": 220,
+          "y": 170
+        }
+      ]
+    },
+    {
+      "id": "button_41",
+      "kind": "button",
+      "x": 160,
+      "y": 240,
+      "rot": 180,
+      "pins": [
+        {
+          "name": "a",
+          "x": 190,
+          "y": 240
+        },
+        {
+          "name": "b",
+          "x": 130,
+          "y": 240
+        }
+      ]
+    },
+    {
+      "id": "potentiometer_40",
+      "kind": "potentiometer",
+      "x": 250,
+      "y": 240,
+      "rot": 180,
+      "textSide": {
+        "dx": 38,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "wiper",
+          "x": 250,
+          "y": 270
+        },
+        {
+          "name": "b",
+          "x": 220,
+          "y": 240
+        }
+      ]
+    },
+    {
+      "id": "button_47",
+      "kind": "button",
+      "x": 160,
+      "y": 310,
+      "rot": 180,
+      "pins": [
+        {
+          "name": "a",
+          "x": 190,
+          "y": 310
+        },
+        {
+          "name": "b",
+          "x": 130,
+          "y": 310
+        }
+      ]
+    },
+    {
+      "id": "potentiometer_46",
+      "kind": "potentiometer",
+      "x": 250,
+      "y": 310,
+      "rot": 180,
+      "textSide": {
+        "dx": 38,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "wiper",
+          "x": 250,
+          "y": 340
+        },
+        {
+          "name": "b",
+          "x": 220,
+          "y": 310
+        }
+      ]
+    },
+    {
+      "id": "button_53",
+      "kind": "button",
+      "x": 160,
+      "y": 380,
+      "rot": 180,
+      "pins": [
+        {
+          "name": "a",
+          "x": 190,
+          "y": 380
+        },
+        {
+          "name": "b",
+          "x": 130,
+          "y": 380
+        }
+      ]
+    },
+    {
+      "id": "potentiometer_52",
+      "kind": "potentiometer",
+      "x": 250,
+      "y": 380,
+      "rot": 180,
+      "textSide": {
+        "dx": 38,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "wiper",
+          "x": 250,
+          "y": 410
+        },
+        {
+          "name": "b",
+          "x": 220,
+          "y": 380
+        }
+      ]
+    },
+    {
+      "id": "button_59",
+      "kind": "button",
+      "x": 160,
+      "y": 450,
+      "rot": 180,
+      "pins": [
+        {
+          "name": "a",
+          "x": 190,
+          "y": 450
+        },
+        {
+          "name": "b",
+          "x": 130,
+          "y": 450
+        }
+      ]
+    },
+    {
+      "id": "potentiometer_58",
+      "kind": "potentiometer",
+      "x": 250,
+      "y": 450,
+      "rot": 180,
+      "textSide": {
+        "dx": 38,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "wiper",
+          "x": 250,
+          "y": 480
+        },
+        {
+          "name": "b",
+          "x": 220,
+          "y": 450
+        }
+      ]
+    },
+    {
+      "id": "button_65",
+      "kind": "button",
+      "x": 160,
+      "y": 520,
+      "rot": 180,
+      "pins": [
+        {
+          "name": "a",
+          "x": 190,
+          "y": 520
+        },
+        {
+          "name": "b",
+          "x": 130,
+          "y": 520
+        }
+      ]
+    },
+    {
+      "id": "potentiometer_64",
+      "kind": "potentiometer",
+      "x": 250,
+      "y": 520,
+      "rot": 180,
+      "textSide": {
+        "dx": 38,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "wiper",
+          "x": 250,
+          "y": 550
+        },
+        {
+          "name": "b",
+          "x": 220,
+          "y": 520
+        }
+      ]
+    },
+    {
+      "id": "button_71",
+      "kind": "button",
+      "x": 160,
+      "y": 590,
+      "rot": 180,
+      "pins": [
+        {
+          "name": "a",
+          "x": 190,
+          "y": 590
+        },
+        {
+          "name": "b",
+          "x": 130,
+          "y": 590
+        }
+      ]
+    },
+    {
+      "id": "potentiometer_70",
+      "kind": "potentiometer",
+      "x": 250,
+      "y": 590,
+      "rot": 180,
+      "textSide": {
+        "dx": 38,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "wiper",
+          "x": 250,
+          "y": 620
+        },
+        {
+          "name": "b",
+          "x": 220,
+          "y": 590
+        }
+      ]
+    },
+    {
+      "id": "resistor_7",
+      "kind": "resistor",
+      "x": 460,
+      "y": 290,
+      "rot": 180,
+      "pins": [
+        {
+          "name": "a",
+          "x": 490,
+          "y": 290
+        },
+        {
+          "name": "b",
+          "x": 430,
+          "y": 290
+        }
+      ]
+    },
+    {
+      "id": "resistor_8",
+      "kind": "resistor",
+      "x": 495,
+      "y": 350,
+      "rot": 90,
+      "textSide": "left",
+      "pins": [
+        {
+          "name": "a",
+          "x": 495,
+          "y": 320
+        },
+        {
+          "name": "b",
+          "x": 495,
+          "y": 380
+        }
+      ]
+    },
+    {
+      "id": "npn_3",
+      "kind": "npn",
+      "x": 560,
+      "y": 290,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "base",
+          "x": 530,
+          "y": 290
+        },
+        {
+          "name": "collector",
+          "x": 590,
+          "y": 278
+        },
+        {
+          "name": "emitter",
+          "x": 590,
+          "y": 302
+        }
+      ]
+    },
+    {
+      "id": "pnp_4",
+      "kind": "pnp",
+      "x": 680,
+      "y": 210,
+      "rot": 180,
+      "mirror": true,
+      "pins": [
+        {
+          "name": "base",
+          "x": 650,
+          "y": 210
+        },
+        {
+          "name": "collector",
+          "x": 710,
+          "y": 222
+        },
+        {
+          "name": "emitter",
+          "x": 710,
+          "y": 198
+        }
+      ]
+    },
+    {
+      "id": "capacitor_5",
+      "kind": "capacitor",
+      "x": 650,
+      "y": 250,
+      "rot": 180,
+      "textSide": "below",
+      "pins": [
+        {
+          "name": "a",
+          "x": 680,
+          "y": 250
+        },
+        {
+          "name": "b",
+          "x": 620,
+          "y": 250
+        }
+      ]
+    },
+    {
+      "id": "capacitor_6",
+      "kind": "capacitor",
+      "x": 610,
+      "y": 430,
+      "rot": 180,
+      "textSide": "below",
+      "pins": [
+        {
+          "name": "a",
+          "x": 640,
+          "y": 430
+        },
+        {
+          "name": "b",
+          "x": 580,
+          "y": 430
+        }
+      ]
+    },
+    {
+      "id": "resistor_9",
+      "kind": "resistor",
+      "x": 770,
+      "y": 410,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 770,
+          "y": 380
+        },
+        {
+          "name": "b",
+          "x": 770,
+          "y": 440
+        }
+      ]
+    }
+  ],
+  "omitted": [
+    {
+      "id": "gnd_1",
+      "kind": "gnd",
+      "reason": "drawn as power ports at the pins on its net"
+    }
+  ],
+  "wires": [
+    {
+      "netId": "net_10",
+      "points": [
+        [40, 70],
+        [40, 40],
+        [710, 40],
+        [710, 198]
+      ]
+    },
+    {
+      "netId": "net_10",
+      "points": [
+        [100, 40],
+        [100, 590],
+        [130, 590]
+      ]
+    },
+    {
+      "netId": "net_10",
+      "points": [
+        [100, 100],
+        [130, 100]
+      ]
+    },
+    {
+      "netId": "net_10",
+      "points": [
+        [100, 170],
+        [130, 170]
+      ]
+    },
+    {
+      "netId": "net_10",
+      "points": [
+        [100, 240],
+        [130, 240]
+      ]
+    },
+    {
+      "netId": "net_10",
+      "points": [
+        [100, 310],
+        [130, 310]
+      ]
+    },
+    {
+      "netId": "net_10",
+      "points": [
+        [100, 380],
+        [130, 380]
+      ]
+    },
+    {
+      "netId": "net_10",
+      "points": [
+        [100, 450],
+        [130, 450]
+      ]
+    },
+    {
+      "netId": "net_10",
+      "points": [
+        [100, 520],
+        [130, 520]
+      ]
+    },
+    {
+      "netId": "net_31",
+      "points": [
+        [190, 100],
+        [220, 100]
+      ]
+    },
+    {
+      "netId": "net_37",
+      "points": [
+        [190, 170],
+        [220, 170]
+      ]
+    },
+    {
+      "netId": "net_43",
+      "points": [
+        [190, 240],
+        [220, 240]
+      ]
+    },
+    {
+      "netId": "net_49",
+      "points": [
+        [190, 310],
+        [220, 310]
+      ]
+    },
+    {
+      "netId": "net_55",
+      "points": [
+        [190, 380],
+        [220, 380]
+      ]
+    },
+    {
+      "netId": "net_61",
+      "points": [
+        [190, 450],
+        [220, 450]
+      ]
+    },
+    {
+      "netId": "net_67",
+      "points": [
+        [190, 520],
+        [220, 520]
+      ]
+    },
+    {
+      "netId": "net_73",
+      "points": [
+        [190, 590],
+        [220, 590]
+      ]
+    },
+    {
+      "netId": "net_29",
+      "points": [
+        [250, 130],
+        [400, 130],
+        [400, 620],
+        [250, 620]
+      ]
+    },
+    {
+      "netId": "net_29",
+      "points": [
+        [250, 200],
+        [400, 200]
+      ]
+    },
+    {
+      "netId": "net_29",
+      "points": [
+        [250, 270],
+        [400, 270]
+      ]
+    },
+    {
+      "netId": "net_29",
+      "points": [
+        [250, 340],
+        [400, 340]
+      ]
+    },
+    {
+      "netId": "net_29",
+      "points": [
+        [250, 410],
+        [400, 410]
+      ]
+    },
+    {
+      "netId": "net_29",
+      "points": [
+        [250, 480],
+        [400, 480]
+      ]
+    },
+    {
+      "netId": "net_29",
+      "points": [
+        [250, 550],
+        [400, 550]
+      ]
+    },
+    {
+      "netId": "net_29",
+      "points": [
+        [400, 290],
+        [430, 290]
+      ]
+    },
+    {
+      "netId": "net_23",
+      "points": [
+        [490, 290],
+        [530, 290]
+      ]
+    },
+    {
+      "netId": "net_23",
+      "points": [
+        [495, 290],
+        [495, 320]
+      ]
+    },
+    {
+      "netId": "net_16",
+      "points": [
+        [590, 278],
+        [590, 210],
+        [650, 210]
+      ]
+    },
+    {
+      "netId": "net_16",
+      "points": [
+        [590, 250],
+        [620, 250]
+      ]
+    },
+    {
+      "netId": "net_19",
+      "points": [
+        [710, 222],
+        [710, 430],
+        [640, 430]
+      ]
+    },
+    {
+      "netId": "net_19",
+      "points": [
+        [680, 250],
+        [710, 250]
+      ]
+    },
+    {
+      "netId": "net_19",
+      "points": [
+        [710, 380],
+        [770, 380]
+      ]
+    },
+    {
+      "netId": "net_23",
+      "points": [
+        [580, 430],
+        [520, 430],
+        [520, 290]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 100,
+      "y": 40,
+      "netId": "net_10"
+    },
+    {
+      "x": 100,
+      "y": 100,
+      "netId": "net_10"
+    },
+    {
+      "x": 100,
+      "y": 170,
+      "netId": "net_10"
+    },
+    {
+      "x": 100,
+      "y": 240,
+      "netId": "net_10"
+    },
+    {
+      "x": 100,
+      "y": 310,
+      "netId": "net_10"
+    },
+    {
+      "x": 100,
+      "y": 380,
+      "netId": "net_10"
+    },
+    {
+      "x": 100,
+      "y": 450,
+      "netId": "net_10"
+    },
+    {
+      "x": 100,
+      "y": 520,
+      "netId": "net_10"
+    },
+    {
+      "x": 400,
+      "y": 200,
+      "netId": "net_29"
+    },
+    {
+      "x": 400,
+      "y": 270,
+      "netId": "net_29"
+    },
+    {
+      "x": 400,
+      "y": 340,
+      "netId": "net_29"
+    },
+    {
+      "x": 400,
+      "y": 410,
+      "netId": "net_29"
+    },
+    {
+      "x": 400,
+      "y": 480,
+      "netId": "net_29"
+    },
+    {
+      "x": 400,
+      "y": 550,
+      "netId": "net_29"
+    },
+    {
+      "x": 400,
+      "y": 290,
+      "netId": "net_29"
+    },
+    {
+      "x": 495,
+      "y": 290,
+      "netId": "net_23"
+    },
+    {
+      "x": 590,
+      "y": 250,
+      "netId": "net_16"
+    },
+    {
+      "x": 710,
+      "y": 250,
+      "netId": "net_19"
+    },
+    {
+      "x": 710,
+      "y": 380,
+      "netId": "net_19"
+    },
+    {
+      "x": 520,
+      "y": 290,
+      "netId": "net_23"
+    }
+  ],
+  "powerPorts": [
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 40,
+      "y": 130,
+      "rot": 0,
+      "netId": "net_12"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 590,
+      "y": 302,
+      "rot": 0,
+      "netId": "net_12"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 495,
+      "y": 380,
+      "rot": 0,
+      "netId": "net_12"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 770,
+      "y": 440,
+      "rot": 0,
+      "netId": "net_12"
+    }
+  ],
+  "netLabels": [],
+  "notes": "Two blocks, signal left to right. Left: the supply and the 8-key ladder. vcc_2 is a PWL (non-DC) source, so its + net may NOT carry vcc ports under the checker's rail rule; it is drawn as a copper rail along the top (to the PNP emitter) with a vertical spine at x=100 from which each key row branches: button, then its tuning pot (only b and wiper are connected; the pot's a end is unused and undrawn), wiper down to a common vertical wiper bus at x=400. Right: the oscillator as one compact block: R7 from the wiper bus into the NPN base node (R8 1M to GND below it), NPN collector up into the PNP base, PNP emitter to the top rail, PNP collector down a column that carries C5 back to the NPN collector/PNP base node, the 8 ohm speaker resistor R9 to GND, and the C6 feedback loop under the block back to the NPN base. Every ground is a local GND port (the circuit has a gnd part). No crossings, no net labels."
+}

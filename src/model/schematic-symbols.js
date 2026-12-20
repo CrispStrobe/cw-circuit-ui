@@ -581,8 +581,70 @@ export function mirrorShape (art) {
   return out;
 }
 
-/** The artwork a PLACED symbol draws: its kind's shape, mirrored if flipped. */
+/** A point turned clockwise on screen (y down) by 90 or 270 degrees. */
+const turn = (r, x, y) => {
+  const [a, b] = r === 90 ? [-y, x] : [y, -x];
+  return [Object.is(a, -0) ? 0 : a, Object.is(b, -0) ? 0 : b];
+};
+
+/** An absolute-command SVG path turned clockwise by 90 or 270 degrees. */
+export function rotatePath (d, r) {
+  const t = String(d).trim().split(/[\s,]+/).filter(Boolean);
+  const out = [];
+  let i = 0;
+  let cmd = null;
+  while (i < t.length) {
+    if (/^[A-Za-z]$/.test(t[i])) {
+      cmd = t[i++];
+      if (cmd !== cmd.toUpperCase()) throw new Error(`rotatePath: relative command ${cmd} in "${d}"`);
+      if (!(cmd in PATH_ARGS)) throw new Error(`rotatePath: unsupported command ${cmd} in "${d}"`);
+      if (cmd === 'Z') { out.push(cmd); continue; }
+    }
+    const n = PATH_ARGS[cmd];
+    const a = t.slice(i, i + n).map(Number);
+    i += n;
+    // H sets x and V sets y; turned a quarter, each becomes the other.
+    if (cmd === 'H') { out.push('V', r === 90 ? a[0] : -a[0]); continue; }
+    if (cmd === 'V') { out.push('H', r === 90 ? -a[0] : a[0]); continue; }
+    if (cmd === 'A') {
+      const [x, y] = turn(r, a[5], a[6]);
+      out.push('A', a[0], a[1], (a[2] + r) % 360, a[3], a[4], x, y);
+      continue;
+    }
+    const o = [];
+    for (let k = 0; k < a.length; k += 2) o.push(...turn(r, a[k], a[k + 1]));
+    out.push(cmd, ...o);
+  }
+  return out.join(' ');
+}
+
+const SIDE_TURN = {
+  90: { left: 'top', top: 'right', right: 'bottom', bottom: 'left' },
+  270: { left: 'bottom', bottom: 'right', right: 'top', top: 'left' },
+};
+
+/** A shape turned clockwise by 90 or 270 degrees; texts move but stay upright. */
+export function rotateShape (art, r) {
+  if (!art || (r !== 90 && r !== 270)) return art;
+  const out = { ...art };
+  out.paths = (art.paths || []).map(p => typeof p === 'string' ? rotatePath(p, r) : { ...p, d: rotatePath(p.d, r) });
+  if (art.circles) out.circles = art.circles.map(c => { const [cx, cy] = turn(r, c.cx, c.cy); return { ...c, cx, cy }; });
+  if (art.texts) out.texts = art.texts.map(t => { const [x, y] = turn(r, t.x, t.y); return { ...t, x, y }; });
+  if (art.anchors) {
+    out.anchors = Object.fromEntries(Object.entries(art.anchors).map(([k, a]) => {
+      const [x, y] = turn(r, a.x, a.y);
+      return [k, { ...a, x, y, side: SIDE_TURN[r][a.side] ?? a.side }];
+    }));
+  }
+  return out;
+}
+
+/**
+ * The artwork a PLACED symbol draws: its kind's shape, mirrored if flipped,
+ * then turned by `rot` (90 or 270, an upright two-lead part).
+ */
 export function placedShape (sym) {
   const art = shapeFor(sym.kind, sym.params || {});
-  return sym.flipped ? mirrorShape(art) : art;
+  const m = sym.flipped ? mirrorShape(art) : art;
+  return sym.rot ? rotateShape(m, sym.rot) : m;
 }

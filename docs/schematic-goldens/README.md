@@ -84,7 +84,7 @@ golden-side pin geometry is `pinLayout`, documented above.
   electrical parts (breadboards and meters excluded, as in the projection).
 - `pwr`: gnd ports only on a gnd part's net or on the implicit-ground net
   (a vsource `neg` net when the circuit has no gnd part, the projection's
-  rule restated); vcc ports only on a net holding a vcc part; every undrawn
+  rule restated); vcc ports only on a net holding a vcc part or on a DC source's `pos` net of 3+ terminals (the projection's battery-rail rule); every undrawn
   vcc/gnd part's net carries a port of its kind.
 - `tag`: every wire, junction, port and label `netId` equals the net its
   geometry lands on.
@@ -117,3 +117,27 @@ off copper; net labels only for buses or long runs, named from pin names.
 | 5 | `pc90-74hc08-and-gate.circuit` | DIP switch -> 74HC08 package, unused inputs grounded |
 | 6 | `z80-bench.circuit` | Z80, ROM, RAM, ACIA, 2x 74HC00 |
 | 6 | `eater6502-blink.circuit` | W65C02, ROM, RAM, VIA, 2x 74HC00, 8-LED bank |
+
+## Panel (batch 2, 2026-12-20)
+
+Drafted by a subagent, refereed by the main agent from the rendered PNGs
+(none by the owner, per the 2026-12-18 ruling). Chosen where defects
+remained after stage 5e, and to cover battery rails and a dense machine.
+
+| stratum | golden | circuit |
+|---|---|---|
+| 1 | `lab-astable-blinker.circuit` | two-transistor multivibrator, +9V ports |
+| 1 | `lab-toggle-flip-flop.circuit` | bistable with a toggle network |
+| 1 | `lab-power-matching.circuit` | EMF, internal R, load pot, meters |
+| 1 | `lab-meter-shunt.circuit` | meters with switched shunts |
+| 1 | `lab-liquid-level.circuit` | LED/phototransistor level sensor |
+| 1 | `lab-2bit-dac.circuit` | switch DAC into an op-amp summer; +-9V by label (notes) |
+| 1 | `lab-led-threshold.circuit` | op-amp follower driving four LED branches |
+| 1 | `lab-touch-paper.circuit` | NPN/PNP touch switch |
+| 1 | `school-miniorgan-107056.circuit` | 8-key button+pot ladder into an oscillator |
+| 2 | `60-retro-console.circuit-flat` | MCU with LED matrix, digits, buttons, buzzer |
+| 4 | `i2c-scanner.circuit.arduino-nano` | SDA/SCL pair, pull-ups, RTC + EEPROM |
+| 6 | `pc114-alu-flags.circuit` | switches, XOR+adder slices, zero/carry flags, LED bank |
+
+Known renderer limits seen while refereeing (not golden faults): a generic
+box stood upright keeps its caption horizontal; pot values are not printed.

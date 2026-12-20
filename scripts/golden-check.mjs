@@ -29,7 +29,7 @@
  *           left unconnected, no dead pin connected
  *   (pwr)   gnd ports only on the ground net (a gnd part's net, or the
  *           implicit-ground net the projection derives), vcc ports only on a
- *           net holding a vcc part; an omitted vcc/gnd part's net carries a
+ *           net holding a vcc part or on a DC source's + net of 3+ pins; an omitted vcc/gnd part's net carries a
  *           port of its kind
  *   (tag)   every wire / junction / port / label netId equals the net its
  *           geometry actually lands on
@@ -92,12 +92,27 @@ export function loadCircuit(file) {
     const n = c.resolvedNets.find(n => n.terminals.some(t => t.terminal === 'neg' && kindOf.get(t.part) === 'vsource'));
     implicitGroundNet = n ? n.id : null;
   }
+  // A DC source's + net with 3+ terminals is a rail, drawn as vcc ports
+  // (+9V): the projection's sourceRailName rule, restated.
+  const sourceRails = new Set();
+  for (const p of electrical) {
+    if (!['vsource', 'battery'].includes(p.kind)) continue;
+    const wave = p.params?.wave;
+    if (wave === 'spice-pwl') {
+      const pts = p.params?.points ?? [];
+      const last = Number(pts.at(-1)?.[1]);
+      if (!(last > 0) || pts.some(q => Number(q[1]) > last)) continue;
+    } else if (wave && wave !== 'dc') continue;
+    for (const n of c.resolvedNets) {
+      if ((netSize.get(n.id) ?? 0) >= 3 && n.terminals.some(t => t.part === p.id && /^(pos|plus|\+|p)$/i.test(t.terminal))) sourceRails.add(n.id);
+    }
+  }
   // vcc/gnd posts, whether or not this projection still draws them.
   const powerParts = electrical.filter(p => POWER_PART_KINDS.has(p.kind)).map(p => ({
     id: p.id, kind: p.kind,
     nets: c.resolvedNets.filter(n => n.terminals.some(t => t.part === p.id)).map(n => n.id),
   }));
-  return { c, proj, netSize, netParts, kindOf, implicitGroundNet, powerParts };
+  return { c, proj, netSize, netParts, kindOf, implicitGroundNet, powerParts, sourceRails };
 }
 
 // ── symbol geometry ────────────────────────────────────────────────────────
@@ -138,11 +153,18 @@ export function localPins(projSym, gSym) {
     return out;
   }
   // A placement-flipped two-terminal part (stage 4) is the same part turned
-  // 180 degrees; the golden's model is the unflipped pinout.
+  // 180 degrees; the golden's model is the unflipped pinout. An upright part
+  // (stage 6b, `rot` 90/270) is turned back first: the golden applies its
+  // own `rot` to the flat pinout.
   const m = projSym.flipped ? -1 : 1;
   const unflip = { left: 'right', right: 'left' };
-  return projSym.pins.map(p => ({ name: p.name, side: projSym.flipped ? (unflip[p.side] ?? p.side) : p.side,
-    x: m * (p.x - projSym.x), y: p.y - projSym.y }));
+  const back = (x, y) => projSym.rot === 90 ? [y, -x] : projSym.rot === 270 ? [-y, x] : [x, y];
+  const unturn = { top: projSym.rot === 90 ? 'left' : 'right', bottom: projSym.rot === 90 ? 'right' : 'left' };
+  return projSym.pins.map(p => {
+    const [lx, ly] = back(p.x - projSym.x, p.y - projSym.y);
+    const side0 = projSym.rot ? (unturn[p.side] ?? p.side) : p.side;
+    return { name: p.name, side: projSym.flipped ? (unflip[side0] ?? side0) : side0, x: m * lx, y: ly };
+  });
 }
 
 /** Half height of a generic box, as schematic-svg.js computes it. */
@@ -212,7 +234,7 @@ export function checkGolden(golden, examples) {
   const sha = sha256(file);
   if (sha !== golden.source.sha256) err('sha', `source sha256 ${sha.slice(0, 16)}… != golden ${String(golden.source.sha256).slice(0, 16)}…`);
 
-  const { proj, netSize, netParts, kindOf, implicitGroundNet, powerParts } = loadCircuit(file);
+  const { proj, netSize, netParts, kindOf, implicitGroundNet, powerParts, sourceRails } = loadCircuit(file);
   const projById = new Map(proj.symbols.map(s => [s.id, s]));
   const gById = new Map();
   for (const g of golden.symbols) {
@@ -381,7 +403,7 @@ export function checkGolden(golden, examples) {
     const net = netOfRoot(find(K(p.x, p.y)));
     if (!net) { err('pwr', `power port ${p.kind}:${p.name} at (${p.x},${p.y}) reaches no drawn pin`); continue; }
     if (p.kind === 'gnd' && !netKinds(net).has('gnd') && net !== implicitGroundNet) err('pwr', `gnd port on ${net}, which is not the ground net`);
-    if (p.kind === 'vcc' && !netKinds(net).has('vcc')) err('pwr', `vcc port on ${net}, which holds no vcc part`);
+    if (p.kind === 'vcc' && !netKinds(net).has('vcc') && !sourceRails.has(net)) err('pwr', `vcc port on ${net}, which holds no vcc part and is no source rail`);
     if (p.netId !== net) err('tag', `power port ${p.name} at (${p.x},${p.y}) tagged ${p.netId}, lands on ${net}`);
   }
   for (const pp of powerParts) {

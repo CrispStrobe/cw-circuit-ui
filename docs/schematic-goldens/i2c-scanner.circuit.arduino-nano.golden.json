@@ -1,0 +1,507 @@
+{
+  "format": "bw-schematic-golden/1",
+  "source": {
+    "corpus": "lite-work/overlay/scratch-gui/examples",
+    "path": "i2c-scanner/circuit.arduino-nano.json",
+    "sha256": "e6be29b4e1ddab3c637a77d9600cf863a9fe1ca0cf6046691760a942a8628d12"
+  },
+  "stratum": 4,
+  "why": "Arduino Nano scanning an I2C bus with two devices (DS3231 RTC, AT24C02 EEPROM) and the two 4.7k pull-ups, plus a \"found\" LED on D13. Stratum 4: a two-wire bus shared by three packages with pull-ups to VCC and an EEPROM whose address/WP pins are strapped to GND.",
+  "sheet": {
+    "x": 70,
+    "y": 140,
+    "width": 680,
+    "height": 420
+  },
+  "symbols": [
+    {
+      "id": "MCU",
+      "kind": "arduino_nano",
+      "x": 300,
+      "y": 300,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "5v",
+          "d13",
+          "gnd"
+        ],
+        "right": [
+          "a4",
+          "a5",
+          null
+        ]
+      },
+      "pins": [
+        {
+          "name": "5v",
+          "x": 270,
+          "y": 282
+        },
+        {
+          "name": "d13",
+          "x": 270,
+          "y": 300
+        },
+        {
+          "name": "gnd",
+          "x": 270,
+          "y": 318
+        },
+        {
+          "name": "a4",
+          "x": 330,
+          "y": 282
+        },
+        {
+          "name": "a5",
+          "x": 330,
+          "y": 300
+        }
+      ]
+    },
+    {
+      "id": "R_found",
+      "kind": "resistor",
+      "x": 200,
+      "y": 300,
+      "rot": 180,
+      "pins": [
+        {
+          "name": "a",
+          "x": 230,
+          "y": 300
+        },
+        {
+          "name": "b",
+          "x": 170,
+          "y": 300
+        }
+      ]
+    },
+    {
+      "id": "LED_found",
+      "kind": "led",
+      "x": 140,
+      "y": 350,
+      "rot": 90,
+      "textSide": "left",
+      "pins": [
+        {
+          "name": "anode",
+          "x": 140,
+          "y": 320
+        },
+        {
+          "name": "cathode",
+          "x": 140,
+          "y": 380
+        }
+      ]
+    },
+    {
+      "id": "R_sda_pullup_i2c_sda_A4",
+      "kind": "resistor",
+      "x": 400,
+      "y": 230,
+      "rot": 90,
+      "textSide": "left",
+      "pins": [
+        {
+          "name": "a",
+          "x": 400,
+          "y": 200
+        },
+        {
+          "name": "b",
+          "x": 400,
+          "y": 260
+        }
+      ]
+    },
+    {
+      "id": "R_scl_pullup_i2c_scl_A5",
+      "kind": "resistor",
+      "x": 460,
+      "y": 230,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 460,
+          "y": 200
+        },
+        {
+          "name": "b",
+          "x": 460,
+          "y": 260
+        }
+      ]
+    },
+    {
+      "id": "RTC_clock",
+      "kind": "ds3231",
+      "x": 640,
+      "y": 291,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "sda",
+          "scl"
+        ],
+        "right": [
+          "vcc",
+          "gnd"
+        ]
+      },
+      "pins": [
+        {
+          "name": "sda",
+          "x": 610,
+          "y": 282
+        },
+        {
+          "name": "scl",
+          "x": 610,
+          "y": 300
+        },
+        {
+          "name": "vcc",
+          "x": 670,
+          "y": 282
+        },
+        {
+          "name": "gnd",
+          "x": 670,
+          "y": 300
+        }
+      ]
+    },
+    {
+      "id": "EEPROM_memory",
+      "kind": "at24c02",
+      "x": 640,
+      "y": 420,
+      "rot": 0,
+      "pinLayout": {
+        "left": [
+          "sda",
+          "scl"
+        ],
+        "right": [
+          "vcc",
+          null,
+          "a0",
+          "a1",
+          "a2",
+          "wp",
+          "gnd"
+        ]
+      },
+      "pins": [
+        {
+          "name": "sda",
+          "x": 610,
+          "y": 366
+        },
+        {
+          "name": "scl",
+          "x": 610,
+          "y": 384
+        },
+        {
+          "name": "vcc",
+          "x": 670,
+          "y": 366
+        },
+        {
+          "name": "a0",
+          "x": 670,
+          "y": 402
+        },
+        {
+          "name": "a1",
+          "x": 670,
+          "y": 420
+        },
+        {
+          "name": "a2",
+          "x": 670,
+          "y": 438
+        },
+        {
+          "name": "wp",
+          "x": 670,
+          "y": 456
+        },
+        {
+          "name": "gnd",
+          "x": 670,
+          "y": 474
+        }
+      ]
+    }
+  ],
+  "omitted": [
+    {
+      "id": "VCC",
+      "kind": "vcc",
+      "reason": "drawn as power ports at the pins on its net"
+    },
+    {
+      "id": "GND",
+      "kind": "gnd",
+      "reason": "drawn as power ports at the pins on its net"
+    }
+  ],
+  "wires": [
+    {
+      "netId": "bb1:rail-t+",
+      "points": [
+        [270, 282],
+        [250, 282]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t43",
+      "points": [
+        [270, 318],
+        [250, 318]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b17",
+      "points": [
+        [270, 300],
+        [230, 300]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t28",
+      "points": [
+        [170, 300],
+        [140, 300],
+        [140, 320]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b10",
+      "points": [
+        [330, 282],
+        [610, 282]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b9",
+      "points": [
+        [330, 300],
+        [610, 300]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b10",
+      "points": [
+        [400, 260],
+        [400, 282]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b9",
+      "points": [
+        [460, 260],
+        [460, 300]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b10",
+      "points": [
+        [580, 282],
+        [580, 366],
+        [610, 366]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-b9",
+      "points": [
+        [595, 300],
+        [595, 384],
+        [610, 384]
+      ]
+    },
+    {
+      "netId": "bb1:rail-t+",
+      "points": [
+        [670, 282],
+        [690, 282]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t43",
+      "points": [
+        [670, 300],
+        [690, 300]
+      ]
+    },
+    {
+      "netId": "bb1:rail-t+",
+      "points": [
+        [670, 366],
+        [690, 366]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t43",
+      "points": [
+        [670, 402],
+        [690, 402],
+        [690, 494]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t43",
+      "points": [
+        [670, 420],
+        [690, 420]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t43",
+      "points": [
+        [670, 438],
+        [690, 438]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t43",
+      "points": [
+        [670, 456],
+        [690, 456]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t43",
+      "points": [
+        [670, 474],
+        [690, 474]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 400,
+      "y": 282,
+      "netId": "bb1:n-col-b10"
+    },
+    {
+      "x": 460,
+      "y": 300,
+      "netId": "bb1:n-col-b9"
+    },
+    {
+      "x": 580,
+      "y": 282,
+      "netId": "bb1:n-col-b10"
+    },
+    {
+      "x": 595,
+      "y": 300,
+      "netId": "bb1:n-col-b9"
+    },
+    {
+      "x": 690,
+      "y": 420,
+      "netId": "bb1:n-col-t43"
+    },
+    {
+      "x": 690,
+      "y": 438,
+      "netId": "bb1:n-col-t43"
+    },
+    {
+      "x": 690,
+      "y": 456,
+      "netId": "bb1:n-col-t43"
+    },
+    {
+      "x": 690,
+      "y": 474,
+      "netId": "bb1:n-col-t43"
+    }
+  ],
+  "powerPorts": [
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 250,
+      "y": 282,
+      "rot": 0,
+      "netId": "bb1:rail-t+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 250,
+      "y": 318,
+      "rot": 0,
+      "netId": "bb1:n-col-t43"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 140,
+      "y": 380,
+      "rot": 0,
+      "netId": "bb1:n-col-t43"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 400,
+      "y": 200,
+      "rot": 0,
+      "netId": "bb1:rail-t+"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 460,
+      "y": 200,
+      "rot": 0,
+      "netId": "bb1:rail-t+"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 690,
+      "y": 282,
+      "rot": 0,
+      "netId": "bb1:rail-t+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 690,
+      "y": 300,
+      "rot": 0,
+      "netId": "bb1:n-col-t43"
+    },
+    {
+      "kind": "vcc",
+      "name": "VCC",
+      "x": 690,
+      "y": 366,
+      "rot": 0,
+      "netId": "bb1:rail-t+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 690,
+      "y": 494,
+      "rot": 0,
+      "netId": "bb1:n-col-t43"
+    }
+  ],
+  "netLabels": [],
+  "notes": "Nano in the middle-left, re-pinned (pinLayout): 5V top-left and GND bottom-left as short stubs to local ports, D13 between them driving R_found and the LED to the left; A4 (SDA) and A5 (SCL) on the right. The I2C pair is drawn as two parallel copper lines running right (SDA above SCL) to the RTC, whose SDA/SCL sit on its left in the same order; the two pull-ups stand in a row above the pair from local VCC ports. The EEPROM sits below the RTC and drops off the pair with two short verticals. Deviation: two plain crossings (no dot) are unavoidable with both bus pins on one side of each package: the SCL pull-up crosses SDA, and the EEPROM SDA drop crosses SCL. The EEPROM address pins A0..A2, WP and GND are combed together on its right to one GND port; each package's VCC/GND are local ports on short stubs. No net labels needed at this size."
+}

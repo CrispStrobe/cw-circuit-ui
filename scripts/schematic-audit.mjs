@@ -499,6 +499,20 @@ function dSegments (d) {
     return out;
 }
 
+/**
+ * A point of a symbol's TABLE art, in page coordinates: mirrored if the part
+ * is flipped, then turned clockwise (y down) by `rot` 90 or 270 for an
+ * upright two-lead part. Written here, not taken from the fix's
+ * rotateShape, so a turning bug cannot be shared by the drawing and its
+ * check.
+ */
+function artToPage (sym, x, y) {
+    let lx = sym.flipped ? -x : x, ly = y;
+    if (sym.rot === 90) [lx, ly] = [-ly, lx];
+    else if (sym.rot === 270) [lx, ly] = [ly, -lx];
+    return {x: sym.x + lx, y: sym.y + ly};
+}
+
 /** Every stroke a symbol group contains, in PAGE coordinates. */
 function symbolCopper (sym) {
     const art = sym.generic ? null : shapeFor(sym.kind, sym.params || {});
@@ -506,8 +520,9 @@ function symbolCopper (sym) {
     // A placement-flipped part is drawn mirrored about its own x = 0. Done
     // HERE on the parsed strokes, not by calling the fix's mirrorShape, so a
     // mirroring bug cannot be shared by the drawing and its check.
-    const m = sym.flipped && art ? -1 : 1;
-    const push = (a, b) => out.push([{x: m * a.x + sym.x, y: a.y + sym.y}, {x: m * b.x + sym.x, y: b.y + sym.y}]);
+    const push = art
+        ? (a, b) => out.push([artToPage(sym, a.x, a.y), artToPage(sym, b.x, b.y)])
+        : (a, b) => out.push([{x: a.x + sym.x, y: a.y + sym.y}, {x: b.x + sym.x, y: b.y + sym.y}]);
     if (art) {
         for (const p of art.paths || []) for (const [a, b] of dSegments(typeof p === 'string' ? p : p.d)) push(a, b);
         for (const c of art.circles || []) {
@@ -709,14 +724,18 @@ function textRuns (projection) {
     for (const sym of projection.symbols || []) {
         if (INFRA_KINDS.has(sym.kind)) continue;
         const art = sym.generic ? null : shapeFor(sym.kind, sym.params || {});
-        push(sym.x, sym.y - 24, sym.label, 9, 'middle', 'symlabel');
+        // An upright part's name and value sit where the projection put them
+        // (labelAt, valueAt); a flat part's are modelled at their defaults.
+        if (sym.rot && sym.labelAt) push(sym.x + sym.labelAt.dx, sym.y + sym.labelAt.dy, sym.label, 9, 'middle', 'symlabel');
+        else push(sym.x, sym.y - 24, sym.label, 9, 'middle', 'symlabel');
         if (art) {
-            for (const t of art.texts || []) push(sym.x + (sym.flipped ? -t.x : t.x), sym.y + t.y, t.s, t.size || 8, 'middle', 'glyph');
+            for (const t of art.texts || []) { const q = artToPage(sym, t.x, t.y); push(q.x, q.y, t.s, t.size || 8, 'middle', 'glyph'); }
             const p = sym.params || {};
             const v = art.value === 'ohms' && p.ohms != null ? 'ohm'
                 : art.value === 'farads' && p.farads != null ? 'farad'
                     : art.value === 'volts' ? `${p.volts ?? 5}V` : '';
-            if (v) push(sym.x, sym.y + 19, v, 8, 'middle', 'value');
+            if (v && sym.rot && sym.valueAt) push(sym.x + sym.valueAt.dx, sym.y + sym.valueAt.dy, v, 8, sym.valueAt.anchor || 'middle', 'value');
+            else if (v) push(sym.x, sym.y + 19, v, 8, 'middle', 'value');
         } else {
             const pins = sym.pins || [];
             const perSide = Math.max(1, sym.pinsPerSide || Math.ceil(pins.length / 2));
@@ -874,11 +893,10 @@ function polarityReversed (projection) {
     for (const sym of projection.symbols || []) {
         const end = POLAR_POSITIVE_X[sym.kind];
         if (end == null || sym.generic) continue;
-        const posX = sym.x + (sym.flipped ? -end : end);
-        const negX = sym.x - (sym.flipped ? -end : end);
+        const pos = artToPage(sym, end, 0), neg = artToPage(sym, -end, 0);
         for (const pin of sym.pins || []) {
-            const want = POSITIVE_PIN.test(pin.name) ? posX : NEGATIVE_PIN.test(pin.name) ? negX : null;
-            if (want != null && Math.abs(pin.x - want) > 1) out.push({ id: sym.id, kind: sym.kind, pin: pin.name });
+            const want = POSITIVE_PIN.test(pin.name) ? pos : NEGATIVE_PIN.test(pin.name) ? neg : null;
+            if (want != null && (Math.abs(pin.x - want.x) > 1 || Math.abs(pin.y - want.y) > 1)) out.push({ id: sym.id, kind: sym.kind, pin: pin.name });
         }
     }
     return out;
@@ -888,6 +906,7 @@ export function polarityReversedOf (projection) { return polarityReversed(projec
 /** The body box both renderers draw, mirroring bodyBounds in the projection. */
 function bodyBoxOf (sym) {
     const art = sym.generic ? null : shapeFor(sym.kind, sym.params || {});
+    if (art && sym.rot) return {left: sym.x - 22, right: sym.x + 22, top: sym.y - 25, bottom: sym.y + 25};
     if (art) return {left: sym.x - 25, right: sym.x + 25, top: sym.y - 22, bottom: sym.y + 22};
     const halfH = Math.max(20, ((Math.max(1, sym.pinsPerSide) - 1) * 18) / 2 + 16);
     return {left: sym.x - 26, right: sym.x + 26, top: sym.y - halfH, bottom: sym.y + halfH};

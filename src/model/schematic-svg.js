@@ -22,8 +22,10 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 const OHM = 'Ω';
 const MICRO = 'µ';
-const fmtOhms = (v) => (v >= 1e6 ? (v / 1e6) + 'M' : v >= 1e3 ? (v / 1e3) + 'k' : String(v)) + OHM;
-const fmtFarads = (v) => (v >= 1e-6 ? (v * 1e6) + MICRO + 'F' : v >= 1e-9 ? (v * 1e9) + 'nF' : (v * 1e12) + 'pF');
+// Six significant digits: 3.3e-9 * 1e9 is 3.3000000000000003 in floats.
+const sig = (x) => String(Number(x.toPrecision(6)));
+const fmtOhms = (v) => (v >= 1e6 ? sig(v / 1e6) + 'M' : v >= 1e3 ? sig(v / 1e3) + 'k' : String(v)) + OHM;
+const fmtFarads = (v) => (v >= 1e-6 ? sig(v * 1e6) + MICRO + 'F' : v >= 1e-9 ? sig(v * 1e9) + 'nF' : sig(v * 1e12) + 'pF');
 
 /** Nets from wires — the electrical partition the projection wants. */
 export function netsFromWires(wires) {
@@ -184,7 +186,9 @@ export function renderSchematicSvg({ parts = [], wires = [], nets = null }, opts
       else if (art.value === 'farads' && params.farads != null) val = fmtFarads(params.farads);
       else if (art.value === 'volts') val = (params.volts != null ? params.volts : 5) + 'V';
       if (val) {
-        bits.push('<text x="0" y="19" text-anchor="middle" font-size="8" font-family="monospace" fill="'
+        // an upright part's value sits beside it (s.valueAt), else below
+        const va = s.valueAt || {dx: 0, dy: 19, anchor: 'middle'};
+        bits.push('<text x="' + va.dx + '" y="' + va.dy + '" text-anchor="' + (va.anchor || 'middle') + '" font-size="8" font-family="monospace" fill="'
           + LABEL + '" stroke="none">' + esc(val) + '</text>');
       }
     } else {

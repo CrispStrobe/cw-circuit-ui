@@ -1,20 +1,20 @@
 {
   "corpusSha": "de3c53c83ba4df23478b35645b47ead76c43e2e6",
   "totals": {
-    "islands": 383,
-    "lonePower": 25,
-    "brokenPairs": 262,
-    "railLabels": 119,
-    "autoNames": 388,
-    "crossings": 238,
-    "textOnCopper": 1,
-    "leaderEndNear": 8,
+    "islands": 301,
+    "lonePower": 1,
+    "brokenPairs": 203,
+    "railLabels": 4,
+    "autoNames": 0,
+    "crossings": 126,
+    "textOnCopper": 0,
+    "leaderEndNear": 2,
     "textOnText": 0,
     "textOnBody": 0,
     "truncated": 0,
     "gndHigh": 0,
     "vccLow": 0,
-    "defectFree": 2353,
+    "defectFree": 2383,
     "circuits": 2547
   }
 }

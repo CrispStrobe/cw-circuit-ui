@@ -45,6 +45,8 @@ const TREE_MAX_CROSSINGS = 1; // one crossing reads better than a net of labels 
 // become two labels. Trunks stay crossing-free there: allowing them one cost
 // 78 crossings and a label over a body for 50 fewer islands (stage 4e).
 const STRICT_PAIR_CROSSINGS = 1;
+const PENDANT_LINK = 24;
+const UPRIGHT_TEXT_DX = 10;
 // Channel routing: a trunk may take any track across its gap, TRACK_PITCH
 // apart, keeping TRACK_EDGE clear of the pin tips on both sides.
 const TRACK_PITCH = 4;
@@ -53,6 +55,9 @@ const GAP_WIDEN_PER_NET = 24; // px of extra gap per starved net (12: 3 fewer cl
 const GAP_WIDEN_MAX = 240;
 const CANDIDATE_LAYOUTS = true;
 const CANDIDATE_MAX_SYMBOLS = 30;
+const UPRIGHT_PARTS = true;
+const UPRIGHT_MAX_SYMBOLS = 60;
+const SHORT_FIRST_MAX_SYMBOLS = 100;
 const PAIR_REACH = 2 * COL_W; // dense sheets: two-pin nets this close stay copper
 
 const SOURCE_KINDS = new Set(['vsource', 'isource', 'vcc']);
@@ -75,12 +80,30 @@ const FUNCTION_NAME = /^(sda|scl|sck|sclk|mosi|miso|copi|cipo|cs|ss|ce|csn|nss|t
  *   schematic shows electrical truth, not drawing artifacts.
  */
 export function projectSchematic(parts, nets) {
+  const {layout, opts} = bestFlatLayout(parts, nets);
+  // Stage 6b: upright two-lead parts, tried LAST on the chosen layout and
+  // kept unless the sheet's own cost rises. Folded into every candidate it
+  // could not win where a flat variant (noSource, ...) was the clean one.
+  // Not on the four 60+ symbol machines: one more full layout there costs
+  // seconds (pc118 6 -> 10 s) for a part or two.
+  if (!UPRIGHT_PARTS || layout.symbols.length > UPRIGHT_MAX_SYMBOLS) return layout;
+  const up = layoutWithWidening(parts, nets, {...opts, upright: true});
+  return layoutCost(up) <= layoutCost(layout) ? up : layout;
+}
+
+function bestFlatLayout(parts, nets) {
   const base = layoutWithWidening(parts, nets, {});
-  if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return base;
+  if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: {}};
   // Each candidate is a full layout. Every drawing the candidates made clean
   // has at most 20 symbols, while a 100-symbol computer sheet took 14x its
   // (already long) layout time for a few defects (ledger, stage 5b).
-  if (base.symbols.length > CANDIDATE_MAX_SYMBOLS) return base;
+  if (base.symbols.length > CANDIDATE_MAX_SYMBOLS) {
+    // Above the cap, one alternative only: bundles routed first (6c), and
+    // not on a sheet past SHORT_FIRST_MAX_SYMBOLS (pc118: 6 s a layout).
+    if (base.symbols.length > SHORT_FIRST_MAX_SYMBOLS) return {layout: base, opts: {}};
+    const alt = layoutWithWidening(parts, nets, {shortFirst: true});
+    return layoutCost(alt) < layoutCost(base) ? {layout: alt, opts: {shortFirst: true}} : {layout: base, opts: {}};
+  }
   // Candidate layouts: placement decisions that are better for SOME sheets
   // and worse for others are tried per sheet and judged by the sheet's own
   // drawing, instead of being switched on or off for the whole corpus.
@@ -88,12 +111,12 @@ export function projectSchematic(parts, nets) {
   // bus lines then hangs above the bus instead of reaching down across the
   // lower line (55-oled-hello: SDA crossing SCL). For all sheets at once it
   // cost clean drawings (ledger, stage 4g); judged per sheet it cannot.
-  let best = base;
+  let best = base, bestOpts = {};
   for (const opts of CANDIDATES) {
     const cand = layoutWithWidening(parts, nets, opts);
-    if (layoutCost(cand) < layoutCost(best)) best = cand;
+    if (layoutCost(cand) < layoutCost(best)) { best = cand; bestOpts = opts; }
   }
-  return best;
+  return {layout: best, opts: bestOpts};
 }
 
 // A layout's cost is the readability scorer's own defect count
@@ -107,7 +130,7 @@ export function projectSchematic(parts, nets) {
 const CANDIDATES = [{above: true}, {noSource: true}, {noFace: true}, {noFlip: true},
   {above: true, noSource: true}, {above: true, noFace: true}, {above: true, nearEdge: true}]
   // every placement variant also with the box-facing rule of before stage 5e
-  .flatMap(o => [o, {...o, shapeNoFace: true}]).concat([{shapeNoFace: true}]);
+  .flatMap(o => [o, {...o, shapeNoFace: true}]).concat([{shapeNoFace: true}, {pendant: true}, {above: true, pendant: true}, {shortFirst: true}]);
 function layoutCost(r) {
   if (r._cost != null) return r._cost;
   const wireSegs = [];
@@ -140,15 +163,16 @@ function layoutCost(r) {
     const live = (sym.pins || []).filter(p => p.netId && !portNets.has(p.netId) && (pinsByNet.get(p.netId) || []).length >= 2);
     if (live.length && !live.some(hasCopper)) n++;
   }
+  // supply nets, as the scorer has them: a power part's pin (a vsource's
+  // too, even a signal source's), or drawn as ports somewhere
+  const powerNets = new Set(portNets);
+  for (const sym of r.symbols) if (['vcc', 'gnd', 'vsource'].includes(sym.kind)) for (const p of sym.pins || []) if (p.netId) powerNets.add(p.netId);
   for (const [net, pins] of pinsByNet) {
-    if (portNets.has(net)) continue;
+    if (powerNets.has(net)) continue;
     if (pins.length === 2 && labelled.has(net) && !(byNet.get(net) || []).length) n++;
   }
   for (const l of r.netLabels) if (/^N\d+$/.test(l.text)) n++;
-  // rail labels: a supply net (a power part's pin, or drawn as ports
-  // somewhere) labelled as text instead of a port glyph
-  const powerNets = new Set(portNets);
-  for (const sym of r.symbols) if (['vcc', 'gnd', 'vsource'].includes(sym.kind)) for (const p of sym.pins || []) if (p.netId) powerNets.add(p.netId);
+  // rail labels: a supply net labelled as text instead of a port glyph
   for (const l of r.netLabels) if (powerNets.has(l.netId) && !l.port) n++;
   Object.defineProperty(r, '_cost', {value: n, enumerable: false});
   return n;
@@ -842,6 +866,138 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
   }
 
+  // A DC source's + terminal is a supply rail, drawn as ports named for its
+  // voltage (+9V), as its - terminal already is ground. A battery-powered
+  // bench without a VCC post drew its rail as N08 labels: 25 sheets, 407
+  // defects (lab-astable-blinker). Not an AC or signal source: its +
+  // terminal is a signal.
+  const sourceRailName = (netId) => {
+    // A + net joining the source to ONE part is a wire, not a rail: a
+    // battery-LED loop is drawn as a loop (golden 47-battery-led).
+    if ((netPins.get(netId) ?? []).length < 3) return null;
+    for (const t of netPins.get(netId) ?? []) {
+      const part = partById.get(t.part);
+      if (!part || !['vsource', 'battery'].includes(part.kind)) continue;
+      if (!/^(pos|plus|\+|p)$/i.test(t.terminal)) continue;
+      const wave = part.params?.wave;
+      let v = Number(part.params?.volts);
+      // A piecewise-linear source that rises and holds its peak is a power-on
+      // ramp, i.e. a supply (school-miniorgan: 0 -> 9 V in 10 us); one that
+      // falls back is a signal (lab-phase-shift).
+      if (wave === 'spice-pwl') {
+        const pts = part.params?.points ?? [];
+        const last = Number(pts.at(-1)?.[1]);
+        if (!(last > 0) || pts.some(q => Number(q[1]) > last)) continue;
+        v = last;
+      } else if (wave && wave !== 'dc') continue;
+      return Number.isFinite(v) && v > 0 ? `+${v}V` : 'VCC';
+    }
+    return null;
+  };
+  const supplyKindOf = (netId) => {
+    if (netId === implicitGroundNetId) return 'gnd';
+    const terms = netPins.get(netId) || [];
+    if (terms.some(t => partById.get(t.part)?.kind === 'gnd' || /^gnd$/i.test(t.terminal))) return 'gnd';
+    if (terms.some(t => partById.get(t.part)?.kind === 'vcc' || /^(vcc|5v|3v3)$/i.test(t.terminal))) return 'vcc';
+    if (sourceRailName(netId)) return 'vcc';
+    return null;
+  };
+  const isSupplyNet = (netId) => supplyKindOf(netId) !== null;
+  // Stage 6a, pendants. A two-terminal part with one end on a supply rail
+  // and the other on a net it shares with ONE other pin (an LED's series
+  // resistor, a pull-down) is part of that pin, not a column of its own:
+  // drawn a column away, trunks ran between the two and the pair became two
+  // labels (pc109: rla1 and led_addr1, 2 islands and a broken pair). It
+  // moves beside the pin it serves, facing it, when the space is free.
+  // By default only above the candidate cap; below it, the candidate
+  // layouts choose (on small sheets the move cost more than it saved:
+  // disp-bargraph 0 -> 8).
+  if (opts.pendant || symbols.length > CANDIDATE_MAX_SYMBOLS) {
+    const symById = new Map(symbols.map(s => [s.id, s]));
+    const boxOf = (s) => {
+      const xs = [s.x - PIN_HALF, s.x + PIN_HALF, ...s.pins.map(p => p.x)];
+      const ys = s.pins.map(p => p.y);
+      const half = s.pins.length > 2 ? Math.max(20, ((s.pinsPerSide || 1) - 1) * PIN_PITCH / 2 + 16) : 14;
+      return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4,
+        t: Math.min(s.y - half, ...ys) - 16, b: Math.max(s.y + half, ...ys) + 12};
+    };
+    const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    for (const s of symbols) {
+      if (s.pins.length !== 2 || PORT_KINDS.has(s.kind)) continue;
+      // only the plain two-lead layout (leads at +-PIN_HALF on the centre
+      // row): art with its own anchors puts leads elsewhere (audit class Q)
+      if (!s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
+        Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9)) continue;
+      const sup = s.pins.filter(p => p.netId && isSupplyNet(p.netId));
+      if (sup.length !== 1) continue;
+      const sig = s.pins.find(p => p !== sup[0]);
+      if (!sig.netId || (netPins.get(sig.netId) ?? []).length !== 2) continue;
+      const t = (netPins.get(sig.netId) ?? []).find(t => t.part !== s.id);
+      const target = t && symById.get(t.part);
+      const q = target?.pins.find(p => p.netId === sig.netId);
+      if (!q || (q.side !== 'left' && q.side !== 'right')) continue;
+      const want = q.side === 'left' ? 'right' : 'left';
+      const nx = q.side === 'left' ? q.x - PENDANT_LINK - PIN_HALF : q.x + PENDANT_LINK + PIN_HALF;
+      const ny = q.y;
+      const moved = {...s, x: nx, y: ny, pins: s.pins.map(p => {
+        const side = p === sig ? want : (want === 'left' ? 'right' : 'left');
+        return {...p, side, x: nx + (side === 'left' ? -PIN_HALF : PIN_HALF), y: ny};
+      })};
+      const mb = boxOf(moved);
+      if (symbols.some(o => o !== s && hit(mb, boxOf(o)))) continue;
+      const flip = sig.side !== want;
+      s.x = nx; s.y = ny; s.pins = moved.pins;
+      if (flip) { if (s.flipped) delete s.flipped; else s.flipped = true; }
+      s.pendant = true;
+    }
+  }
+
+  // Stage 6b, upright parts. A two-lead part between a supply rail and a
+  // shared signal net (a bus pull-up, a pull-down, a decoupling cap) is
+  // drawn standing, its supply lead outward: VCC above, GND below, as
+  // people draw them (goldens: two-lead parts upright in 61% of cases, the
+  // projection in none). Only where the standing part and its name fit.
+  if (opts.upright) {
+    const boxOf = (s) => {
+      // standing: the port glyph needs room at the supply end, the signal
+      // lead only its stub
+      if (s.rot) {
+        const vccTop = s.pins.some(p => p.side === 'top' && isSupplyNet(p.netId));
+        return {l: s.x - 12, r: s.x + 14 + TEXT_ADVANCE * 9 * String(s.label || '').length,
+          t: s.y - PIN_HALF - (vccTop ? 22 : 2), b: s.y + PIN_HALF + (vccTop ? 2 : 22)};
+      }
+      const xs = [s.x - PIN_HALF, s.x + PIN_HALF, ...s.pins.map(p => p.x)];
+      const ys = s.pins.map(p => p.y);
+      const half = s.pins.length > 2 ? Math.max(20, ((s.pinsPerSide || 1) - 1) * PIN_PITCH / 2 + 16) : 14;
+      // name above; a value below only for art (a generic box has none)
+      return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4,
+        t: Math.min(s.y - half, ...ys) - 16, b: Math.max(s.y + half, ...ys) + (s.generic ? 2 : 12)};
+    };
+    const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    for (const s of symbols) {
+      if (s.generic || s.pendant || s.pins.length !== 2 || PORT_KINDS.has(s.kind)) continue;
+      if (!s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
+        Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9)) continue;
+      const sup = s.pins.filter(p => p.netId && isSupplyNet(p.netId));
+      if (sup.length !== 1) continue;
+      const sig = s.pins.find(p => p !== sup[0]);
+      if (!sig.netId || (netPins.get(sig.netId) ?? []).length < 3) continue;
+      const up = supplyKindOf(sup[0].netId) === 'vcc';
+      // rot 90 turns the left lead up, 270 turns it down
+      const rot = (sup[0].side === 'left') === up ? 90 : 270;
+      const turned = s.pins.map(p => {
+        const lx = p.x - s.x;
+        const ly = rot === 90 ? lx : -lx;
+        return {...p, side: ly < 0 ? 'top' : 'bottom', x: s.x, y: s.y + ly};
+      });
+      const cand = {...s, rot, pins: turned};
+      const cb = boxOf(cand);
+      if (symbols.some(o => o !== s && hit(cb, boxOf(o)))) continue;
+      s.rot = rot;
+      s.pins = turned;
+    }
+  }
+
   // Net routing: every trunk lives in a GAP between symbol columns, never
   // inside one — a trunk snapped to a pin midpoint used to run straight
   // through neighbouring symbols, and two nets in the same band drew as
@@ -872,6 +1028,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       nameY = Math.min(nameY, -Math.max(20, ((perSide - 1) * PIN_PITCH) / 2 + 16) - 6);
     }
     const nameW = TEXT_ADVANCE * 9 * String(sym.label || '').length;
+    if (sym.rot) {
+      // An upright part's name and value sit beside it, right of the leads.
+      sym.labelAt = {dx: UPRIGHT_TEXT_DX + nameW / 2, dy: -3};
+      labelBoxes.push({netId: null, symText: true, left: sym.x + UPRIGHT_TEXT_DX, right: sym.x + UPRIGHT_TEXT_DX + nameW,
+        top: sym.y - 10, bottom: sym.y - 1});
+      if (art?.value) {
+        sym.valueAt = {dx: UPRIGHT_TEXT_DX, dy: 9, anchor: 'start'};
+        labelBoxes.push({netId: null, symText: true, left: sym.x + UPRIGHT_TEXT_DX, right: sym.x + UPRIGHT_TEXT_DX + TEXT_ADVANCE * 8 * 6,
+          top: sym.y + 3, bottom: sym.y + 11});
+      }
+      continue;
+    }
     labelBoxes.push({netId: null, symText: true, left: sym.x - nameW / 2, right: sym.x + nameW / 2,
       top: sym.y + nameY - 7, bottom: sym.y + nameY + 2});
     if (art?.value) {
@@ -880,14 +1048,6 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
   }
   const netIds = [...netPins.keys()].sort();
-  const supplyKindOf = (netId) => {
-    if (netId === implicitGroundNetId) return 'gnd';
-    const terms = netPins.get(netId) || [];
-    if (terms.some(t => partById.get(t.part)?.kind === 'gnd' || /^gnd$/i.test(t.terminal))) return 'gnd';
-    if (terms.some(t => partById.get(t.part)?.kind === 'vcc' || /^(vcc|5v|3v3)$/i.test(t.terminal))) return 'vcc';
-    return null;
-  };
-  const isSupplyNet = (netId) => supplyKindOf(netId) !== null;
   // First pass: pick each net's gap (between column g-1 and g).
   const routed = [];
   const gapUse = new Map(); // gap index → nets in it
@@ -928,7 +1088,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   const netName = (r, index) => {
     const kind = supplyKindOf(r.netId);
     if (kind === 'gnd') return 'GND';
-    if (kind === 'vcc') return 'VCC';
+    if (kind === 'vcc') return sourceRailName(r.netId) ?? 'VCC';
     return `N${String(index + 1).padStart(2, '0')}`;
   };
   // A label text IS the connection when routing falls back to labels: a
@@ -962,6 +1122,25 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
     return best;
   };
+  // A net with no usable pin name is named after one of its pins, as KiCad
+  // does (Net-(Q1-C)): npn_3.C says where the net goes, N02 says nothing.
+  // The pin of the widest part (a transistor or IC over a resistor), a
+  // lead's letter for well-known leads. A pin belongs to one net, so the
+  // name is unique.
+  const LEAD_LETTER = {collector: 'C', base: 'B', emitter: 'E', gate: 'G', drain: 'D', source: 'S',
+    anode: 'A', cathode: 'K', wiper: 'W', pos: '+', plus: '+', neg: '-', minus: '-'};
+  const pinNameOf = (r) => {
+    let best = null;
+    for (const t of netPins.get(r.netId) || []) {
+      const part = partById.get(t.part);
+      if (!part || PORT_KINDS.has(part.kind)) continue;
+      const width = declaredAndWired(part).length;
+      const id = part.declName || t.part;
+      if (!best || width > best.width || (width === best.width && id < best.id)) best = {width, id, term: String(t.terminal)};
+    }
+    if (!best) return null;
+    return `${best.id}.${LEAD_LETTER[best.term.toLowerCase()] ?? best.term.toUpperCase()}`;
+  };
   const routeName = new Map(); // netId -> label text
   {
     const signal = new Map();   // netId -> candidate
@@ -976,7 +1155,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     const used = new Map(); // text -> how many nets have claimed it
     for (const [i, r] of routed.entries()) {
       const c = signal.get(r.netId);
-      const base = c ? (claims.get(c.text) > 1 ? `${c.part}.${c.text}` : c.text) : netName(r, i);
+      const base = c ? (claims.get(c.text) > 1 ? `${c.part}.${c.text}` : c.text)
+        : (!supplyKindOf(r.netId) && pinNameOf(r)) || netName(r, i);
       const seen = used.get(base) ?? 0;
       used.set(base, seen + 1);
       routeName.set(r.netId, seen === 0 ? base : `${base}${seen + 1}`);
@@ -1169,12 +1349,13 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // of pc118's projection time). The key is everything the box depends on.
   const boundsCache = new WeakMap();
   const bodyBounds = (s) => {
-    const key = `${s.x},${s.y},${s.pinsPerSide},${s.generic ? 1 : 0},${s.flipped ? 1 : 0},${s.kind}`;
+    const key = `${s.x},${s.y},${s.pinsPerSide},${s.generic ? 1 : 0},${s.flipped ? 1 : 0},${s.rot ?? 0},${s.kind}`;
     const hit = boundsCache.get(s);
     if (hit && hit.key === key) return hit.box;
     const art = s.generic ? null : placedShape(s);
     let box;
-    if (art) box = {left: s.x - 25, right: s.x + 25, top: s.y - 22, bottom: s.y + 22};
+    if (art && s.rot) box = {left: s.x - 22, right: s.x + 22, top: s.y - 25, bottom: s.y + 25};
+    else if (art) box = {left: s.x - 25, right: s.x + 25, top: s.y - 22, bottom: s.y + 22};
     else {
       const halfH = Math.max(20, ((Math.max(1, s.pinsPerSide) - 1) * PIN_PITCH) / 2 + 16);
       box = {left: s.x - 26, right: s.x + 26, top: s.y - halfH, bottom: s.y + halfH};
@@ -1695,7 +1876,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   }
   const deferred = [];
   const starvedGaps = new Map(); // gap -> nets that found no free track in it
-  for (const [routeIndex, r] of routed.entries()) {
+  // `shortFirst` (stage 6c), dense sheets: two-pin nets between neighbouring
+  // columns first. A chip-to-chip bundle (breg q0..q3 -> xorb, pc110) then
+  // lays its short straight wires before the long trunks fill the gap,
+  // instead of becoming labels. Better for most machines, not all (pc118),
+  // so it is judged per sheet.
+  const order = [...routed.entries()];
+  if (strictTrunks && opts.shortFirst) {
+    const span = (r) => Math.max(...r.pins.map(p => p.x)) - Math.min(...r.pins.map(p => p.x));
+    const shortPair = (r) => r.pins.length === 2 && span(r) <= COL_W * 1.5;
+    order.sort((a, b) => (shortPair(b[1]) - shortPair(a[1])) || a[0] - b[0]);
+  }
+  for (const [routeIndex, r] of order) {
     if (supplyKindOf(r.netId) || copperPairs.has(r.netId)) continue;
     if (labelledRouting) {
       const text = routeName.get(r.netId);
@@ -1824,7 +2016,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const defaultY = art ? -24 : Math.min(-24, -halfH - 6);
       const w = TEXT_ADVANCE * 9 * String(sym.label || '').length;
       const below = (art?.value ? 30 : halfH + 13);
-      const candidates = [
+      const candidates = sym.rot ? [
+        [UPRIGHT_TEXT_DX + w / 2, -3], [-(UPRIGHT_TEXT_DX + w / 2), -3],
+        [UPRIGHT_TEXT_DX + w / 2, -18], [-(UPRIGHT_TEXT_DX + w / 2), -18],
+        [0, -PIN_HALF - 20], [0, PIN_HALF + 20],
+      ] : [
         [0, defaultY], [-(w / 2 + 8), defaultY], [w / 2 + 8, defaultY],
         [0, defaultY - 9], [0, below], [0, below + 9],
         [PIN_HALF + 6 + w / 2, -halfH - 2], [-(PIN_HALF + 6 + w / 2), -halfH - 2],
@@ -1836,7 +2032,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       });
       const clear = (c) => { const bx = boxAt(c); return !hit(bx, ink) && !hit(bx, others) && !hit(bx, placed) && !hit(bx, bodies); };
       const pick = candidates.find(clear) ?? candidates[0];
-      if (pick !== candidates[0]) sym.labelAt = {dx: pick[0], dy: pick[1]};
+      if (pick !== candidates[0] || sym.rot) sym.labelAt = {dx: pick[0], dy: pick[1]};
       placed.push(boxAt(pick));
     }
   }

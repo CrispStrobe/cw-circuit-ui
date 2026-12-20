@@ -696,6 +696,81 @@ No drawing gets worse. A candidate cap of 20 symbols, instead of 30, would make 
 
 Audit A–Y stays at 0 and Q2 at 89; goldens 12/12.
 
+### Stage 5f, battery rails, nets named after a pin, golden comparator
+
+**Battery rails.** A DC source's + net was a supply only for placement. Drawing treated only its − side as a rail (implicit ground), so a battery-powered bench without a VCC post drew its + rail as `N08` labels. It counted as rail labels, made-up names, a supply symbol without copper and crossings: 25 sheets, 407 defects (lab-astable-blinker 16 → 2). A + net with three or more pins is now drawn as power ports named for the voltage (`+9V`). A + net joining the source to one part stays a wire: golden 47-battery-led draws that loop as a loop.
+
+**Nets named after a pin.** A net with no usable pin name (only leads such as collector, anode, `1`) was `N02`. It is now named after the pin of its widest part, as KiCad does (`Net-(Q1-C)`): `npn_3.C`. A pin belongs to one net, so the name is unique. This removes the `autoNames` class (389) **by definition**, so the table below lists it apart.
+
+| metric | 5e | 5f |
+|---|---|---|
+| defect-free | 2353 | 2375 |
+| total defects | 1424 | 859 |
+| of which autoNames | 389 | 0 |
+| total without autoNames | 1035 | 859 |
+| railLabels | 119 | 14 |
+| lonePower | 25 | 2 |
+| crossings | 238 | 175 |
+
+No drawing gets worse.
+
+**Golden comparator (O3).** `scripts/golden-compare.mjs` measures the projection against each golden by structure: left/right and above/below of every pair of parts joined by a signal net, copper vs label per net, supply nets as ports, and the orientation of two-terminal parts. It reports only, for now. On the 12 goldens of batch 1 the mean is 63%. Copper/label and ports agree (98%, 100%). Left/right agrees on only 31% and orientation on 45%: the engine draws a peripheral chain left of an MCU and never stands a part upright. The defect counts cannot see either. `golden-check` accepts vcc ports on a source rail, restating the projection's rule.
+
+Audit A–Y stays at 0 and Q2 at 89; goldens 13/13 (one batch-2 draft included, not yet refereed); suites 145/145.
+
+### Stage 6a, pendants; goldens batch 2
+
+**Pendants.** A two-terminal part with one lead on a supply rail and the other on a net shared with exactly ONE other pin (an LED's series resistor, a pull-down) belongs to that pin. Placed a column away, the dense sheets ran trunks between the two, and the pair became two labels (pc109: `rla1` and `led_addr1`, two islands and a broken pair). After placement such a part now moves beside the pin it serves, facing it 24 px away on the same row, if that space is free. Only parts with the plain two-lead layout move: art with its own anchors has its leads elsewhere (audit class Q caught one). Above the candidate cap (30 symbols) this is the default. Below it, it is a candidate layout, because on some small sheets it cost more than it saved (disp-bargraph 0 → 8 as a default). Allowing a pair two crossings instead was tried and rejected: −10 defects, four sheets worse.
+
+**PWL supplies.** A piecewise-linear source that rises to its peak and holds it is a power-on ramp, so it is a supply (school-miniorgan, 10 rail labels). One that falls back is a signal (lab-phase-shift).
+
+| metric | 5f | 6a |
+|---|---|---|
+| defect-free | 2375 | 2383 |
+| total defects | 859 | 669 |
+| islands | 396 | 309 |
+| brokenPairs | 262 | 212 |
+| crossings | 175 | 137 |
+| railLabels | 14 | 4 |
+
+No drawing gets worse.
+
+**Goldens batch 2.** Twelve more goldens (24 in all), drafted by a subagent and refereed here from the PNGs; see `docs/schematic-goldens/README.md`. golden-compare mean over all 24: 61%. Left/right agreement 35%, orientation 39%: the engine still never stands a part upright. That is the next large stage, and the defect counts cannot see it.
+
+Audit A–Y stays at 0 and Q2 at 89; goldens 24/24; suites 145/145.
+
+### Stage 6b, upright parts
+
+The golden comparator (5f) showed what the defect counts cannot: the projection never stood a part up, while the goldens draw two-lead parts between a rail and a node upright. A plain two-lead part with one lead on a supply and the other on a shared signal net (three or more pins: a bus pull-up, a pull-down, a shunt to ground) now stands. Its supply lead points outward, VCC above and GND below, and its name and value sit beside it. It stands only where the standing part, its port and its name fit.
+
+Rotation (`rot` 90 or 270) lives in one place, `rotateShape` in `placedShape`, so both renderers and the body bounds follow it. CircuiTikZ draws two-lead parts pin to pin and needed nothing. The audit got its own turn (`artToPage`), not the fix's, for strokes, glyph texts, the polarity check (now by point, not x) and the body box. golden-check turns an upright part's pins back before applying the golden's own rotation. Both renderers place the value at `valueAt`.
+
+Standing a part up is tried LAST, on the layout the candidates chose, and kept only if the sheet's cost does not rise. Folded into every candidate it lost the sheets where a flat variant was the clean one (5 drawings worse). For that judgement the layout cost now skips broken pairs on any power part's net, as the scorer does (a signal vsource's net counted in one and not the other). Sheets above 60 symbols are skipped: one more layout of pc118 costs 4 s.
+
+| metric | 6a | 6b |
+|---|---|---|
+| defect-free | 2383 | 2383 |
+| total defects | 669 | 668 |
+| golden-compare orientation | 39% | 46% |
+| golden-compare mean | 61% | 62% |
+
+No drawing gets worse. Also: capacitor and resistor values print with six significant digits (`3.3nF`, not `3.3000000000000003nF`; the panel printed `3nF`).
+
+Audit A–Y stays at 0 and Q2 at 89; goldens 24/24, and the rotate-symbol mutation is caught 24/24; suites 145/145.
+
+### Stage 6c, chip-to-chip bundles routed first
+
+On the machine sheets about 40% of the broken pairs are 4-bit bundles between two chips in neighbouring columns (pc110: `breg` q0..q3 to `xorb`, `pc` to `buf_pc`). Routed in net-id order, they came after long trunks had filled the gap, and the dense-sheet rule (strictTrunks) labels a net that would cross one. `shortFirst` routes two-pin nets that span at most one gap first. It is judged per sheet: a candidate up to 30 symbols, and one alternative layout from 31 to 100. pc118 (117 symbols, 6 s a layout) does not try it; it got 4 worse there in trial.
+
+| metric | 6b | 6c |
+|---|---|---|
+| total defects | 668 | 637 |
+| islands | 307 | 301 |
+| brokenPairs | 212 | 203 |
+| crossings | 138 | 126 |
+
+pc110 66 → 52. No drawing gets worse. Audit A–Y stays at 0 and Q2 at 89; goldens 24/24; suites 145/145.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).

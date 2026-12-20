@@ -1,0 +1,250 @@
+{
+  "format": "bw-schematic-golden/1",
+  "source": {
+    "corpus": "lite-work/overlay/scratch-gui/examples",
+    "path": "lab-power-matching/circuit.json",
+    "sha256": "8885674e007732b81bd372c9053bfae8d00798c2d6b9e811e3ba862a258f4fed"
+  },
+  "stratum": 1,
+  "why": "Source with internal resistance (EMF + R_int) feeding a variable load, with a series ammeter, a voltmeter across the load and a short-circuit button: the textbook maximum-power-transfer loop. Stratum 1: one analog loop with three parallel branches and two instruments.",
+  "sheet": {
+    "x": 0,
+    "y": 0,
+    "width": 710,
+    "height": 310
+  },
+  "symbols": [
+    {
+      "id": "emf",
+      "kind": "vsource",
+      "x": 100,
+      "y": 200,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "pos",
+          "x": 100,
+          "y": 170
+        },
+        {
+          "name": "neg",
+          "x": 100,
+          "y": 230
+        }
+      ]
+    },
+    {
+      "id": "r_int",
+      "kind": "resistor",
+      "x": 190,
+      "y": 100,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "a",
+          "x": 160,
+          "y": 100
+        },
+        {
+          "name": "b",
+          "x": 220,
+          "y": 100
+        }
+      ]
+    },
+    {
+      "id": "am",
+      "kind": "ammeter",
+      "x": 290,
+      "y": 100,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "a",
+          "x": 260,
+          "y": 100
+        },
+        {
+          "name": "b",
+          "x": 320,
+          "y": 100
+        }
+      ]
+    },
+    {
+      "id": "load",
+      "kind": "potentiometer",
+      "x": 400,
+      "y": 200,
+      "rot": 270,
+      "mirror": true,
+      "pins": [
+        {
+          "name": "a",
+          "x": 400,
+          "y": 170
+        },
+        {
+          "name": "wiper",
+          "x": 370,
+          "y": 200
+        },
+        {
+          "name": "b",
+          "x": 400,
+          "y": 230
+        }
+      ]
+    },
+    {
+      "id": "vm_load",
+      "kind": "voltmeter",
+      "x": 500,
+      "y": 200,
+      "rot": 90,
+      "textSide": {
+        "dx": 34,
+        "dy": 3,
+        "anchor": "start"
+      },
+      "pins": [
+        {
+          "name": "a",
+          "x": 500,
+          "y": 170
+        },
+        {
+          "name": "b",
+          "x": 500,
+          "y": 230
+        }
+      ]
+    },
+    {
+      "id": "short_btn",
+      "kind": "button",
+      "x": 620,
+      "y": 200,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 620,
+          "y": 170
+        },
+        {
+          "name": "b",
+          "x": 620,
+          "y": 230
+        }
+      ]
+    }
+  ],
+  "omitted": [
+    {
+      "id": "gnd",
+      "kind": "gnd",
+      "reason": "drawn as power ports at the pins on its net"
+    }
+  ],
+  "wires": [
+    {
+      "netId": "bb1:rail-t+",
+      "points": [
+        [100, 170],
+        [100, 100],
+        [160, 100]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t7",
+      "points": [
+        [220, 100],
+        [260, 100]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [320, 100],
+        [620, 100],
+        [620, 170]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [400, 100],
+        [400, 170]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [500, 100],
+        [500, 170]
+      ]
+    },
+    {
+      "netId": "bb1:n-col-t11",
+      "points": [
+        [370, 200],
+        [370, 150],
+        [400, 150]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 400,
+      "y": 100,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 500,
+      "y": 100,
+      "netId": "bb1:n-col-t11"
+    },
+    {
+      "x": 400,
+      "y": 150,
+      "netId": "bb1:n-col-t11"
+    }
+  ],
+  "powerPorts": [
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 100,
+      "y": 230,
+      "rot": 0,
+      "netId": "bb1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 400,
+      "y": 230,
+      "rot": 0,
+      "netId": "bb1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 500,
+      "y": 230,
+      "rot": 0,
+      "netId": "bb1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 620,
+      "y": 230,
+      "rot": 0,
+      "netId": "bb1:rail-b-"
+    }
+  ],
+  "netLabels": [],
+  "notes": "Loop drawn the textbook way: the EMF stands vertical at the left (+ up), its + lead turns along the top through R_int and the series ammeter (both horizontal, current flowing left to right) to the load node; from the node three parallel branches hang vertically to local GND ports: the load pot (mirrored so its wiper ties back to its top end on the left), the voltmeter across the load, and the short-circuit button. The EMF - goes to its own GND port (the circuit has a gnd part on that net). No net labels, no crossings. The EMF + net has only two terminals, so it is wired, not a port."
+}

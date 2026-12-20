@@ -1,0 +1,295 @@
+{
+  "format": "bw-schematic-golden/1",
+  "source": {
+    "corpus": "lite-work/overlay/scratch-gui/examples",
+    "path": "lab-touch-paper/circuit.json",
+    "sha256": "1c40d53d004606fff4bec227a7565b952f478ae047044bb00f307c56ed30bee6"
+  },
+  "stratum": 1,
+  "why": "Touch sensor from a 9 V battery: a body/paper field probe drives an NPN base (1M pull-down), the NPN pulls a PNP base low and the PNP sources an LED + series resistor. Stratum 1: a two-transistor complementary stage; it exercises a PNP drawn emitter-up and a one-pin sensor part.",
+  "sheet": {
+    "x": -120,
+    "y": 80,
+    "width": 600,
+    "height": 380
+  },
+  "symbols": [
+    {
+      "id": "vsource_2",
+      "kind": "vsource",
+      "x": -40,
+      "y": 240,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "pos",
+          "x": -40,
+          "y": 210
+        },
+        {
+          "name": "neg",
+          "x": -40,
+          "y": 270
+        }
+      ]
+    },
+    {
+      "id": "field_probe_3",
+      "kind": "field_probe",
+      "x": 100,
+      "y": 250,
+      "rot": 0,
+      "mirror": true,
+      "pins": [
+        {
+          "name": "a",
+          "x": 130,
+          "y": 250
+        }
+      ]
+    },
+    {
+      "id": "resistor_4",
+      "kind": "resistor",
+      "x": 180,
+      "y": 300,
+      "rot": 90,
+      "textSide": "left",
+      "pins": [
+        {
+          "name": "a",
+          "x": 180,
+          "y": 270
+        },
+        {
+          "name": "b",
+          "x": 180,
+          "y": 330
+        }
+      ]
+    },
+    {
+      "id": "npn_5",
+      "kind": "npn",
+      "x": 250,
+      "y": 250,
+      "rot": 0,
+      "pins": [
+        {
+          "name": "base",
+          "x": 220,
+          "y": 250
+        },
+        {
+          "name": "collector",
+          "x": 280,
+          "y": 238
+        },
+        {
+          "name": "emitter",
+          "x": 280,
+          "y": 262
+        }
+      ]
+    },
+    {
+      "id": "resistor_6",
+      "kind": "resistor",
+      "x": 280,
+      "y": 170,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 280,
+          "y": 140
+        },
+        {
+          "name": "b",
+          "x": 280,
+          "y": 200
+        }
+      ]
+    },
+    {
+      "id": "pnp_7",
+      "kind": "pnp",
+      "x": 370,
+      "y": 220,
+      "rot": 180,
+      "mirror": true,
+      "pins": [
+        {
+          "name": "base",
+          "x": 340,
+          "y": 220
+        },
+        {
+          "name": "collector",
+          "x": 400,
+          "y": 232
+        },
+        {
+          "name": "emitter",
+          "x": 400,
+          "y": 208
+        }
+      ]
+    },
+    {
+      "id": "led_9",
+      "kind": "led",
+      "x": 400,
+      "y": 290,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "anode",
+          "x": 400,
+          "y": 260
+        },
+        {
+          "name": "cathode",
+          "x": 400,
+          "y": 320
+        }
+      ]
+    },
+    {
+      "id": "resistor_8",
+      "kind": "resistor",
+      "x": 400,
+      "y": 370,
+      "rot": 90,
+      "pins": [
+        {
+          "name": "a",
+          "x": 400,
+          "y": 340
+        },
+        {
+          "name": "b",
+          "x": 400,
+          "y": 400
+        }
+      ]
+    }
+  ],
+  "omitted": [],
+  "wires": [
+    {
+      "netId": "breadboard_1:n-col-b3",
+      "points": [
+        [130, 250],
+        [220, 250]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b3",
+      "points": [
+        [180, 250],
+        [180, 270]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b10",
+      "points": [
+        [280, 200],
+        [280, 238]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b10",
+      "points": [
+        [280, 220],
+        [340, 220]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b11",
+      "points": [
+        [400, 232],
+        [400, 260]
+      ]
+    },
+    {
+      "netId": "breadboard_1:n-col-b13",
+      "points": [
+        [400, 320],
+        [400, 340]
+      ]
+    }
+  ],
+  "junctions": [
+    {
+      "x": 180,
+      "y": 250,
+      "netId": "breadboard_1:n-col-b3"
+    },
+    {
+      "x": 280,
+      "y": 220,
+      "netId": "breadboard_1:n-col-b10"
+    }
+  ],
+  "powerPorts": [
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": -40,
+      "y": 210,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": -40,
+      "y": 270,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 280,
+      "y": 140,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "vcc",
+      "name": "+9V",
+      "x": 400,
+      "y": 208,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b+"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 180,
+      "y": 330,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 280,
+      "y": 262,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    },
+    {
+      "kind": "gnd",
+      "name": "GND",
+      "x": 400,
+      "y": 400,
+      "rot": 0,
+      "netId": "breadboard_1:rail-b-"
+    }
+  ],
+  "netLabels": [],
+  "notes": "Signal flows left to right: the field probe (generic one-pin box, mirrored so its pin faces right) feeds the NPN base, with the 1M pull-down hanging from that node to GND. The NPN collector load R6 hangs from +9V, and the collector node taps right into the PNP base. The PNP is turned (rot 180 + mirror) so its emitter is up at a +9V port and its collector down, feeding LED then R8 to GND as one vertical column. Battery alone at the left with +9V / GND ports (+ is a 3-terminal source rail; - is implicit ground). No crossings, no labels."
+}

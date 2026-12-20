@@ -57,7 +57,8 @@ function Symbol({ s }) {
           fontSize={t.size || 8} fontFamily="monospace" stroke="none">{t.s}</text>
       ))}
       {val && (
-        <text x={0} y={20} textAnchor="middle" fill={LABEL} fontSize={8}
+        <text x={s.valueAt ? s.valueAt.dx : 0} y={s.valueAt ? s.valueAt.dy : 20}
+          textAnchor={s.valueAt?.anchor || 'middle'} fill={LABEL} fontSize={8}
           fontFamily="monospace" stroke="none">{val}</text>
       )}
     </>);
@@ -95,16 +96,19 @@ function Symbol({ s }) {
   </>, Math.min(-24, -halfH - 6));
 }
 
+// Six significant digits, as schematic-svg.js: toFixed(0) printed 3.3 nF
+// as 3nF, and the raw product prints 3.3000000000000003nF.
+const sig = (x) => String(Number(x.toPrecision(6)));
 function fmtOhms(v) {
-  if (v >= 1e6) return `${v / 1e6}MΩ`;
-  if (v >= 1e3) return `${v / 1e3}kΩ`;
+  if (v >= 1e6) return `${sig(v / 1e6)}MΩ`;
+  if (v >= 1e3) return `${sig(v / 1e3)}kΩ`;
   return `${v}Ω`;
 }
 function fmtFarads(v) {
-  if (v >= 1e-3) return `${(v * 1e3).toFixed(0)}mF`;
-  if (v >= 1e-6) return `${(v * 1e6).toFixed(0)}µF`;
-  if (v >= 1e-9) return `${(v * 1e9).toFixed(0)}nF`;
-  return `${(v * 1e12).toFixed(0)}pF`;
+  if (v >= 1e-3) return `${sig(v * 1e3)}mF`;
+  if (v >= 1e-6) return `${sig(v * 1e6)}µF`;
+  if (v >= 1e-9) return `${sig(v * 1e9)}nF`;
+  return `${sig(v * 1e12)}pF`;
 }
 
 export function SchematicPanel({ parts, nets, lang = 'en' }) {
