@@ -758,6 +758,19 @@ No drawing gets worse. Also: capacitor and resistor values print with six signif
 
 Audit A–Y stays at 0 and Q2 at 89; goldens 24/24, and the rotate-symbol mutation is caught 24/24; suites 145/145.
 
+### Stage 6c, chip-to-chip bundles routed first
+
+On the machine sheets about 40% of the broken pairs are 4-bit bundles between two chips in neighbouring columns (pc110: `breg` q0..q3 to `xorb`, `pc` to `buf_pc`). Routed in net-id order, they came after long trunks had filled the gap, and the dense-sheet rule (strictTrunks) labels a net that would cross one. `shortFirst` routes two-pin nets that span at most one gap first. It is judged per sheet: a candidate up to 30 symbols, and one alternative layout from 31 to 100. pc118 (117 symbols, 6 s a layout) does not try it; it got 4 worse there in trial.
+
+| metric | 6b | 6c |
+|---|---|---|
+| total defects | 668 | 637 |
+| islands | 307 | 301 |
+| brokenPairs | 212 | 203 |
+| crossings | 138 | 126 |
+
+pc110 66 → 52. No drawing gets worse. Audit A–Y stays at 0 and Q2 at 89; goldens 24/24; suites 145/145.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).

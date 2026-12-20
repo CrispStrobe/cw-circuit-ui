@@ -57,6 +57,7 @@ const CANDIDATE_LAYOUTS = true;
 const CANDIDATE_MAX_SYMBOLS = 30;
 const UPRIGHT_PARTS = true;
 const UPRIGHT_MAX_SYMBOLS = 60;
+const SHORT_FIRST_MAX_SYMBOLS = 100;
 const PAIR_REACH = 2 * COL_W; // dense sheets: two-pin nets this close stay copper
 
 const SOURCE_KINDS = new Set(['vsource', 'isource', 'vcc']);
@@ -96,7 +97,13 @@ function bestFlatLayout(parts, nets) {
   // Each candidate is a full layout. Every drawing the candidates made clean
   // has at most 20 symbols, while a 100-symbol computer sheet took 14x its
   // (already long) layout time for a few defects (ledger, stage 5b).
-  if (base.symbols.length > CANDIDATE_MAX_SYMBOLS) return {layout: base, opts: {}};
+  if (base.symbols.length > CANDIDATE_MAX_SYMBOLS) {
+    // Above the cap, one alternative only: bundles routed first (6c), and
+    // not on a sheet past SHORT_FIRST_MAX_SYMBOLS (pc118: 6 s a layout).
+    if (base.symbols.length > SHORT_FIRST_MAX_SYMBOLS) return {layout: base, opts: {}};
+    const alt = layoutWithWidening(parts, nets, {shortFirst: true});
+    return layoutCost(alt) < layoutCost(base) ? {layout: alt, opts: {shortFirst: true}} : {layout: base, opts: {}};
+  }
   // Candidate layouts: placement decisions that are better for SOME sheets
   // and worse for others are tried per sheet and judged by the sheet's own
   // drawing, instead of being switched on or off for the whole corpus.
@@ -123,7 +130,7 @@ function bestFlatLayout(parts, nets) {
 const CANDIDATES = [{above: true}, {noSource: true}, {noFace: true}, {noFlip: true},
   {above: true, noSource: true}, {above: true, noFace: true}, {above: true, nearEdge: true}]
   // every placement variant also with the box-facing rule of before stage 5e
-  .flatMap(o => [o, {...o, shapeNoFace: true}]).concat([{shapeNoFace: true}, {pendant: true}, {above: true, pendant: true}]);
+  .flatMap(o => [o, {...o, shapeNoFace: true}]).concat([{shapeNoFace: true}, {pendant: true}, {above: true, pendant: true}, {shortFirst: true}]);
 function layoutCost(r) {
   if (r._cost != null) return r._cost;
   const wireSegs = [];
@@ -1869,7 +1876,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   }
   const deferred = [];
   const starvedGaps = new Map(); // gap -> nets that found no free track in it
-  for (const [routeIndex, r] of routed.entries()) {
+  // `shortFirst` (stage 6c), dense sheets: two-pin nets between neighbouring
+  // columns first. A chip-to-chip bundle (breg q0..q3 -> xorb, pc110) then
+  // lays its short straight wires before the long trunks fill the gap,
+  // instead of becoming labels. Better for most machines, not all (pc118),
+  // so it is judged per sheet.
+  const order = [...routed.entries()];
+  if (strictTrunks && opts.shortFirst) {
+    const span = (r) => Math.max(...r.pins.map(p => p.x)) - Math.min(...r.pins.map(p => p.x));
+    const shortPair = (r) => r.pins.length === 2 && span(r) <= COL_W * 1.5;
+    order.sort((a, b) => (shortPair(b[1]) - shortPair(a[1])) || a[0] - b[0]);
+  }
+  for (const [routeIndex, r] of order) {
     if (supplyKindOf(r.netId) || copperPairs.has(r.netId)) continue;
     if (labelledRouting) {
       const text = routeName.get(r.netId);
