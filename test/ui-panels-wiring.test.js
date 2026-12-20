@@ -224,13 +224,18 @@ describe('UI panels wiring & exports', () => {
     assert.match(canvasSrc, /data-energy-overlay-toggle/);
     assert.match(canvasSrc, /data-calculators-toggle/);
     assert.match(canvasSrc, /data-design-report-toggle/);
-    // Bilingual EN/DE toolbar labels
-    assert.match(canvasSrc, /⚡ Energie/);
-    assert.match(canvasSrc, /⚡ Energy/);
-    assert.match(canvasSrc, /⊞ Rechner/);
-    assert.match(canvasSrc, /⊞ Calculators/);
-    assert.match(canvasSrc, /▤ Bericht/);
-    assert.match(canvasSrc, /▤ Report/);
+    // Bilingual EN/DE rows in the toolbar's More menu, not bar buttons: every bar
+    // control is one 34 px square, and wide text buttons there pushed the host's
+    // panel switch out of reach (CrispWright's circuit UX and Examples gates).
+    const more = canvasSrc.slice(canvasSrc.indexOf('<CircuitMenuPopup data-toolbar-more-menu'));
+    const bar = canvasSrc.slice(0, canvasSrc.indexOf('<CircuitMenuPopup data-toolbar-more-menu'));
+    for (const attr of ['data-energy-overlay-toggle', 'data-calculators-toggle', 'data-design-report-toggle']) {
+      assert.match(more, new RegExp(`className="circuit-menu-row" role="menuitem(?:checkbox)?" ${attr}`));
+      assert.doesNotMatch(bar, new RegExp(`<button[^>]*${attr}`));
+    }
+    for (const label of ["'Energie' : 'Energy'", "'Rechner' : 'Calculators'", "'Bericht' : 'Report'"]) {
+      assert.ok(more.includes(label), `More menu label ${label}`);
+    }
     assert.match(canvasSrc, /<EnergyOverlay[\s\S]*?branchCurrents=/);
 
     const designerSrc = read('src/components/CircuitDesigner.jsx');
