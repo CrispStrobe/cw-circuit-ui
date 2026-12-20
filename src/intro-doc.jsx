@@ -15,15 +15,16 @@ import React from 'react';
 
 export const INTRO_L10N = {
   en: { intro: 'About this example', loading: 'Loading…', noIntro: 'No introduction available.',
-        level: 'Level', age: 'Age', prereqs: 'Prerequisites', teaches: 'Teaches' },
+        level: 'Level', prereqs: 'Prerequisites', teaches: 'Teaches' },
   de: { intro: 'Über dieses Beispiel', loading: 'Wird geladen…', noIntro: 'Keine Einführung verfügbar.',
-        level: 'Stufe', age: 'Alter', prereqs: 'Voraussetzungen', teaches: 'Vermittelt' },
+        level: 'Stufe', prereqs: 'Voraussetzungen', teaches: 'Vermittelt' },
 };
-export const LEVEL_LABELS = {
-  en: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' },
-  de: { beginner: 'Anfänger', intermediate: 'Fortgeschritten', advanced: 'Fortgeschritten+' },
-};
-export const LEVEL_COLORS = { beginner: '#22c55e', intermediate: '#f59e0b', advanced: '#f97316' };
+// The level scale lives in model/levels.js (plain JS, so node tests can import it);
+// the catalogue and the trail reader take it from here with the rest of the intro contract.
+import { LEVEL_LABELS as LEVEL_LABEL_TABLE, LEVEL_COLORS as LEVEL_COLOR_TABLE } from './model/levels.js';
+export const LEVEL_LABELS = LEVEL_LABEL_TABLE;
+export const LEVEL_COLORS = LEVEL_COLOR_TABLE;
+export { LEVEL_MAX, levelOf, levelLabel, levelStars, trailLevelRange, trailLevelText } from './model/levels.js';
 
 /** Parse YAML frontmatter + markdown body from an intro file. */
 export function parseIntro(text) {

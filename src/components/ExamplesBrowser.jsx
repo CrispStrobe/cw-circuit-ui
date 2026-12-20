@@ -12,7 +12,7 @@ import {isCardiacExample} from '../model/cardiac-controls.js';
 
 // The intro document's parser, renderer and labels now live in one place so the
 // catalogue and the top bar's (i) cannot drift apart. Extracted verbatim.
-import { INTRO_L10N, LEVEL_LABELS, LEVEL_COLORS, parseIntro, renderMarkdown }
+import { INTRO_L10N, LEVEL_LABELS, LEVEL_COLORS, LEVEL_MAX, levelOf, levelLabel, levelStars, parseIntro, renderMarkdown }
   from '../intro-doc.jsx';
 
 // Catalogue concerns, not intro concerns. These came back here after an
@@ -45,7 +45,6 @@ const CATEGORY_COLORS = {
   'pure-circuit': '#16a085',
 };
 
-const DIFFICULTY_LABELS = ['', 'Beginner', 'Intermediate', 'Advanced'];
 const EXAMPLE_BATCH_SIZE = 32;
 
 // The browser's own words in German. Catalogue keys stay English; only what is SHOWN moves.
@@ -53,7 +52,6 @@ const EB_DE = {
   'Basics': 'Grundlagen', 'Analog': 'Analog', 'Digital': 'Digital', 'Motors & Actuators': 'Motoren & Aktoren',
   'Pure circuits': 'Reine Schaltungen', 'No MCU': 'Ohne MCU', 'Any MCU': 'Beliebige MCU',
   'Decimal computer': 'Dezimalcomputer',
-  'Beginner': 'Einsteiger', 'Intermediate': 'Fortgeschritten', 'Advanced': 'Experte',
   'All': 'Alle', 'Level': 'Stufe', 'Parts': 'Bauteile', 'Target': 'Zielchip', 'Examples': 'Beispiele',
   'Category': 'Kategorie', 'Type': 'Typ', 'Lvl': 'Stufe',
   'Example info': 'Beispiel-Info', 'Info for {title}': 'Info zu {title}',
@@ -313,7 +311,7 @@ export function ExamplesBrowser({ examples, lang = 'en', onLoadExample, theme: t
           options={categories.map(key => [key, ebt(CATEGORY_LABELS[key] || key, lang)])} />
         <FilterSelect title={ebt('Level', lang)} label={ebt('Lvl', lang)} value={selectedDifficulty}
           onChange={value => changeFilter(setSelectedDifficulty, value ? Number(value) : null)} palette={palette}
-          options={[1, 2, 3].map(key => [key, ebt(DIFFICULTY_LABELS[key], lang)])} />
+          options={Array.from({length: LEVEL_MAX}, (_, i) => [i + 1, `${i + 1} · ${levelLabel(i + 1, lang)}`])} />
         <FilterSelect title={ebt('Parts', lang)} label={ebt('Parts', lang)} value={selectedPart}
           onChange={value => changeFilter(setSelectedPart, value)} palette={palette}
           options={partTags.map(key => [key, partLabel(key, lang)])} />
@@ -610,9 +608,8 @@ function ExampleCard({ example, lang, onClick, palette, disabled, disabledReason
   const [introData, setIntroData] = useState(null); // {meta, body} or 'loading' or 'none'
   const title = example.title?.[lang] || example.title?.en || example.id;
   const catColor = CATEGORY_COLORS[example.category] || '#555';
-  const diff = DIFFICULTY_LABELS[example.difficulty] || '';
+  const diff = levelLabel(example.difficulty, lang);
   const t = INTRO_L10N[lang] || INTRO_L10N.en;
-  const ll = LEVEL_LABELS[lang] || LEVEL_LABELS.en;
 
   const loadIntro = () => {
     if (introData && introData !== 'loading') { setIntroOpen(!introOpen); return; }
@@ -656,9 +653,9 @@ function ExampleCard({ example, lang, onClick, palette, disabled, disabledReason
       }}
     >
       <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', minHeight: 18}}>
-        {diff ? <span aria-label={ebt(diff, lang)} title={ebt(diff, lang)}
+        {diff ? <span aria-label={diff} title={diff}
           style={{color: palette.muted, fontSize: 9, letterSpacing: '.06em'}}>
-          {'★'.repeat(example.difficulty)}{'☆'.repeat(3 - example.difficulty)}
+          {levelStars(example.difficulty)}
         </span> : <span />}
         <button type="button" onClick={e => { e.stopPropagation(); loadIntro(); }}
           title={t.intro}
@@ -707,7 +704,7 @@ function ExampleCard({ example, lang, onClick, palette, disabled, disabledReason
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 10 }}>
             <div style={{ fontSize: 17, fontWeight: 750, color: palette.heading, flex: 1 }}>{title}</div>
             {diff && <span style={{ color: palette.muted, fontSize: 12 }}>
-              {'★'.repeat(example.difficulty)}{'☆'.repeat(3 - example.difficulty)}</span>}
+              {levelStars(example.difficulty)}</span>}
             <span style={{ fontSize: 11, color: palette.text, background: `${catColor}22`,
               padding: '2px 8px', borderRadius: 4 }}>{example.category}</span>
             <button type="button" onClick={() => setIntroOpen(false)} aria-label="Close"
@@ -719,18 +716,12 @@ function ExampleCard({ example, lang, onClick, palette, disabled, disabledReason
           {introData === 'none' && <div style={{color: palette.muted, fontSize: 12}}>{t.noIntro}</div>}
           {introData && typeof introData === 'object' && (
             <>
-              {/* Badges: level, age */}
+              {/* Badges: level (index.json difficulty), then what it teaches */}
               <div style={{display: 'flex', gap: 6, marginBottom: 6, flexWrap: 'wrap'}}>
-                {introData.meta.level && (
+                {levelOf(example.difficulty) > 0 && (
                   <span style={{fontSize: 10, padding: '1px 6px', borderRadius: 10,
-                    background: LEVEL_COLORS[introData.meta.level] || '#64748b', color: '#fff', fontWeight: 600}}>
-                    {t.level}: {ll[introData.meta.level] || introData.meta.level}
-                  </span>
-                )}
-                {introData.meta.age && (
-                  <span style={{fontSize: 10, padding: '1px 6px', borderRadius: 10,
-                    background: '#6366f1', color: '#fff', fontWeight: 600}}>
-                    {t.age}: {introData.meta.age}
+                    background: LEVEL_COLORS[levelOf(example.difficulty)], color: '#fff', fontWeight: 600}}>
+                    {t.level}: {diff}
                   </span>
                 )}
                 {Array.isArray(introData.meta.teaches) && introData.meta.teaches.map(tag => (
