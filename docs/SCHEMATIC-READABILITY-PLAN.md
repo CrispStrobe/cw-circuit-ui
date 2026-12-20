@@ -670,6 +670,14 @@ The routing hot spots were also made cheaper, with byte-identical output on a 17
 
 17 drawings change and none is worse. Audit A–Y stays at 0 and Q2 at 89; goldens 12/12.
 
+### Stage 5d, candidate `nearEdge`; the I²C single crossing stays
+
+A seventh candidate layout: when a part's target height is blocked, it leaves the blocking span by the edge nearer its target row, not by whichever free spot is nearest. 19 drawings improve and none gets worse. Total defects 1666 → 1616; islands 407 → 384, autoNames 424 → 394, railLabels 143 → 139. Crossings rise 361 → 369, in drawings that each lost more label defects than they gained crossings.
+
+Most remaining single-crossing sheets are not placement problems. In i2c-scanner and its relatives, every device left of the bus offers SDA directly above SCL. With one straight trunk per line, any device whose SDA pin lies within SCL's span crosses SCL. `nearEdge` moved the clock above the MCU, and the crossing moved with it. Removing it needs a different bus drawing (devices hung along two horizontal lines), not a placement rule. Left as is: one crossing per sheet, a common textbook compromise.
+
+Audit A–Y stays at 0 and Q2 at 89; goldens 12/12.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).

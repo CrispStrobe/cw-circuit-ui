@@ -105,7 +105,7 @@ export function projectSchematic(parts, nets) {
 // Measured (ledger, stage 5b): defect-free 2249 -> 2327, total defects
 // 1976 -> 1614, and no drawing worse by the scorer's count.
 const CANDIDATES = [{above: true}, {noSource: true}, {noFace: true}, {noFlip: true},
-  {above: true, noSource: true}, {above: true, noFace: true}];
+  {above: true, noSource: true}, {above: true, noFace: true}, {above: true, nearEdge: true}];
 function layoutCost(r) {
   if (r._cost != null) return r._cost;
   const wireSegs = [];
@@ -557,6 +557,17 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           }
           y = cands.filter(c => c >= lo && freeAt(col, c, half))
             .sort((a, b) => Math.abs(a - want) - Math.abs(b - want) || a - b)[0];
+          if (opts.nearEdge) {
+            // candidate layout: leave the span that blocks `want` by its
+            // edge nearer `want` (a pull-up on a box's top pin row goes
+            // above the box, one on its bottom row below), when free.
+            const span = (used.get(col) ?? []).find(([t, b]) => want + half + SYMBOL_GAP_Y / 2 > t && want - half - SYMBOL_GAP_Y / 2 < b);
+            if (span) {
+              const [t, b] = span;
+              const edge = want - t < b - want ? t - SYMBOL_GAP_Y / 2 - half : b + SYMBOL_GAP_Y / 2 + half;
+              if (edge >= lo && freeAt(col, edge, half)) y = edge;
+            }
+          }
         }
         newCol.set(p.id, col); newY.set(p.id, y);
         occupy(col, y - half - SYMBOL_GAP_Y / 2, y + half + SYMBOL_GAP_Y / 2);
