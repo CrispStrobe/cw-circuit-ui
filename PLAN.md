@@ -8,9 +8,11 @@ first if you need to touch them.
 
 - **SCHEM-4E-4I** *(DONE 2026-12-19, #262)* — schematic stages 4e–4i:
   defect-free drawings 2,081 → 2,217 of 2,547, text-on-text 0.
-- **SCHEM-CHANNEL-ROUTE** *(IN REVIEW 2026-12-19, #267)* — channel routing for the
-  large sheets (pc109–pc118, `60-retro-console`, `61-console-pong`): stage 5a,
-  defect-free 2,217 → 2,249. Ledger: `docs/SCHEMATIC-READABILITY-PLAN.md`.
+- **SCHEM-CHANNEL-ROUTE** *(DONE 2026-12-20, #267–#269)* — stage 5a channel
+  routing, 5b–5e candidate layouts (judged per sheet), faster routing, one pin
+  per terminal, hub pins in runs, anchor-less art facing its partners:
+  defect-free 2,217 → 2,353 of 2,547, total defects 1,976 → 1,424. Ledger:
+  `docs/SCHEMATIC-READABILITY-PLAN.md`.
 - **SCHEM-O3-GOLDENS** *(CLAIMED 2026-12-19)* — golden comparator (O3) and
   more goldens; a subagent drafts, the agent referees.
 - **LANE-PR-SERVO-UNO** *(DONE 2026-12-19, #263)* — `feat/orange-servo-palette`
