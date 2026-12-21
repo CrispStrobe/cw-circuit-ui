@@ -128,13 +128,14 @@ function bestFlatLayout(parts, nets) {
   // second layout is seconds (pc118 3 -> 7.5 s), and in the corpus no sheet
   // that size drew worse for them.
   const big = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length > FOREST_DIRECT_SYMBOLS;
+  const machine = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length >= MACHINE_MIN_SYMBOLS;
   const plain = (opts) => (big ? opts : {...opts, noForest: true});
   const tried = [];
   const tryOne = (opts) => { const layout = layoutWithWidening(parts, nets, plain(opts)); tried.push({layout, opts}); return layout; };
   // flow (7b) only up to CANDIDATE_MAX_SYMBOLS for now: bigger sheets keep
   // their 7a layout; where flow ties the plain layout, flow is kept
   const small = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length <= CANDIDATE_MAX_SYMBOLS;
-  const baseOpts = small ? {} : {noFlow: true};
+  const baseOpts = machine ? {noFlow: true, machineSweep: true} : small ? {} : {noFlow: true};
   const base = tryOne(baseOpts);
   if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: plain(baseOpts)};
   // Each candidate is a full layout. Every drawing the candidates made clean
@@ -150,7 +151,7 @@ function bestFlatLayout(parts, nets) {
   // lower line (55-oled-hello: SDA crossing SCL). For all sheets at once it
   // cost clean drawings (ledger, stage 4g); judged per sheet it cannot.
   const n = base.symbols.length;
-  const list = n > SHORT_FIRST_MAX_SYMBOLS ? [] : n > CANDIDATE_MAX_SYMBOLS
+  const list = machine || n > SHORT_FIRST_MAX_SYMBOLS ? [] : n > CANDIDATE_MAX_SYMBOLS
     ? [{shortFirst: true, noFlow: true}, {shortFirst: true, baryPins: true, noFlow: true}]
     : [{noFlow: true}, ...FLOW_CANDIDATES, ...CANDIDATES];
   for (const opts of list) tryOne(opts);
