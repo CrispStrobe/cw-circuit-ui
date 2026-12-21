@@ -1224,8 +1224,12 @@ function getSpicePins(kind, part = null) {
   switch (kind) {
     case 'resistor': case 'ldr': case 'ntc': case 'fuse':
       return ['a', 'b'];
-    case 'capacitor': case 'polarized_cap':
+    case 'capacitor':
       return ['a', 'b'];
+    // Its terminals are pos/neg (every corpus circuit); writing a/b left both
+    // pins UNCONNECTED in the deck and dropped the capacitor from the circuit.
+    case 'polarized_cap':
+      return ['pos', 'neg'];
     case 'inductor':
       return ['a', 'b'];
     case 'diode': case 'zener':

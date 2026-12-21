@@ -17,6 +17,7 @@
  */
 
 import { parseSexpr, findAll, findOne, getVal } from './sexpr.js';
+import { mapKicadSymbol, terminalFor } from './kicad-common.js';
 
 // ── Mapping table: KiCad libsource/value → engine kind ──────────────
 //
@@ -212,29 +213,8 @@ export function importKicadNetlist(text) {
     const part = libsourceNode ? getVal(libsourceNode, 'part') : '';
     const fullPart = part ? `${lib}:${part}` : '';
 
-    // Try libsource part name first, then value
-    const normPart = normalizePartName(part);
-    const normFull = normalizePartName(fullPart);
-    const normValue = (value || '').toLowerCase();
-
-    let mapping = KICAD_KIND_MAP[normPart] || KICAD_KIND_MAP[normFull];
-
-    // Value-based fallback for ICs
-    if (!mapping && normValue in KICAD_KIND_MAP) {
-      mapping = KICAD_KIND_MAP[normValue];
-    }
-
-    // Passive value inference
-    if (!mapping) {
-      if (/^r\d*$/.test(ref?.toLowerCase() || '')) mapping = KICAD_KIND_MAP['r'];
-      else if (/^c\d*$/.test(ref?.toLowerCase() || '')) mapping = KICAD_KIND_MAP['c'];
-      else if (/^d\d*$/.test(ref?.toLowerCase() || '')) mapping = KICAD_KIND_MAP['d'];
-    }
-
-    if (mapping === null) {
-      // Explicitly skipped (power flags etc)
-      continue;
-    }
+    const mapping = netlistMapping(lib, part, value, ref);
+    if (mapping === null) continue; // explicitly skipped (power flags etc)
 
     if (!mapping) {
       unmapped.push({ ref, value, libsource: fullPart || part || value });
@@ -243,7 +223,7 @@ export function importKicadNetlist(text) {
     }
 
     const partId = ref.toLowerCase().replace(/[^a-z0-9]/g, '_');
-    const params = {};
+    const params = { ...(mapping.params || {}) };
 
     // Parse resistor/capacitor values
     if (mapping.kind === 'resistor' && value) {
@@ -261,17 +241,18 @@ export function importKicadNetlist(text) {
       x: 0, y: 0, // layout not in netlist
     });
 
-    partMap.set(ref, { kind: mapping.kind, pinMap: mapping.pinMap, partId });
+    partMap.set(ref, { ...mapping, partId });
   }
 
   // ── Parse nets → wires ────────────────────────────────────────
   const wires = [];
+  const addRail = railAdder(parts, wires);
   const netsNode = findOne(tree, 'nets');
   if (netsNode) {
     for (const net of findAll(netsNode, 'net')) {
       const netName = getVal(net, 'name');
       const nodes = findAll(net, 'node');
-      if (nodes.length < 2) continue;
+      if (nodes.length < 2 && !(GND_NET.test(netName || '') || VCC_NET.test(netName || ''))) continue;
 
       // Connect all nodes in the net pairwise to the first node
       const first = nodes[0];
@@ -280,11 +261,12 @@ export function importKicadNetlist(text) {
       const firstPart = partMap.get(firstRef);
 
       if (!firstPart) continue;
-      const firstTerminal = firstPart.pinMap[firstPin];
+      const firstTerminal = terminalOf(firstPart, firstPin, getVal(first, 'pinfunction'));
       if (!firstTerminal) {
         warnings.push(`Unknown pin ${firstPin} on ${firstRef} in net "${netName}"`);
         continue;
       }
+      addRail(netName, firstPart.partId, firstTerminal);
 
       for (let i = 1; i < nodes.length; i++) {
         const nodeRef = getVal(nodes[i], 'ref');
@@ -292,7 +274,7 @@ export function importKicadNetlist(text) {
         const nodePart = partMap.get(nodeRef);
         if (!nodePart) continue;
 
-        const nodeTerminal = nodePart.pinMap[nodePin];
+        const nodeTerminal = terminalOf(nodePart, nodePin, getVal(nodes[i], 'pinfunction'));
         if (!nodeTerminal) {
           warnings.push(`Unknown pin ${nodePin} on ${nodeRef} in net "${netName}"`);
           continue;
@@ -326,22 +308,7 @@ function importKicadXml(text) {
     const { ref, value, lib, part } = comp;
     const fullPart = part ? `${lib}:${part}` : '';
 
-    const normPart = normalizePartName(part);
-    const normFull = normalizePartName(fullPart);
-    const normValue = (value || '').toLowerCase();
-
-    let mapping = KICAD_KIND_MAP[normPart] || KICAD_KIND_MAP[normFull];
-
-    if (!mapping && normValue in KICAD_KIND_MAP) {
-      mapping = KICAD_KIND_MAP[normValue];
-    }
-
-    if (!mapping) {
-      if (/^r\d*$/i.test(ref || '')) mapping = KICAD_KIND_MAP['r'];
-      else if (/^c\d*$/i.test(ref || '')) mapping = KICAD_KIND_MAP['c'];
-      else if (/^d\d*$/i.test(ref || '')) mapping = KICAD_KIND_MAP['d'];
-    }
-
+    const mapping = netlistMapping(lib, part, value, ref);
     if (mapping === null) continue;
 
     if (!mapping) {
@@ -351,7 +318,7 @@ function importKicadXml(text) {
     }
 
     const partId = ref.toLowerCase().replace(/[^a-z0-9]/g, '_');
-    const params = {};
+    const params = { ...(mapping.params || {}) };
 
     if (mapping.kind === 'resistor' && value) {
       const ohms = parseResistorValue(value);
@@ -362,28 +329,30 @@ function importKicadXml(text) {
     }
 
     parts.push({ id: partId, kind: mapping.kind, params: Object.keys(params).length ? params : {}, x: 0, y: 0 });
-    partMap.set(ref, { kind: mapping.kind, pinMap: mapping.pinMap, partId });
+    partMap.set(ref, { ...mapping, partId });
   }
 
   const wires = [];
+  const addRail = railAdder(parts, wires);
   for (const net of parsed.nets) {
     const { name, nodes } = net;
-    if (nodes.length < 2) continue;
+    if (nodes.length < 2 && !(GND_NET.test(name || '') || VCC_NET.test(name || ''))) continue;
 
     const first = nodes[0];
     const firstPart = partMap.get(first.ref);
     if (!firstPart) continue;
 
-    const firstTerminal = firstPart.pinMap[first.pin];
+    const firstTerminal = terminalOf(firstPart, first.pin, first.pinfunction);
     if (!firstTerminal) {
       warnings.push(`Unknown pin ${first.pin} on ${first.ref} in net "${name}"`);
       continue;
     }
+    addRail(name, firstPart.partId, firstTerminal);
 
     for (let i = 1; i < nodes.length; i++) {
       const nodePart = partMap.get(nodes[i].ref);
       if (!nodePart) continue;
-      const nodeTerminal = nodePart.pinMap[nodes[i].pin];
+      const nodeTerminal = terminalOf(nodePart, nodes[i].pin, nodes[i].pinfunction);
       if (!nodeTerminal) {
         warnings.push(`Unknown pin ${nodes[i].pin} on ${nodes[i].ref} in net "${name}"`);
         continue;
@@ -396,6 +365,81 @@ function importKicadXml(text) {
   }
 
   return { parts, wires, warnings, unmapped };
+}
+
+/**
+ * A netlist carries power as net NAMES (our writer, and KiCad's, emit no
+ * component for a power symbol). Without this the importer returned the
+ * rails as anonymous nets and every GND/VCC part was lost on a round trip.
+ * One power part per named rail, wired to the rail's first pin.
+ */
+const GND_NET = /^(GND|GNDA|GNDD|GNDPWR|VSS|0V)$/i;
+const VCC_NET = /^(VCC\d*|VDD|VBUS|\+\d+(\.\d+)?V\d*)$/i;
+function railAdder(parts, wires) {
+  const added = new Map();
+  return (netName, partId, terminal) => {
+    const name = String(netName || '').replace(/^\//, '');
+    const kind = GND_NET.test(name) ? 'gnd' : VCC_NET.test(name) ? 'vcc' : null;
+    if (!kind || !partId || !terminal) return;
+    if (!added.has(name)) {
+      let id = name.replace(/[^A-Za-z0-9_]/g, '_') || kind.toUpperCase();
+      while (parts.some((p) => p.id === id)) id = `${id}_`;
+      parts.push({ id, kind, params: kind === 'vcc' && name !== 'VCC' ? { _value: name } : {}, x: 0, y: 0 });
+      added.set(name, id);
+      wires.push({ from: id, fromTerminal: kind, to: partId, toTerminal: terminal });
+    }
+  };
+}
+
+/**
+ * The engine mapping for one netlist component, in priority order: our own
+ * `bw:` boxes, the netlist table (datasheet pin numbers for 74-series and
+ * friends), the schematic importer's rules, and only then a guess from the
+ * reference designator. The rules come before the refdes guess: a
+ * Device:D_Zener called D1 is a zener, not "some diode".
+ *
+ * @returns {object|null|undefined} mapping; null = deliberately skipped;
+ *   undefined = unmapped
+ */
+export function netlistMapping(lib, part, value, ref) {
+  if (lib === 'bw' && part) return fallbackMapping(lib, part, value);
+  const fullPart = part ? `${lib}:${part}` : '';
+  const normValue = (value || '').toLowerCase();
+  let mapping = KICAD_KIND_MAP[normalizePartName(part)] || KICAD_KIND_MAP[normalizePartName(fullPart)];
+  if (!mapping && normValue in KICAD_KIND_MAP) mapping = KICAD_KIND_MAP[normValue];
+  if (mapping === null) return null;
+  if (!mapping) mapping = fallbackMapping(lib, part, value);
+  if (!mapping) {
+    const r = (ref || '').toLowerCase();
+    if (/^r\d*$/.test(r)) mapping = KICAD_KIND_MAP['r'];
+    else if (/^c\d*$/.test(r)) mapping = KICAD_KIND_MAP['c'];
+    else if (/^d\d*$/.test(r)) mapping = KICAD_KIND_MAP['d'];
+  }
+  return mapping || undefined;
+}
+
+/** The terminal a node names, for the netlist writer's read-back check. */
+export function netlistTerminalOf(mapping, pin, fn) { return terminalOf(mapping, pin, fn); }
+
+/**
+ * When the netlist table has no entry: our own `bw:<kind>` boxes (pins are
+ * named after terminals, in `pinfunction`), then the schematic importer's
+ * rule table, so a .net reads the same symbols a .kicad_sch does.
+ */
+function fallbackMapping(lib, part, value) {
+  if (lib === 'bw' && part) {
+    return { kind: part.replace(/__[a-z0-9]+$/, ''), pinMap: {}, byFunction: true };
+  }
+  const hit = part ? mapKicadSymbol(`${lib}:${part}`, value) : null;
+  return hit ? { kind: hit.kind, pinMap: {}, hit, params: hit.params } : null;
+}
+
+/** One node's terminal: table pin number, else pin function, else the rule. */
+function terminalOf(entry, pin, fn) {
+  if (entry.pinMap[pin]) return entry.pinMap[pin];
+  if (entry.byFunction && fn && fn !== '~') return fn;
+  if (entry.hit) return terminalFor(entry.hit, String(pin), fn && fn !== '~' ? fn : '');
+  return undefined;
 }
 
 /**

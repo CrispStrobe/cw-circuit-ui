@@ -612,6 +612,13 @@ export function classifyPower(name) {
 export function mapKicadSymbol(libId, value, isPower = false) {
   const s = String(libId);
   const name = s.includes(':') ? s.slice(s.indexOf(':') + 1) : s;
+  // Our own exporter's generic boxes (exporters/kicad-sch.js genericFor):
+  // the symbol name is the kind, every pin is named after its terminal.
+  // A `__<tag>` suffix names the pin set and is not part of the kind.
+  if (s.startsWith('bw:') && name) {
+    return { kind: name.replace(/__[a-z0-9]+$/, ''),
+      params: {}, pins: {}, pinIsTerminal: true };
+  }
   for (const [re, make] of KICAD_RULES) {
     if (!re.test(name)) continue;
     let r;
@@ -637,6 +644,7 @@ export function mapKicadSymbol(libId, value, isPower = false) {
 export function terminalFor(hit, num, pname, ptype) {
   const direct = hit.pins?.[num] ?? (pname ? hit.pins?.[pname] : undefined);
   if (direct) return direct;
+  if (hit.pinIsTerminal && pname && pname !== '~') return pname;
   if (hit.anyPin) return hit.anyPin;
   // By electrical TYPE. Only useful where the library leaves the pin unnamed
   // and the type is the only distinguishing mark -- an opamp's output.

@@ -39,6 +39,7 @@
  * @module
  */
 
+import { attachSidecar, SIDECAR_FORMATS } from './identity-sidecar.js';
 import { extractNetlist } from '../netlist.js';
 import { toSpice } from './spice.js';
 import { toKicadNet } from './kicad.js';
@@ -53,6 +54,7 @@ import { exportGerbers } from './gerber.js';
 import { exportWokwi } from '../../importers/wokwi.js';
 import { renderSchematicSvg } from '../schematic-svg.js';
 import { toCircuitikz } from './circuitikz.js';
+import { exportNets } from './circuit-nets.js';
 
 /**
  * The schematic as a document — X0.4.
@@ -71,7 +73,7 @@ import { toCircuitikz } from './circuitikz.js';
  * lies, in another medium.
  */
 function schematicDocument(circuit) {
-  const r = renderSchematicSvg({ parts: circuit.parts, wires: circuit.wires });
+  const r = renderSchematicSvg({ parts: circuit.parts, wires: circuit.wires, nets: exportNets(circuit) });
   const warnings = [];
   if (r.generic > 0) {
     warnings.push(`${r.generic} part(s) drawn as a labelled box rather than a `
@@ -140,7 +142,7 @@ export const CIRCUIT_EXPORTS = [
     needs: 'circuit',
     run: ({ circuit, terminalsForKind }) => {
       const { text, warnings, skipped } = toKicadSch(
-        { parts: circuit.parts, wires: circuit.wires },
+        { parts: circuit.parts, wires: circuit.wires, nets: exportNets(circuit) },
         terminalsForKind ? { terminalsForKind } : {});
       return {
         files: [{ name: 'circuit.kicad_sch', text, mime: 'text/plain' }],
@@ -183,7 +185,7 @@ export const CIRCUIT_EXPORTS = [
       // From the circuit's own parts and wires, NOT the netlist: extractNetlist
       // drops power rails and infrastructure, and a round trip that loses
       // every GND symbol is not a round trip.
-      const { xml, warnings } = toEagleSch({ parts: circuit.parts, wires: circuit.wires });
+      const { xml, warnings } = toEagleSch({ parts: circuit.parts, wires: circuit.wires, nets: exportNets(circuit) });
       return {
         files: [{ name: 'circuit.sch', text: xml, mime: 'application/xml' }],
         report: {
@@ -202,7 +204,7 @@ export const CIRCUIT_EXPORTS = [
     needs: 'circuit',
     run: ({ circuit }) => {
       const { text, skipped, substituted } = exportWokwi(
-        { parts: circuit.parts, wires: circuit.wires });
+        { parts: circuit.parts, wires: circuit.wires, nets: exportNets(circuit) });
       return {
         files: [{ name: 'diagram.json', text, mime: 'application/json' }],
         report: {
@@ -317,5 +319,10 @@ export async function runExport(entry, ctx) {
   const full = { ...ctx };
   if (entry.needs === 'netlist' && !full.netlist) full.netlist = extractNetlist(ctx.circuit);
   const out = await entry.run(full);
-  return { files: out.files || [], report: out.report || {} };
+  const files = out.files || [];
+  // Lossy formats carry our own circuit beside their body (identity-sidecar.js).
+  if (SIDECAR_FORMATS[entry.id] && files[0] && ctx.circuit && !ctx.noSidecar) {
+    files[0] = { ...files[0], text: attachSidecar(entry.id, files[0].text, ctx.circuit, exportNets(ctx.circuit)) };
+  }
+  return { files, report: out.report || {} };
 }

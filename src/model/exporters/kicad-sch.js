@@ -28,6 +28,7 @@
  * @module
  */
 
+import { mapKicadSymbol, terminalFor } from '../../importers/kicad-common.js';
 import { wireEndpoint, isBoardEndpoint } from '../wire-endpoints.js';
 
 /** Quote a KiCad s-expression atom. */
@@ -133,6 +134,82 @@ function logicFor(kind, terminals) {
   return { lib: `74xx:74HC${m[1]}`, pins, pinNames };
 }
 
+/**
+ * Every other kind: a box in our own `bw:` library, one pin per terminal,
+ * each pin NAMED after the terminal, so the importer can read it back
+ * exactly (kicad-common.js maps `bw:<kind>`). Before this, the 102 kinds
+ * without a stock symbol -- every MCU board, LDRs, displays, the 555 --
+ * were skipped with all their nets: 2,476 of 2,547 corpus circuits lost
+ * parts on KiCad export. EasyEDA's exporter has always boxed them.
+ */
+export function genericFor(part, declared, used) {
+  const terminals = [...new Set([
+    ...((declared && declared.length) ? declared
+      : (Array.isArray(part.terminals) ? part.terminals : [])),
+    ...used,
+  ])].filter((t) => typeof t === 'string' && t);
+  if (!terminals.length || NO_TERMINAL_MODEL.has(part.kind)) return null;
+  const pins = {}; const pinNames = {};
+  terminals.forEach((t, i) => { pins[t] = i + 1; pinNames[i + 1] = t; });
+  const kind = String(part.kind).replace(/[^A-Za-z0-9_.-]/g, '_');
+  // One library entry per kind AND pin set: two parts of one kind may use
+  // different terminals, and a shared definition would miss pins. The
+  // `__<hash>` suffix is not part of the kind (kinds never contain `__`).
+  return { lib: `bw:${kind}__${pinSetTag(terminals)}`, pins, pinNames };
+}
+
+function pinSetTag(terminals) {
+  let h = 2166136261;
+  for (const ch of terminals.join('\u0000')) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(36);
+}
+
+/**
+ * The KiCad symbol a (non-power) part is written as: the stock table, a
+ * header, a 74-series chip, else our generic `bw:` box. Shared with the
+ * netlist writer (exporters/kicad.js) so a .net and a .kicad_sch name the
+ * same symbols and pin numbers -- the netlist used to write pin NAMES where
+ * KiCad and our own importer expect numbers, and re-imported with no
+ * connections at all.
+ *
+ * @returns {?{lib: string, pins: Object<string, number>, pinNames?: Object}}
+ */
+export function kicadSymbolFor(part, usedTerminals = [], opts = {}) {
+  const declared = opts.terminalsForKind ? opts.terminalsForKind(part.kind, part.params || {}) : null;
+  const spec = KIND_TO_KICAD[part.kind];
+  if (spec && spec.power) return null;
+  const stock = spec || (part.kind === 'header' ? headerFor(part, usedTerminals)
+    : logicFor(part.kind, declared || (part.terminals?.length ? part.terminals : usedTerminals)));
+  // A stock symbol only when our own importer reads it back as THIS kind
+  // with every terminal the part uses: at24c02 on 24LC256 lost a0-a2/wp,
+  // battery_coin came back as battery. Otherwise the exact generic box.
+  if (stock && readsBack(stock, part, usedTerminals)) return stock;
+  return genericFor(part, declared, usedTerminals);
+}
+
+/** The Value field the schematic writer puts on `part` drawn as `spec`. */
+export function shownValue(spec, part) {
+  const value = spec.value ? spec.value(part.params || {}) : undefined;
+  return (value !== undefined && value !== null && value !== '')
+    ? value : ((part.params || {})._value ?? part.kind);
+}
+
+/** Does `spec` survive our KiCad importer as part.kind with `used` terminals? */
+export function readsBack(spec, part, used) {
+  let hit;
+  // Some stock symbols are recognised by their Value (a VSOURCE reads its
+  // volts there), so ask with the Value this writer will emit.
+  try { hit = mapKicadSymbol(spec.lib, String(shownValue(spec, part)), false); } catch { return false; }
+  if (!hit || hit.kind !== part.kind) return false;
+  const allow = hit.terminals ? new Set(hit.terminals) : null;
+  return used.every((t) => {
+    const num = spec.pins[t];
+    if (num === undefined) return false;
+    const got = terminalFor(hit, String(num), (spec.pinNames || {})[num] || '~', (spec.pinTypes || {})[num]);
+    return !!got && String(got).toLowerCase() === String(t).toLowerCase() && (!allow || allow.has(got));
+  });
+}
+
 /** A header: Conn_01xNN, pins numbered as they are named. */
 function headerFor(part, terminals) {
   const n = Number((part.params && part.params.pins) || terminals.length || 2) || 2;
@@ -227,14 +304,20 @@ const PIN_REACH = 5.08; // how far a pin's connection point sits from the body
  *        and less than the real part has.
  * @returns {{text: string, warnings: string[], skipped: Array}}
  */
-export function toKicadSch({ parts = [], wires = [] }, opts = {}) {
+export function toKicadSch({ parts = [], wires = [], nets: resolved = null }, opts = {}) {
   const warnings = [];
   const skipped = [];
 
   // Which terminals each part actually needs. Used only for the kinds whose
   // pin list is not fixed.
   const usedTerms = new Map();
-  for (const w of wires) {
+  for (const n of resolved || []) {
+    for (const t of n.terminals) {
+      if (!usedTerms.has(t.part)) usedTerms.set(t.part, new Set());
+      usedTerms.get(t.part).add(t.terminal);
+    }
+  }
+  for (const w of resolved ? [] : wires) {
     for (const side of ['from', 'to']) {
       const e = wireEndpoint(w, side);
       if (!e || isBoardEndpoint(e)) continue;
@@ -253,7 +336,9 @@ export function toKicadSch({ parts = [], wires = [] }, opts = {}) {
   // the original "+5V" or "+3V3". Writing every vcc as `power:VCC` instead
   // collapses a 5 V rail and a 3.3 V rail into ONE net -- eight corpus boards
   // round-tripped wrong that way, with the parts and the wire count intact.
-  const nets = netsFromWires(wires);
+  // Resolved nets when the caller has them (see circuit-nets.js); the wire
+  // walk is the fallback for a plain {parts, wires} document.
+  const nets = resolved ? resolved.map((n) => n.terminals) : netsFromWires(wires);
   const partOf = new Map(parts.map((p) => [p.id, p]));
   const railOfPart = new Map();     // part id -> the rail name it must carry
   const netName = new Map();        // net index -> name
@@ -281,6 +366,7 @@ export function toKicadSch({ parts = [], wires = [] }, opts = {}) {
 
   const defs = new Map();          // lib id -> {pins:[{num,name,type,x,y}]}
   const placed = [];               // {part, def, at, pinAt: Map(terminal -> [x,y])}
+  const pinKeyOf = new Map();       // lib id -> its pin map, to catch a clash
 
   parts.forEach((p, idx) => {
     const terms = [...(usedTerms.get(p.id) || [])].sort();
@@ -292,9 +378,7 @@ export function toKicadSch({ parts = [], wires = [] }, opts = {}) {
       const rail = railOfPart.get(p.id) || railNameOf(p);
       spec = { ...spec, lib: `power:${rail}`, pinNames: { 1: rail } };
     }
-    if (!spec && p.kind === 'header') spec = headerFor(p, terms);
-    if (!spec) spec = logicFor(p.kind, opts.terminalsForKind
-      ? opts.terminalsForKind(p.kind, p.params || {}) : terms);
+    if (!spec || !spec.power) spec = kicadSymbolFor(p, terms, opts);
     if (!spec) {
       skipped.push({ id: p.id, kind: p.kind });
       warnings.push(`No KiCad symbol for kind "${p.kind}" (${p.id}) -- part and its nets omitted`
@@ -307,8 +391,16 @@ export function toKicadSch({ parts = [], wires = [] }, opts = {}) {
     // Build (or reuse) the library definition. Pins go down the left side and
     // then the right, which is arbitrary and consistent -- the sheet is
     // generated, so legibility comes from the labels, not the layout.
+    // One library entry per lib id: a second instance whose pin map differs
+    // (a symbol generated from the pins IT uses) would read its pins through
+    // the first one's numbering. Give it its own exact box instead.
+    const pinKey = JSON.stringify(Object.entries(spec.pins).sort()) + JSON.stringify(spec.pinNames || {});
+    if (defs.has(spec.lib) && pinKeyOf.get(spec.lib) !== pinKey) {
+      spec = genericFor(p, null, terms);
+    }
     const entries = Object.entries(spec.pins);
     if (!defs.has(spec.lib)) {
+      pinKeyOf.set(spec.lib, JSON.stringify(Object.entries(spec.pins).sort()) + JSON.stringify(spec.pinNames || {}));
       const half = Math.ceil(entries.length / 2);
       const pins = entries.map(([, num], i) => {
         const left = i < half;
@@ -391,9 +483,7 @@ export function toKicadSch({ parts = [], wires = [] }, opts = {}) {
   out.push('\t)');
 
   for (const pl of placed) {
-    const value = pl.spec.value ? pl.spec.value(pl.part.params || {}) : undefined;
-    const shown = (value !== undefined && value !== null && value !== '')
-      ? value : ((pl.part.params || {})._value ?? pl.part.kind);
+    const shown = shownValue(pl.spec, pl.part);
     out.push('\t(symbol');
     out.push(`\t\t(lib_id ${q(pl.spec.lib)})`);
     out.push(`\t\t(at ${pl.at.x} ${pl.at.y} 0)`);

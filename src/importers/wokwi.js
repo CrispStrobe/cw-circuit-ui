@@ -19,6 +19,7 @@
  * @module
  */
 
+import { exportNets } from '../model/exporters/circuit-nets.js';
 import { wireEndpoint, isBoardEndpoint } from '../model/wire-endpoints.js';
 
 // ── Wokwi type → engine kind mapping ────────────────────────────
@@ -297,6 +298,25 @@ export function exportWokwi(circuit) {
   // wires (Circuit.fromJSON normalizes them), and reading `w.from` raw
   // wrote "[object Object]:undefined" into every Wokwi connection.
   // A breadboard hole is not a Wokwi part pin, so those are dropped.
+  // With resolved nets (a live Circuit), each net becomes a chain of
+  // connections between the kept parts' pins: that carries the joins the
+  // breadboard made, which a wire list cannot (see circuit-nets.js).
+  const resolved = exportNets(circuit);
+  if (resolved) {
+    const connections = [];
+    for (const n of resolved) {
+      const pins = n.terminals.filter(t => kept.has(t.part));
+      for (let i = 1; i < pins.length; i++) {
+        connections.push([`${pins[i - 1].part}:${pins[i - 1].terminal}`,
+          `${pins[i].part}:${pins[i].terminal}`, '', []]);
+      }
+    }
+    return {
+      text: JSON.stringify({ version: 1, parts, connections }, null, 2),
+      skipped,
+      substituted,
+    };
+  }
   const connections = (circuit.wires || []).flatMap(w => {
     const f = wireEndpoint(w, 'from');
     const t = wireEndpoint(w, 'to');

@@ -134,6 +134,7 @@ export const RULES = [
   }],
   // passives
   [/^R[-_]?(EU|US)?/i,                 (v) => ({ kind: 'resistor',  params: { ohms: parseEagleValue(v) ?? 1000 }, pins: { '1': 'a', '2': 'b' } })],
+  [/^CPOL/i,                           (v) => ({ kind: 'polarized_cap', params: { farads: parseEagleValue(v) ?? 1e-5 }, pins: { '+': 'pos', '-': 'neg', '1': 'pos', '2': 'neg' } })],
   [/^C[-_]?(EU|US)?/i,                 (v) => ({ kind: 'capacitor', params: { farads: parseEagleValue(v) ?? 1e-7 }, pins: { '1': 'a', '2': 'b' } })],
   [/^L[-_]?(EU|US)?$/i,                (v) => ({ kind: 'inductor',  params: { henries: parseEagleValue(v) ?? 1e-3 }, pins: { '1': 'a', '2': 'b' } })],
   // discretes
@@ -263,7 +264,7 @@ export function normalizeEaglePin(pin) {
   return bare;
 }
 
-function mapDeviceset(deviceset, value) {
+export function mapDeviceset(deviceset, value) {
   for (const [re, make] of RULES) {
     if (re.test(deviceset)) {
       const r = make(value, deviceset);
@@ -301,13 +302,18 @@ export function importEagle(text) {
   // ── parts ────────────────────────────────────────────────────────
   const pinMaps = new Map();          // part name -> EAGLE pin -> our terminal
   const byName = new Set();           // parts whose pins are named, not numbered
+  const exactPins = new Set();        // our BW_ boxes: the pin IS the terminal
   const anyPin = new Map();           // single-pin symbols: any pin is that terminal
   const allowed = new Map();          // kinds whose engine model is narrower than the chip
   for (const m of text.matchAll(/<part\s+([^>]*?)\/?>/g)) {
     const a = attrs(m[1]);
     if (!a.name || !a.deviceset) continue;
     if (NON_ELECTRICAL.test(a.deviceset)) { ignored.push({ ref: a.name, libsource: `${a.library || '?'}/${a.deviceset}` }); continue; }
-    const hit = mapDeviceset(a.deviceset, a.value);
+    // Our own generic boxes (exporters/eagle.js genericEagle): the deviceset
+    // names the kind and every pin is named exactly after its terminal.
+    const own = a.library === 'bw' && /^BW_./.test(a.deviceset);
+    const hit = own ? { kind: a.deviceset.slice(3), params: {}, pins: {}, exactPins: true }
+      : mapDeviceset(a.deviceset, a.value);
     if (!hit) {
       unmapped.push({ ref: a.name, value: a.value || '', libsource: `${a.library || '?'}/${a.deviceset}` });
       warnings.push(`Unmapped component: ${a.name} (${a.library || '?'}/${a.deviceset}${a.value ? ` = ${a.value}` : ''})`);
@@ -319,6 +325,7 @@ export function importEagle(text) {
     parts.push({ id: a.name, kind: hit.kind, params, x: 0, y: 0 });
     pinMaps.set(a.name, hit.pins || {});
     if (hit.byName) byName.add(a.name);
+    if (hit.exactPins) exactPins.add(a.name);
     if (hit.anyPin) anyPin.set(a.name, hit.anyPin);
     if (hit.terminals) allowed.set(a.name, new Set(hit.terminals));
   }
@@ -336,6 +343,7 @@ export function importEagle(text) {
       if (!known.has(a.part)) continue;                 // its component was unmapped
       const map = pinMaps.get(a.part) || {};
       const term = map[a.pin]
+        ?? (exactPins.has(a.part) ? a.pin : undefined)
         ?? anyPin.get(a.part)
         ?? (byName.has(a.part) ? normalizeEaglePin(a.pin) : undefined);
       if (!term) {

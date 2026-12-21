@@ -29,6 +29,7 @@
  * @module
  */
 
+import { applySidecar } from '../model/exporters/identity-sidecar.js';
 import { importEagle } from './eagle.js';
 import { importKicadSch, pickKicadHierarchyRoot } from './kicad-sch.js';
 import { importKicadLegacy } from './kicad-legacy.js';
@@ -152,7 +153,8 @@ export function importCircuit(format, text, opts = {}) {
       unmapped: [],
     };
   }
-  return importer(text, opts);
+  const bare = importer(text, opts);
+  return opts.ignoreSidecar ? bare : applySidecar(format, text, bare);
 }
 
 export { exportWokwi, parseLtspiceAscDocument, parseLtspiceAsy, pickKicadHierarchyRoot };
