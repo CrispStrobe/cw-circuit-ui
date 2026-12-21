@@ -851,6 +851,12 @@ The class S mutation test picked its victim pin and wire by "first one";
 since 7c/8b those can be upright, and a 2 px sideways nudge then lands off
 the lead. It now picks a sideways pin and a wire ending horizontally.
 
+- **Speed**: `SchematicPanel` projected on EVERY React render -- each pan,
+  zoom and resize step re-ran the whole layout (pc110 ~5 s per step). It is
+  now `useMemo`ed on the circuit's content (`JSON.stringify([parts, nets])`,
+  the designer passes fresh arrays each render). Layout time itself is
+  unchanged; it is now paid once per circuit edit, not per frame.
+
 Still open: SCHEM-BIG placement (pc118/pc117/pc110, 160+ defects), handed to
 the VPS session as stage 9 (draft) on `feat/schematic-big-placement`.
 

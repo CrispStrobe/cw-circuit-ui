@@ -137,3 +137,14 @@ test('compact: school-miniorgan has no blank band taller than two rows', (t) => 
     reach = Math.max(reach, bottom);
   }
 });
+
+// Speed: the panel re-renders on every pan/zoom/resize; the projection (5 s
+// on pc110) must be memoized on the circuit's content, not recomputed per frame.
+test('panel: the projection is memoized by circuit content', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(path.join(here, '..', 'src', 'components', 'SchematicPanel.jsx'), 'utf8');
+  const body = src.slice(src.indexOf('export function SchematicPanel('));
+  assert.match(body, /useMemo\(\(\) => projectSchematic\(parts, nets\), \[key/, 'projection under useMemo keyed by content');
+  assert.doesNotMatch(body.slice(0, body.indexOf('useMemo')), /projectSchematic\(/, 'no unmemoized call before it');
+  assert.match(src, /JSON\.stringify\(\[parts, nets\]\)/, 'the key is the content');
+});

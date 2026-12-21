@@ -7,7 +7,7 @@
  * view exists so a learner can read the same circuit both ways at once.
  */
 
-import React, { useState, useRef, useCallback, useEffect } from 'react';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
 import { projectSchematic } from '../model/schematic-projection.js';
 import { shapeFor, placedShape, portGlyph, portShowsText, kindCaption } from '../model/schematic-symbols.js';
 import { classifyWheel } from '../interaction/transform.js';
@@ -111,8 +111,18 @@ function fmtFarads(v) {
   return `${sig(v * 1e12)}pF`;
 }
 
+// The projection is a pure function of the circuit's CONTENT, and the panel
+// re-renders on every pan, zoom and resize: projecting there each time cost a
+// full layout per frame (pc110: ~5 s per pan step). The key is the content,
+// not the array identity -- the designer hands in fresh arrays on each render.
+export function circuitKey(parts, nets) {
+  try { return JSON.stringify([parts, nets]); } catch { return null; }
+}
+
 export function SchematicPanel({ parts, nets, lang = 'en' }) {
-  const proj = projectSchematic(parts, nets);
+  const key = circuitKey(parts, nets);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by content
+  const proj = useMemo(() => projectSchematic(parts, nets), [key ?? parts, key ?? nets]);
   // A read-only view still needs a CAMERA: wheel/two-finger pans, pinch or
   // ctrl+wheel zooms at the cursor, drag pans, double-click resets to fit.
   // cam = null means "fit the drawing", recomputed whenever the projection
