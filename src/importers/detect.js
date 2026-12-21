@@ -24,6 +24,7 @@ import { looksLikeKicadPcb } from './kicad-pcb.js';
 import { looksLikeEasyEdaProPcb } from './easyeda-pro-pcb.js';
 import { looksLikeSpice } from './spice.js';
 import { looksLikeLtspiceAsc } from './ltspice-asc.js';
+import { looksLikeYosysJson } from './yosys-json.js';
 
 /**
  * @param {string} text      Raw file content
@@ -65,6 +66,8 @@ export function detectFormat(text, filename = '') {
   // apart — same reason the EAGLE rule runs before KiCad's.
   if (looksLikeEasyEdaPcb(text)) return 'easyeda-pcb';
   if (looksLikeEasyEda(text)) return 'easyeda';
+  // Yosys JSON netlists: a JSON object with `modules` and per-module `cells`.
+  if (looksLikeYosysJson(text)) return 'yosys-json';
   // SPICE, LAST among the content rules and before any extension fallback.
   // A deck has no magic first line — line one is free-text by definition — so
   // it can only be recognised by the shape of its body, and every structured
