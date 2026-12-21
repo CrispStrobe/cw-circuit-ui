@@ -1,0 +1,1326 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "pc105-instruction-decoder/circuit.json",
+  "sha256": "3f69fd8906fd72f5dfdb1dc7cd1d72797b5723090758d3d181193371544a8ee9"
+ },
+ "stratum": 5,
+ "why": "Two 74HC138 3-to-8 decoders sharing a 3-bit address from a DIP switch, one enabled by the fourth switch low and the other high, driving five active-low LED indicators (LDA/ADD/SUB/OUT/HLT). A small decoder bench with a shared bus and enable select.",
+ "sheet": {
+  "x": 60,
+  "y": -40,
+  "width": 1030,
+  "height": 708
+ },
+ "symbols": [
+  {
+   "id": "swi",
+   "kind": "dip_switch_spst",
+   "x": 200,
+   "y": 135,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "1a",
+     null,
+     null,
+     null,
+     null,
+     "2a",
+     null,
+     null,
+     null,
+     null,
+     "3a",
+     null,
+     null,
+     null,
+     null,
+     "4a"
+    ],
+    "right": [
+     "1b",
+     null,
+     null,
+     null,
+     null,
+     "2b",
+     null,
+     null,
+     null,
+     null,
+     "3b",
+     null,
+     null,
+     null,
+     null,
+     "4b"
+    ]
+   },
+   "pins": [
+    {
+     "name": "1a",
+     "x": 170,
+     "y": 0
+    },
+    {
+     "name": "2a",
+     "x": 170,
+     "y": 90
+    },
+    {
+     "name": "3a",
+     "x": 170,
+     "y": 180
+    },
+    {
+     "name": "4a",
+     "x": 170,
+     "y": 270
+    },
+    {
+     "name": "1b",
+     "x": 230,
+     "y": 0
+    },
+    {
+     "name": "2b",
+     "x": 230,
+     "y": 90
+    },
+    {
+     "name": "3b",
+     "x": 230,
+     "y": 180
+    },
+    {
+     "name": "4b",
+     "x": 230,
+     "y": 270
+    }
+   ]
+  },
+  {
+   "id": "ri0",
+   "kind": "resistor",
+   "x": 280,
+   "y": 30,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 280,
+     "y": 0
+    },
+    {
+     "name": "b",
+     "x": 280,
+     "y": 60
+    }
+   ]
+  },
+  {
+   "id": "ri1",
+   "kind": "resistor",
+   "x": 280,
+   "y": 120,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 280,
+     "y": 90
+    },
+    {
+     "name": "b",
+     "x": 280,
+     "y": 150
+    }
+   ]
+  },
+  {
+   "id": "ri2",
+   "kind": "resistor",
+   "x": 280,
+   "y": 210,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 280,
+     "y": 180
+    },
+    {
+     "name": "b",
+     "x": 280,
+     "y": 240
+    }
+   ]
+  },
+  {
+   "id": "ri3",
+   "kind": "resistor",
+   "x": 280,
+   "y": 300,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 280,
+     "y": 270
+    },
+    {
+     "name": "b",
+     "x": 280,
+     "y": 330
+    }
+   ]
+  },
+  {
+   "id": "u1",
+   "kind": "74hc138",
+   "x": 800,
+   "y": 150,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "vcc",
+     null,
+     "g1",
+     null,
+     "g2ab",
+     null,
+     "g2bb",
+     null,
+     "a",
+     "b",
+     "c",
+     null,
+     "gnd"
+    ],
+    "right": [
+     null,
+     null,
+     "y0b",
+     null,
+     null,
+     "y1b",
+     null,
+     null,
+     "y2b"
+    ]
+   },
+   "pins": [
+    {
+     "name": "vcc",
+     "x": 770,
+     "y": 42
+    },
+    {
+     "name": "g1",
+     "x": 770,
+     "y": 78
+    },
+    {
+     "name": "g2ab",
+     "x": 770,
+     "y": 114
+    },
+    {
+     "name": "g2bb",
+     "x": 770,
+     "y": 150
+    },
+    {
+     "name": "a",
+     "x": 770,
+     "y": 186
+    },
+    {
+     "name": "b",
+     "x": 770,
+     "y": 204
+    },
+    {
+     "name": "c",
+     "x": 770,
+     "y": 222
+    },
+    {
+     "name": "gnd",
+     "x": 770,
+     "y": 258
+    },
+    {
+     "name": "y0b",
+     "x": 830,
+     "y": 78
+    },
+    {
+     "name": "y1b",
+     "x": 830,
+     "y": 132
+    },
+    {
+     "name": "y2b",
+     "x": 830,
+     "y": 186
+    }
+   ]
+  },
+  {
+   "id": "u2",
+   "kind": "74hc138",
+   "x": 800,
+   "y": 520,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "vcc",
+     null,
+     "g1",
+     null,
+     "g2ab",
+     null,
+     "g2bb",
+     null,
+     "a",
+     "b",
+     "c",
+     null,
+     "gnd"
+    ],
+    "right": [
+     null,
+     null,
+     null,
+     null,
+     null,
+     "y6b",
+     null,
+     null,
+     "y7b"
+    ]
+   },
+   "pins": [
+    {
+     "name": "vcc",
+     "x": 770,
+     "y": 412
+    },
+    {
+     "name": "g1",
+     "x": 770,
+     "y": 448
+    },
+    {
+     "name": "g2ab",
+     "x": 770,
+     "y": 484
+    },
+    {
+     "name": "g2bb",
+     "x": 770,
+     "y": 520
+    },
+    {
+     "name": "a",
+     "x": 770,
+     "y": 556
+    },
+    {
+     "name": "b",
+     "x": 770,
+     "y": 574
+    },
+    {
+     "name": "c",
+     "x": 770,
+     "y": 592
+    },
+    {
+     "name": "gnd",
+     "x": 770,
+     "y": 628
+    },
+    {
+     "name": "y6b",
+     "x": 830,
+     "y": 502
+    },
+    {
+     "name": "y7b",
+     "x": 830,
+     "y": 556
+    }
+   ]
+  },
+  {
+   "id": "led_lda",
+   "kind": "led",
+   "x": 890,
+   "y": 78,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 920,
+     "y": 78
+    },
+    {
+     "name": "cathode",
+     "x": 860,
+     "y": 78
+    }
+   ]
+  },
+  {
+   "id": "rl_lda",
+   "kind": "resistor",
+   "x": 980,
+   "y": 78,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "a",
+     "x": 1010,
+     "y": 78
+    },
+    {
+     "name": "b",
+     "x": 950,
+     "y": 78
+    }
+   ]
+  },
+  {
+   "id": "led_add",
+   "kind": "led",
+   "x": 890,
+   "y": 132,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 920,
+     "y": 132
+    },
+    {
+     "name": "cathode",
+     "x": 860,
+     "y": 132
+    }
+   ]
+  },
+  {
+   "id": "rl_add",
+   "kind": "resistor",
+   "x": 980,
+   "y": 132,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "a",
+     "x": 1010,
+     "y": 132
+    },
+    {
+     "name": "b",
+     "x": 950,
+     "y": 132
+    }
+   ]
+  },
+  {
+   "id": "led_sub",
+   "kind": "led",
+   "x": 890,
+   "y": 186,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 920,
+     "y": 186
+    },
+    {
+     "name": "cathode",
+     "x": 860,
+     "y": 186
+    }
+   ]
+  },
+  {
+   "id": "rl_sub",
+   "kind": "resistor",
+   "x": 980,
+   "y": 186,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "a",
+     "x": 1010,
+     "y": 186
+    },
+    {
+     "name": "b",
+     "x": 950,
+     "y": 186
+    }
+   ]
+  },
+  {
+   "id": "led_out",
+   "kind": "led",
+   "x": 890,
+   "y": 502,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 920,
+     "y": 502
+    },
+    {
+     "name": "cathode",
+     "x": 860,
+     "y": 502
+    }
+   ]
+  },
+  {
+   "id": "rl_out",
+   "kind": "resistor",
+   "x": 980,
+   "y": 502,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "a",
+     "x": 1010,
+     "y": 502
+    },
+    {
+     "name": "b",
+     "x": 950,
+     "y": 502
+    }
+   ]
+  },
+  {
+   "id": "led_hlt",
+   "kind": "led",
+   "x": 890,
+   "y": 556,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 920,
+     "y": 556
+    },
+    {
+     "name": "cathode",
+     "x": 860,
+     "y": 556
+    }
+   ]
+  },
+  {
+   "id": "rl_hlt",
+   "kind": "resistor",
+   "x": 980,
+   "y": 556,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "a",
+     "x": 1010,
+     "y": 556
+    },
+    {
+     "name": "b",
+     "x": 950,
+     "y": 556
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-b11",
+   "points": [
+    [
+     230,
+     0
+    ],
+    [
+     280,
+     0
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b11",
+   "points": [
+    [
+     280,
+     0
+    ],
+    [
+     330,
+     0
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     170,
+     0
+    ],
+    [
+     150,
+     0
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b12",
+   "points": [
+    [
+     230,
+     90
+    ],
+    [
+     280,
+     90
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b12",
+   "points": [
+    [
+     280,
+     90
+    ],
+    [
+     330,
+     90
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     170,
+     90
+    ],
+    [
+     150,
+     90
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b13",
+   "points": [
+    [
+     230,
+     180
+    ],
+    [
+     280,
+     180
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b13",
+   "points": [
+    [
+     280,
+     180
+    ],
+    [
+     330,
+     180
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     170,
+     180
+    ],
+    [
+     150,
+     180
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b16",
+   "points": [
+    [
+     230,
+     270
+    ],
+    [
+     280,
+     270
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b16",
+   "points": [
+    [
+     280,
+     270
+    ],
+    [
+     330,
+     270
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     170,
+     270
+    ],
+    [
+     150,
+     270
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     770,
+     42
+    ],
+    [
+     740,
+     42
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     770,
+     78
+    ],
+    [
+     740,
+     78
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b16",
+   "points": [
+    [
+     770,
+     114
+    ],
+    [
+     740,
+     114
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b14",
+   "points": [
+    [
+     770,
+     150
+    ],
+    [
+     740,
+     150
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b11",
+   "points": [
+    [
+     770,
+     186
+    ],
+    [
+     740,
+     186
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b12",
+   "points": [
+    [
+     770,
+     204
+    ],
+    [
+     740,
+     204
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b13",
+   "points": [
+    [
+     770,
+     222
+    ],
+    [
+     740,
+     222
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b14",
+   "points": [
+    [
+     770,
+     258
+    ],
+    [
+     740,
+     258
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     770,
+     412
+    ],
+    [
+     740,
+     412
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b16",
+   "points": [
+    [
+     770,
+     448
+    ],
+    [
+     740,
+     448
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b14",
+   "points": [
+    [
+     770,
+     484
+    ],
+    [
+     740,
+     484
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b14",
+   "points": [
+    [
+     770,
+     520
+    ],
+    [
+     740,
+     520
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b11",
+   "points": [
+    [
+     770,
+     556
+    ],
+    [
+     740,
+     556
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b12",
+   "points": [
+    [
+     770,
+     574
+    ],
+    [
+     740,
+     574
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b13",
+   "points": [
+    [
+     770,
+     592
+    ],
+    [
+     740,
+     592
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b14",
+   "points": [
+    [
+     770,
+     628
+    ],
+    [
+     740,
+     628
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t3",
+   "points": [
+    [
+     830,
+     78
+    ],
+    [
+     860,
+     78
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t31",
+   "points": [
+    [
+     920,
+     78
+    ],
+    [
+     950,
+     78
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t26",
+   "points": [
+    [
+     830,
+     132
+    ],
+    [
+     860,
+     132
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t25",
+   "points": [
+    [
+     920,
+     132
+    ],
+    [
+     950,
+     132
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t38",
+   "points": [
+    [
+     830,
+     186
+    ],
+    [
+     860,
+     186
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t37",
+   "points": [
+    [
+     920,
+     186
+    ],
+    [
+     950,
+     186
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t18",
+   "points": [
+    [
+     830,
+     502
+    ],
+    [
+     860,
+     502
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t34",
+   "points": [
+    [
+     920,
+     502
+    ],
+    [
+     950,
+     502
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b17",
+   "points": [
+    [
+     830,
+     556
+    ],
+    [
+     860,
+     556
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t28",
+   "points": [
+    [
+     920,
+     556
+    ],
+    [
+     950,
+     556
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 280,
+   "y": 0,
+   "netId": "bb1:n-col-b11"
+  },
+  {
+   "x": 280,
+   "y": 90,
+   "netId": "bb1:n-col-b12"
+  },
+  {
+   "x": 280,
+   "y": 180,
+   "netId": "bb1:n-col-b13"
+  },
+  {
+   "x": 280,
+   "y": 270,
+   "netId": "bb1:n-col-b16"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 280,
+   "y": 60,
+   "rot": 0,
+   "netId": "bb1:n-col-b14"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 150,
+   "y": 0,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 280,
+   "y": 150,
+   "rot": 0,
+   "netId": "bb1:n-col-b14"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 150,
+   "y": 90,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 280,
+   "y": 240,
+   "rot": 0,
+   "netId": "bb1:n-col-b14"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 150,
+   "y": 180,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 280,
+   "y": 330,
+   "rot": 0,
+   "netId": "bb1:n-col-b14"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 150,
+   "y": 270,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 740,
+   "y": 42,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 740,
+   "y": 78,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 740,
+   "y": 150,
+   "rot": 0,
+   "netId": "bb1:n-col-b14"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 740,
+   "y": 258,
+   "rot": 0,
+   "netId": "bb1:n-col-b14"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 740,
+   "y": 412,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 740,
+   "y": 484,
+   "rot": 0,
+   "netId": "bb1:n-col-b14"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 740,
+   "y": 520,
+   "rot": 0,
+   "netId": "bb1:n-col-b14"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 740,
+   "y": 628,
+   "rot": 0,
+   "netId": "bb1:n-col-b14"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 1010,
+   "y": 78,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 1010,
+   "y": 132,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 1010,
+   "y": 186,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 1010,
+   "y": 502,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 1010,
+   "y": 556,
+   "rot": 0,
+   "netId": "bb1:n-col-b7"
+  }
+ ],
+ "netLabels": [
+  {
+   "text": "A",
+   "netId": "bb1:n-col-b11",
+   "x": 330,
+   "y": 0,
+   "side": "right"
+  },
+  {
+   "text": "B",
+   "netId": "bb1:n-col-b12",
+   "x": 330,
+   "y": 90,
+   "side": "right"
+  },
+  {
+   "text": "C",
+   "netId": "bb1:n-col-b13",
+   "x": 330,
+   "y": 180,
+   "side": "right"
+  },
+  {
+   "text": "G2AB",
+   "netId": "bb1:n-col-b16",
+   "x": 330,
+   "y": 270,
+   "side": "right"
+  },
+  {
+   "text": "G2AB",
+   "netId": "bb1:n-col-b16",
+   "x": 740,
+   "y": 114,
+   "side": "left"
+  },
+  {
+   "text": "A",
+   "netId": "bb1:n-col-b11",
+   "x": 740,
+   "y": 186,
+   "side": "left"
+  },
+  {
+   "text": "B",
+   "netId": "bb1:n-col-b12",
+   "x": 740,
+   "y": 204,
+   "side": "left"
+  },
+  {
+   "text": "C",
+   "netId": "bb1:n-col-b13",
+   "x": 740,
+   "y": 222,
+   "side": "left"
+  },
+  {
+   "text": "G2AB",
+   "netId": "bb1:n-col-b16",
+   "x": 740,
+   "y": 448,
+   "side": "left"
+  },
+  {
+   "text": "A",
+   "netId": "bb1:n-col-b11",
+   "x": 740,
+   "y": 556,
+   "side": "left"
+  },
+  {
+   "text": "B",
+   "netId": "bb1:n-col-b12",
+   "x": 740,
+   "y": 574,
+   "side": "left"
+  },
+  {
+   "text": "C",
+   "netId": "bb1:n-col-b13",
+   "x": 740,
+   "y": 592,
+   "side": "left"
+  }
+ ],
+ "notes": "The three address lines and the enable (switch 4) each go to BOTH decoders, which stacked vertically would need four buses crossing each other; this is the case for net labels, so the switch bank sits at the left with each row ending in a labelled stub (A, B, C, G2AB) and each decoder has labelled stubs at its inputs. Each switch row is spaced 90 px so its 10k pull-down hangs straight down from its own row to a GND port. The 74HC138s are re-pinned: supply, the fixed enables (tied to VCC/GND through their own ports; the one enable that follows the switch carries the label), then A/B/C; outputs on the right three slots apart. Each decoder output drives an LED cathode (active-low), anode through 330 ohm to a VCC port. u1 is enabled by G2AB low, u2 by G1 high, which is why the same G2AB label lands on u1.g2ab and u2.g1."
+}

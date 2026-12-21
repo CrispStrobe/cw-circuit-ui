@@ -1,0 +1,314 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "arduino-06-ping/circuit-flat.pico.json",
+  "sha256": "ebf194b77a6f1843e980f1844b840d311e9d6d432a7db2001bbcaa8d353a7ebf"
+ },
+ "stratum": 2,
+ "why": "Pico driving an HC-SR04 ultrasonic ranger: trigger out, echo back through a 1k/1.8k divider that scales 5 V to the 3.3 V GPIO. MCU plus one module and a level-shift divider.",
+ "sheet": {
+  "x": 310,
+  "y": 230,
+  "width": 470,
+  "height": 197
+ },
+ "symbols": [
+  {
+   "id": "board",
+   "kind": "pi_pico",
+   "x": 450,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "vsys",
+     "vbus",
+     null,
+     "gnd_1"
+    ],
+    "right": [
+     null,
+     "gp25",
+     null,
+     "gp15"
+    ]
+   },
+   "pins": [
+    {
+     "name": "vsys",
+     "x": 420,
+     "y": 273
+    },
+    {
+     "name": "vbus",
+     "x": 420,
+     "y": 291
+    },
+    {
+     "name": "gnd_1",
+     "x": 420,
+     "y": 327
+    },
+    {
+     "name": "gp25",
+     "x": 480,
+     "y": 291
+    },
+    {
+     "name": "gp15",
+     "x": 480,
+     "y": 327
+    }
+   ]
+  },
+  {
+   "id": "us",
+   "kind": "ultrasonic",
+   "x": 670,
+   "y": 318,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "vcc",
+     "trig",
+     null,
+     "echo",
+     null,
+     "gnd"
+    ]
+   },
+   "pins": [
+    {
+     "name": "vcc",
+     "x": 640,
+     "y": 273
+    },
+    {
+     "name": "trig",
+     "x": 640,
+     "y": 291
+    },
+    {
+     "name": "echo",
+     "x": 640,
+     "y": 327
+    },
+    {
+     "name": "gnd",
+     "x": 640,
+     "y": 363
+    }
+   ]
+  },
+  {
+   "id": "echoGround",
+   "kind": "resistor",
+   "x": 520,
+   "y": 357,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 520,
+     "y": 327
+    },
+    {
+     "name": "b",
+     "x": 520,
+     "y": 387
+    }
+   ]
+  },
+  {
+   "id": "echoSeries",
+   "kind": "resistor",
+   "x": 580,
+   "y": 327,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "a",
+     "x": 610,
+     "y": 327
+    },
+    {
+     "name": "b",
+     "x": 550,
+     "y": 327
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-t28",
+   "points": [
+    [
+     480,
+     291
+    ],
+    [
+     640,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t22",
+   "points": [
+    [
+     480,
+     327
+    ],
+    [
+     520,
+     327
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t22",
+   "points": [
+    [
+     520,
+     327
+    ],
+    [
+     550,
+     327
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t29",
+   "points": [
+    [
+     610,
+     327
+    ],
+    [
+     640,
+     327
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-t+",
+   "points": [
+    [
+     420,
+     273
+    ],
+    [
+     400,
+     273
+    ],
+    [
+     400,
+     291
+    ],
+    [
+     420,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     420,
+     327
+    ],
+    [
+     400,
+     327
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-t+",
+   "points": [
+    [
+     640,
+     273
+    ],
+    [
+     620,
+     273
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     640,
+     363
+    ],
+    [
+     620,
+     363
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 520,
+   "y": 327,
+   "netId": "bb1:n-col-t22"
+  },
+  {
+   "x": 400,
+   "y": 273,
+   "netId": "bb1:rail-t+"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 400,
+   "y": 273,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 400,
+   "y": 327,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 520,
+   "y": 387,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 620,
+   "y": 273,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 620,
+   "y": 363,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Pico on the left with VSYS and VBUS joined by one U and one 5V port, GND below. Trigger goes straight right from GP25 to the module; the echo comes back along the lower row through the 1k (drawn right to left, so it reads as flowing into the Pico) to the node, where the 1.8k stands upright to GND; the node feeds GP15. The module is re-pinned so its pin order (VCC, TRIG, ECHO, GND) matches the rows and nothing crosses. The echo-node pin sits on the GP15 wire, which is split at the pin."
+}

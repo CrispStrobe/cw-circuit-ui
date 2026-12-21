@@ -1,0 +1,1320 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "lab-nand-code-lock/circuit.json",
+  "sha256": "17a337c934a246a9904af777ac556d575433569e0ebdadc46c4e16abae40bc27"
+ },
+ "stratum": 5,
+ "why": "Combinational code lock: four DIP switches with pull-downs feed a network of NAND gates in two 74HC00s, whose single output drives a relay through a transistor; green/red LEDs show open/locked. Discrete logic into a driver stage and relay, a mid-size dense-ish sheet.",
+ "sheet": {
+  "x": 60,
+  "y": 160,
+  "width": 1300,
+  "height": 415
+ },
+ "symbols": [
+  {
+   "id": "sw",
+   "kind": "dip_switch_spst",
+   "x": 200,
+   "y": 335,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "2a",
+     null,
+     null,
+     null,
+     null,
+     "1a",
+     null,
+     null,
+     null,
+     null,
+     "3a",
+     null,
+     null,
+     null,
+     null,
+     "4a"
+    ],
+    "right": [
+     "2b",
+     null,
+     null,
+     null,
+     null,
+     "1b",
+     null,
+     null,
+     null,
+     null,
+     "3b",
+     null,
+     null,
+     null,
+     null,
+     "4b"
+    ]
+   },
+   "pins": [
+    {
+     "name": "2a",
+     "x": 170,
+     "y": 200
+    },
+    {
+     "name": "1a",
+     "x": 170,
+     "y": 290
+    },
+    {
+     "name": "3a",
+     "x": 170,
+     "y": 380
+    },
+    {
+     "name": "4a",
+     "x": 170,
+     "y": 470
+    },
+    {
+     "name": "2b",
+     "x": 230,
+     "y": 200
+    },
+    {
+     "name": "1b",
+     "x": 230,
+     "y": 290
+    },
+    {
+     "name": "3b",
+     "x": 230,
+     "y": 380
+    },
+    {
+     "name": "4b",
+     "x": 230,
+     "y": 470
+    }
+   ]
+  },
+  {
+   "id": "rp2",
+   "kind": "resistor",
+   "x": 300,
+   "y": 230,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 200
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 260
+    }
+   ]
+  },
+  {
+   "id": "rp1",
+   "kind": "resistor",
+   "x": 300,
+   "y": 320,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 290
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 350
+    }
+   ]
+  },
+  {
+   "id": "rp3",
+   "kind": "resistor",
+   "x": 300,
+   "y": 410,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 380
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 440
+    }
+   ]
+  },
+  {
+   "id": "rp4",
+   "kind": "resistor",
+   "x": 300,
+   "y": 500,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 470
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 530
+    }
+   ]
+  },
+  {
+   "id": "u1",
+   "kind": "74hc00",
+   "x": 500,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "vcc",
+     "1a",
+     "1b",
+     "2a",
+     "3a",
+     "3b"
+    ],
+    "right": [
+     null,
+     "1y",
+     "2b",
+     "2y",
+     "4a",
+     "4b",
+     "4y",
+     "3y",
+     null,
+     "gnd"
+    ]
+   },
+   "pins": [
+    {
+     "name": "vcc",
+     "x": 470,
+     "y": 219
+    },
+    {
+     "name": "1a",
+     "x": 470,
+     "y": 237
+    },
+    {
+     "name": "1b",
+     "x": 470,
+     "y": 255
+    },
+    {
+     "name": "2a",
+     "x": 470,
+     "y": 273
+    },
+    {
+     "name": "3a",
+     "x": 470,
+     "y": 291
+    },
+    {
+     "name": "3b",
+     "x": 470,
+     "y": 309
+    },
+    {
+     "name": "1y",
+     "x": 530,
+     "y": 237
+    },
+    {
+     "name": "2b",
+     "x": 530,
+     "y": 255
+    },
+    {
+     "name": "2y",
+     "x": 530,
+     "y": 273
+    },
+    {
+     "name": "4a",
+     "x": 530,
+     "y": 291
+    },
+    {
+     "name": "4b",
+     "x": 530,
+     "y": 309
+    },
+    {
+     "name": "4y",
+     "x": 530,
+     "y": 327
+    },
+    {
+     "name": "3y",
+     "x": 530,
+     "y": 345
+    },
+    {
+     "name": "gnd",
+     "x": 530,
+     "y": 381
+    }
+   ]
+  },
+  {
+   "id": "u2",
+   "kind": "74hc00",
+   "x": 760,
+   "y": 390,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "vcc",
+     "2a",
+     "1a",
+     "1b",
+     null,
+     "4a",
+     "4b"
+    ],
+    "right": [
+     null,
+     null,
+     "1y",
+     "2b",
+     "2y",
+     "3a",
+     "3b",
+     "3y",
+     null,
+     "gnd"
+    ]
+   },
+   "pins": [
+    {
+     "name": "vcc",
+     "x": 730,
+     "y": 309
+    },
+    {
+     "name": "2a",
+     "x": 730,
+     "y": 327
+    },
+    {
+     "name": "1a",
+     "x": 730,
+     "y": 345
+    },
+    {
+     "name": "1b",
+     "x": 730,
+     "y": 363
+    },
+    {
+     "name": "4a",
+     "x": 730,
+     "y": 399
+    },
+    {
+     "name": "4b",
+     "x": 730,
+     "y": 417
+    },
+    {
+     "name": "1y",
+     "x": 790,
+     "y": 345
+    },
+    {
+     "name": "2b",
+     "x": 790,
+     "y": 363
+    },
+    {
+     "name": "2y",
+     "x": 790,
+     "y": 381
+    },
+    {
+     "name": "3a",
+     "x": 790,
+     "y": 399
+    },
+    {
+     "name": "3b",
+     "x": 790,
+     "y": 417
+    },
+    {
+     "name": "3y",
+     "x": 790,
+     "y": 435
+    },
+    {
+     "name": "gnd",
+     "x": 790,
+     "y": 471
+    }
+   ]
+  },
+  {
+   "id": "rb",
+   "kind": "resistor",
+   "x": 880,
+   "y": 435,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 850,
+     "y": 435
+    },
+    {
+     "name": "b",
+     "x": 910,
+     "y": 435
+    }
+   ]
+  },
+  {
+   "id": "q1",
+   "kind": "npn",
+   "x": 960,
+   "y": 435,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 930,
+     "y": 435
+    },
+    {
+     "name": "collector",
+     "x": 990,
+     "y": 423
+    },
+    {
+     "name": "emitter",
+     "x": 990,
+     "y": 447
+    }
+   ]
+  },
+  {
+   "id": "d1",
+   "kind": "diode",
+   "x": 1030,
+   "y": 393,
+   "rot": 270,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 1030,
+     "y": 423
+    },
+    {
+     "name": "cathode",
+     "x": 1030,
+     "y": 363
+    }
+   ]
+  },
+  {
+   "id": "k1",
+   "kind": "relay",
+   "x": 1120,
+   "y": 405,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "coil_a",
+     "x": 1090,
+     "y": 387
+    },
+    {
+     "name": "coil_b",
+     "x": 1090,
+     "y": 423
+    },
+    {
+     "name": "com",
+     "x": 1090,
+     "y": 405
+    },
+    {
+     "name": "nc",
+     "x": 1150,
+     "y": 387
+    },
+    {
+     "name": "no",
+     "x": 1150,
+     "y": 405
+    }
+   ]
+  },
+  {
+   "id": "rg",
+   "kind": "resistor",
+   "x": 1190,
+   "y": 435,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 1190,
+     "y": 405
+    },
+    {
+     "name": "b",
+     "x": 1190,
+     "y": 465
+    }
+   ]
+  },
+  {
+   "id": "led_open",
+   "kind": "led",
+   "x": 1190,
+   "y": 505,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 1190,
+     "y": 475
+    },
+    {
+     "name": "cathode",
+     "x": 1190,
+     "y": 535
+    }
+   ]
+  },
+  {
+   "id": "rr",
+   "kind": "resistor",
+   "x": 1250,
+   "y": 417,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 1250,
+     "y": 387
+    },
+    {
+     "name": "b",
+     "x": 1250,
+     "y": 447
+    }
+   ]
+  },
+  {
+   "id": "led_locked",
+   "kind": "led",
+   "x": 1250,
+   "y": 487,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 1250,
+     "y": 457
+    },
+    {
+     "name": "cathode",
+     "x": 1250,
+     "y": 517
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-b20",
+   "points": [
+    [
+     230,
+     200
+    ],
+    [
+     300,
+     200
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b20",
+   "points": [
+    [
+     300,
+     200
+    ],
+    [
+     350,
+     200
+    ],
+    [
+     350,
+     255
+    ],
+    [
+     470,
+     255
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b20",
+   "points": [
+    [
+     470,
+     237
+    ],
+    [
+     350,
+     237
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b23",
+   "points": [
+    [
+     230,
+     290
+    ],
+    [
+     300,
+     290
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b23",
+   "points": [
+    [
+     300,
+     290
+    ],
+    [
+     370,
+     290
+    ],
+    [
+     370,
+     273
+    ],
+    [
+     470,
+     273
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b5",
+   "points": [
+    [
+     230,
+     380
+    ],
+    [
+     300,
+     380
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b5",
+   "points": [
+    [
+     300,
+     380
+    ],
+    [
+     390,
+     380
+    ],
+    [
+     390,
+     291
+    ],
+    [
+     470,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b14",
+   "points": [
+    [
+     230,
+     470
+    ],
+    [
+     300,
+     470
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b14",
+   "points": [
+    [
+     300,
+     470
+    ],
+    [
+     410,
+     470
+    ],
+    [
+     410,
+     309
+    ],
+    [
+     470,
+     309
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b+",
+   "points": [
+    [
+     170,
+     200
+    ],
+    [
+     150,
+     200
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b+",
+   "points": [
+    [
+     170,
+     290
+    ],
+    [
+     150,
+     290
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b+",
+   "points": [
+    [
+     170,
+     380
+    ],
+    [
+     150,
+     380
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b+",
+   "points": [
+    [
+     170,
+     470
+    ],
+    [
+     150,
+     470
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b+",
+   "points": [
+    [
+     470,
+     219
+    ],
+    [
+     450,
+     219
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b22",
+   "points": [
+    [
+     530,
+     237
+    ],
+    [
+     560,
+     237
+    ],
+    [
+     560,
+     255
+    ],
+    [
+     530,
+     255
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b25",
+   "points": [
+    [
+     530,
+     273
+    ],
+    [
+     580,
+     273
+    ],
+    [
+     580,
+     309
+    ],
+    [
+     530,
+     309
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b25",
+   "points": [
+    [
+     530,
+     291
+    ],
+    [
+     580,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b31",
+   "points": [
+    [
+     530,
+     327
+    ],
+    [
+     730,
+     327
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b28",
+   "points": [
+    [
+     530,
+     345
+    ],
+    [
+     730,
+     345
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b28",
+   "points": [
+    [
+     730,
+     363
+    ],
+    [
+     700,
+     363
+    ],
+    [
+     700,
+     345
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     530,
+     381
+    ],
+    [
+     550,
+     381
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b+",
+   "points": [
+    [
+     730,
+     309
+    ],
+    [
+     710,
+     309
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     730,
+     399
+    ],
+    [
+     700,
+     399
+    ],
+    [
+     700,
+     440
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     730,
+     417
+    ],
+    [
+     700,
+     417
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b30",
+   "points": [
+    [
+     790,
+     345
+    ],
+    [
+     820,
+     345
+    ],
+    [
+     820,
+     363
+    ],
+    [
+     790,
+     363
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b33",
+   "points": [
+    [
+     790,
+     381
+    ],
+    [
+     840,
+     381
+    ],
+    [
+     840,
+     417
+    ],
+    [
+     790,
+     417
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b33",
+   "points": [
+    [
+     790,
+     399
+    ],
+    [
+     840,
+     399
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t34",
+   "points": [
+    [
+     790,
+     435
+    ],
+    [
+     850,
+     435
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b37",
+   "points": [
+    [
+     910,
+     435
+    ],
+    [
+     930,
+     435
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     790,
+     471
+    ],
+    [
+     810,
+     471
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b38",
+   "points": [
+    [
+     990,
+     423
+    ],
+    [
+     1030,
+     423
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b38",
+   "points": [
+    [
+     1030,
+     423
+    ],
+    [
+     1090,
+     423
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b+",
+   "points": [
+    [
+     1090,
+     387
+    ],
+    [
+     1065,
+     387
+    ],
+    [
+     1065,
+     405
+    ],
+    [
+     1090,
+     405
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b43",
+   "points": [
+    [
+     1150,
+     405
+    ],
+    [
+     1190,
+     405
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b45",
+   "points": [
+    [
+     1150,
+     387
+    ],
+    [
+     1250,
+     387
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b47",
+   "points": [
+    [
+     1190,
+     465
+    ],
+    [
+     1190,
+     475
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b54",
+   "points": [
+    [
+     1250,
+     447
+    ],
+    [
+     1250,
+     457
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 300,
+   "y": 200,
+   "netId": "bb1:n-col-b20"
+  },
+  {
+   "x": 350,
+   "y": 237,
+   "netId": "bb1:n-col-b20"
+  },
+  {
+   "x": 300,
+   "y": 290,
+   "netId": "bb1:n-col-b23"
+  },
+  {
+   "x": 300,
+   "y": 380,
+   "netId": "bb1:n-col-b5"
+  },
+  {
+   "x": 300,
+   "y": 470,
+   "netId": "bb1:n-col-b14"
+  },
+  {
+   "x": 580,
+   "y": 291,
+   "netId": "bb1:n-col-b25"
+  },
+  {
+   "x": 700,
+   "y": 345,
+   "netId": "bb1:n-col-b28"
+  },
+  {
+   "x": 700,
+   "y": 417,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "x": 840,
+   "y": 399,
+   "netId": "bb1:n-col-b33"
+  },
+  {
+   "x": 1030,
+   "y": 423,
+   "netId": "bb1:n-col-b38"
+  },
+  {
+   "x": 1065,
+   "y": 387,
+   "netId": "bb1:rail-b+"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 150,
+   "y": 200,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 150,
+   "y": 290,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 150,
+   "y": 380,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 150,
+   "y": 470,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 260,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 350,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 440,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 530,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 450,
+   "y": 219,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 550,
+   "y": 381,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 710,
+   "y": 309,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 700,
+   "y": 440,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 810,
+   "y": 471,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 990,
+   "y": 447,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 1030,
+   "y": 363,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 1065,
+   "y": 387,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 1190,
+   "y": 535,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 1250,
+   "y": 517,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Left to right: DIP switches (pinned in the order the gates use them, four rows 90 px apart so each 10k pull-down hangs under its own row), then the two NAND boxes, then the driver. Each switch row jogs once into the quad-NAND box in a staggered channel, so none of the four crosses another. u1 is re-pinned so inputs sit left and outputs right, with the self-fed gates drawn as ties on the right of the box (1y into 2b by a small U; 2y into both inputs of the inverter 4 by a vertical tie). The code chain is u1 gate 2 -> inverter -> u2 gate 2, with u2 gate 1 inverting NAND(3,4) and gates 3 feeding the base resistor; u2 gate 4 has both inputs grounded on one bus. Output: 4.7k, NPN with flyback diode across the relay coil (upright, cathode to VCC), relay contacts feed two LED+330 columns, the lower contact (open, green) nearer so the upper wire passes over it without crossing. All supplies are local VCC / GND ports."
+}

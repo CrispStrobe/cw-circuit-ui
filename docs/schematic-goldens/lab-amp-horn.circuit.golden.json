@@ -1,0 +1,505 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "lab-amp-horn/circuit.json",
+  "sha256": "9223a8bfc56e83c71a955fdf8b5a3d0ddbaf57f93b5c9a3856ae2eef245939eb"
+ },
+ "stratum": 1,
+ "why": "LM386 power amplifier with an AC-coupled positive-feedback capacitor from the output back to the input (a \"horn\" oscillator), a key to pull the input down, an 8 ohm speaker and a scope: a one-IC analog feedback loop.",
+ "sheet": {
+  "x": 10,
+  "y": 150,
+  "width": 710,
+  "height": 340
+ },
+ "symbols": [
+  {
+   "id": "vsource_2",
+   "kind": "vsource",
+   "x": 130,
+   "y": 250,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 130,
+     "y": 220
+    },
+    {
+     "name": "neg",
+     "x": 130,
+     "y": 280
+    }
+   ]
+  },
+  {
+   "id": "lm386_3",
+   "kind": "lm386",
+   "x": 400,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "vs",
+     "inp",
+     "inn",
+     "gnd"
+    ],
+    "right": [
+     null,
+     "vout"
+    ]
+   },
+   "pins": [
+    {
+     "name": "vs",
+     "x": 370,
+     "y": 273
+    },
+    {
+     "name": "inp",
+     "x": 370,
+     "y": 291
+    },
+    {
+     "name": "inn",
+     "x": 370,
+     "y": 309
+    },
+    {
+     "name": "gnd",
+     "x": 370,
+     "y": 327
+    },
+    {
+     "name": "vout",
+     "x": 430,
+     "y": 291
+    }
+   ]
+  },
+  {
+   "id": "resistor_5",
+   "kind": "resistor",
+   "x": 300,
+   "y": 321,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 291
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 351
+    }
+   ]
+  },
+  {
+   "id": "button_6",
+   "kind": "button",
+   "x": 240,
+   "y": 291,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "a",
+     "x": 270,
+     "y": 291
+    },
+    {
+     "name": "b",
+     "x": 210,
+     "y": 291
+    }
+   ]
+  },
+  {
+   "id": "resistor_7",
+   "kind": "resistor",
+   "x": 210,
+   "y": 321,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 210,
+     "y": 291
+    },
+    {
+     "name": "b",
+     "x": 210,
+     "y": 351
+    }
+   ]
+  },
+  {
+   "id": "capacitor_4",
+   "kind": "capacitor",
+   "x": 390,
+   "y": 230,
+   "rot": 180,
+   "textSide": {
+    "dx": 0,
+    "dy": -24
+   },
+   "pins": [
+    {
+     "name": "a",
+     "x": 420,
+     "y": 230
+    },
+    {
+     "name": "b",
+     "x": 360,
+     "y": 230
+    }
+   ]
+  },
+  {
+   "id": "polarized_cap_8",
+   "kind": "polarized_cap",
+   "x": 520,
+   "y": 291,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 490,
+     "y": 291
+    },
+    {
+     "name": "neg",
+     "x": 550,
+     "y": 291
+    }
+   ]
+  },
+  {
+   "id": "speaker_9",
+   "kind": "speaker",
+   "x": 610,
+   "y": 291,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 580,
+     "y": 291
+    },
+    {
+     "name": "b",
+     "x": 640,
+     "y": 291
+    }
+   ]
+  },
+  {
+   "id": "oscilloscope_10",
+   "kind": "oscilloscope",
+   "x": 560,
+   "y": 420,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "ch1",
+     "gnd"
+    ],
+    "right": [
+     "ch2"
+    ]
+   },
+   "pins": [
+    {
+     "name": "ch1",
+     "x": 530,
+     "y": 411
+    },
+    {
+     "name": "gnd",
+     "x": 530,
+     "y": 429
+    },
+    {
+     "name": "ch2",
+     "x": 590,
+     "y": 411
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "breadboard_1:n-col-b5",
+   "points": [
+    [
+     370,
+     291
+    ],
+    [
+     300,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b5",
+   "points": [
+    [
+     300,
+     291
+    ],
+    [
+     270,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b5",
+   "points": [
+    [
+     360,
+     230
+    ],
+    [
+     300,
+     230
+    ],
+    [
+     300,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b16",
+   "points": [
+    [
+     430,
+     291
+    ],
+    [
+     490,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b16",
+   "points": [
+    [
+     420,
+     230
+    ],
+    [
+     460,
+     230
+    ],
+    [
+     460,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b16",
+   "points": [
+    [
+     530,
+     411
+    ],
+    [
+     475,
+     411
+    ],
+    [
+     475,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b18",
+   "points": [
+    [
+     550,
+     291
+    ],
+    [
+     580,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b18",
+   "points": [
+    [
+     590,
+     411
+    ],
+    [
+     620,
+     411
+    ],
+    [
+     620,
+     350
+    ],
+    [
+     565,
+     350
+    ],
+    [
+     565,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:rail-b-",
+   "points": [
+    [
+     370,
+     309
+    ],
+    [
+     350,
+     309
+    ],
+    [
+     350,
+     327
+    ],
+    [
+     370,
+     327
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:rail-t+",
+   "points": [
+    [
+     370,
+     273
+    ],
+    [
+     345,
+     273
+    ],
+    [
+     345,
+     190
+    ],
+    [
+     130,
+     190
+    ],
+    [
+     130,
+     220
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:rail-b-",
+   "points": [
+    [
+     530,
+     429
+    ],
+    [
+     510,
+     429
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 300,
+   "y": 291,
+   "netId": "breadboard_1:n-col-b5"
+  },
+  {
+   "x": 460,
+   "y": 291,
+   "netId": "breadboard_1:n-col-b16"
+  },
+  {
+   "x": 475,
+   "y": 291,
+   "netId": "breadboard_1:n-col-b16"
+  },
+  {
+   "x": 565,
+   "y": 291,
+   "netId": "breadboard_1:n-col-b18"
+  },
+  {
+   "x": 350,
+   "y": 327,
+   "netId": "breadboard_1:rail-b-"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 130,
+   "y": 280,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 350,
+   "y": 327,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 351,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 210,
+   "y": 351,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 640,
+   "y": 291,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 510,
+   "y": 429,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Battery at the left with a GND port; its + terminal is wired to the supply pin (the rail has only two terminals, so no +9V port is allowed) over the top of the drawing, crossing the feedback wire once (marked in the notes as the one deliberate crossing: the supply pin sits inside the feedback loop). The LM386 is re-pinned: supply on top, + input above the - input, ground at the bottom; the output on the right. Both - input and ground share one stub and one GND port. Input node (left of the + input): 22k to GND straight down and the key to a 10k to GND, both upright; the 47 nF feedback capacitor runs over the top from the output back to that node, drawn right-to-left so the feedback arrow reads backwards. Output goes through the 100 uF electrolytic (+ towards the IC) to the speaker and GND. The scope hangs below: CH1 on the output, CH2 on the speaker side of the electrolytic. Nothing crosses."
+}

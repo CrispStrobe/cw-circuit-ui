@@ -8,6 +8,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mixedRoutingOf } from '../scripts/schematic-audit.mjs';
 import { reachOf } from '../scripts/golden-compare.mjs';
+import { loadCircuit } from '../scripts/golden-check.mjs';
+import { corpusRoots } from './corpus-root.mjs';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
 
 const wire = (netId, ...pts) => ({ netId, segments: [pts.map(([x, y]) => ({ x, y }))] });
 const label = (netId, x, y) => ({ netId, text: 'SIG', x1: x, y1: y, x2: x + 13, y2: y, x: x + 16, y: y + 2.5, anchor: 'start' });
@@ -95,4 +102,49 @@ test('drop: the LED chain hangs below the MCU pin, resistor above LED', () => {
   assert.equal(led.pins.find(p => p.name === 'cathode').side, 'bottom', 'cathode toward ground');
   const link = proj.wires.find(w => w.netId === 'nled');
   assert.ok(link.segments && link.segments.length === 1 && link.segments[0].length === 2, 'one straight wire');
+});
+
+// Stage 8b: the MCU pin meets the dropped resistor's top lead by one L --
+// out of the pin to the lead's column, then down -- not a Z through a trunk.
+test('ell: the driver pin reaches an upright lead by one corner', () => {
+  const parts = [part('uno1', 'arduino_uno'), part('r1', 'resistor'), part('led1', 'led'), part('g', 'gnd'), part('v', 'vcc')];
+  const nets = [net('n13', 'uno1.d13', 'r1.a'), net('nled', 'r1.b', 'led1.anode'),
+    net('gnd', 'uno1.gnd2', 'led1.cathode', 'g.gnd'), net('vcc', 'uno1.5v', 'v.vcc')];
+  const proj = projectSchematic(parts, nets);
+  const w = proj.wires.find(w => w.netId === 'n13');
+  assert.ok(w.segments && w.segments.length === 2, 'two segments');
+  const [[a, b], [c, d]] = w.segments;
+  assert.equal(a.y, b.y, 'first leg horizontal');
+  assert.equal(c.x, d.x, 'second leg vertical');
+  assert.deepEqual({x: b.x, y: b.y}, {x: c.x, y: c.y}, 'one corner, own points');
+  assert.notEqual(b, c, 'the corner is two objects (the sheet shift moves each point once)');
+});
+
+// Stage 8c: no strip of blank sheet taller than two rows survives placement.
+// school-miniorgan: the pendant pass moves eight buttons up beside their
+// pots and its source kept its old grid row, 650 px below the rest.
+test('compact: school-miniorgan has no blank band taller than two rows', (t) => {
+  const root = corpusRoots(here).find(r => existsSync(path.join(r, 'school-miniorgan-107056', 'circuit.json')));
+  if (!root) { t.skip('corpus absent'); return; }
+  const { proj } = loadCircuit(path.join(root, 'school-miniorgan-107056', 'circuit.json'));
+  const spans = proj.symbols.map(s => {
+    const ys = s.pins.map(p => p.y);
+    return [Math.min(s.y - 40, ...ys), Math.max(s.y + 30, ...ys)];
+  }).sort((a, b) => a[0] - b[0]);
+  let reach = spans[0][1];
+  for (const [top, bottom] of spans) {
+    assert.ok(top - reach <= 2 * 110, `blank band of ${Math.round(top - reach)} px above y=${Math.round(top)}`);
+    reach = Math.max(reach, bottom);
+  }
+});
+
+// Speed: the panel re-renders on every pan/zoom/resize; the projection (5 s
+// on pc110) must be memoized on the circuit's content, not recomputed per frame.
+test('panel: the projection is memoized by circuit content', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(path.join(here, '..', 'src', 'components', 'SchematicPanel.jsx'), 'utf8');
+  const body = src.slice(src.indexOf('export function SchematicPanel('));
+  assert.match(body, /useMemo\(\(\) => projectSchematic\(parts, nets\), \[key/, 'projection under useMemo keyed by content');
+  assert.doesNotMatch(body.slice(0, body.indexOf('useMemo')), /projectSchematic\(/, 'no unmemoized call before it');
+  assert.match(src, /JSON\.stringify\(\[parts, nets\]\)/, 'the key is the content');
 });

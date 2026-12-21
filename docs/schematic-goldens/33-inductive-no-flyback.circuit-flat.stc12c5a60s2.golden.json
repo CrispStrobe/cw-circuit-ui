@@ -1,0 +1,252 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "33-inductive-no-flyback/circuit-flat.stc12c5a60s2.json",
+  "sha256": "9b0b39385d458bd5eec60e24dec329781cb8ef2bdfd0414817908dfd710da84a"
+ },
+ "stratum": 2,
+ "why": "STC microcontroller driving a motor through a TIP120 and base resistor, with an extra series inductor and no flyback diode (the point of the lesson): MCU output stage with a power transistor, 4 peripherals.",
+ "sheet": {
+  "x": 260,
+  "y": 118,
+  "width": 480,
+  "height": 293
+ },
+ "symbols": [
+  {
+   "id": "mcu1",
+   "kind": "mcu",
+   "x": 400,
+   "y": 341,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "VCC",
+     null,
+     "GND"
+    ],
+    "right": [
+     null,
+     "P1.0"
+    ]
+   },
+   "pins": [
+    {
+     "name": "VCC",
+     "x": 370,
+     "y": 323
+    },
+    {
+     "name": "GND",
+     "x": 370,
+     "y": 359
+    },
+    {
+     "name": "P1.0",
+     "x": 430,
+     "y": 341
+    }
+   ]
+  },
+  {
+   "id": "rb1",
+   "kind": "resistor",
+   "x": 500,
+   "y": 341,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 470,
+     "y": 341
+    },
+    {
+     "name": "b",
+     "x": 530,
+     "y": 341
+    }
+   ]
+  },
+  {
+   "id": "q1",
+   "kind": "tip120",
+   "x": 600,
+   "y": 341,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 570,
+     "y": 341
+    },
+    {
+     "name": "collector",
+     "x": 630,
+     "y": 329
+    },
+    {
+     "name": "emitter",
+     "x": 630,
+     "y": 353
+    }
+   ]
+  },
+  {
+   "id": "l1",
+   "kind": "inductor",
+   "x": 630,
+   "y": 278,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 630,
+     "y": 248
+    },
+    {
+     "name": "b",
+     "x": 630,
+     "y": 308
+    }
+   ]
+  },
+  {
+   "id": "motor1",
+   "kind": "dc_motor",
+   "x": 630,
+   "y": 188,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 630,
+     "y": 158
+    },
+    {
+     "name": "b",
+     "x": 630,
+     "y": 218
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-b3",
+   "points": [
+    [
+     430,
+     341
+    ],
+    [
+     470,
+     341
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t30",
+   "points": [
+    [
+     530,
+     341
+    ],
+    [
+     570,
+     341
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t35",
+   "points": [
+    [
+     630,
+     329
+    ],
+    [
+     630,
+     308
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t32",
+   "points": [
+    [
+     630,
+     248
+    ],
+    [
+     630,
+     218
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-t+",
+   "points": [
+    [
+     370,
+     323
+    ],
+    [
+     350,
+     323
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     370,
+     359
+    ],
+    [
+     350,
+     359
+    ]
+   ]
+  }
+ ],
+ "junctions": [],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 630,
+   "y": 158,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 350,
+   "y": 323,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 350,
+   "y": 359,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 630,
+   "y": 353,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "MCU on the left with VCC/GND stubs, P1.0 on the right through the 1k base resistor straight into the TIP120. The load hangs upright from the collector: inductor then motor, to a VCC port on top. Emitter goes to a GND port at the pin. Reads as a classic low-side switch; the missing flyback diode is simply absent."
+}

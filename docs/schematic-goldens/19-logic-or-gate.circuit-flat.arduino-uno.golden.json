@@ -1,0 +1,339 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "19-logic-or-gate/circuit-flat.arduino-uno.json",
+  "sha256": "cdd1246d9a5505af88b5bc02c36b7953087b7ecf071a91d411ce989e07ecd063"
+ },
+ "stratum": 2,
+ "why": "Arduino reading two push-buttons with pull-ups and driving one LED: the \"logic gate by software\" MCU-plus-peripherals pattern (2 inputs + 1 output) in the flat arduino-uno variant.",
+ "sheet": {
+  "x": 60,
+  "y": 146,
+  "width": 570,
+  "height": 324
+ },
+ "symbols": [
+  {
+   "id": "uno1",
+   "kind": "arduino_uno",
+   "x": 450,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "5v",
+     "d2",
+     null,
+     null,
+     null,
+     null,
+     null,
+     "d4",
+     "gnd2"
+    ],
+    "right": [
+     null,
+     null,
+     null,
+     null,
+     "d13"
+    ]
+   },
+   "pins": [
+    {
+     "name": "5v",
+     "x": 420,
+     "y": 228
+    },
+    {
+     "name": "d2",
+     "x": 420,
+     "y": 246
+    },
+    {
+     "name": "d4",
+     "x": 420,
+     "y": 354
+    },
+    {
+     "name": "gnd2",
+     "x": 420,
+     "y": 372
+    },
+    {
+     "name": "d13",
+     "x": 480,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "R_PU_btnA",
+   "kind": "resistor",
+   "x": 280,
+   "y": 216,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 280,
+     "y": 186
+    },
+    {
+     "name": "b",
+     "x": 280,
+     "y": 246
+    }
+   ]
+  },
+  {
+   "id": "BTN_btnA",
+   "kind": "button",
+   "x": 280,
+   "y": 276,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 280,
+     "y": 246
+    },
+    {
+     "name": "b",
+     "x": 280,
+     "y": 306
+    }
+   ]
+  },
+  {
+   "id": "R_PU_btnB",
+   "kind": "resistor",
+   "x": 180,
+   "y": 324,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 180,
+     "y": 294
+    },
+    {
+     "name": "b",
+     "x": 180,
+     "y": 354
+    }
+   ]
+  },
+  {
+   "id": "BTN_btnB",
+   "kind": "button",
+   "x": 180,
+   "y": 384,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 180,
+     "y": 354
+    },
+    {
+     "name": "b",
+     "x": 180,
+     "y": 414
+    }
+   ]
+  },
+  {
+   "id": "R_led1",
+   "kind": "resistor",
+   "x": 520,
+   "y": 330,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 520,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 520,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "LED_led1",
+   "kind": "led",
+   "x": 520,
+   "y": 400,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 520,
+     "y": 370
+    },
+    {
+     "name": "cathode",
+     "x": 520,
+     "y": 430
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-t21",
+   "points": [
+    [
+     280,
+     246
+    ],
+    [
+     420,
+     246
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t13",
+   "points": [
+    [
+     180,
+     354
+    ],
+    [
+     420,
+     354
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t15",
+   "points": [
+    [
+     480,
+     300
+    ],
+    [
+     520,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t19",
+   "points": [
+    [
+     520,
+     360
+    ],
+    [
+     520,
+     370
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-t+",
+   "points": [
+    [
+     420,
+     228
+    ],
+    [
+     400,
+     228
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     420,
+     372
+    ],
+    [
+     400,
+     372
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 280,
+   "y": 246,
+   "netId": "bb1:n-col-t21"
+  },
+  {
+   "x": 180,
+   "y": 354,
+   "netId": "bb1:n-col-t13"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 400,
+   "y": 228,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 400,
+   "y": 372,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 280,
+   "y": 186,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 280,
+   "y": 306,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 180,
+   "y": 294,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 180,
+   "y": 414,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 520,
+   "y": 430,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Uno is a box re-pinned with pinLayout: supply on the left (5V at the top, GND at the bottom), the two inputs D2/D4 on the left and the output D13 on the right. Each button is the textbook pull-up cell: 10k upright to a 5V port, node in the middle, button upright to a GND port, node wired to the pin. The two cells are stacked so the lower input (D4, the cell further left) routes under the upper cell's GND port: no crossings, which needed the two input pins spread apart with empty slots. Output: D13 -> 1k -> LED dropping to GND. Supply port named 5V after the pin; short stubs on the supply pins."
+}

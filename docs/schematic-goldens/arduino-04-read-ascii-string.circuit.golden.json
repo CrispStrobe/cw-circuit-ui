@@ -1,0 +1,528 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "arduino-04-read-ascii-string/circuit.json",
+  "sha256": "7dbca189db2c3d2b4175478c92dfbbca5ba534a8cdf358b295f6dd98a2079d95"
+ },
+ "stratum": 2,
+ "why": "Arduino with three potentiometers on A0..A2 and an RGB LED on three PWM pins through three resistors: MCU with 7 peripherals, a many-to-many sheet that is simple when the inputs are on the left and the outputs on the right.",
+ "sheet": {
+  "x": 180,
+  "y": 130,
+  "width": 650,
+  "height": 340
+ },
+ "symbols": [
+  {
+   "id": "board",
+   "kind": "arduino_uno",
+   "x": 450,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "5v",
+     null,
+     "a0",
+     null,
+     "a1",
+     null,
+     "a2",
+     null,
+     "gnd"
+    ],
+    "right": [
+     null,
+     "d3",
+     null,
+     null,
+     "d5",
+     null,
+     null,
+     "d6",
+     null
+    ]
+   },
+   "pins": [
+    {
+     "name": "5v",
+     "x": 420,
+     "y": 228
+    },
+    {
+     "name": "a0",
+     "x": 420,
+     "y": 264
+    },
+    {
+     "name": "a1",
+     "x": 420,
+     "y": 300
+    },
+    {
+     "name": "a2",
+     "x": 420,
+     "y": 336
+    },
+    {
+     "name": "gnd",
+     "x": 420,
+     "y": 372
+    },
+    {
+     "name": "d3",
+     "x": 480,
+     "y": 246
+    },
+    {
+     "name": "d5",
+     "x": 480,
+     "y": 300
+    },
+    {
+     "name": "d6",
+     "x": 480,
+     "y": 354
+    }
+   ]
+  },
+  {
+   "id": "potR",
+   "kind": "potentiometer",
+   "x": 300,
+   "y": 200,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 170
+    },
+    {
+     "name": "wiper",
+     "x": 330,
+     "y": 200
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 230
+    }
+   ]
+  },
+  {
+   "id": "potG",
+   "kind": "potentiometer",
+   "x": 300,
+   "y": 300,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 270
+    },
+    {
+     "name": "wiper",
+     "x": 330,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 330
+    }
+   ]
+  },
+  {
+   "id": "potB",
+   "kind": "potentiometer",
+   "x": 300,
+   "y": 400,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 370
+    },
+    {
+     "name": "wiper",
+     "x": 330,
+     "y": 400
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 430
+    }
+   ]
+  },
+  {
+   "id": "rR",
+   "kind": "resistor",
+   "x": 540,
+   "y": 246,
+   "rot": 0,
+   "textSide": "compact",
+   "pins": [
+    {
+     "name": "a",
+     "x": 510,
+     "y": 246
+    },
+    {
+     "name": "b",
+     "x": 570,
+     "y": 246
+    }
+   ]
+  },
+  {
+   "id": "rG",
+   "kind": "resistor",
+   "x": 540,
+   "y": 300,
+   "rot": 0,
+   "textSide": "compact",
+   "pins": [
+    {
+     "name": "a",
+     "x": 510,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 570,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "rB",
+   "kind": "resistor",
+   "x": 540,
+   "y": 354,
+   "rot": 0,
+   "textSide": "compact",
+   "pins": [
+    {
+     "name": "a",
+     "x": 510,
+     "y": 354
+    },
+    {
+     "name": "b",
+     "x": 570,
+     "y": 354
+    }
+   ]
+  },
+  {
+   "id": "rgb",
+   "kind": "rgb_led",
+   "x": 700,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "r_anode",
+     null,
+     null,
+     "g_anode",
+     null,
+     null,
+     "b_anode"
+    ],
+    "right": [
+     null,
+     null,
+     null,
+     "cathode"
+    ]
+   },
+   "pins": [
+    {
+     "name": "r_anode",
+     "x": 670,
+     "y": 246
+    },
+    {
+     "name": "g_anode",
+     "x": 670,
+     "y": 300
+    },
+    {
+     "name": "b_anode",
+     "x": 670,
+     "y": 354
+    },
+    {
+     "name": "cathode",
+     "x": 730,
+     "y": 300
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-t5",
+   "points": [
+    [
+     330,
+     200
+    ],
+    [
+     372,
+     200
+    ],
+    [
+     372,
+     264
+    ],
+    [
+     420,
+     264
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t11",
+   "points": [
+    [
+     330,
+     300
+    ],
+    [
+     420,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t17",
+   "points": [
+    [
+     330,
+     400
+    ],
+    [
+     372,
+     400
+    ],
+    [
+     372,
+     336
+    ],
+    [
+     420,
+     336
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t21",
+   "points": [
+    [
+     480,
+     246
+    ],
+    [
+     510,
+     246
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t25",
+   "points": [
+    [
+     570,
+     246
+    ],
+    [
+     670,
+     246
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t27",
+   "points": [
+    [
+     480,
+     300
+    ],
+    [
+     510,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t31",
+   "points": [
+    [
+     570,
+     300
+    ],
+    [
+     670,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t33",
+   "points": [
+    [
+     480,
+     354
+    ],
+    [
+     510,
+     354
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t37",
+   "points": [
+    [
+     570,
+     354
+    ],
+    [
+     670,
+     354
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     730,
+     300
+    ],
+    [
+     750,
+     300
+    ],
+    [
+     750,
+     400
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-t+",
+   "points": [
+    [
+     420,
+     228
+    ],
+    [
+     400,
+     228
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     420,
+     372
+    ],
+    [
+     400,
+     372
+    ]
+   ]
+  }
+ ],
+ "junctions": [],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 400,
+   "y": 228,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 400,
+   "y": 372,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 300,
+   "y": 170,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 230,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 300,
+   "y": 270,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 330,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 300,
+   "y": 370,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 430,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 750,
+   "y": 400,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Pots stacked on the left, each upright between its own 5V and GND ports with the wiper facing the board; wipers go to A0/A1/A2 in pin order (the outer two jog once, the middle one is straight, so nothing crosses). Board pins are spaced three slots apart with empty slots so the three 220 ohm resistors on D3/D5/D6 sit on separate rows without their captions touching; the RGB LED (common cathode) is pinned so its three anodes sit on the same rows. Common cathode leaves on the right and drops to a GND port. 5V top / GND bottom of the board as stubs."
+}

@@ -1,0 +1,705 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "school-led-people-dog-3aa-220/circuit.json",
+  "sha256": "bbcf9c1862cd5e494531347ed3a0b9c8073af659e63c7d665c9d784dd44c3dd4"
+ },
+ "stratum": 3,
+ "why": "Three LEDs, each with series resistors and parallel 220 ohm banks that model people/dog current draw from a 3xAA supply; 15 resistors arranged as three vertical chains from one VCC rail to ground (dead stubs included: R4 and D19 each have one pin in the netlist).",
+ "sheet": {
+  "x": -20,
+  "y": 60,
+  "width": 1050,
+  "height": 370
+ },
+ "symbols": [
+  {
+   "id": "resistor_5",
+   "kind": "resistor",
+   "x": 150,
+   "y": 130,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 150,
+     "y": 100
+    },
+    {
+     "name": "b",
+     "x": 150,
+     "y": 160
+    }
+   ]
+  },
+  {
+   "id": "led_16",
+   "kind": "led",
+   "x": 150,
+   "y": 220,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 150,
+     "y": 190
+    },
+    {
+     "name": "cathode",
+     "x": 150,
+     "y": 250
+    }
+   ]
+  },
+  {
+   "id": "resistor_4",
+   "kind": "resistor",
+   "x": 100,
+   "y": 190,
+   "rot": 180,
+   "textSide": {
+    "dx": 0,
+    "dy": -28
+   },
+   "pins": [
+    {
+     "name": "a",
+     "x": 130,
+     "y": 190
+    }
+   ]
+  },
+  {
+   "id": "resistor_3",
+   "kind": "resistor",
+   "x": 150,
+   "y": 280,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 150,
+     "y": 250
+    },
+    {
+     "name": "b",
+     "x": 150,
+     "y": 310
+    }
+   ]
+  },
+  {
+   "id": "resistor_1",
+   "kind": "resistor",
+   "x": 110,
+   "y": 360,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 110,
+     "y": 330
+    },
+    {
+     "name": "b",
+     "x": 110,
+     "y": 390
+    }
+   ]
+  },
+  {
+   "id": "resistor_2",
+   "kind": "resistor",
+   "x": 190,
+   "y": 360,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 190,
+     "y": 330
+    },
+    {
+     "name": "b",
+     "x": 190,
+     "y": 390
+    }
+   ]
+  },
+  {
+   "id": "resistor_9",
+   "kind": "resistor",
+   "x": 400,
+   "y": 130,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 400,
+     "y": 100
+    },
+    {
+     "name": "b",
+     "x": 400,
+     "y": 160
+    }
+   ]
+  },
+  {
+   "id": "led_17",
+   "kind": "led",
+   "x": 400,
+   "y": 220,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 400,
+     "y": 190
+    },
+    {
+     "name": "cathode",
+     "x": 400,
+     "y": 250
+    }
+   ]
+  },
+  {
+   "id": "resistor_8",
+   "kind": "resistor",
+   "x": 400,
+   "y": 280,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 400,
+     "y": 250
+    },
+    {
+     "name": "b",
+     "x": 400,
+     "y": 310
+    }
+   ]
+  },
+  {
+   "id": "resistor_6",
+   "kind": "resistor",
+   "x": 360,
+   "y": 360,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 360,
+     "y": 330
+    },
+    {
+     "name": "b",
+     "x": 360,
+     "y": 390
+    }
+   ]
+  },
+  {
+   "id": "resistor_7",
+   "kind": "resistor",
+   "x": 440,
+   "y": 360,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 440,
+     "y": 330
+    },
+    {
+     "name": "b",
+     "x": 440,
+     "y": 390
+    }
+   ]
+  },
+  {
+   "id": "resistor_10",
+   "kind": "resistor",
+   "x": 510,
+   "y": 190,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 480,
+     "y": 190
+    },
+    {
+     "name": "b",
+     "x": 540,
+     "y": 190
+    }
+   ]
+  },
+  {
+   "id": "led_18",
+   "kind": "led",
+   "x": 600,
+   "y": 220,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 600,
+     "y": 190
+    },
+    {
+     "name": "cathode",
+     "x": 600,
+     "y": 250
+    }
+   ]
+  },
+  {
+   "id": "resistor_14",
+   "kind": "resistor",
+   "x": 540,
+   "y": 310,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 540,
+     "y": 280
+    },
+    {
+     "name": "b",
+     "x": 540,
+     "y": 340
+    }
+   ]
+  },
+  {
+   "id": "resistor_15",
+   "kind": "resistor",
+   "x": 580,
+   "y": 310,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 580,
+     "y": 280
+    },
+    {
+     "name": "b",
+     "x": 580,
+     "y": 340
+    }
+   ]
+  },
+  {
+   "id": "resistor_13",
+   "kind": "resistor",
+   "x": 690,
+   "y": 280,
+   "rot": 0,
+   "textSide": {
+    "dx": 0,
+    "dy": -26
+   },
+   "pins": [
+    {
+     "name": "a",
+     "x": 660,
+     "y": 280
+    },
+    {
+     "name": "b",
+     "x": 720,
+     "y": 280
+    }
+   ]
+  },
+  {
+   "id": "resistor_11",
+   "kind": "resistor",
+   "x": 760,
+   "y": 310,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 760,
+     "y": 280
+    },
+    {
+     "name": "b",
+     "x": 760,
+     "y": 340
+    }
+   ]
+  },
+  {
+   "id": "resistor_12",
+   "kind": "resistor",
+   "x": 800,
+   "y": 310,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 800,
+     "y": 280
+    },
+    {
+     "name": "b",
+     "x": 800,
+     "y": 340
+    }
+   ]
+  },
+  {
+   "id": "diode_19",
+   "kind": "diode",
+   "x": 920,
+   "y": 310,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 920,
+     "y": 280
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "net_25",
+   "points": [
+    [
+     150,
+     160
+    ],
+    [
+     150,
+     190
+    ]
+   ]
+  },
+  {
+   "netId": "net_25",
+   "points": [
+    [
+     150,
+     190
+    ],
+    [
+     130,
+     190
+    ]
+   ]
+  },
+  {
+   "netId": "net_30",
+   "points": [
+    [
+     150,
+     310
+    ],
+    [
+     150,
+     330
+    ]
+   ]
+  },
+  {
+   "netId": "net_30",
+   "points": [
+    [
+     110,
+     330
+    ],
+    [
+     190,
+     330
+    ]
+   ]
+  },
+  {
+   "netId": "net_33",
+   "points": [
+    [
+     400,
+     160
+    ],
+    [
+     400,
+     190
+    ]
+   ]
+  },
+  {
+   "netId": "net_33",
+   "points": [
+    [
+     400,
+     190
+    ],
+    [
+     480,
+     190
+    ]
+   ]
+  },
+  {
+   "netId": "net_38",
+   "points": [
+    [
+     400,
+     310
+    ],
+    [
+     400,
+     330
+    ]
+   ]
+  },
+  {
+   "netId": "net_38",
+   "points": [
+    [
+     360,
+     330
+    ],
+    [
+     440,
+     330
+    ]
+   ]
+  },
+  {
+   "netId": "net_41",
+   "points": [
+    [
+     540,
+     190
+    ],
+    [
+     600,
+     190
+    ]
+   ]
+  },
+  {
+   "netId": "net_43",
+   "points": [
+    [
+     600,
+     250
+    ],
+    [
+     600,
+     280
+    ]
+   ]
+  },
+  {
+   "netId": "net_43",
+   "points": [
+    [
+     540,
+     280
+    ],
+    [
+     580,
+     280
+    ]
+   ]
+  },
+  {
+   "netId": "net_43",
+   "points": [
+    [
+     580,
+     280
+    ],
+    [
+     660,
+     280
+    ]
+   ]
+  },
+  {
+   "netId": "net_47",
+   "points": [
+    [
+     720,
+     280
+    ],
+    [
+     760,
+     280
+    ]
+   ]
+  },
+  {
+   "netId": "net_47",
+   "points": [
+    [
+     760,
+     280
+    ],
+    [
+     800,
+     280
+    ]
+   ]
+  },
+  {
+   "netId": "net_47",
+   "points": [
+    [
+     800,
+     280
+    ],
+    [
+     920,
+     280
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 150,
+   "y": 190,
+   "netId": "net_25"
+  },
+  {
+   "x": 150,
+   "y": 330,
+   "netId": "net_30"
+  },
+  {
+   "x": 400,
+   "y": 190,
+   "netId": "net_33"
+  },
+  {
+   "x": 400,
+   "y": 330,
+   "netId": "net_38"
+  },
+  {
+   "x": 600,
+   "y": 280,
+   "netId": "net_43"
+  },
+  {
+   "x": 580,
+   "y": 280,
+   "netId": "net_43"
+  },
+  {
+   "x": 760,
+   "y": 280,
+   "netId": "net_47"
+  },
+  {
+   "x": 800,
+   "y": 280,
+   "netId": "net_47"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 150,
+   "y": 100,
+   "rot": 0,
+   "netId": "net_22"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 400,
+   "y": 100,
+   "rot": 0,
+   "netId": "net_22"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 110,
+   "y": 390,
+   "rot": 0,
+   "netId": "net_51"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 190,
+   "y": 390,
+   "rot": 0,
+   "netId": "net_51"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 360,
+   "y": 390,
+   "rot": 0,
+   "netId": "net_51"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 440,
+   "y": 390,
+   "rot": 0,
+   "netId": "net_51"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 540,
+   "y": 340,
+   "rot": 0,
+   "netId": "net_51"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 580,
+   "y": 340,
+   "rot": 0,
+   "netId": "net_51"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 760,
+   "y": 340,
+   "rot": 0,
+   "netId": "net_51"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 800,
+   "y": 340,
+   "rot": 0,
+   "netId": "net_51"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Two VCC ports feed the two supply branches (R5, R9). Chain 1 (left): R5, then the LED16 node, LED16, R3, and the pair R1||R2 hanging from a short bus to GND. Chain 2: R9, the node that also leads right through R10 to LED18 (the T at LED17's anode), LED17, R8 and the pair R6||R7. Chain 3 (right): LED18 down into a bus carrying R14||R15 to GND and, on the right, R13 into a second bus with R11||R12 and the one-pin diode D19. The app draws only one pin of R4 and D19 (the other pins are unconnected in the netlist), so each is a dead stub: R4 lies on its side off the LED16 anode node, D19 hangs from the R12 bus. Parallel pairs are drawn as two upright resistors on one bus, which is how the lesson explains them."
+}

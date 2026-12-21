@@ -1,0 +1,483 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "lab-lc-oscillator/circuit.json",
+  "sha256": "6fe31cfa5a8238108ed0d5e2b8b7c7a4c451224eea19abbe90b5b8d8658c0adb"
+ },
+ "stratum": 1,
+ "why": "Colpitts-style LC oscillator: one NPN with a base divider, an L-C tank between collector and supply and a capacitive divider in the emitter, probed by an oscilloscope. A single-transistor analog loop with a 9 V battery rail and no ground part.",
+ "sheet": {
+  "x": 80,
+  "y": 158,
+  "width": 700,
+  "height": 290
+ },
+ "symbols": [
+  {
+   "id": "vsource_2",
+   "kind": "vsource",
+   "x": 200,
+   "y": 300,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 200,
+     "y": 270
+    },
+    {
+     "name": "neg",
+     "x": 200,
+     "y": 330
+    }
+   ]
+  },
+  {
+   "id": "resistor_8",
+   "kind": "resistor",
+   "x": 300,
+   "y": 270,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 240
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "resistor_9",
+   "kind": "resistor",
+   "x": 300,
+   "y": 360,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 330
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 390
+    }
+   ]
+  },
+  {
+   "id": "polarized_cap_10",
+   "kind": "polarized_cap",
+   "x": 340,
+   "y": 330,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 340,
+     "y": 300
+    },
+    {
+     "name": "neg",
+     "x": 340,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "npn_6",
+   "kind": "npn",
+   "x": 400,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 370,
+     "y": 300
+    },
+    {
+     "name": "collector",
+     "x": 430,
+     "y": 288
+    },
+    {
+     "name": "emitter",
+     "x": 430,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "inductor_3",
+   "kind": "inductor",
+   "x": 470,
+   "y": 228,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 470,
+     "y": 198
+    },
+    {
+     "name": "b",
+     "x": 470,
+     "y": 258
+    }
+   ]
+  },
+  {
+   "id": "capacitor_4",
+   "kind": "capacitor",
+   "x": 530,
+   "y": 318,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 530,
+     "y": 288
+    },
+    {
+     "name": "b",
+     "x": 530,
+     "y": 348
+    }
+   ]
+  },
+  {
+   "id": "resistor_7",
+   "kind": "resistor",
+   "x": 450,
+   "y": 378,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 450,
+     "y": 348
+    },
+    {
+     "name": "b",
+     "x": 450,
+     "y": 408
+    }
+   ]
+  },
+  {
+   "id": "capacitor_5",
+   "kind": "capacitor",
+   "x": 530,
+   "y": 378,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 530,
+     "y": 348
+    },
+    {
+     "name": "b",
+     "x": 530,
+     "y": 408
+    }
+   ]
+  },
+  {
+   "id": "oscilloscope_11",
+   "kind": "oscilloscope",
+   "x": 650,
+   "y": 297,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "ch1",
+     "ch2"
+    ],
+    "right": [
+     null,
+     "gnd"
+    ]
+   },
+   "pins": [
+    {
+     "name": "ch1",
+     "x": 620,
+     "y": 288
+    },
+    {
+     "name": "ch2",
+     "x": 620,
+     "y": 306
+    },
+    {
+     "name": "gnd",
+     "x": 680,
+     "y": 306
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "breadboard_1:n-col-b15",
+   "points": [
+    [
+     300,
+     300
+    ],
+    [
+     300,
+     330
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b15",
+   "points": [
+    [
+     300,
+     300
+    ],
+    [
+     340,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b15",
+   "points": [
+    [
+     340,
+     300
+    ],
+    [
+     370,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b3",
+   "points": [
+    [
+     430,
+     288
+    ],
+    [
+     530,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b3",
+   "points": [
+    [
+     470,
+     258
+    ],
+    [
+     470,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b3",
+   "points": [
+    [
+     530,
+     288
+    ],
+    [
+     620,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b4",
+   "points": [
+    [
+     430,
+     312
+    ],
+    [
+     450,
+     312
+    ],
+    [
+     450,
+     348
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b4",
+   "points": [
+    [
+     450,
+     348
+    ],
+    [
+     530,
+     348
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b4",
+   "points": [
+    [
+     530,
+     348
+    ],
+    [
+     590,
+     348
+    ],
+    [
+     590,
+     306
+    ],
+    [
+     620,
+     306
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:rail-b-",
+   "points": [
+    [
+     680,
+     306
+    ],
+    [
+     700,
+     306
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 300,
+   "y": 300,
+   "netId": "breadboard_1:n-col-b15"
+  },
+  {
+   "x": 340,
+   "y": 300,
+   "netId": "breadboard_1:n-col-b15"
+  },
+  {
+   "x": 530,
+   "y": 288,
+   "netId": "breadboard_1:n-col-b3"
+  },
+  {
+   "x": 470,
+   "y": 288,
+   "netId": "breadboard_1:n-col-b3"
+  },
+  {
+   "x": 450,
+   "y": 348,
+   "netId": "breadboard_1:n-col-b4"
+  },
+  {
+   "x": 530,
+   "y": 348,
+   "netId": "breadboard_1:n-col-b4"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 200,
+   "y": 270,
+   "rot": 0,
+   "netId": "breadboard_1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 200,
+   "y": 330,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 300,
+   "y": 240,
+   "rot": 0,
+   "netId": "breadboard_1:rail-t+"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 470,
+   "y": 198,
+   "rot": 0,
+   "netId": "breadboard_1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 390,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 340,
+   "y": 360,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 450,
+   "y": 408,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 530,
+   "y": 408,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 700,
+   "y": 306,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Battery at the left, upright, + up; every supply connection is a local port (+9V / GND). Bias network left of the transistor: 22k from +9V, 10k to GND, the junction wired straight into the base with the 10 uF electrolytic (+ at the base) hanging off it. Tank on the right: inductor upright from +9V down to the collector node; the 100 nF feedback capacitor drops from the collector to the emitter node, and the emitter node carries 4.7k and 1 uF to GND. Scope hangs to the right: CH1 on the collector wire, CH2 on the emitter node by one jog, GND on a stub; wires are split at pin positions so no wire runs through a pin. The 100 nF drawn straight between collector and emitter nodes is the loop the eye should see."
+}

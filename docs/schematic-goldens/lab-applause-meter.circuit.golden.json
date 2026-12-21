@@ -1,0 +1,498 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "lab-applause-meter/circuit.json",
+  "sha256": "3017fddc05b5dafb5e7001e487b06f6ad25fef25e752d15e3d71fa94d1d1b320"
+ },
+ "stratum": 1,
+ "why": "Applause meter: a microphone source through a key and coupling cap into a clamp + peak detector with attack/release resistors, then a transistor driving an LED. One straight left-to-right signal chain with a battery.",
+ "sheet": {
+  "x": -40,
+  "y": 68,
+  "width": 950,
+  "height": 332
+ },
+ "symbols": [
+  {
+   "id": "mic",
+   "kind": "vsource",
+   "x": 80,
+   "y": 330,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 80,
+     "y": 300
+    },
+    {
+     "name": "neg",
+     "x": 80,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "clap",
+   "kind": "button",
+   "x": 140,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 110,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 170,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "cin",
+   "kind": "capacitor",
+   "x": 230,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 200,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 260,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "dclamp",
+   "kind": "diode",
+   "x": 290,
+   "y": 330,
+   "rot": 270,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 290,
+     "y": 360
+    },
+    {
+     "name": "cathode",
+     "x": 290,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "dpk",
+   "kind": "diode",
+   "x": 350,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 320,
+     "y": 300
+    },
+    {
+     "name": "cathode",
+     "x": 380,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "ratt",
+   "kind": "resistor",
+   "x": 440,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 410,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 470,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "chold",
+   "kind": "polarized_cap",
+   "x": 500,
+   "y": 330,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 500,
+     "y": 300
+    },
+    {
+     "name": "neg",
+     "x": 500,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "rrel",
+   "kind": "resistor",
+   "x": 540,
+   "y": 330,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 540,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 540,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "rb",
+   "kind": "resistor",
+   "x": 600,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 570,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 630,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "q1",
+   "kind": "npn",
+   "x": 690,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 660,
+     "y": 300
+    },
+    {
+     "name": "collector",
+     "x": 720,
+     "y": 288
+    },
+    {
+     "name": "emitter",
+     "x": 720,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "led",
+   "kind": "led",
+   "x": 720,
+   "y": 228,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 720,
+     "y": 198
+    },
+    {
+     "name": "cathode",
+     "x": 720,
+     "y": 258
+    }
+   ]
+  },
+  {
+   "id": "rl",
+   "kind": "resistor",
+   "x": 720,
+   "y": 138,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 720,
+     "y": 108
+    },
+    {
+     "name": "b",
+     "x": 720,
+     "y": 168
+    }
+   ]
+  },
+  {
+   "id": "bat",
+   "kind": "vsource",
+   "x": 800,
+   "y": 138,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 800,
+     "y": 108
+    },
+    {
+     "name": "neg",
+     "x": 800,
+     "y": 168
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-t3",
+   "points": [
+    [
+     80,
+     300
+    ],
+    [
+     110,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b3",
+   "points": [
+    [
+     170,
+     300
+    ],
+    [
+     200,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     260,
+     300
+    ],
+    [
+     290,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     290,
+     300
+    ],
+    [
+     320,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b9",
+   "points": [
+    [
+     380,
+     300
+    ],
+    [
+     410,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b13",
+   "points": [
+    [
+     470,
+     300
+    ],
+    [
+     500,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b13",
+   "points": [
+    [
+     500,
+     300
+    ],
+    [
+     540,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b13",
+   "points": [
+    [
+     540,
+     300
+    ],
+    [
+     570,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b22",
+   "points": [
+    [
+     630,
+     300
+    ],
+    [
+     660,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b23",
+   "points": [
+    [
+     720,
+     288
+    ],
+    [
+     720,
+     258
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b25",
+   "points": [
+    [
+     720,
+     198
+    ],
+    [
+     720,
+     168
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-t+",
+   "points": [
+    [
+     720,
+     108
+    ],
+    [
+     800,
+     108
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 290,
+   "y": 300,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "x": 500,
+   "y": 300,
+   "netId": "bb1:n-col-b13"
+  },
+  {
+   "x": 540,
+   "y": 300,
+   "netId": "bb1:n-col-b13"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 80,
+   "y": 360,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 290,
+   "y": 360,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 500,
+   "y": 360,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 540,
+   "y": 360,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 720,
+   "y": 312,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 800,
+   "y": 168,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "One straight signal row at y=300: source, key, coupling cap, then the clamp diode standing down to GND at the first node, the peak diode, the 1k attack resistor, the hold node (22 uF electrolytic and the 220k release resistor both standing down to GND), the 47k base resistor into the transistor. The collector drives an upright LED + 470 ohm string whose top is wired to the battery: the supply net has only two pins, so it is a wire, not a +9V port. Everything else returns to local GND ports (no ground part: the battery minus rail)."
+}

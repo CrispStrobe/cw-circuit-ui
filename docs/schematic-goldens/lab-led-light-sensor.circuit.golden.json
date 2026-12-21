@@ -1,0 +1,488 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "lab-led-light-sensor/circuit.json",
+  "sha256": "6729bbc2d63a49617a74eec2b4818978b6f25ae88929bda262fefc5c0113830c"
+ },
+ "stratum": 1,
+ "why": "Photodiode (an LED used as a sensor) into a transimpedance stage, a second op-amp stage as threshold comparator against a pot divider, a lamp driver and a meter: a small analog loop with two op-amp stages in one dual package.",
+ "sheet": {
+  "x": 180,
+  "y": 110,
+  "width": 580,
+  "height": 410
+ },
+ "symbols": [
+  {
+   "id": "sensor",
+   "kind": "led",
+   "x": 300,
+   "y": 312,
+   "rot": 270,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "anode",
+     "x": 300,
+     "y": 342
+    },
+    {
+     "name": "cathode",
+     "x": 300,
+     "y": 282
+    }
+   ]
+  },
+  {
+   "id": "r_f",
+   "kind": "resistor",
+   "x": 380,
+   "y": 180,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 350,
+     "y": 180
+    },
+    {
+     "name": "b",
+     "x": 410,
+     "y": 180
+    }
+   ]
+  },
+  {
+   "id": "u1",
+   "kind": "lm358",
+   "x": 400,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "vcc",
+     "1_neg",
+     "1_pos",
+     null,
+     "gnd"
+    ],
+    "right": [
+     "1_out",
+     "2_neg",
+     "2_pos",
+     null,
+     "2_out"
+    ]
+   },
+   "pins": [
+    {
+     "name": "vcc",
+     "x": 370,
+     "y": 264
+    },
+    {
+     "name": "1_neg",
+     "x": 370,
+     "y": 282
+    },
+    {
+     "name": "1_pos",
+     "x": 370,
+     "y": 300
+    },
+    {
+     "name": "gnd",
+     "x": 370,
+     "y": 336
+    },
+    {
+     "name": "1_out",
+     "x": 430,
+     "y": 264
+    },
+    {
+     "name": "2_neg",
+     "x": 430,
+     "y": 282
+    },
+    {
+     "name": "2_pos",
+     "x": 430,
+     "y": 300
+    },
+    {
+     "name": "2_out",
+     "x": 430,
+     "y": 336
+    }
+   ]
+  },
+  {
+   "id": "meter",
+   "kind": "analog_meter",
+   "x": 650,
+   "y": 210,
+   "rot": 90,
+   "textSide": {
+    "dx": 46,
+    "dy": 0,
+    "anchor": "start"
+   },
+   "pins": [
+    {
+     "name": "a",
+     "x": 650,
+     "y": 180
+    },
+    {
+     "name": "b",
+     "x": 650,
+     "y": 240
+    }
+   ]
+  },
+  {
+   "id": "r_top",
+   "kind": "resistor",
+   "x": 540,
+   "y": 240,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 540,
+     "y": 210
+    },
+    {
+     "name": "b",
+     "x": 540,
+     "y": 270
+    }
+   ]
+  },
+  {
+   "id": "pot",
+   "kind": "potentiometer",
+   "x": 540,
+   "y": 300,
+   "rot": 270,
+   "mirror": true,
+   "pins": [
+    {
+     "name": "a",
+     "x": 540,
+     "y": 270
+    },
+    {
+     "name": "wiper",
+     "x": 510,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 540,
+     "y": 330
+    }
+   ]
+  },
+  {
+   "id": "r_led",
+   "kind": "resistor",
+   "x": 470,
+   "y": 380,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 470,
+     "y": 350
+    },
+    {
+     "name": "b",
+     "x": 470,
+     "y": 410
+    }
+   ]
+  },
+  {
+   "id": "lamp",
+   "kind": "led",
+   "x": 470,
+   "y": 450,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 470,
+     "y": 420
+    },
+    {
+     "name": "cathode",
+     "x": 470,
+     "y": 480
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-b10",
+   "points": [
+    [
+     300,
+     282
+    ],
+    [
+     370,
+     282
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b10",
+   "points": [
+    [
+     350,
+     180
+    ],
+    [
+     330,
+     180
+    ],
+    [
+     330,
+     282
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     410,
+     180
+    ],
+    [
+     470,
+     180
+    ],
+    [
+     470,
+     282
+    ],
+    [
+     430,
+     282
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     430,
+     264
+    ],
+    [
+     470,
+     264
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b7",
+   "points": [
+    [
+     650,
+     180
+    ],
+    [
+     470,
+     180
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t12",
+   "points": [
+    [
+     430,
+     300
+    ],
+    [
+     510,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t10",
+   "points": [
+    [
+     430,
+     336
+    ],
+    [
+     470,
+     336
+    ],
+    [
+     470,
+     350
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b20",
+   "points": [
+    [
+     470,
+     410
+    ],
+    [
+     470,
+     420
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b+",
+   "points": [
+    [
+     370,
+     264
+    ],
+    [
+     350,
+     264
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     370,
+     300
+    ],
+    [
+     350,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     370,
+     336
+    ],
+    [
+     350,
+     336
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b+",
+   "points": [
+    [
+     540,
+     210
+    ],
+    [
+     540,
+     200
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 330,
+   "y": 282,
+   "netId": "bb1:n-col-b10"
+  },
+  {
+   "x": 470,
+   "y": 180,
+   "netId": "bb1:n-col-b7"
+  },
+  {
+   "x": 470,
+   "y": 264,
+   "netId": "bb1:n-col-b7"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 350,
+   "y": 264,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 350,
+   "y": 300,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 350,
+   "y": 336,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 342,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 650,
+   "y": 240,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 540,
+   "y": 330,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 470,
+   "y": 480,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 540,
+   "y": 200,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  }
+ ],
+ "netLabels": [],
+ "notes": "The LM358 is a generic box re-pinned with pinLayout: stage 1 (inverting input, non-inverting input) on the left with VCC on top and GND at the bottom, the stage-1 output and the whole of stage 2 on the right so the output of stage 1 sits next to the inverting input of stage 2 (short loop, no wrap-around). The photodiode hangs vertically from the inverting input with its anode at GND; the feedback resistor runs over the top from the inverting input to the output. The 1-pin pos input is grounded by a stub. Stage 2: wiper of the pot divider (R_top over the pot, VCC at the top, GND at the bottom) to the non-inverting input, lamp driver R+LED drops vertically to GND. The meter hangs off the output rail, upright. Supply pins get short stubs so the port glyphs clear the box."
+}

@@ -1,0 +1,243 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "arduino-sk-p11-crystal-ball/circuit.attiny85.json",
+  "sha256": "f285aa843216e615fda19a6e50f80013b75e78330ab1c646eb57b16e61bbbe8f"
+ },
+ "stratum": 2,
+ "why": "ATtiny85 reading a tilt switch on PB2 with a 10k pull-up and a 4.7k pull-down in parallel with the switch: a three-pin MCU with one input network, the smallest ATtiny sheet.",
+ "sheet": {
+  "x": 180,
+  "y": 170,
+  "width": 380,
+  "height": 230
+ },
+ "symbols": [
+  {
+   "id": "MCU",
+   "kind": "attiny85",
+   "x": 450,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "vcc",
+     "pb2",
+     "gnd"
+    ]
+   },
+   "pins": [
+    {
+     "name": "vcc",
+     "x": 420,
+     "y": 282
+    },
+    {
+     "name": "pb2",
+     "x": 420,
+     "y": 300
+    },
+    {
+     "name": "gnd",
+     "x": 420,
+     "y": 318
+    }
+   ]
+  },
+  {
+   "id": "R_PU_tilt",
+   "kind": "resistor",
+   "x": 300,
+   "y": 240,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 210
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 270
+    }
+   ]
+  },
+  {
+   "id": "TILT_tilt",
+   "kind": "tilt_sensor",
+   "x": 300,
+   "y": 330,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "R_PD_tilt",
+   "kind": "resistor",
+   "x": 360,
+   "y": 330,
+   "rot": 90,
+   "textSide": "below",
+   "pins": [
+    {
+     "name": "a",
+     "x": 360,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 360,
+     "y": 360
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-t7",
+   "points": [
+    [
+     300,
+     270
+    ],
+    [
+     300,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t7",
+   "points": [
+    [
+     300,
+     300
+    ],
+    [
+     360,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t7",
+   "points": [
+    [
+     360,
+     300
+    ],
+    [
+     420,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     300,
+     360
+    ],
+    [
+     360,
+     360
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-t+",
+   "points": [
+    [
+     420,
+     282
+    ],
+    [
+     400,
+     282
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     420,
+     318
+    ],
+    [
+     400,
+     318
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 300,
+   "y": 300,
+   "netId": "bb1:n-col-t7"
+  },
+  {
+   "x": 360,
+   "y": 300,
+   "netId": "bb1:n-col-t7"
+  },
+  {
+   "x": 300,
+   "y": 360,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 300,
+   "y": 210,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 360,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 400,
+   "y": 282,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 400,
+   "y": 318,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "ATtiny box with its three pins on the left (VCC top, PB2 middle, GND bottom). The input network stands upright left of PB2: 10k pull-up from a VCC port, node, then the tilt switch and the 4.7k pull-down as two parallel legs to one GND port; the node is wired along the PB2 row. The pull-down's top pin sits on the PB2 wire, so the wire is split there rather than run through the pin."
+}
