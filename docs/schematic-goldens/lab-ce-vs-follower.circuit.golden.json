@@ -1,0 +1,472 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "lab-ce-vs-follower/circuit.json",
+  "sha256": "9a3fc7771f3d5505838a609200325601140e7130c96cc1b68dad99bce95cdbeb"
+ },
+ "stratum": 1,
+ "why": "Common-emitter stage against an emitter follower on the same base bias, with three voltmeters showing base, collector and follower-emitter voltage. Two transistor columns off one bias divider.",
+ "sheet": {
+  "x": -40,
+  "y": 108,
+  "width": 710,
+  "height": 454
+ },
+ "symbols": [
+  {
+   "id": "vsource_2",
+   "kind": "vsource",
+   "x": 80,
+   "y": 300,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 80,
+     "y": 270
+    },
+    {
+     "name": "neg",
+     "x": 80,
+     "y": 330
+    }
+   ]
+  },
+  {
+   "id": "resistor_3",
+   "kind": "resistor",
+   "x": 200,
+   "y": 180,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 200,
+     "y": 150
+    },
+    {
+     "name": "b",
+     "x": 200,
+     "y": 210
+    }
+   ]
+  },
+  {
+   "id": "potentiometer_4",
+   "kind": "potentiometer",
+   "x": 200,
+   "y": 270,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 200,
+     "y": 240
+    },
+    {
+     "name": "wiper",
+     "x": 230,
+     "y": 270
+    },
+    {
+     "name": "b",
+     "x": 200,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "voltmeter_10",
+   "kind": "voltmeter",
+   "x": 280,
+   "y": 360,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 280,
+     "y": 330
+    },
+    {
+     "name": "b",
+     "x": 280,
+     "y": 390
+    }
+   ]
+  },
+  {
+   "id": "npn_5",
+   "kind": "npn",
+   "x": 450,
+   "y": 250,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 420,
+     "y": 250
+    },
+    {
+     "name": "collector",
+     "x": 480,
+     "y": 238
+    },
+    {
+     "name": "emitter",
+     "x": 480,
+     "y": 262
+    }
+   ]
+  },
+  {
+   "id": "resistor_6",
+   "kind": "resistor",
+   "x": 480,
+   "y": 178,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 480,
+     "y": 148
+    },
+    {
+     "name": "b",
+     "x": 480,
+     "y": 208
+    }
+   ]
+  },
+  {
+   "id": "resistor_7",
+   "kind": "resistor",
+   "x": 480,
+   "y": 292,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 480,
+     "y": 262
+    },
+    {
+     "name": "b",
+     "x": 480,
+     "y": 322
+    }
+   ]
+  },
+  {
+   "id": "voltmeter_11",
+   "kind": "voltmeter",
+   "x": 560,
+   "y": 268,
+   "rot": 90,
+   "textSide": {
+    "dx": 36,
+    "dy": 0,
+    "anchor": "start"
+   },
+   "pins": [
+    {
+     "name": "a",
+     "x": 560,
+     "y": 238
+    },
+    {
+     "name": "b",
+     "x": 560,
+     "y": 298
+    }
+   ]
+  },
+  {
+   "id": "npn_8",
+   "kind": "npn",
+   "x": 450,
+   "y": 450,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 420,
+     "y": 450
+    },
+    {
+     "name": "collector",
+     "x": 480,
+     "y": 438
+    },
+    {
+     "name": "emitter",
+     "x": 480,
+     "y": 462
+    }
+   ]
+  },
+  {
+   "id": "resistor_9",
+   "kind": "resistor",
+   "x": 480,
+   "y": 492,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 480,
+     "y": 462
+    },
+    {
+     "name": "b",
+     "x": 480,
+     "y": 522
+    }
+   ]
+  },
+  {
+   "id": "voltmeter_12",
+   "kind": "voltmeter",
+   "x": 560,
+   "y": 492,
+   "rot": 90,
+   "textSide": {
+    "dx": 36,
+    "dy": 0,
+    "anchor": "start"
+   },
+   "pins": [
+    {
+     "name": "a",
+     "x": 560,
+     "y": 462
+    },
+    {
+     "name": "b",
+     "x": 560,
+     "y": 522
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "breadboard_1:n-col-t7",
+   "points": [
+    [
+     200,
+     210
+    ],
+    [
+     200,
+     240
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b4",
+   "points": [
+    [
+     230,
+     270
+    ],
+    [
+     340,
+     270
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b4",
+   "points": [
+    [
+     420,
+     250
+    ],
+    [
+     340,
+     250
+    ],
+    [
+     340,
+     450
+    ],
+    [
+     420,
+     450
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b4",
+   "points": [
+    [
+     280,
+     330
+    ],
+    [
+     340,
+     330
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b11",
+   "points": [
+    [
+     480,
+     238
+    ],
+    [
+     480,
+     208
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b11",
+   "points": [
+    [
+     480,
+     238
+    ],
+    [
+     560,
+     238
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-t15",
+   "points": [
+    [
+     480,
+     462
+    ],
+    [
+     560,
+     462
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 340,
+   "y": 270,
+   "netId": "breadboard_1:n-col-b4"
+  },
+  {
+   "x": 340,
+   "y": 330,
+   "netId": "breadboard_1:n-col-b4"
+  },
+  {
+   "x": 480,
+   "y": 238,
+   "netId": "breadboard_1:n-col-b11"
+  },
+  {
+   "x": 480,
+   "y": 462,
+   "netId": "breadboard_1:n-col-t15"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 80,
+   "y": 270,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 80,
+   "y": 330,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 200,
+   "y": 150,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 200,
+   "y": 300,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 280,
+   "y": 390,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 480,
+   "y": 148,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 480,
+   "y": 322,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 560,
+   "y": 298,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 480,
+   "y": 438,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 480,
+   "y": 522,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 560,
+   "y": 522,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Bias divider (22k from +9V over the 10k pot) stands at the left with the wiper facing right; the wiper feeds one vertical base bus. The two circuits are stacked, common emitter above (2.2k collector load to +9V, 1k emitter resistor, a voltmeter on the collector) and emitter follower below (collector straight to a +9V port, 1k emitter resistor, a voltmeter on the emitter), so the shared base bus runs between them and never crosses a transistor leg. The base voltmeter hangs left off the bus. Battery at the far left, everything else on local +9V / GND ports."
+}

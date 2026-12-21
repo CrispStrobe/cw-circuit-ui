@@ -1,0 +1,870 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "lab-motorboat/circuit.json",
+  "sha256": "a5bda84eb25187098965af82e1d48cc14243ea5b1639a4c6bc758c2cc345ab47"
+ },
+ "stratum": 1,
+ "why": "Motorboat oscillator: two coupled common-emitter stages with collector-base feedback resistors, a third transistor driving an 8 ohm speaker, and two slide switches that insert a 47 ohm resistor and an RC filter into the supply. Three transistor stages in a row, a battery and no ground part; the supply nets with only 2-4 pins are wires, not ports.",
+ "sheet": {
+  "x": -60,
+  "y": 20,
+  "width": 1310,
+  "height": 410
+ },
+ "symbols": [
+  {
+   "id": "vsource_2",
+   "kind": "vsource",
+   "x": 60,
+   "y": 200,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 60,
+     "y": 170
+    },
+    {
+     "name": "neg",
+     "x": 60,
+     "y": 230
+    }
+   ]
+  },
+  {
+   "id": "slide_switch_3",
+   "kind": "slide_switch",
+   "x": 160,
+   "y": 100,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 190,
+     "y": 92
+    },
+    {
+     "name": "com",
+     "x": 130,
+     "y": 100
+    },
+    {
+     "name": "b",
+     "x": 190,
+     "y": 106
+    }
+   ]
+  },
+  {
+   "id": "resistor_4",
+   "kind": "resistor",
+   "x": 260,
+   "y": 106,
+   "rot": 0,
+   "textSide": {
+    "dx": 0,
+    "dy": -24
+   },
+   "pins": [
+    {
+     "name": "a",
+     "x": 230,
+     "y": 106
+    },
+    {
+     "name": "b",
+     "x": 290,
+     "y": 106
+    }
+   ]
+  },
+  {
+   "id": "slide_switch_5",
+   "kind": "slide_switch",
+   "x": 400,
+   "y": 150,
+   "rot": 0,
+   "mirror": true,
+   "textSide": {
+    "dx": 40,
+    "dy": -34
+   },
+   "pins": [
+    {
+     "name": "a",
+     "x": 370,
+     "y": 142
+    },
+    {
+     "name": "com",
+     "x": 430,
+     "y": 150
+    },
+    {
+     "name": "b",
+     "x": 370,
+     "y": 156
+    }
+   ]
+  },
+  {
+   "id": "resistor_6",
+   "kind": "resistor",
+   "x": 320,
+   "y": 126,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 320,
+     "y": 96
+    },
+    {
+     "name": "b",
+     "x": 320,
+     "y": 156
+    }
+   ]
+  },
+  {
+   "id": "polarized_cap_7",
+   "kind": "polarized_cap",
+   "x": 320,
+   "y": 186,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 320,
+     "y": 156
+    },
+    {
+     "name": "neg",
+     "x": 320,
+     "y": 216
+    }
+   ]
+  },
+  {
+   "id": "npn_8",
+   "kind": "npn",
+   "x": 560,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 530,
+     "y": 300
+    },
+    {
+     "name": "collector",
+     "x": 590,
+     "y": 288
+    },
+    {
+     "name": "emitter",
+     "x": 590,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "resistor_10",
+   "kind": "resistor",
+   "x": 590,
+   "y": 228,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 590,
+     "y": 198
+    },
+    {
+     "name": "b",
+     "x": 590,
+     "y": 258
+    }
+   ]
+  },
+  {
+   "id": "resistor_9",
+   "kind": "resistor",
+   "x": 570,
+   "y": 360,
+   "rot": 180,
+   "textSide": "below",
+   "pins": [
+    {
+     "name": "a",
+     "x": 600,
+     "y": 360
+    },
+    {
+     "name": "b",
+     "x": 540,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "capacitor_11",
+   "kind": "capacitor",
+   "x": 700,
+   "y": 288,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 670,
+     "y": 288
+    },
+    {
+     "name": "b",
+     "x": 730,
+     "y": 288
+    }
+   ]
+  },
+  {
+   "id": "npn_12",
+   "kind": "npn",
+   "x": 830,
+   "y": 288,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 800,
+     "y": 288
+    },
+    {
+     "name": "collector",
+     "x": 860,
+     "y": 276
+    },
+    {
+     "name": "emitter",
+     "x": 860,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "resistor_14",
+   "kind": "resistor",
+   "x": 860,
+   "y": 216,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 860,
+     "y": 186
+    },
+    {
+     "name": "b",
+     "x": 860,
+     "y": 246
+    }
+   ]
+  },
+  {
+   "id": "resistor_13",
+   "kind": "resistor",
+   "x": 840,
+   "y": 348,
+   "rot": 180,
+   "textSide": "below",
+   "pins": [
+    {
+     "name": "a",
+     "x": 870,
+     "y": 348
+    },
+    {
+     "name": "b",
+     "x": 810,
+     "y": 348
+    }
+   ]
+  },
+  {
+   "id": "polarized_cap_15",
+   "kind": "polarized_cap",
+   "x": 990,
+   "y": 276,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 960,
+     "y": 276
+    },
+    {
+     "name": "neg",
+     "x": 1020,
+     "y": 276
+    }
+   ]
+  },
+  {
+   "id": "npn_16",
+   "kind": "npn",
+   "x": 1100,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 1070,
+     "y": 300
+    },
+    {
+     "name": "collector",
+     "x": 1130,
+     "y": 288
+    },
+    {
+     "name": "emitter",
+     "x": 1130,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "speaker_19",
+   "kind": "speaker",
+   "x": 1130,
+   "y": 228,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 1130,
+     "y": 198
+    },
+    {
+     "name": "b",
+     "x": 1130,
+     "y": 258
+    }
+   ]
+  },
+  {
+   "id": "resistor_18",
+   "kind": "resistor",
+   "x": 1130,
+   "y": 138,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 1130,
+     "y": 108
+    },
+    {
+     "name": "b",
+     "x": 1130,
+     "y": 168
+    }
+   ]
+  },
+  {
+   "id": "resistor_17",
+   "kind": "resistor",
+   "x": 1110,
+   "y": 360,
+   "rot": 180,
+   "textSide": "below",
+   "pins": [
+    {
+     "name": "a",
+     "x": 1140,
+     "y": 360
+    },
+    {
+     "name": "b",
+     "x": 1080,
+     "y": 360
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "breadboard_1:rail-t+",
+   "points": [
+    [
+     60,
+     170
+    ],
+    [
+     60,
+     100
+    ],
+    [
+     130,
+     100
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b3",
+   "points": [
+    [
+     190,
+     106
+    ],
+    [
+     230,
+     106
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b38",
+   "points": [
+    [
+     190,
+     92
+    ],
+    [
+     190,
+     60
+    ],
+    [
+     1130,
+     60
+    ],
+    [
+     1130,
+     108
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b38",
+   "points": [
+    [
+     290,
+     106
+    ],
+    [
+     290,
+     60
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b38",
+   "points": [
+    [
+     370,
+     142
+    ],
+    [
+     370,
+     60
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b38",
+   "points": [
+    [
+     320,
+     96
+    ],
+    [
+     320,
+     60
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b13",
+   "points": [
+    [
+     370,
+     156
+    ],
+    [
+     320,
+     156
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b28",
+   "points": [
+    [
+     430,
+     150
+    ],
+    [
+     860,
+     150
+    ],
+    [
+     860,
+     186
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b28",
+   "points": [
+    [
+     590,
+     198
+    ],
+    [
+     590,
+     150
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b15",
+   "points": [
+    [
+     590,
+     258
+    ],
+    [
+     590,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b19",
+   "points": [
+    [
+     530,
+     300
+    ],
+    [
+     500,
+     300
+    ],
+    [
+     500,
+     360
+    ],
+    [
+     540,
+     360
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b15",
+   "points": [
+    [
+     600,
+     360
+    ],
+    [
+     630,
+     360
+    ],
+    [
+     630,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b15",
+   "points": [
+    [
+     590,
+     288
+    ],
+    [
+     670,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b22",
+   "points": [
+    [
+     730,
+     288
+    ],
+    [
+     800,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b26",
+   "points": [
+    [
+     860,
+     246
+    ],
+    [
+     860,
+     276
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b22",
+   "points": [
+    [
+     810,
+     348
+    ],
+    [
+     770,
+     348
+    ],
+    [
+     770,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b26",
+   "points": [
+    [
+     870,
+     348
+    ],
+    [
+     900,
+     348
+    ],
+    [
+     900,
+     276
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b26",
+   "points": [
+    [
+     860,
+     276
+    ],
+    [
+     960,
+     276
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b35",
+   "points": [
+    [
+     1020,
+     276
+    ],
+    [
+     1050,
+     276
+    ],
+    [
+     1050,
+     300
+    ],
+    [
+     1070,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b35",
+   "points": [
+    [
+     1080,
+     360
+    ],
+    [
+     1050,
+     360
+    ],
+    [
+     1050,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b36",
+   "points": [
+    [
+     1140,
+     360
+    ],
+    [
+     1170,
+     360
+    ],
+    [
+     1170,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b36",
+   "points": [
+    [
+     1130,
+     258
+    ],
+    [
+     1130,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b36",
+   "points": [
+    [
+     1130,
+     288
+    ],
+    [
+     1170,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b42",
+   "points": [
+    [
+     1130,
+     168
+    ],
+    [
+     1130,
+     198
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 290,
+   "y": 60,
+   "netId": "breadboard_1:n-col-b38"
+  },
+  {
+   "x": 370,
+   "y": 60,
+   "netId": "breadboard_1:n-col-b38"
+  },
+  {
+   "x": 320,
+   "y": 60,
+   "netId": "breadboard_1:n-col-b38"
+  },
+  {
+   "x": 320,
+   "y": 156,
+   "netId": "breadboard_1:n-col-b13"
+  },
+  {
+   "x": 590,
+   "y": 150,
+   "netId": "breadboard_1:n-col-b28"
+  },
+  {
+   "x": 590,
+   "y": 288,
+   "netId": "breadboard_1:n-col-b15"
+  },
+  {
+   "x": 630,
+   "y": 288,
+   "netId": "breadboard_1:n-col-b15"
+  },
+  {
+   "x": 860,
+   "y": 276,
+   "netId": "breadboard_1:n-col-b26"
+  },
+  {
+   "x": 770,
+   "y": 288,
+   "netId": "breadboard_1:n-col-b22"
+  },
+  {
+   "x": 900,
+   "y": 276,
+   "netId": "breadboard_1:n-col-b26"
+  },
+  {
+   "x": 1050,
+   "y": 300,
+   "netId": "breadboard_1:n-col-b35"
+  },
+  {
+   "x": 1130,
+   "y": 288,
+   "netId": "breadboard_1:n-col-b36"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 60,
+   "y": 230,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 320,
+   "y": 216,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 590,
+   "y": 312,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 860,
+   "y": 300,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 1130,
+   "y": 312,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Supply on the left, signal chain left to right. The + rail runs over the top as one long wire from the speed switch to the 100 ohm / speaker branch at the far right, with the other switch pole, the 47 ohm bypass, and the 1k+470 uF filter dropping from it; the switched collector supply is a second shorter wire one row below it that feeds the two collector loads. Each of the two oscillator stages has its load resistor standing above the collector, and its feedback resistor (1M, 470k) tucked under the transistor, drawn right-to-left, from the collector node back to the base node; the third transistor does the same with 22k and drives the speaker upright from the collector. The only coupling parts in the row are the 1 uF and 10 uF capacitors. Nets that carry only 2-4 pins are drawn as wires because the checker (and the app) only allow +9V ports on a source rail of 3+ pins; the one rail with a vsource pos + switch com has two, so no port."
+}

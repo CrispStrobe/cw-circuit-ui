@@ -1,0 +1,463 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "lab-touch-darlington/circuit.json",
+  "sha256": "3b25038b5e71e64112211daa843b23eba904cb3f4a544ddd82aac4e6f9db37e3"
+ },
+ "stratum": 1,
+ "why": "Touch switch comparing one transistor against a Darlington pair: the same fingertip bridge (two 2.2 M skin resistors) drives a single NPN with a red LED and an NPN Darlington with a green LED. Discrete transistors, battery rail, no ground part.",
+ "sheet": {
+  "x": -60,
+  "y": 68,
+  "width": 820,
+  "height": 462
+ },
+ "symbols": [
+  {
+   "id": "bat",
+   "kind": "vsource",
+   "x": 60,
+   "y": 300,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 60,
+     "y": 270
+    },
+    {
+     "name": "neg",
+     "x": 60,
+     "y": 330
+    }
+   ]
+  },
+  {
+   "id": "touch",
+   "kind": "button",
+   "x": 150,
+   "y": 200,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 150,
+     "y": 170
+    },
+    {
+     "name": "b",
+     "x": 150,
+     "y": 230
+    }
+   ]
+  },
+  {
+   "id": "skin1",
+   "kind": "resistor",
+   "x": 270,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 240,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "skin2",
+   "kind": "resistor",
+   "x": 270,
+   "y": 400,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 240,
+     "y": 400
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 400
+    }
+   ]
+  },
+  {
+   "id": "q1",
+   "kind": "npn",
+   "x": 350,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 320,
+     "y": 300
+    },
+    {
+     "name": "collector",
+     "x": 380,
+     "y": 288
+    },
+    {
+     "name": "emitter",
+     "x": 380,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "r1",
+   "kind": "resistor",
+   "x": 380,
+   "y": 138,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 380,
+     "y": 108
+    },
+    {
+     "name": "b",
+     "x": 380,
+     "y": 168
+    }
+   ]
+  },
+  {
+   "id": "led1",
+   "kind": "led",
+   "x": 380,
+   "y": 228,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 380,
+     "y": 198
+    },
+    {
+     "name": "cathode",
+     "x": 380,
+     "y": 258
+    }
+   ]
+  },
+  {
+   "id": "q2",
+   "kind": "npn",
+   "x": 480,
+   "y": 400,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 450,
+     "y": 400
+    },
+    {
+     "name": "collector",
+     "x": 510,
+     "y": 388
+    },
+    {
+     "name": "emitter",
+     "x": 510,
+     "y": 412
+    }
+   ]
+  },
+  {
+   "id": "q3",
+   "kind": "npn",
+   "x": 600,
+   "y": 460,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 570,
+     "y": 460
+    },
+    {
+     "name": "collector",
+     "x": 630,
+     "y": 448
+    },
+    {
+     "name": "emitter",
+     "x": 630,
+     "y": 472
+    }
+   ]
+  },
+  {
+   "id": "r2",
+   "kind": "resistor",
+   "x": 650,
+   "y": 268,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 650,
+     "y": 238
+    },
+    {
+     "name": "b",
+     "x": 650,
+     "y": 298
+    }
+   ]
+  },
+  {
+   "id": "led2",
+   "kind": "led",
+   "x": 650,
+   "y": 358,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 650,
+     "y": 328
+    },
+    {
+     "name": "cathode",
+     "x": 650,
+     "y": 388
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-b3",
+   "points": [
+    [
+     150,
+     230
+    ],
+    [
+     150,
+     400
+    ],
+    [
+     240,
+     400
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b3",
+   "points": [
+    [
+     240,
+     300
+    ],
+    [
+     150,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t12",
+   "points": [
+    [
+     300,
+     300
+    ],
+    [
+     320,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b18",
+   "points": [
+    [
+     300,
+     400
+    ],
+    [
+     450,
+     400
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t13",
+   "points": [
+    [
+     380,
+     288
+    ],
+    [
+     380,
+     258
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b15",
+   "points": [
+    [
+     380,
+     168
+    ],
+    [
+     380,
+     198
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b19",
+   "points": [
+    [
+     510,
+     388
+    ],
+    [
+     650,
+     388
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b19",
+   "points": [
+    [
+     630,
+     448
+    ],
+    [
+     650,
+     448
+    ],
+    [
+     650,
+     388
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b17",
+   "points": [
+    [
+     510,
+     412
+    ],
+    [
+     540,
+     412
+    ],
+    [
+     540,
+     460
+    ],
+    [
+     570,
+     460
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b25",
+   "points": [
+    [
+     650,
+     298
+    ],
+    [
+     650,
+     328
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 150,
+   "y": 300,
+   "netId": "bb1:n-col-b3"
+  },
+  {
+   "x": 650,
+   "y": 388,
+   "netId": "bb1:n-col-b19"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 60,
+   "y": 270,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 60,
+   "y": 330,
+   "rot": 0,
+   "netId": "bb1:rail-t-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 150,
+   "y": 170,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 380,
+   "y": 108,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 650,
+   "y": 238,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 380,
+   "y": 312,
+   "rot": 0,
+   "netId": "bb1:rail-t-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 630,
+   "y": 472,
+   "rot": 0,
+   "netId": "bb1:rail-t-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Battery at the left, + up, with +9V / GND ports. The touch contact hangs from a +9V port and drops into the skin node; the node runs down the left edge and feeds, left to right, the two 2.2 M skin resistors in line with each transistor base. Left half: single NPN with its red LED and 1k hanging upward from the collector to a +9V port. Right half: Darlington, Q2 emitter jogging once into the Q3 base, the two collectors joined and wired up into the green LED + 1k column, both LED columns standing upright with the cathode at the transistor. The lower skin wire runs under the first transistor's GND port so nothing crosses."
+}

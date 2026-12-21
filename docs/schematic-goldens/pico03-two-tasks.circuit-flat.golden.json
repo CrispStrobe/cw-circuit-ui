@@ -1,0 +1,182 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "pico03-two-tasks/circuit-flat.json",
+  "sha256": "bd905a9ffadda96c64b9fb6dec3e79357b33f5b037575ab2786eb29ce227a192"
+ },
+ "stratum": 2,
+ "why": "Raspberry Pi Pico with a potentiometer on an ADC pin and one LED on a GPIO: the minimal Pico sheet with an analog input and a digital output (pins named only for the two used GPIOs).",
+ "sheet": {
+  "x": 180,
+  "y": 230,
+  "width": 450,
+  "height": 270
+ },
+ "symbols": [
+  {
+   "id": "pico1",
+   "kind": "pi_pico",
+   "x": 450,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "gp26"
+    ],
+    "right": [
+     "gp25"
+    ]
+   },
+   "pins": [
+    {
+     "name": "gp26",
+     "x": 420,
+     "y": 300
+    },
+    {
+     "name": "gp25",
+     "x": 480,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "pot1",
+   "kind": "potentiometer",
+   "x": 300,
+   "y": 300,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 270
+    },
+    {
+     "name": "wiper",
+     "x": 330,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 330
+    }
+   ]
+  },
+  {
+   "id": "r1",
+   "kind": "resistor",
+   "x": 520,
+   "y": 430,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 520,
+     "y": 400
+    },
+    {
+     "name": "b",
+     "x": 520,
+     "y": 460
+    }
+   ]
+  },
+  {
+   "id": "led1",
+   "kind": "led",
+   "x": 520,
+   "y": 360,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 520,
+     "y": 330
+    },
+    {
+     "name": "cathode",
+     "x": 520,
+     "y": 390
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-t28",
+   "points": [
+    [
+     330,
+     300
+    ],
+    [
+     420,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t38",
+   "points": [
+    [
+     480,
+     300
+    ],
+    [
+     520,
+     300
+    ],
+    [
+     520,
+     330
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t32",
+   "points": [
+    [
+     520,
+     390
+    ],
+    [
+     520,
+     400
+    ]
+   ]
+  }
+ ],
+ "junctions": [],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "3V3",
+   "x": 300,
+   "y": 270,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 330,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 520,
+   "y": 460,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Pot upright on the left between a supply port and a GND port, wiper facing the Pico and wired straight into GP26 (input left); GP25 on the right feeds the LED, which stands upright with its cathode through 220 ohm to a GND port. Only the two GPIOs the circuit uses exist on the box."
+}

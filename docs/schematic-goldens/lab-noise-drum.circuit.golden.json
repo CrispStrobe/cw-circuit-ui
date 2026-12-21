@@ -1,0 +1,627 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "lab-noise-drum/circuit.json",
+  "sha256": "01d7788389dbd93f69fc693cee12ff2790582704ce8a24937ad3ca586259bb26"
+ },
+ "stratum": 1,
+ "why": "Noise-drum: a reverse-biased transistor junction as noise source, two common-emitter gain stages with collector-base feedback resistors, a pushbutton through 100 ohm into a magnetic earphone. Pure discrete analog chain, left-to-right signal flow, 9 V battery rail.",
+ "sheet": {
+  "x": -60,
+  "y": 20,
+  "width": 1130,
+  "height": 392
+ },
+ "symbols": [
+  {
+   "id": "vsource_2",
+   "kind": "vsource",
+   "x": 60,
+   "y": 300,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 60,
+     "y": 270
+    },
+    {
+     "name": "neg",
+     "x": 60,
+     "y": 330
+    }
+   ]
+  },
+  {
+   "id": "resistor_3",
+   "kind": "resistor",
+   "x": 260,
+   "y": 252,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 260,
+     "y": 222
+    },
+    {
+     "name": "b",
+     "x": 260,
+     "y": 282
+    }
+   ]
+  },
+  {
+   "id": "npn_4",
+   "kind": "npn",
+   "x": 200,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 170,
+     "y": 300
+    },
+    {
+     "name": "emitter",
+     "x": 230,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "capacitor_5",
+   "kind": "capacitor",
+   "x": 330,
+   "y": 312,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 312
+    },
+    {
+     "name": "b",
+     "x": 360,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "npn_6",
+   "kind": "npn",
+   "x": 480,
+   "y": 312,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 450,
+     "y": 312
+    },
+    {
+     "name": "collector",
+     "x": 510,
+     "y": 300
+    },
+    {
+     "name": "emitter",
+     "x": 510,
+     "y": 324
+    }
+   ]
+  },
+  {
+   "id": "resistor_7",
+   "kind": "resistor",
+   "x": 480,
+   "y": 220,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "a",
+     "x": 510,
+     "y": 220
+    },
+    {
+     "name": "b",
+     "x": 450,
+     "y": 220
+    }
+   ]
+  },
+  {
+   "id": "resistor_8",
+   "kind": "resistor",
+   "x": 580,
+   "y": 228,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 580,
+     "y": 198
+    },
+    {
+     "name": "b",
+     "x": 580,
+     "y": 258
+    }
+   ]
+  },
+  {
+   "id": "capacitor_9",
+   "kind": "capacitor",
+   "x": 650,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 620,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 680,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "npn_10",
+   "kind": "npn",
+   "x": 800,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 770,
+     "y": 300
+    },
+    {
+     "name": "collector",
+     "x": 830,
+     "y": 288
+    },
+    {
+     "name": "emitter",
+     "x": 830,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "resistor_11",
+   "kind": "resistor",
+   "x": 810,
+   "y": 220,
+   "rot": 180,
+   "pins": [
+    {
+     "name": "a",
+     "x": 840,
+     "y": 220
+    },
+    {
+     "name": "b",
+     "x": 780,
+     "y": 220
+    }
+   ]
+  },
+  {
+   "id": "resistor_12",
+   "kind": "resistor",
+   "x": 830,
+   "y": 342,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 830,
+     "y": 312
+    },
+    {
+     "name": "b",
+     "x": 830,
+     "y": 372
+    }
+   ]
+  },
+  {
+   "id": "earphone_13",
+   "kind": "earphone",
+   "x": 900,
+   "y": 258,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 900,
+     "y": 228
+    },
+    {
+     "name": "b",
+     "x": 900,
+     "y": 288
+    }
+   ]
+  },
+  {
+   "id": "button_14",
+   "kind": "button",
+   "x": 900,
+   "y": 90,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 900,
+     "y": 60
+    },
+    {
+     "name": "b",
+     "x": 900,
+     "y": 120
+    }
+   ]
+  },
+  {
+   "id": "resistor_15",
+   "kind": "resistor",
+   "x": 900,
+   "y": 150,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 900,
+     "y": 120
+    },
+    {
+     "name": "b",
+     "x": 900,
+     "y": 180
+    }
+   ]
+  },
+  {
+   "id": "polarized_cap_16",
+   "kind": "polarized_cap",
+   "x": 960,
+   "y": 258,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 960,
+     "y": 228
+    },
+    {
+     "name": "neg",
+     "x": 960,
+     "y": 288
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "breadboard_1:rail-b-",
+   "points": [
+    [
+     170,
+     300
+    ],
+    [
+     150,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b3",
+   "points": [
+    [
+     230,
+     312
+    ],
+    [
+     300,
+     312
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b3",
+   "points": [
+    [
+     260,
+     282
+    ],
+    [
+     260,
+     312
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b14",
+   "points": [
+    [
+     360,
+     312
+    ],
+    [
+     450,
+     312
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b14",
+   "points": [
+    [
+     450,
+     220
+    ],
+    [
+     400,
+     220
+    ],
+    [
+     400,
+     312
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b10",
+   "points": [
+    [
+     510,
+     300
+    ],
+    [
+     620,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b10",
+   "points": [
+    [
+     510,
+     220
+    ],
+    [
+     540,
+     220
+    ],
+    [
+     540,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b10",
+   "points": [
+    [
+     580,
+     258
+    ],
+    [
+     580,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b17",
+   "points": [
+    [
+     680,
+     300
+    ],
+    [
+     770,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b17",
+   "points": [
+    [
+     780,
+     220
+    ],
+    [
+     730,
+     220
+    ],
+    [
+     730,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b19",
+   "points": [
+    [
+     840,
+     220
+    ],
+    [
+     870,
+     220
+    ],
+    [
+     870,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b19",
+   "points": [
+    [
+     830,
+     288
+    ],
+    [
+     900,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b25",
+   "points": [
+    [
+     900,
+     180
+    ],
+    [
+     900,
+     228
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b25",
+   "points": [
+    [
+     900,
+     228
+    ],
+    [
+     960,
+     228
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 260,
+   "y": 312,
+   "netId": "breadboard_1:n-col-b3"
+  },
+  {
+   "x": 400,
+   "y": 312,
+   "netId": "breadboard_1:n-col-b14"
+  },
+  {
+   "x": 540,
+   "y": 300,
+   "netId": "breadboard_1:n-col-b10"
+  },
+  {
+   "x": 580,
+   "y": 300,
+   "netId": "breadboard_1:n-col-b10"
+  },
+  {
+   "x": 730,
+   "y": 300,
+   "netId": "breadboard_1:n-col-b17"
+  },
+  {
+   "x": 870,
+   "y": 288,
+   "netId": "breadboard_1:n-col-b19"
+  },
+  {
+   "x": 900,
+   "y": 228,
+   "netId": "breadboard_1:n-col-b25"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 60,
+   "y": 270,
+   "rot": 0,
+   "netId": "breadboard_1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 60,
+   "y": 330,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 260,
+   "y": 222,
+   "rot": 0,
+   "netId": "breadboard_1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 150,
+   "y": 300,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 580,
+   "y": 198,
+   "rot": 0,
+   "netId": "breadboard_1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 510,
+   "y": 324,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 830,
+   "y": 372,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 900,
+   "y": 60,
+   "rot": 0,
+   "netId": "breadboard_1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 960,
+   "y": 288,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Signal flows left to right: noise junction (Q4, base to GND, emitter pulled up through 47k, so the transistor is drawn as the 2-pin reverse diode the netlist makes it) -> 100 nF -> Q6 stage -> 1 uF -> Q10 stage -> earphone. Each stage's 470k feedback resistor runs over the top from the base node back to the collector node, drawn right-to-left; the 4.7k load hangs from a +9V port off the collector wire. Q10's 470 ohm emitter resistor stands under the emitter (pins touch, no wire). The earphone stands upright at the right: collector at its bottom, the supply node at its top, fed from +9V through the key and 100 ohm in one column and decoupled by the 10 uF electrolytic. All supply connections are local +9V/GND ports; battery at the far left."
+}

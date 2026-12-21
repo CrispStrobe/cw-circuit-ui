@@ -817,6 +817,43 @@ The 01-blink golden draws D13 → resistor → LED → GND the way every textboo
 
 Defects 464 → 464 (the scorer counts nothing a horizontal chain does wrong). The comparator measures what changed: v 41 → 45%, orient 47 → 50%, mean 65 → 66%; 01-blink matches its golden on every metric. No drawing gets worse. Audit A–Y stays at 0 and Q2 at 89; goldens 24/24.
 
+### Stage 8 (2026-12-21): big sheets, L-routes, blank bands, goldens to 50
+
+First stage judged by LOOKING as well as by counts: 20 circuits rendered
+before (5e) and after side by side. Two flaws the scorer cannot see showed up,
+one of them on 01-blink.
+
+- **8a, pin-aligned candidate for 31-100 symbol sheets** (`baryPins`): each
+  part's target row is the median row that lines its two-pin nets up with
+  pins already placed. One more candidate beside `shortFirst`; pc117 57 -> 49.
+- **8b, L-routes**: a side pin meeting an upright part's end lead (a hub pin
+  into a dropped resistor) is one L, not a Z through a gap trunk. Taken only
+  when collision-, crossing- and dot-clean. The corner is two point objects:
+  the final sheet shift moves every point, and a shared one moved twice (a
+  diagonal wire, caught in review).
+- **8c, blank bands closed**: after all placement passes (the pendant pass
+  empties rows), a horizontal strip with no symbol taller than 2 rows shrinks
+  to half a row before routing. school-miniorgan's source rose from y 1287 to
+  782.
+- **Goldens 24 -> 50** (C2): 26 drafted by a subagent, refereed here (7 sent
+  back for text collisions, wiring accepted as drawn). 11 MCU sheets.
+
+| | before | after |
+|---|---|---|
+| corpus defects | 464 | 459 (0 sheets worse) |
+| islands / brokenPairs / crossings | 168 / 202 / 90 | 170 / 197 / 89 |
+| audit A-Y, Q2 | 0, 89 | 0, 89 |
+| goldens | 24/24 | 50/50, every mutation caught |
+| O3 mean (50 goldens) | -- | 67% (h 52, v 46, copper 91, ports 98, orient 46) |
+| floor (50 goldens) | -- | hand 38 vs auto 45 |
+
+The class S mutation test picked its victim pin and wire by "first one";
+since 7c/8b those can be upright, and a 2 px sideways nudge then lands off
+the lead. It now picks a sideways pin and a wire ending horizontally.
+
+Still open: SCHEM-BIG placement (pc118/pc117/pc110, 160+ defects), handed to
+the VPS session as stage 9 (draft) on `feat/schematic-big-placement`.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).

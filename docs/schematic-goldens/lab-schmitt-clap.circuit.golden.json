@@ -1,0 +1,730 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "lab-schmitt-clap/circuit.json",
+  "sha256": "708fbe05807452e00de64cc682324bdae1d3a9781526b5ade66816fd38f4ce3a"
+ },
+ "stratum": 1,
+ "why": "Clap-activated latch built as a two-transistor Schmitt trigger (shared emitter resistor, cross-coupled through a divider), with a bias pot, an AC-coupled input through diode and 1 uF, a reset key and an LED. Dense analog loop with a battery rail and no ground part.",
+ "sheet": {
+  "x": -40,
+  "y": 56,
+  "width": 840,
+  "height": 514
+ },
+ "symbols": [
+  {
+   "id": "bat",
+   "kind": "vsource",
+   "x": 80,
+   "y": 300,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 80,
+     "y": 270
+    },
+    {
+     "name": "neg",
+     "x": 80,
+     "y": 330
+    }
+   ]
+  },
+  {
+   "id": "bias",
+   "kind": "potentiometer",
+   "x": 200,
+   "y": 300,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 200,
+     "y": 270
+    },
+    {
+     "name": "wiper",
+     "x": 230,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 200,
+     "y": 330
+    }
+   ]
+  },
+  {
+   "id": "rbias",
+   "kind": "resistor",
+   "x": 310,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 280,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 340,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "reset",
+   "kind": "button",
+   "x": 370,
+   "y": 150,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 370,
+     "y": 120
+    },
+    {
+     "name": "b",
+     "x": 370,
+     "y": 180
+    }
+   ]
+  },
+  {
+   "id": "rrst",
+   "kind": "resistor",
+   "x": 370,
+   "y": 240,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 370,
+     "y": 210
+    },
+    {
+     "name": "b",
+     "x": 370,
+     "y": 270
+    }
+   ]
+  },
+  {
+   "id": "dc",
+   "kind": "diode",
+   "x": 370,
+   "y": 330,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 370,
+     "y": 300
+    },
+    {
+     "name": "cathode",
+     "x": 370,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "cc",
+   "kind": "capacitor",
+   "x": 370,
+   "y": 390,
+   "rot": 270,
+   "pins": [
+    {
+     "name": "a",
+     "x": 370,
+     "y": 420
+    },
+    {
+     "name": "b",
+     "x": 370,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "rpu",
+   "kind": "resistor",
+   "x": 300,
+   "y": 390,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 360
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 420
+    }
+   ]
+  },
+  {
+   "id": "clap",
+   "kind": "button",
+   "x": 430,
+   "y": 450,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 430,
+     "y": 420
+    },
+    {
+     "name": "b",
+     "x": 430,
+     "y": 480
+    }
+   ]
+  },
+  {
+   "id": "q1",
+   "kind": "npn",
+   "x": 430,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 400,
+     "y": 300
+    },
+    {
+     "name": "collector",
+     "x": 460,
+     "y": 288
+    },
+    {
+     "name": "emitter",
+     "x": 460,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "rc1",
+   "kind": "resistor",
+   "x": 460,
+   "y": 228,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 460,
+     "y": 198
+    },
+    {
+     "name": "b",
+     "x": 460,
+     "y": 258
+    }
+   ]
+  },
+  {
+   "id": "rd1",
+   "kind": "resistor",
+   "x": 550,
+   "y": 288,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "a",
+     "x": 520,
+     "y": 288
+    },
+    {
+     "name": "b",
+     "x": 580,
+     "y": 288
+    }
+   ]
+  },
+  {
+   "id": "rd2",
+   "kind": "resistor",
+   "x": 575,
+   "y": 348,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 575,
+     "y": 318
+    },
+    {
+     "name": "b",
+     "x": 575,
+     "y": 378
+    }
+   ]
+  },
+  {
+   "id": "cm",
+   "kind": "capacitor",
+   "x": 635,
+   "y": 348,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 635,
+     "y": 318
+    },
+    {
+     "name": "b",
+     "x": 635,
+     "y": 378
+    }
+   ]
+  },
+  {
+   "id": "q2",
+   "kind": "npn",
+   "x": 660,
+   "y": 288,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 630,
+     "y": 288
+    },
+    {
+     "name": "collector",
+     "x": 690,
+     "y": 276
+    },
+    {
+     "name": "emitter",
+     "x": 690,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "led",
+   "kind": "led",
+   "x": 690,
+   "y": 216,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 690,
+     "y": 186
+    },
+    {
+     "name": "cathode",
+     "x": 690,
+     "y": 246
+    }
+   ]
+  },
+  {
+   "id": "rc2",
+   "kind": "resistor",
+   "x": 690,
+   "y": 126,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 690,
+     "y": 96
+    },
+    {
+     "name": "b",
+     "x": 690,
+     "y": 156
+    }
+   ]
+  },
+  {
+   "id": "re",
+   "kind": "resistor",
+   "x": 575,
+   "y": 500,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 575,
+     "y": 470
+    },
+    {
+     "name": "b",
+     "x": 575,
+     "y": 530
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-b8",
+   "points": [
+    [
+     230,
+     300
+    ],
+    [
+     280,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b12",
+   "points": [
+    [
+     340,
+     300
+    ],
+    [
+     370,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b12",
+   "points": [
+    [
+     370,
+     300
+    ],
+    [
+     400,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b12",
+   "points": [
+    [
+     370,
+     270
+    ],
+    [
+     370,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b42",
+   "points": [
+    [
+     370,
+     180
+    ],
+    [
+     370,
+     210
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b37",
+   "points": [
+    [
+     370,
+     420
+    ],
+    [
+     300,
+     420
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b37",
+   "points": [
+    [
+     370,
+     420
+    ],
+    [
+     430,
+     420
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b18",
+   "points": [
+    [
+     460,
+     258
+    ],
+    [
+     460,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b18",
+   "points": [
+    [
+     460,
+     288
+    ],
+    [
+     520,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b15",
+   "points": [
+    [
+     580,
+     288
+    ],
+    [
+     630,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b15",
+   "points": [
+    [
+     575,
+     318
+    ],
+    [
+     605,
+     318
+    ],
+    [
+     605,
+     288
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b15",
+   "points": [
+    [
+     635,
+     318
+    ],
+    [
+     605,
+     318
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b16",
+   "points": [
+    [
+     690,
+     276
+    ],
+    [
+     690,
+     246
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b30",
+   "points": [
+    [
+     690,
+     186
+    ],
+    [
+     690,
+     156
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b14",
+   "points": [
+    [
+     460,
+     312
+    ],
+    [
+     460,
+     470
+    ],
+    [
+     575,
+     470
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b14",
+   "points": [
+    [
+     575,
+     470
+    ],
+    [
+     690,
+     470
+    ],
+    [
+     690,
+     300
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 370,
+   "y": 300,
+   "netId": "bb1:n-col-b12"
+  },
+  {
+   "x": 370,
+   "y": 420,
+   "netId": "bb1:n-col-b37"
+  },
+  {
+   "x": 460,
+   "y": 288,
+   "netId": "bb1:n-col-b18"
+  },
+  {
+   "x": 605,
+   "y": 318,
+   "netId": "bb1:n-col-b15"
+  },
+  {
+   "x": 605,
+   "y": 288,
+   "netId": "bb1:n-col-b15"
+  },
+  {
+   "x": 575,
+   "y": 470,
+   "netId": "bb1:n-col-b14"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 80,
+   "y": 270,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 80,
+   "y": 330,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 200,
+   "y": 270,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 200,
+   "y": 330,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 370,
+   "y": 120,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 300,
+   "y": 360,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 430,
+   "y": 480,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 460,
+   "y": 198,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 690,
+   "y": 96,
+   "rot": 0,
+   "netId": "bb1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 575,
+   "y": 378,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 635,
+   "y": 378,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 575,
+   "y": 530,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Schmitt trigger in its textbook shape: Q1 left, Q2 right, the 2.2k collector load above Q1, the 4.7k/10k coupling divider (with its 100 nF) between them and the LED + 1k above Q2, and the shared 470 ohm emitter resistor underneath both emitters. Everything that touches Q1's base hangs on one vertical column left of it: bias pot -> 10k from the left, the reset key + 4.7k from above (to a +9V port), and the clap input from below: the diode, then the 1 uF coupling cap, then the node where the 10k pull-up to +9V and the clap key to GND meet. The Schmitt loop therefore never crosses the input wiring."
+}

@@ -931,19 +931,26 @@ describe('schematic geometry across the whole shipped corpus', () => {
     assert.equal(fatJunctionsOf(proj).length, 0, 'restored');
   });
 
+  // a detour wire whose last segment is horizontal: the mutation moves its
+  // end sideways onto a lead (an L-route into an upright part ends vertically)
+  const endsSideways = (w) => w.segments?.length &&
+    w.segments[w.segments.length - 1][0].y === w.segments[w.segments.length - 1][1].y;
   test('MUTATION: ending a wire on a foreign symbol\'s lead turns class S red', () => {
     const { proj, id } = findProjection(
-      p => p.symbols.some(s => (s.pins || []).length > 0) && (p.wires || []).some(w => w.segments),
+      p => p.symbols.some(s => (s.pins || []).length > 0) && (p.wires || []).some(endsSideways),
       'a drawing with symbols and detour-routed copper');
     console.log(`  class S mutation fixture: ${id}`);
     assert.equal(symbolContactOf(proj).length, 0, 'fixture must be clean before mutation');
     // End one net's conductor exactly on ANOTHER symbol's pin-lead — the
     // 74-ammeter shape, re-created on real geometry.
-    const wire = proj.wires.find(w => w.segments && w.segments.length);
-    const victim = proj.symbols.find(s => (s.pins || []).length &&
+    const wire = proj.wires.find(endsSideways);
+    // a pin whose lead runs sideways: the 2 px inboard step below is along x
+    // (an upright part's top/bottom lead runs along y, since 7c)
+    const sideways = (p) => p.side === 'left' || p.side === 'right';
+    const victim = proj.symbols.find(s => (s.pins || []).some(sideways) &&
       !s.pins.some(p => p.netId === wire.netId));
     assert.ok(victim, `${id} has no symbol foreign to a routed net`);
-    const pin = victim.pins[0];
+    const pin = victim.pins.find(sideways);
     const seg = wire.segments[wire.segments.length - 1];
     const saved = { x: seg[1].x, y: seg[1].y };
     // 2px inboard of the pin, ON the lead and NOT on the pin, so this proves

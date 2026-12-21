@@ -1,0 +1,997 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "pc83-gluecksrad/circuit.json",
+  "sha256": "7dd48869b6541de34026c62a009e7dd6cf69f0cd8bef8c6e0eb4368d51190912"
+ },
+ "stratum": 3,
+ "why": "NE555 astable clock into a decade counter that wraps at 6 (q6 tied back to reset) driving six LED rows: a \"wheel of fortune\"; a tilt switch and RC on the 555 reset gate the clock. A clock source feeding a six-row LED bank.",
+ "sheet": {
+  "x": 200,
+  "y": 119,
+  "width": 810,
+  "height": 644
+ },
+ "symbols": [
+  {
+   "id": "timer_555_3",
+   "kind": "555",
+   "x": 400,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     null,
+     "discharge",
+     null,
+     null,
+     null,
+     "threshold",
+     "trigger"
+    ],
+    "right": [
+     "vcc",
+     "reset",
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     null,
+     "output",
+     "gnd"
+    ]
+   },
+   "pins": [
+    {
+     "name": "discharge",
+     "x": 370,
+     "y": 219
+    },
+    {
+     "name": "threshold",
+     "x": 370,
+     "y": 291
+    },
+    {
+     "name": "trigger",
+     "x": 370,
+     "y": 309
+    },
+    {
+     "name": "vcc",
+     "x": 430,
+     "y": 201
+    },
+    {
+     "name": "reset",
+     "x": 430,
+     "y": 219
+    },
+    {
+     "name": "output",
+     "x": 430,
+     "y": 381
+    },
+    {
+     "name": "gnd",
+     "x": 430,
+     "y": 399
+    }
+   ]
+  },
+  {
+   "id": "resistor_16",
+   "kind": "resistor",
+   "x": 320,
+   "y": 189,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 320,
+     "y": 159
+    },
+    {
+     "name": "b",
+     "x": 320,
+     "y": 219
+    }
+   ]
+  },
+  {
+   "id": "resistor_17",
+   "kind": "resistor",
+   "x": 320,
+   "y": 249,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 320,
+     "y": 219
+    },
+    {
+     "name": "b",
+     "x": 320,
+     "y": 279
+    }
+   ]
+  },
+  {
+   "id": "capacitor_18",
+   "kind": "capacitor",
+   "x": 320,
+   "y": 321,
+   "rot": 90,
+   "textSide": "left",
+   "pins": [
+    {
+     "name": "a",
+     "x": 320,
+     "y": 291
+    },
+    {
+     "name": "b",
+     "x": 320,
+     "y": 351
+    }
+   ]
+  },
+  {
+   "id": "resistor_13",
+   "kind": "resistor",
+   "x": 490,
+   "y": 189,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 490,
+     "y": 159
+    },
+    {
+     "name": "b",
+     "x": 490,
+     "y": 219
+    }
+   ]
+  },
+  {
+   "id": "capacitor_27",
+   "kind": "capacitor",
+   "x": 490,
+   "y": 249,
+   "rot": 90,
+   "textSide": {
+    "dx": 0,
+    "dy": 62
+   },
+   "pins": [
+    {
+     "name": "a",
+     "x": 490,
+     "y": 219
+    },
+    {
+     "name": "b",
+     "x": 490,
+     "y": 279
+    }
+   ]
+  },
+  {
+   "id": "tilt_sensor_9",
+   "kind": "tilt_sensor",
+   "x": 550,
+   "y": 249,
+   "rot": 90,
+   "textSide": {
+    "dx": 30,
+    "dy": -30,
+    "anchor": "start"
+   },
+   "pins": [
+    {
+     "name": "a",
+     "x": 550,
+     "y": 219
+    },
+    {
+     "name": "b",
+     "x": 550,
+     "y": 279
+    }
+   ]
+  },
+  {
+   "id": "resistor_26",
+   "kind": "resistor",
+   "x": 550,
+   "y": 309,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 550,
+     "y": 279
+    },
+    {
+     "name": "b",
+     "x": 550,
+     "y": 339
+    }
+   ]
+  },
+  {
+   "id": "decade_counter_4",
+   "kind": "decade_counter",
+   "x": 720,
+   "y": 552,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "clk",
+     null,
+     "en"
+    ],
+    "right": [
+     "q0",
+     null,
+     null,
+     "q1",
+     null,
+     null,
+     "q2",
+     null,
+     null,
+     "q3",
+     null,
+     null,
+     "q4",
+     null,
+     null,
+     "q5",
+     null,
+     null,
+     "q6",
+     "rst"
+    ]
+   },
+   "pins": [
+    {
+     "name": "clk",
+     "x": 690,
+     "y": 381
+    },
+    {
+     "name": "en",
+     "x": 690,
+     "y": 417
+    },
+    {
+     "name": "q0",
+     "x": 750,
+     "y": 381
+    },
+    {
+     "name": "q1",
+     "x": 750,
+     "y": 435
+    },
+    {
+     "name": "q2",
+     "x": 750,
+     "y": 489
+    },
+    {
+     "name": "q3",
+     "x": 750,
+     "y": 543
+    },
+    {
+     "name": "q4",
+     "x": 750,
+     "y": 597
+    },
+    {
+     "name": "q5",
+     "x": 750,
+     "y": 651
+    },
+    {
+     "name": "q6",
+     "x": 750,
+     "y": 705
+    },
+    {
+     "name": "rst",
+     "x": 750,
+     "y": 723
+    }
+   ]
+  },
+  {
+   "id": "resistor_31",
+   "kind": "resistor",
+   "x": 810,
+   "y": 381,
+   "rot": 0,
+   "textSide": "compact",
+   "pins": [
+    {
+     "name": "a",
+     "x": 780,
+     "y": 381
+    },
+    {
+     "name": "b",
+     "x": 840,
+     "y": 381
+    }
+   ]
+  },
+  {
+   "id": "led_32",
+   "kind": "led",
+   "x": 900,
+   "y": 381,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 870,
+     "y": 381
+    },
+    {
+     "name": "cathode",
+     "x": 930,
+     "y": 381
+    }
+   ]
+  },
+  {
+   "id": "resistor_36",
+   "kind": "resistor",
+   "x": 810,
+   "y": 435,
+   "rot": 0,
+   "textSide": "compact",
+   "pins": [
+    {
+     "name": "a",
+     "x": 780,
+     "y": 435
+    },
+    {
+     "name": "b",
+     "x": 840,
+     "y": 435
+    }
+   ]
+  },
+  {
+   "id": "led_37",
+   "kind": "led",
+   "x": 900,
+   "y": 435,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 870,
+     "y": 435
+    },
+    {
+     "name": "cathode",
+     "x": 930,
+     "y": 435
+    }
+   ]
+  },
+  {
+   "id": "resistor_41",
+   "kind": "resistor",
+   "x": 810,
+   "y": 489,
+   "rot": 0,
+   "textSide": "compact",
+   "pins": [
+    {
+     "name": "a",
+     "x": 780,
+     "y": 489
+    },
+    {
+     "name": "b",
+     "x": 840,
+     "y": 489
+    }
+   ]
+  },
+  {
+   "id": "led_42",
+   "kind": "led",
+   "x": 900,
+   "y": 489,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 870,
+     "y": 489
+    },
+    {
+     "name": "cathode",
+     "x": 930,
+     "y": 489
+    }
+   ]
+  },
+  {
+   "id": "resistor_46",
+   "kind": "resistor",
+   "x": 810,
+   "y": 543,
+   "rot": 0,
+   "textSide": "compact",
+   "pins": [
+    {
+     "name": "a",
+     "x": 780,
+     "y": 543
+    },
+    {
+     "name": "b",
+     "x": 840,
+     "y": 543
+    }
+   ]
+  },
+  {
+   "id": "led_47",
+   "kind": "led",
+   "x": 900,
+   "y": 543,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 870,
+     "y": 543
+    },
+    {
+     "name": "cathode",
+     "x": 930,
+     "y": 543
+    }
+   ]
+  },
+  {
+   "id": "resistor_51",
+   "kind": "resistor",
+   "x": 810,
+   "y": 597,
+   "rot": 0,
+   "textSide": "compact",
+   "pins": [
+    {
+     "name": "a",
+     "x": 780,
+     "y": 597
+    },
+    {
+     "name": "b",
+     "x": 840,
+     "y": 597
+    }
+   ]
+  },
+  {
+   "id": "led_52",
+   "kind": "led",
+   "x": 900,
+   "y": 597,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 870,
+     "y": 597
+    },
+    {
+     "name": "cathode",
+     "x": 930,
+     "y": 597
+    }
+   ]
+  },
+  {
+   "id": "resistor_56",
+   "kind": "resistor",
+   "x": 810,
+   "y": 651,
+   "rot": 0,
+   "textSide": "compact",
+   "pins": [
+    {
+     "name": "a",
+     "x": 780,
+     "y": 651
+    },
+    {
+     "name": "b",
+     "x": 840,
+     "y": 651
+    }
+   ]
+  },
+  {
+   "id": "led_57",
+   "kind": "led",
+   "x": 900,
+   "y": 651,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 870,
+     "y": 651
+    },
+    {
+     "name": "cathode",
+     "x": 930,
+     "y": 651
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "net_20",
+   "points": [
+    [
+     370,
+     219
+    ],
+    [
+     320,
+     219
+    ]
+   ]
+  },
+  {
+   "netId": "net_23",
+   "points": [
+    [
+     320,
+     279
+    ],
+    [
+     320,
+     291
+    ],
+    [
+     370,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "net_23",
+   "points": [
+    [
+     370,
+     309
+    ],
+    [
+     345,
+     309
+    ],
+    [
+     345,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "net_rest",
+   "points": [
+    [
+     430,
+     219
+    ],
+    [
+     490,
+     219
+    ]
+   ]
+  },
+  {
+   "netId": "net_rest",
+   "points": [
+    [
+     490,
+     219
+    ],
+    [
+     550,
+     219
+    ]
+   ]
+  },
+  {
+   "netId": "net_5",
+   "points": [
+    [
+     430,
+     201
+    ],
+    [
+     450,
+     201
+    ]
+   ]
+  },
+  {
+   "netId": "net_7",
+   "points": [
+    [
+     430,
+     399
+    ],
+    [
+     450,
+     399
+    ]
+   ]
+  },
+  {
+   "netId": "net_clk",
+   "points": [
+    [
+     430,
+     381
+    ],
+    [
+     690,
+     381
+    ]
+   ]
+  },
+  {
+   "netId": "net_7",
+   "points": [
+    [
+     690,
+     417
+    ],
+    [
+     650,
+     417
+    ]
+   ]
+  },
+  {
+   "netId": "net_wrap",
+   "points": [
+    [
+     750,
+     705
+    ],
+    [
+     775,
+     705
+    ],
+    [
+     775,
+     723
+    ],
+    [
+     750,
+     723
+    ]
+   ]
+  },
+  {
+   "netId": "net_q0",
+   "points": [
+    [
+     750,
+     381
+    ],
+    [
+     780,
+     381
+    ]
+   ]
+  },
+  {
+   "netId": "net_33",
+   "points": [
+    [
+     840,
+     381
+    ],
+    [
+     870,
+     381
+    ]
+   ]
+  },
+  {
+   "netId": "net_q1",
+   "points": [
+    [
+     750,
+     435
+    ],
+    [
+     780,
+     435
+    ]
+   ]
+  },
+  {
+   "netId": "net_38",
+   "points": [
+    [
+     840,
+     435
+    ],
+    [
+     870,
+     435
+    ]
+   ]
+  },
+  {
+   "netId": "net_q2",
+   "points": [
+    [
+     750,
+     489
+    ],
+    [
+     780,
+     489
+    ]
+   ]
+  },
+  {
+   "netId": "net_43",
+   "points": [
+    [
+     840,
+     489
+    ],
+    [
+     870,
+     489
+    ]
+   ]
+  },
+  {
+   "netId": "net_q3",
+   "points": [
+    [
+     750,
+     543
+    ],
+    [
+     780,
+     543
+    ]
+   ]
+  },
+  {
+   "netId": "net_48",
+   "points": [
+    [
+     840,
+     543
+    ],
+    [
+     870,
+     543
+    ]
+   ]
+  },
+  {
+   "netId": "net_q4",
+   "points": [
+    [
+     750,
+     597
+    ],
+    [
+     780,
+     597
+    ]
+   ]
+  },
+  {
+   "netId": "net_53",
+   "points": [
+    [
+     840,
+     597
+    ],
+    [
+     870,
+     597
+    ]
+   ]
+  },
+  {
+   "netId": "net_q5",
+   "points": [
+    [
+     750,
+     651
+    ],
+    [
+     780,
+     651
+    ]
+   ]
+  },
+  {
+   "netId": "net_58",
+   "points": [
+    [
+     840,
+     651
+    ],
+    [
+     870,
+     651
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 320,
+   "y": 219,
+   "netId": "net_20"
+  },
+  {
+   "x": 320,
+   "y": 291,
+   "netId": "net_23"
+  },
+  {
+   "x": 345,
+   "y": 291,
+   "netId": "net_23"
+  },
+  {
+   "x": 490,
+   "y": 219,
+   "netId": "net_rest"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 320,
+   "y": 159,
+   "rot": 0,
+   "netId": "net_5"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 320,
+   "y": 351,
+   "rot": 0,
+   "netId": "net_7"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 450,
+   "y": 201,
+   "rot": 0,
+   "netId": "net_5"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 450,
+   "y": 399,
+   "rot": 0,
+   "netId": "net_7"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 490,
+   "y": 159,
+   "rot": 0,
+   "netId": "net_5"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 490,
+   "y": 279,
+   "rot": 0,
+   "netId": "net_7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 550,
+   "y": 339,
+   "rot": 0,
+   "netId": "net_7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 650,
+   "y": 417,
+   "rot": 0,
+   "netId": "net_7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 930,
+   "y": 381,
+   "rot": 0,
+   "netId": "net_7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 930,
+   "y": 435,
+   "rot": 0,
+   "netId": "net_7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 930,
+   "y": 489,
+   "rot": 0,
+   "netId": "net_7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 930,
+   "y": 543,
+   "rot": 0,
+   "netId": "net_7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 930,
+   "y": 597,
+   "rot": 0,
+   "netId": "net_7"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 930,
+   "y": 651,
+   "rot": 0,
+   "netId": "net_7"
+  }
+ ],
+ "netLabels": [],
+ "notes": "555 astable on the left: R1 above and R2 below standing upright on the discharge/threshold column, the timing cap under it, trigger tied into the threshold wire; the reset network (100k pull-up above, 4.7 uF below, tilt switch + 10k as a third leg) hangs on the reset wire to the right of the box so all three legs drop away from the clock wire. The output runs straight across to the counter clock. The decade counter is re-pinned: clock and enable (to a GND port) on the left, the six active outputs three slots apart on the right so the six 1k + LED chains lie flat on separate rows, and q6 tied to reset by a small U. LED cathodes go to GND ports at the pin."
+}

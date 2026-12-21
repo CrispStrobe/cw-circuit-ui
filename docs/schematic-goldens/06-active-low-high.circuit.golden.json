@@ -1,0 +1,242 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "06-active-low-high/circuit.json",
+  "sha256": "715782149a004ea557af38da2c949c1359265f9689e6a837c46bed76fd4ebb1c"
+ },
+ "stratum": 2,
+ "why": "Generic MCU driving one LED active-low (sinking, anode to VCC) and one active-high (sourcing to GND): the textbook comparison, two outputs and two LEDs.",
+ "sheet": {
+  "x": 160,
+  "y": 131,
+  "width": 430,
+  "height": 348
+ },
+ "symbols": [
+  {
+   "id": "mcu1",
+   "kind": "mcu",
+   "x": 300,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "VCC",
+     null,
+     null,
+     "GND"
+    ],
+    "right": [
+     null,
+     "P1.0",
+     "P1.1",
+     null
+    ]
+   },
+   "pins": [
+    {
+     "name": "VCC",
+     "x": 270,
+     "y": 273
+    },
+    {
+     "name": "GND",
+     "x": 270,
+     "y": 327
+    },
+    {
+     "name": "P1.0",
+     "x": 330,
+     "y": 291
+    },
+    {
+     "name": "P1.1",
+     "x": 330,
+     "y": 309
+    }
+   ]
+  },
+  {
+   "id": "r1",
+   "kind": "resistor",
+   "x": 430,
+   "y": 201,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 430,
+     "y": 171
+    },
+    {
+     "name": "b",
+     "x": 430,
+     "y": 231
+    }
+   ]
+  },
+  {
+   "id": "led_low",
+   "kind": "led",
+   "x": 430,
+   "y": 261,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 430,
+     "y": 231
+    },
+    {
+     "name": "cathode",
+     "x": 430,
+     "y": 291
+    }
+   ]
+  },
+  {
+   "id": "r2",
+   "kind": "resistor",
+   "x": 480,
+   "y": 339,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 480,
+     "y": 309
+    },
+    {
+     "name": "b",
+     "x": 480,
+     "y": 369
+    }
+   ]
+  },
+  {
+   "id": "led_high",
+   "kind": "led",
+   "x": 480,
+   "y": 409,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 480,
+     "y": 379
+    },
+    {
+     "name": "cathode",
+     "x": 480,
+     "y": 439
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-b3",
+   "points": [
+    [
+     330,
+     291
+    ],
+    [
+     430,
+     291
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b4",
+   "points": [
+    [
+     330,
+     309
+    ],
+    [
+     480,
+     309
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t36",
+   "points": [
+    [
+     480,
+     369
+    ],
+    [
+     480,
+     379
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-t+",
+   "points": [
+    [
+     270,
+     273
+    ],
+    [
+     250,
+     273
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     270,
+     327
+    ],
+    [
+     250,
+     327
+    ]
+   ]
+  }
+ ],
+ "junctions": [],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 250,
+   "y": 273,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 250,
+   "y": 327,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 430,
+   "y": 171,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 480,
+   "y": 439,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "MCU box with VCC at the top left and GND at the bottom left, the two outputs on the right. Active-low branch hangs from a VCC port: R1 upright, LED upright (anode up), cathode wired straight left into P1.0 so it sinks. Active-high branch drops from P1.1: R2, LED, GND port. The P1.1 wire runs under the first LED's cathode. Pins P1.0 and P1.1 are 18 px apart, so the two columns are offset in x, not in y."
+}

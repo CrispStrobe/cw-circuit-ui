@@ -27,6 +27,8 @@ const MARGIN_Y = 55;
 const PIN_HALF = 30; // horizontal reach of a symbol's pins
 const PIN_PITCH = 18;
 const SYMBOL_GAP_Y = 30;
+const BAND_MAX = 2 * ROW_H; // 8c: a blank strip taller than this is closed
+const BAND_KEEP = ROW_H / 2; // ...down to this
 const CROSS_COST = 400; // a detour may run this much longer to avoid one crossing
 const PAIR_MAX_CROSSINGS = 0;
 const TREE_MAX_PINS = 6; // collided nets this small are joined by detours, not labels
@@ -144,7 +146,8 @@ function bestFlatLayout(parts, nets) {
   // lower line (55-oled-hello: SDA crossing SCL). For all sheets at once it
   // cost clean drawings (ledger, stage 4g); judged per sheet it cannot.
   const n = base.symbols.length;
-  const list = n > SHORT_FIRST_MAX_SYMBOLS ? [] : n > CANDIDATE_MAX_SYMBOLS ? [{shortFirst: true, noFlow: true}]
+  const list = n > SHORT_FIRST_MAX_SYMBOLS ? [] : n > CANDIDATE_MAX_SYMBOLS
+    ? [{shortFirst: true, noFlow: true}, {shortFirst: true, baryPins: true, noFlow: true}]
     : [{noFlow: true}, ...FLOW_CANDIDATES, ...CANDIDATES];
   for (const opts of list) tryOne(opts);
   let best = tried[0];
@@ -691,7 +694,33 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const order = [...reached].sort((a, b) => depth.get(a.id) - depth.get(b.id) ||
         attach.get(a.id).y - attach.get(b.id).y || a.id.localeCompare(b.id));
       for (const p of order) {
-        const target = parent.has(p.id) ? newY.get(parent.get(p.id)) : attach.get(p.id).y;
+        let target = parent.has(p.id) ? newY.get(parent.get(p.id)) : attach.get(p.id).y;
+        if (opts.bary) {
+          // SCHEM-BIG: the mean height of every signal neighbour already
+          // placed, not the search tree's one parent -- a bus chip between
+          // two placed chips sits between them, so its bus runs straight.
+          const ys = [...neighbours(p.id)].filter(n => newY.has(n)).map(n => newY.get(n));
+          if (ys.length > 1) target = ys.reduce((a, b) => a + b, 0) / ys.length;
+        }
+        if (opts.baryPins) {
+          // the row that lines this part's two-pin nets up with the pins
+          // already placed: a pin's row is its box slot offset from centre
+          const pinOff = (q, name) => {
+            const ts = connectedTerms(q);
+            const i = ts.indexOf(name);
+            return i < 0 || ts.length <= 2 ? 0 : boxSlot(q, name, i, ts).offset * PIN_PITCH;
+          };
+          const wants = [];
+          for (const name of connectedTerms(p)) {
+            const netId = findPinNet(nets, p.id, name);
+            const ts = (netPins.get(netId) ?? []);
+            if (ts.length !== 2 || isSupplyLike(netId)) continue;
+            const o = ts.find(t => t.part !== p.id);
+            if (!o || !newY.has(o.part)) continue;
+            wants.push(newY.get(o.part) + pinOff(partById.get(o.part), o.terminal) - pinOff(p, name));
+          }
+          if (wants.length) { wants.sort((a, b) => a - b); target = wants[Math.floor(wants.length / 2)]; }
+        }
         place(p, colOf(p), target);
         // A non-polar two-terminal part turns its hub-facing lead toward the
         // hub, so the chain reads straight instead of looping round itself.
@@ -1123,6 +1152,25 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         s2.x = b.x; s2.y = b.y; s2.rot = b.rot; s2.pins = b.pins; delete s2.pendant;
         break;
       }
+    }
+  }
+
+  // Close empty bands (8c): a part that kept its grid row after the parts
+  // above it were packed (school-miniorgan's source, 650 px below the rest)
+  // leaves a strip of blank sheet, and the pendant pass above
+  // empties rows when it moves a part beside the pin it serves. Nothing is routed yet, so moving every
+  // symbol below a band taller than BAND_MAX up is free.
+  if (!opts.noCompact && symbols.length > 1) {
+    const span = (sym) => {
+      const ys = sym.pins.map(pin => pin.y);
+      return [Math.min(sym.y - 40, ...ys), Math.max(sym.y + 30, ...ys)];
+    };
+    const spans = symbols.map(sym => [sym, ...span(sym)]).sort((a, b) => a[1] - b[1]);
+    let reach = spans[0][2], shift = 0;
+    for (const [sym, top, bottom] of spans) {
+      if (top - reach > BAND_MAX) shift += top - reach - BAND_KEEP;
+      reach = Math.max(reach, bottom);
+      if (shift) { sym.y -= shift; for (const pin of sym.pins) pin.y -= shift; }
     }
   }
 
@@ -2088,6 +2136,27 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           wires.push(direct);
           registerRoute(direct);
           continue;
+        }
+      }
+    }
+    // A side pin meeting an upright part's end lead (a hub pin to a dropped
+    // resistor, 8b): one L -- out of the side pin to the lead's column, then
+    // down or up into it -- not a Z through a trunk in the gap.
+    if (r.pins.length === 2 && !opts.noEll) {
+      const v = r.pins.find(p => p.side === 'top' || p.side === 'bottom');
+      const h = r.pins.find(p => p.side === 'left' || p.side === 'right');
+      if (v && h && v !== h) {
+        const outward = h.side === 'right' ? v.x > h.x + PIN_HALF : v.x < h.x - PIN_HALF;
+        const into = v.side === 'top' ? h.y < v.y - 1 : h.y > v.y + 1;
+        if (outward && into) {
+          const corner = {x: v.x, y: h.y};
+          const ell = {netId: r.netId, segments: [[{x: h.x, y: h.y}, {...corner}], [{...corner}, {x: v.x, y: v.y}]]}; // own points: the sheet shift moves each
+          if (!routeCollisions(ell).length && ell.segments.every(([a, b]) => crossCount(a, b, r.netId) === 0)
+            && !dotCrowded(corner.x, corner.y, r.netId)) {
+            wires.push(ell);
+            registerRoute(ell);
+            continue;
+          }
         }
       }
     }

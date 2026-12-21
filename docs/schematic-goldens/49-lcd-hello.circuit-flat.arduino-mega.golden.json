@@ -1,0 +1,321 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "49-lcd-hello/circuit-flat.arduino-mega.json",
+  "sha256": "38c4c0fe02e738214cc92e7abbd4a86ee1d8946e69dd7d8070571b8bd1c63cf9"
+ },
+ "stratum": 4,
+ "why": "Arduino Mega driving an I2C character LCD: the textbook two-wire bus with two 4.7k pull-ups. Stratum 4 in its smallest form (one master, one slave, two pull-ups).",
+ "sheet": {
+  "x": 260,
+  "y": 155,
+  "width": 570,
+  "height": 230
+ },
+ "symbols": [
+  {
+   "id": "mega1",
+   "kind": "arduino_mega",
+   "x": 400,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "5v",
+     null,
+     null,
+     null,
+     null,
+     "gnd2"
+    ],
+    "right": [
+     "d20",
+     null,
+     null,
+     null,
+     null,
+     "d21"
+    ]
+   },
+   "pins": [
+    {
+     "name": "5v",
+     "x": 370,
+     "y": 255
+    },
+    {
+     "name": "gnd2",
+     "x": 370,
+     "y": 345
+    },
+    {
+     "name": "d20",
+     "x": 430,
+     "y": 255
+    },
+    {
+     "name": "d21",
+     "x": 430,
+     "y": 345
+    }
+   ]
+  },
+  {
+   "id": "R_PU_sda",
+   "kind": "resistor",
+   "x": 520,
+   "y": 225,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 520,
+     "y": 195
+    },
+    {
+     "name": "b",
+     "x": 520,
+     "y": 255
+    }
+   ]
+  },
+  {
+   "id": "R_PU_scl",
+   "kind": "resistor",
+   "x": 560,
+   "y": 315,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 560,
+     "y": 285
+    },
+    {
+     "name": "b",
+     "x": 560,
+     "y": 345
+    }
+   ]
+  },
+  {
+   "id": "LCD",
+   "kind": "char_lcd_i2c",
+   "x": 700,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "sda",
+     null,
+     null,
+     null,
+     null,
+     "scl"
+    ],
+    "right": [
+     "vcc",
+     null,
+     null,
+     null,
+     null,
+     "gnd"
+    ]
+   },
+   "pins": [
+    {
+     "name": "sda",
+     "x": 670,
+     "y": 255
+    },
+    {
+     "name": "scl",
+     "x": 670,
+     "y": 345
+    },
+    {
+     "name": "vcc",
+     "x": 730,
+     "y": 255
+    },
+    {
+     "name": "gnd",
+     "x": 730,
+     "y": 345
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-t20",
+   "points": [
+    [
+     430,
+     255
+    ],
+    [
+     520,
+     255
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t20",
+   "points": [
+    [
+     520,
+     255
+    ],
+    [
+     670,
+     255
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t26",
+   "points": [
+    [
+     430,
+     345
+    ],
+    [
+     560,
+     345
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t26",
+   "points": [
+    [
+     560,
+     345
+    ],
+    [
+     670,
+     345
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-t+",
+   "points": [
+    [
+     370,
+     255
+    ],
+    [
+     350,
+     255
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     370,
+     345
+    ],
+    [
+     350,
+     345
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-t+",
+   "points": [
+    [
+     730,
+     255
+    ],
+    [
+     750,
+     255
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     730,
+     345
+    ],
+    [
+     750,
+     345
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 520,
+   "y": 255,
+   "netId": "bb1:n-col-t20"
+  },
+  {
+   "x": 560,
+   "y": 345,
+   "netId": "bb1:n-col-t26"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 520,
+   "y": 195,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 560,
+   "y": 285,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 350,
+   "y": 255,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 350,
+   "y": 345,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 750,
+   "y": 255,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 750,
+   "y": 345,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Master left, slave right, the two bus wires horizontal and parallel: SDA on the top row, SCL on the bottom row. Pins are spread 90 px apart (empty slots in pinLayout) so each 4.7k pull-up stands upright on its own wire to a 5V port without crossing the other wire. Both bus lines split at the pull-up pin instead of running through it. Supply: 5V top / GND bottom on the Mega, VCC top / GND bottom on the LCD, as stubs with local ports."
+}

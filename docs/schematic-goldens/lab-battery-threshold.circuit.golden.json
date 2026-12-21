@@ -1,0 +1,629 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "lab-battery-threshold/circuit.json",
+  "sha256": "f342465c5d3447b4560b027d9c25efd93a1aef7bab2f48f253536e77c3fd7313"
+ },
+ "stratum": 1,
+ "why": "Battery-level indicator: three identical comparator-free stages, each a resistor divider into an NPN that lights an LED, with the bottom resistor of each divider set to a different threshold (4.7k / 3.3k / 2.2k). A repeated transistor stage off a 6 V battery rail, no ground part.",
+ "sheet": {
+  "x": -40,
+  "y": 68,
+  "width": 1000,
+  "height": 332
+ },
+ "symbols": [
+  {
+   "id": "vsource_2",
+   "kind": "vsource",
+   "x": 80,
+   "y": 300,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "pos",
+     "x": 80,
+     "y": 270
+    },
+    {
+     "name": "neg",
+     "x": 80,
+     "y": 330
+    }
+   ]
+  },
+  {
+   "id": "resistor_3",
+   "kind": "resistor",
+   "x": 200,
+   "y": 240,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 200,
+     "y": 210
+    },
+    {
+     "name": "b",
+     "x": 200,
+     "y": 270
+    }
+   ]
+  },
+  {
+   "id": "resistor_4",
+   "kind": "resistor",
+   "x": 200,
+   "y": 330,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 200,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 200,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "npn_5",
+   "kind": "npn",
+   "x": 300,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 270,
+     "y": 300
+    },
+    {
+     "name": "collector",
+     "x": 330,
+     "y": 288
+    },
+    {
+     "name": "emitter",
+     "x": 330,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "led_7",
+   "kind": "led",
+   "x": 330,
+   "y": 228,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 330,
+     "y": 198
+    },
+    {
+     "name": "cathode",
+     "x": 330,
+     "y": 258
+    }
+   ]
+  },
+  {
+   "id": "resistor_6",
+   "kind": "resistor",
+   "x": 330,
+   "y": 138,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 330,
+     "y": 108
+    },
+    {
+     "name": "b",
+     "x": 330,
+     "y": 168
+    }
+   ]
+  },
+  {
+   "id": "resistor_8",
+   "kind": "resistor",
+   "x": 460,
+   "y": 240,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 460,
+     "y": 210
+    },
+    {
+     "name": "b",
+     "x": 460,
+     "y": 270
+    }
+   ]
+  },
+  {
+   "id": "resistor_9",
+   "kind": "resistor",
+   "x": 460,
+   "y": 330,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 460,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 460,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "npn_10",
+   "kind": "npn",
+   "x": 560,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 530,
+     "y": 300
+    },
+    {
+     "name": "collector",
+     "x": 590,
+     "y": 288
+    },
+    {
+     "name": "emitter",
+     "x": 590,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "led_12",
+   "kind": "led",
+   "x": 590,
+   "y": 228,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 590,
+     "y": 198
+    },
+    {
+     "name": "cathode",
+     "x": 590,
+     "y": 258
+    }
+   ]
+  },
+  {
+   "id": "resistor_11",
+   "kind": "resistor",
+   "x": 590,
+   "y": 138,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 590,
+     "y": 108
+    },
+    {
+     "name": "b",
+     "x": 590,
+     "y": 168
+    }
+   ]
+  },
+  {
+   "id": "resistor_13",
+   "kind": "resistor",
+   "x": 720,
+   "y": 240,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 720,
+     "y": 210
+    },
+    {
+     "name": "b",
+     "x": 720,
+     "y": 270
+    }
+   ]
+  },
+  {
+   "id": "resistor_14",
+   "kind": "resistor",
+   "x": 720,
+   "y": 330,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 720,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 720,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "npn_15",
+   "kind": "npn",
+   "x": 820,
+   "y": 300,
+   "rot": 0,
+   "pins": [
+    {
+     "name": "base",
+     "x": 790,
+     "y": 300
+    },
+    {
+     "name": "collector",
+     "x": 850,
+     "y": 288
+    },
+    {
+     "name": "emitter",
+     "x": 850,
+     "y": 312
+    }
+   ]
+  },
+  {
+   "id": "led_17",
+   "kind": "led",
+   "x": 850,
+   "y": 228,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "anode",
+     "x": 850,
+     "y": 198
+    },
+    {
+     "name": "cathode",
+     "x": 850,
+     "y": 258
+    }
+   ]
+  },
+  {
+   "id": "resistor_16",
+   "kind": "resistor",
+   "x": 850,
+   "y": 138,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 850,
+     "y": 108
+    },
+    {
+     "name": "b",
+     "x": 850,
+     "y": 168
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "breadboard_1:n-col-b3",
+   "points": [
+    [
+     200,
+     270
+    ],
+    [
+     200,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b3",
+   "points": [
+    [
+     200,
+     300
+    ],
+    [
+     270,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-t11",
+   "points": [
+    [
+     330,
+     288
+    ],
+    [
+     330,
+     258
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b13",
+   "points": [
+    [
+     330,
+     198
+    ],
+    [
+     330,
+     168
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b19",
+   "points": [
+    [
+     460,
+     270
+    ],
+    [
+     460,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b19",
+   "points": [
+    [
+     460,
+     300
+    ],
+    [
+     530,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b23",
+   "points": [
+    [
+     590,
+     288
+    ],
+    [
+     590,
+     258
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b25",
+   "points": [
+    [
+     590,
+     198
+    ],
+    [
+     590,
+     168
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b28",
+   "points": [
+    [
+     720,
+     270
+    ],
+    [
+     720,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b28",
+   "points": [
+    [
+     720,
+     300
+    ],
+    [
+     790,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-t36",
+   "points": [
+    [
+     850,
+     288
+    ],
+    [
+     850,
+     258
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b38",
+   "points": [
+    [
+     850,
+     198
+    ],
+    [
+     850,
+     168
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 200,
+   "y": 300,
+   "netId": "breadboard_1:n-col-b3"
+  },
+  {
+   "x": 460,
+   "y": 300,
+   "netId": "breadboard_1:n-col-b19"
+  },
+  {
+   "x": 720,
+   "y": 300,
+   "netId": "breadboard_1:n-col-b28"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "+6V",
+   "x": 80,
+   "y": 270,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 80,
+   "y": 330,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+6V",
+   "x": 200,
+   "y": 210,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "vcc",
+   "name": "+6V",
+   "x": 330,
+   "y": 108,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 200,
+   "y": 360,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 330,
+   "y": 312,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+6V",
+   "x": 460,
+   "y": 210,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "vcc",
+   "name": "+6V",
+   "x": 590,
+   "y": 108,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 460,
+   "y": 360,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 590,
+   "y": 312,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+6V",
+   "x": 720,
+   "y": 210,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "vcc",
+   "name": "+6V",
+   "x": 850,
+   "y": 108,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 720,
+   "y": 360,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 850,
+   "y": 312,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Three copies of one cell, left to right in the order of the netlist (red/4.7k, yellow/3.3k, green/2.2k), so the family resemblance is the first thing the eye sees. Each cell: divider upright (22k from a +6V port over the threshold resistor to GND), its midpoint wired straight into the transistor base; collector straight up into the LED (cathode down) and its 1k to a +6V port; emitter to GND at the pin. Battery at the far left with +6V / GND ports (the + rail has many pins, hence ports rather than a wire)."
+}

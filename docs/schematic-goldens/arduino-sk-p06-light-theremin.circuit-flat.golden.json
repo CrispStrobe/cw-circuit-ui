@@ -1,0 +1,237 @@
+{
+ "format": "bw-schematic-golden/1",
+ "source": {
+  "corpus": "lite-work/overlay/scratch-gui/examples",
+  "path": "arduino-sk-p06-light-theremin/circuit-flat.json",
+  "sha256": "fa4a4ecad79c4e3f9e6ec0d89ad1016b5977f5ed6e3c6b4d8c55ff206a61ee64"
+ },
+ "stratum": 2,
+ "why": "Arduino analog input from an LDR/10k divider driving a buzzer on a digital pin: the smallest sensor-to-sound MCU sheet (1 input divider + 1 output).",
+ "sheet": {
+  "x": 180,
+  "y": 170,
+  "width": 450,
+  "height": 230
+ },
+ "symbols": [
+  {
+   "id": "MCU",
+   "kind": "arduino_uno",
+   "x": 450,
+   "y": 300,
+   "rot": 0,
+   "pinLayout": {
+    "left": [
+     "5v",
+     null,
+     "a0",
+     null,
+     "gnd2"
+    ],
+    "right": [
+     null,
+     null,
+     "d8"
+    ]
+   },
+   "pins": [
+    {
+     "name": "5v",
+     "x": 420,
+     "y": 264
+    },
+    {
+     "name": "a0",
+     "x": 420,
+     "y": 300
+    },
+    {
+     "name": "gnd2",
+     "x": 420,
+     "y": 336
+    },
+    {
+     "name": "d8",
+     "x": 480,
+     "y": 300
+    }
+   ]
+  },
+  {
+   "id": "LDR_ldr",
+   "kind": "ldr",
+   "x": 300,
+   "y": 240,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 210
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 270
+    }
+   ]
+  },
+  {
+   "id": "R_DIV_ldr",
+   "kind": "resistor",
+   "x": 300,
+   "y": 330,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 300,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 300,
+     "y": 360
+    }
+   ]
+  },
+  {
+   "id": "BUZZ_speaker",
+   "kind": "buzzer",
+   "x": 520,
+   "y": 330,
+   "rot": 90,
+   "pins": [
+    {
+     "name": "a",
+     "x": 520,
+     "y": 300
+    },
+    {
+     "name": "b",
+     "x": 520,
+     "y": 360
+    }
+   ]
+  }
+ ],
+ "omitted": [],
+ "wires": [
+  {
+   "netId": "bb1:n-col-t16",
+   "points": [
+    [
+     300,
+     270
+    ],
+    [
+     300,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t16",
+   "points": [
+    [
+     420,
+     300
+    ],
+    [
+     300,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t9",
+   "points": [
+    [
+     480,
+     300
+    ],
+    [
+     520,
+     300
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-t+",
+   "points": [
+    [
+     420,
+     264
+    ],
+    [
+     400,
+     264
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:rail-b-",
+   "points": [
+    [
+     420,
+     336
+    ],
+    [
+     400,
+     336
+    ]
+   ]
+  }
+ ],
+ "junctions": [
+  {
+   "x": 300,
+   "y": 300,
+   "netId": "bb1:n-col-t16"
+  }
+ ],
+ "powerPorts": [
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 300,
+   "y": 210,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 300,
+   "y": 360,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "5V",
+   "x": 400,
+   "y": 264,
+   "rot": 0,
+   "netId": "bb1:rail-t+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 400,
+   "y": 336,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 520,
+   "y": 360,
+   "rot": 0,
+   "netId": "bb1:rail-b-"
+  }
+ ],
+ "netLabels": [],
+ "notes": "Sensor divider stands upright at the left: LDR from a 5V port, 10k to a GND port, the midpoint wired straight into A0 (the node dot is where the two pins and the A0 wire meet). The buzzer hangs from D8 on the right and drops to GND. Uno box re-pinned: 5V top left, GND bottom left, A0 between them. Supply pins on short stubs with local ports."
+}
