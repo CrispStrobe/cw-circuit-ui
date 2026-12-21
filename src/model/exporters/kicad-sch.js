@@ -28,6 +28,7 @@
  * @module
  */
 
+import { mapKicadSymbol, terminalFor } from '../../importers/kicad-common.js';
 import { wireEndpoint, isBoardEndpoint } from '../wire-endpoints.js';
 
 /** Quote a KiCad s-expression atom. */
@@ -141,7 +142,7 @@ function logicFor(kind, terminals) {
  * were skipped with all their nets: 2,476 of 2,547 corpus circuits lost
  * parts on KiCad export. EasyEDA's exporter has always boxed them.
  */
-function genericFor(part, declared, used) {
+export function genericFor(part, declared, used) {
   const terminals = [...new Set([
     ...((declared && declared.length) ? declared
       : (Array.isArray(part.terminals) ? part.terminals : [])),
@@ -176,11 +177,28 @@ function pinSetTag(terminals) {
 export function kicadSymbolFor(part, usedTerminals = [], opts = {}) {
   const declared = opts.terminalsForKind ? opts.terminalsForKind(part.kind, part.params || {}) : null;
   const spec = KIND_TO_KICAD[part.kind];
-  if (spec && !spec.power) return spec;
-  if (spec) return null;
-  if (part.kind === 'header') return headerFor(part, usedTerminals);
-  return logicFor(part.kind, declared || usedTerminals)
-    || genericFor(part, declared, usedTerminals);
+  if (spec && spec.power) return null;
+  const stock = spec || (part.kind === 'header' ? headerFor(part, usedTerminals)
+    : logicFor(part.kind, declared || usedTerminals));
+  // A stock symbol only when our own importer reads it back as THIS kind
+  // with every terminal the part uses: at24c02 on 24LC256 lost a0-a2/wp,
+  // battery_coin came back as battery. Otherwise the exact generic box.
+  if (stock && readsBack(stock, part, usedTerminals)) return stock;
+  return genericFor(part, declared, usedTerminals);
+}
+
+/** Does `spec` survive our KiCad importer as part.kind with `used` terminals? */
+export function readsBack(spec, part, used) {
+  let hit;
+  try { hit = mapKicadSymbol(spec.lib, '', false); } catch { return false; }
+  if (!hit || hit.kind !== part.kind) return false;
+  const allow = hit.terminals ? new Set(hit.terminals) : null;
+  return used.every((t) => {
+    const num = spec.pins[t];
+    if (num === undefined) return false;
+    const got = terminalFor(hit, String(num), (spec.pinNames || {})[num] || '~', (spec.pinTypes || {})[num]);
+    return !!got && String(got).toLowerCase() === String(t).toLowerCase() && (!allow || allow.has(got));
+  });
 }
 
 /** A header: Conn_01xNN, pins numbered as they are named. */
@@ -350,7 +368,7 @@ export function toKicadSch({ parts = [], wires = [], nets: resolved = null }, op
       const rail = railOfPart.get(p.id) || railNameOf(p);
       spec = { ...spec, lib: `power:${rail}`, pinNames: { 1: rail } };
     }
-    if (!spec) spec = kicadSymbolFor(p, terms, opts);
+    if (!spec || !spec.power) spec = kicadSymbolFor(p, terms, opts);
     if (!spec) {
       skipped.push({ id: p.id, kind: p.kind });
       warnings.push(`No KiCad symbol for kind "${p.kind}" (${p.id}) -- part and its nets omitted`

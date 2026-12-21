@@ -23,6 +23,7 @@
  */
 
 import { wireEndpoint, isBoardEndpoint } from '../wire-endpoints.js';
+import { mapDeviceset, normalizeEaglePin } from '../../importers/eagle.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -159,6 +160,18 @@ function genericEagle(part, nets) {
   return { deviceset: `BW_${String(part.kind).replace(/[^A-Za-z0-9_.-]/g, '_')}`, pins };
 }
 
+function eagleReadsBack(e, part, used) {
+  const hit = mapDeviceset(e.deviceset, '');
+  if (!hit || hit.kind !== part.kind) return false;
+  const allow = hit.terminals ? new Set(hit.terminals) : null;
+  return used.every((t) => {
+    const pin = e.byName ? String(t).toUpperCase() : (e.pins || {})[t];
+    if (pin === undefined) return false;
+    const got = (hit.pins || {})[pin] ?? hit.anyPin ?? (hit.byName ? normalizeEaglePin(pin) : undefined);
+    return !!got && String(got).toLowerCase() === String(t).toLowerCase() && (!allow || allow.has(got));
+  });
+}
+
 /**
  * Serialize a circuit to EAGLE 6 .sch XML.
  *
@@ -171,8 +184,19 @@ export function toEagleSch({ parts = [], wires = [], nets = null }) {
   const emitted = new Map();
 
   const partLines = [];
+  const netList = (nets && nets.length) ? nets : netsFromWires(parts, wires, warnings);
+  const usedOf = new Map();
+  for (const n of netList) for (const t of n.terminals) {
+    if (!usedOf.has(t.part)) usedOf.set(t.part, new Set());
+    usedOf.get(t.part).add(t.terminal);
+  }
   for (const p of parts) {
-    const e = (p.kind === 'header' ? headerFor(p) : eagleFor(p.kind)) || genericEagle(p, nets);
+    let e = p.kind === 'header' ? headerFor(p) : eagleFor(p.kind);
+    // Keep a stock deviceset only when our importer reads it back as this
+    // kind with every used terminal (attiny88's AVCC folded into VCC, a
+    // DIP switch's pins, ...); otherwise the exact BW_ box.
+    if (e && !eagleReadsBack(e, p, [...(usedOf.get(p.id) || [])])) e = null;
+    e = e || genericEagle(p, netList);
     if (!e) {
       skipped.push({ id: p.id, kind: p.kind });
       warnings.push('No EAGLE deviceset for kind "' + p.kind + '" (' + p.id + ') — part and its nets omitted');
@@ -185,7 +209,6 @@ export function toEagleSch({ parts = [], wires = [], nets = null }) {
       + esc(e.deviceset) + '" device=""' + valAttr + '/>');
   }
 
-  const netList = (nets && nets.length) ? nets : netsFromWires(parts, wires, warnings);
   const netLines = [];
   for (const n of netList) {
     const refs = [];

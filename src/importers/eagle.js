@@ -264,7 +264,7 @@ export function normalizeEaglePin(pin) {
   return bare;
 }
 
-function mapDeviceset(deviceset, value) {
+export function mapDeviceset(deviceset, value) {
   for (const [re, make] of RULES) {
     if (re.test(deviceset)) {
       const r = make(value, deviceset);

@@ -11,7 +11,21 @@
  * Escape a string for S-expression output.
  * Wraps in quotes if it contains spaces or special chars.
  */
-import { kicadSymbolFor } from './kicad-sch.js';
+import { kicadSymbolFor, genericFor } from './kicad-sch.js';
+import { netlistMapping, netlistTerminalOf } from '../../importers/kicad-netlist.js';
+
+function netlistReadsBack(spec, part, terms) {
+  const [lib, sym] = spec.lib.includes(':') ? spec.lib.split(':') : ['Device', spec.lib];
+  const m = netlistMapping(lib, sym, '', part.refdes);
+  if (!m || m.kind !== part.kind) return false;
+  return terms.every((t) => {
+    const num = spec.pins[t];
+    if (num === undefined) return false;
+    const fn = (spec.pinNames || {})[num] ?? t;
+    const got = netlistTerminalOf(m, String(num), String(fn));
+    return !!got && String(got).toLowerCase() === String(t).toLowerCase();
+  });
+}
 
 function sexp(str) {
   if (!str) return '""';
@@ -41,7 +55,12 @@ export function toKicadNet(netlist) {
   const specOf = new Map();
   for (const part of netlist.parts) {
     const terms = used.get(part.refdes) || [];
-    const spec = kicadSymbolFor({ kind: part.kind, params: part.params || {}, terminals: terms }, terms);
+    const shape = { kind: part.kind, params: part.params || {}, terminals: terms };
+    let spec = kicadSymbolFor(shape, terms);
+    // The netlist importer has its own table (74-series by datasheet pin
+    // number, a D? refdes read as a diode): keep the symbol only if THAT
+    // reader gets this kind and every terminal back, else the exact box.
+    if (spec && !netlistReadsBack(spec, part, terms)) spec = genericFor(shape, null, terms);
     if (spec) specOf.set(part.refdes, spec);
   }
   const indent = (n) => '  '.repeat(n);

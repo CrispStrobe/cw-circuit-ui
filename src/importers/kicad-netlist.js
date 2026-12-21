@@ -213,34 +213,8 @@ export function importKicadNetlist(text) {
     const part = libsourceNode ? getVal(libsourceNode, 'part') : '';
     const fullPart = part ? `${lib}:${part}` : '';
 
-    // Try libsource part name first, then value
-    const normPart = normalizePartName(part);
-    const normFull = normalizePartName(fullPart);
-    const normValue = (value || '').toLowerCase();
-
-    // Our own boxes name their kind exactly; nothing may second-guess them
-    // (an LDR's refdes is R2, and the refdes rule below made it a resistor).
-    let mapping = lib === 'bw' ? fallbackMapping(lib, part, value)
-      : (KICAD_KIND_MAP[normPart] || KICAD_KIND_MAP[normFull]);
-
-    // Value-based fallback for ICs
-    if (!mapping && normValue in KICAD_KIND_MAP) {
-      mapping = KICAD_KIND_MAP[normValue];
-    }
-
-    // Passive value inference
-    if (!mapping) {
-      if (/^r\d*$/.test(ref?.toLowerCase() || '')) mapping = KICAD_KIND_MAP['r'];
-      else if (/^c\d*$/.test(ref?.toLowerCase() || '')) mapping = KICAD_KIND_MAP['c'];
-      else if (/^d\d*$/.test(ref?.toLowerCase() || '')) mapping = KICAD_KIND_MAP['d'];
-    }
-
-    if (mapping === null) {
-      // Explicitly skipped (power flags etc)
-      continue;
-    }
-
-    if (!mapping) mapping = fallbackMapping(lib, part, value);
+    const mapping = netlistMapping(lib, part, value, ref);
+    if (mapping === null) continue; // explicitly skipped (power flags etc)
 
     if (!mapping) {
       unmapped.push({ ref, value, libsource: fullPart || part || value });
@@ -334,28 +308,8 @@ function importKicadXml(text) {
     const { ref, value, lib, part } = comp;
     const fullPart = part ? `${lib}:${part}` : '';
 
-    const normPart = normalizePartName(part);
-    const normFull = normalizePartName(fullPart);
-    const normValue = (value || '').toLowerCase();
-
-    // Our own boxes name their kind exactly; nothing may second-guess them
-    // (an LDR's refdes is R2, and the refdes rule below made it a resistor).
-    let mapping = lib === 'bw' ? fallbackMapping(lib, part, value)
-      : (KICAD_KIND_MAP[normPart] || KICAD_KIND_MAP[normFull]);
-
-    if (!mapping && normValue in KICAD_KIND_MAP) {
-      mapping = KICAD_KIND_MAP[normValue];
-    }
-
-    if (!mapping) {
-      if (/^r\d*$/i.test(ref || '')) mapping = KICAD_KIND_MAP['r'];
-      else if (/^c\d*$/i.test(ref || '')) mapping = KICAD_KIND_MAP['c'];
-      else if (/^d\d*$/i.test(ref || '')) mapping = KICAD_KIND_MAP['d'];
-    }
-
+    const mapping = netlistMapping(lib, part, value, ref);
     if (mapping === null) continue;
-
-    if (!mapping) mapping = fallbackMapping(lib, part, value);
 
     if (!mapping) {
       unmapped.push({ ref, value, libsource: fullPart || part || value });
@@ -436,6 +390,36 @@ function railAdder(parts, wires) {
     }
   };
 }
+
+/**
+ * The engine mapping for one netlist component, in priority order: our own
+ * `bw:` boxes, the netlist table (datasheet pin numbers for 74-series and
+ * friends), the schematic importer's rules, and only then a guess from the
+ * reference designator. The rules come before the refdes guess: a
+ * Device:D_Zener called D1 is a zener, not "some diode".
+ *
+ * @returns {object|null|undefined} mapping; null = deliberately skipped;
+ *   undefined = unmapped
+ */
+export function netlistMapping(lib, part, value, ref) {
+  if (lib === 'bw' && part) return fallbackMapping(lib, part, value);
+  const fullPart = part ? `${lib}:${part}` : '';
+  const normValue = (value || '').toLowerCase();
+  let mapping = KICAD_KIND_MAP[normalizePartName(part)] || KICAD_KIND_MAP[normalizePartName(fullPart)];
+  if (!mapping && normValue in KICAD_KIND_MAP) mapping = KICAD_KIND_MAP[normValue];
+  if (mapping === null) return null;
+  if (!mapping) mapping = fallbackMapping(lib, part, value);
+  if (!mapping) {
+    const r = (ref || '').toLowerCase();
+    if (/^r\d*$/.test(r)) mapping = KICAD_KIND_MAP['r'];
+    else if (/^c\d*$/.test(r)) mapping = KICAD_KIND_MAP['c'];
+    else if (/^d\d*$/.test(r)) mapping = KICAD_KIND_MAP['d'];
+  }
+  return mapping || undefined;
+}
+
+/** The terminal a node names, for the netlist writer's read-back check. */
+export function netlistTerminalOf(mapping, pin, fn) { return terminalOf(mapping, pin, fn); }
 
 /**
  * When the netlist table has no entry: our own `bw:<kind>` boxes (pins are
