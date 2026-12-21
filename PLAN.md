@@ -18,18 +18,18 @@ first if you need to touch them.
   ports, orientation; report-only) and goldens batch 2 (24 in all), drafted by a
   subagent and refereed by the agent. It found what the defect counts miss:
   left/right flow agrees 35%, orientation 46% (after stage 6b, from 39%).
-- **SCHEM-FLOW / -FLOOR / -ONE / -BIG** *(IN REVIEW 2026-12-20, schem-quality
-  session)* — #272 (7a: partly wired nets, hand-drawn floor via
-  `golden-compare --floor`, audit K refined; also pinned engine 5c538acf,
-  cw-board #942, fixing master's ne2000 terminal-parity failure since #271)
-  MERGED. #280 (7b: signal flow out of the MCU; replaces #276) and #278 (7c:
-  chains dropping to ground, stacked on #280) merge on a real green `test`.
-  Corpus 637 → 464 defects, O3 left/right 35 → 49%, mean 62 → 66%.
-  SCHEM-ONE measured and stopped: the 63 one-defect sheets are
-  island/crossing trades (I²C pull-up across SDA, as the goldens draw it).
-  SCHEM-BIG still open: pc118 72 → 65 from 7a; shortFirst/above/noFace are
-  all worse there (69–86). Needs placement work (chip order for straight bus
-  runs, as hand-drawn pc114), not more candidates.
+- **SCHEM-FLOW / -FLOOR / -ONE** *(DONE 2026-12-21, #272, #280, #278)* —
+  7a partly wired nets + hand-drawn floor (`golden-compare --floor`) + audit
+  K refined, with engine pin 5c538acf (cw-board #942, fixed master's ne2000
+  terminal-parity failure since #271); 7b signal flow out of the MCU; 7c
+  chains dropping to ground. Corpus 637 → 464 defects, O3 left/right
+  35 → 49%, mean 62 → 66%. SCHEM-ONE measured and stopped: the one-defect
+  sheets are island/crossing trades (I²C pull-up across SDA, as the goldens
+  draw it).
+- **SCHEM-BIG** *(OPEN)* — the 60+ symbol machines (pc118 65, pc117 54,
+  pc110 48 defects: 167 of 464) need placement work (chip order for straight
+  bus runs, as the hand-drawn pc114), not more candidates: shortFirst/above/
+  noFace are all worse on pc118 (69–86). Flow (7b) is off above 30 symbols.
 - **LANE-PR-SERVO-UNO** *(DONE 2026-12-19, #263)* — `feat/orange-servo-palette`
   and `feat/uno-kit-water-module` landed; their engine halves in cw-board #919.
 - **LAND-386-IRQ** *(DONE 2026-12-19, #263 + cw-board #919)* —
