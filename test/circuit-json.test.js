@@ -2,14 +2,11 @@
  * tscircuit Circuit JSON bidirectional interchange tests.
  *
  * Hand cases cover a resistive divider, an LED + resistor seated on a
- * breadboard (connectivity must come from resolvedNets, not raw wires), and
- * an MCU circuit. The corpus oracle runs every 10th shipped circuit:
- * export -> import -> load into Circuit -> compare the pin-pair partition as
- * `kind.terminal` multisets per net (part ids ignored). Because Circuit JSON
- * has no ftype for many of our kinds, the oracle also checks the
- * kind-insensitive terminal partition (connectivity must never be lost) and
- * that every circuit whose kinds all have an exact ftype matches the
- * kind.terminal partition.
+ * breadboard (connectivity must come from resolvedNets, not raw wires), an
+ * MCU circuit, lossy-kind identity carry, and the unknown-ftype generic chip.
+ * The corpus round-trip ratchet lives in the shared interop oracle
+ * (scripts/interop-roundtrip.mjs, pair ['circuit-json', 'circuit-json'] and
+ * docs/interop-roundtrip-ratchet.json).
  *
  * @module
  */
@@ -17,9 +14,7 @@
 import './_setup.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { Circuit, resetIds } from '../src/model/circuit.js';
 import { extractNetlist } from '../src/model/netlist.js';
 import { FOOTPRINTS, computeLeadMap } from '../src/model/footprints.js';
@@ -28,10 +23,6 @@ import { CIRCUIT_EXPORTS, runExport } from '../src/model/exporters/registry.js';
 import { importCircuitJson, looksLikeCircuitJson } from '../src/importers/circuit-json.js';
 import { importCircuit, getSupportedFormats, IMPORT_FORMATS } from '../src/importers/index.js';
 import { detectFormat } from '../src/importers/detect.js';
-import { exactCircuitJsonKinds } from '../src/model/circuit-json-mapping.js';
-import { findCorpus } from './corpus-root.mjs';
-
-const here = path.dirname(fileURLToPath(import.meta.url));
 
 // Optional zod validation: circuit-json is a devDependency candidate, not
 // installed in this shared node_modules. Try the normal package name, then an
@@ -239,6 +230,34 @@ describe('Circuit JSON export: source domain', () => {
     assert.ok(report.droppedParams.beta >= 1);
     assert.ok(report.paramLossy.some(p => p.kind === 'npn' && p.fields.includes('beta')));
   });
+
+  it('carries exact kinds for generic/lossy ftypes and restores them on import', () => {
+    const c = Circuit.fromJSON({
+      parts: [
+        { id: 'u1', kind: 'arduino_uno', params: {}, x: 0, y: 0 },
+        { id: 'r1', kind: 'ldr', params: { rLight: 100, rDark: 10000 }, x: 0, y: 0 },
+        { id: 'c1', kind: 'polarized_cap', params: { farads: 1e-5 }, x: 0, y: 0 },
+        { id: 'd1', kind: 'zener', params: { vz: 5.1 }, x: 0, y: 0 },
+        { id: 'led1', kind: 'rgb_led', params: {}, x: 0, y: 0 },
+        { id: 'sw1', kind: 'slide_switch', params: {}, x: 0, y: 0 },
+        { id: 'u2', kind: 'lm741', params: {}, x: 0, y: 0 },
+        { id: 'b1', kind: 'battery_aa', params: { volts: 1.5 }, x: 0, y: 0 },
+      ],
+      wires: [],
+    });
+    const { elements, imported } = roundTrip(c, { schematic: false });
+    const comps = elements.filter(e => e.type === 'source_component');
+    for (const kind of ['arduino_uno', 'ldr', 'polarized_cap', 'zener', 'rgb_led', 'slide_switch', 'lm741', 'battery_aa']) {
+      const comp = comps.find(cp => cp.manufacturer_part_number === kind);
+      assert.ok(comp, `${kind} carries its identity in manufacturer_part_number`);
+      assert.ok(comp.ftype.startsWith('simple_'), `${kind} still declares a spec ftype`);
+    }
+    assert.deepEqual(imported.unmapped, []);
+    const kinds = imported.parts.map(p => p.kind).sort();
+    assert.deepEqual(kinds, ['arduino_uno', 'battery_aa', 'ldr', 'lm741', 'polarized_cap', 'rgb_led', 'slide_switch', 'zener']);
+    const back = Circuit.fromJSON({ parts: imported.parts, wires: imported.wires });
+    assert.equal(back.netlistError, null);
+  });
 });
 
 describe('Circuit JSON import', () => {
@@ -371,85 +390,5 @@ describe('Circuit JSON zod validation', () => {
           `${el.type} failed zod validation: ${result.success ? '' : JSON.stringify(result.error.issues.slice(0, 3))}`);
       }
     }
-  });
-});
-
-// ── corpus round trip ────────────────────────────────────────────
-
-const corpusRoot = findCorpus(here);
-const exactKindSet = new Set([...exactCircuitJsonKinds(), 'polarized_cap', 'rgb_led', 'slide_switch']);
-
-function corpusCircuitFiles(root) {
-  const out = [];
-  const walk = (dir) => {
-    const entries = readdirSync(dir, { withFileTypes: true })
-      .sort((a, b) => a.name.localeCompare(b.name));
-    for (const entry of entries) {
-      const p = path.join(dir, entry.name);
-      if (entry.isDirectory()) walk(p);
-      else if (/\.json$/i.test(entry.name)) out.push(p);
-    }
-  };
-  walk(root);
-  return out.filter((file) => {
-    try {
-      const json = JSON.parse(readFileSync(file, 'utf-8'));
-      return json && !Array.isArray(json) && Array.isArray(json.parts);
-    } catch { return false; }
-  });
-}
-
-describe('Circuit JSON corpus round trip', () => {
-  it('every 10th corpus circuit keeps its pin-pair partition', {
-    skip: !corpusRoot && 'corpus not found (set EXAMPLES_DIR or check out sb3-creator examples)',
-  }, () => {
-    const files = corpusCircuitFiles(corpusRoot);
-    assert.ok(files.length > 0, 'corpus has circuit JSON files');
-    let total = 0;
-    let exact = 0;
-    let terminalMismatches = 0;
-    let exactKindMismatches = 0;
-    const exactKindFailures = [];
-    const origWarn = console.warn;
-    console.warn = () => {};
-    try {
-      for (let i = 0; i < files.length; i += 10) {
-        const file = files[i];
-        let circuit;
-        try {
-          circuit = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf-8')));
-        } catch { continue; }
-        const { text } = toCircuitJson(circuit, { schematic: false });
-        const imported = importCircuitJson(text);
-        const back = Circuit.fromJSON({ parts: imported.parts, wires: imported.wires });
-        total++;
-
-        const srcKind = partition(circuit, { withKind: true });
-        const dstKind = partition(back, { withKind: true });
-        const srcTerm = partition(circuit, { withKind: false });
-        const dstTerm = partition(back, { withKind: false });
-        if (srcTerm !== dstTerm) terminalMismatches++;
-        if (srcKind === dstKind) {
-          exact++;
-        } else {
-          const kinds = new Set(extractNetlist(circuit).parts.map(p => p.kind));
-          if ([...kinds].every(k => exactKindSet.has(k))) {
-            exactKindMismatches++;
-            if (exactKindFailures.length < 3) {
-              exactKindFailures.push(`${path.relative(corpusRoot, file)}: ${srcKind.slice(0, 200)} != ${dstKind.slice(0, 200)}`);
-            }
-          }
-        }
-      }
-    } finally {
-      console.warn = origWarn;
-    }
-    assert.ok(total >= 10, `expected a corpus sample, got ${total}`);
-    assert.equal(terminalMismatches, 0, 'terminal-name connectivity must survive export -> import');
-    assert.equal(exactKindMismatches, 0,
-      `circuits whose kinds all have exact ftypes must match kind.terminal: ${exactKindFailures.join(' | ')}`);
-    assert.ok(exact > 0, 'at least one corpus circuit round-trips with exact kind.terminal multisets');
-    const pct = (100 * exact / total).toFixed(1);
-    console.log(`circuit-json corpus round trip: ${exact}/${total} exact kind.terminal (${pct}%)`);
   });
 });

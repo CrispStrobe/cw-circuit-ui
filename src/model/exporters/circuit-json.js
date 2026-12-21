@@ -24,7 +24,7 @@
 
 import { extractNetlist } from '../netlist.js';
 import { projectSchematic } from '../schematic-projection.js';
-import { KIND_TO_CIRCUIT_JSON } from '../circuit-json-mapping.js';
+import { KIND_TO_CIRCUIT_JSON, KIND_IDENTITY_FIELD } from '../circuit-json-mapping.js';
 
 const INFRASTRUCTURE = new Set([
   'breadboard', 'breadboard_full', 'breadboard_half', 'breadboard_mini',
@@ -189,6 +189,10 @@ export function toCircuitJson(circuit, opts = {}) {
       name: p.refdes || p.partId,
       ...values,
     };
+    // The ftype is generic/lossy for these kinds; carry the exact kind in a
+    // standard spec string field so our importer can restore it (external
+    // tools ignore it and still see the declared ftype).
+    if (!mapping || mapping.lossy) component[KIND_IDENTITY_FIELD] = p.kind;
     if (p.value) component.display_value = String(p.value);
     elements.push(component);
     report.components++;

@@ -16,7 +16,9 @@
  * @module
  */
 
-import { FTYPE_TO_KIND, toCircuitJsonNumber } from '../model/circuit-json-mapping.js';
+import {
+  FTYPE_TO_KIND, KIND_IDENTITY_FIELD, isKnownKind, toCircuitJsonNumber,
+} from '../model/circuit-json-mapping.js';
 
 /** Content sniff for auto-detect: Circuit JSON is a top-level ARRAY of typed elements. */
 export function looksLikeCircuitJson(text) {
@@ -180,10 +182,18 @@ export function importCircuitJson(text) {
     const terminals = compPorts
       .map(p => (p.name == null ? null : String(p.name)))
       .filter(Boolean);
+    const carriedKind = typeof comp[KIND_IDENTITY_FIELD] === 'string'
+      && isKnownKind(comp[KIND_IDENTITY_FIELD]) ? comp[KIND_IDENTITY_FIELD] : null;
 
     let kind;
     let params = {};
-    if (ftype === 'simple_chip' || ftype === null || !(ftype in FTYPE_TO_KIND)) {
+    if (carriedKind) {
+      kind = carriedKind;
+      if (ftype && ftype in FTYPE_TO_KIND) {
+        params = paramsForFtype(ftype, comp, terminals).params;
+      }
+      if (kind === 'mcu' && !params.pins && terminals.length) params.pins = [...terminals];
+    } else if (ftype === 'simple_chip' || ftype === null || !(ftype in FTYPE_TO_KIND)) {
       // simple_chip is Circuit JSON's generic chip; unknown ftypes degrade
       // to the same generic chip with every source_port preserved as a
       // terminal, and are reported loudly.

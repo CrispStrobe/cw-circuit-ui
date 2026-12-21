@@ -18,6 +18,8 @@
  */
 
 import { parseSi } from './si.js';
+import { PART_SYMBOLS } from '../data/easyeda-symbols.js';
+import { registeredKinds } from './parts-registry.js';
 
 /** Coerce a parameter to a finite number, accepting SI strings like "4k7". */
 export function toCircuitJsonNumber(value, fallback = 0) {
@@ -195,6 +197,30 @@ export const FTYPE_TO_KIND = {
   simple_ground: 'gnd',
   simple_chip: 'mcu',
 };
+
+/**
+ * Circuit JSON field used to carry our exact kind when the ftype is lossy or
+ * generic (`simple_chip`). manufacturer_part_number is a standard optional
+ * string field on every source_component; external tools ignore its meaning
+ * as a kind, our importer restores the exact kind when it recognises it.
+ */
+export const KIND_IDENTITY_FIELD = 'manufacturer_part_number';
+
+/** Kinds the engine/catalogue know that live outside PART_SYMBOLS/sidecars. */
+const EXTRA_KNOWN_KINDS = new Set([
+  'breadboard', 'shift_register', 'gate_and', 'gate_or', 'gate_not',
+  'gate_nand', 'gate_nor', 'gate_xor',
+]);
+
+/** Whether a carried identity string names one of our known part kinds. */
+export function isKnownKind(kind) {
+  if (typeof kind !== 'string' || !kind) return false;
+  if (EXTRA_KNOWN_KINDS.has(kind)) return true;
+  if (Object.prototype.hasOwnProperty.call(PART_SYMBOLS, kind)) return true;
+  if (Object.prototype.hasOwnProperty.call(KIND_TO_CIRCUIT_JSON, kind)) return true;
+  if (Object.prototype.hasOwnProperty.call(FTYPE_TO_KIND, kind)) return true;
+  return registeredKinds().includes(kind);
+}
 
 /** Kinds that have an exact Circuit JSON ftype (no lossy note, no fallback). */
 export function exactCircuitJsonKinds() {
