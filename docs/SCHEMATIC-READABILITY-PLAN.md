@@ -108,7 +108,7 @@ machines (6502/Z80). Goldens are drawn once in KiCad and committed as
 
 **C3 already exists, collected for the simulation oracle.**
 [`circuit-oracle-corpora`](https://github.com/CrispStrobe/circuit-oracle-corpora)
-(private; payload on the VPS at `/mnt/storage/circuit-oracle-corpora`; sweep
+(private; payload on the remote box (location in `DEV.md`); sweep
 results in the HF dataset `cstr/circuit-oracle-sweep-results`) was built to
 compare our engine with ngspice. Those *verdicts* say nothing about
 drawings. But several of its *inputs* are human-drawn schematics, which is
@@ -968,6 +968,12 @@ corpus; the readability corpus remains pinned by `CORPUS.json`.
 EXAMPLES_DIR=<lite-work>/overlay/scratch-gui/examples \
   node scripts/schematic-readability.mjs --out readability.jsonl --top 15
 ```
+
+The whole gate in one command (ratchet, audit, goldens, O3, optionally the
+schematic suite) is `scripts/schematic-gate.sh BASE NEW [--suite]`; the quick
+per-sheet loop is `scripts/schematic-sheets.mjs`; the human-panel tables are
+`scripts/golden-panel-stats.mjs`. The full method is in `AGENTS.md`, the
+current state in `PLAN.md`.
 
 Stage 9 on top of stage 10, refereed on the Mac (2026-12-21): corpus
 defects 449 -> 382 (islands 158 -> 147, brokenPairs 199 -> 144, crossings

@@ -12,3 +12,6 @@ CLAUDE.md
 
 # Gate artefacts (verify:*:browser screenshots and JSON)
 test-results/
+
+# Per-machine notes: local corpora, scratch dirs, remote sessions (see AGENTS.md)
+DEV.md

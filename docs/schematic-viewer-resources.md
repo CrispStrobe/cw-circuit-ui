@@ -106,8 +106,8 @@ netlist instead.
 
 ## Reviewed 2026-08-20: ten KiCad-adjacent repositories
 
-Cloned to `~/code/kicad-refs/` — **LOCAL ONLY, never committed, never
-published**, same rule as `~/code/eagle-corpus`. Licences below were read from
+Cloned to a local folder outside the repo (see `DEV.md`) — **LOCAL ONLY, never committed, never
+published**, same rule as the local EAGLE corpus. Licences below were read from
 each repo's own LICENSE file, not taken from its README badge.
 
 | repo | licence (verified) | what it is | what it is good for |
@@ -180,7 +180,7 @@ app is complete offline with nothing imported.
 
 ## Second review, 2026-08-20: EasyEDA, an analysis oracle, and OSHWLab access
 
-Cloned to `~/code/kicad-refs/` — **LOCAL ONLY**, same rule as before. Licences
+Cloned to a local folder outside the repo (see `DEV.md`) — **LOCAL ONLY**, same rule as before. Licences
 read from each repo's own LICENSE file.
 
 | repo | licence (verified) | what it actually holds |
