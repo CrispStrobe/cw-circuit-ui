@@ -260,7 +260,7 @@ const vCombos = [...vCombo.entries()].sort((a, b) => b[1] - a[1]);
 const L = [];
 const P = (...xs) => L.push(...xs);
 P('# Schematic baselines — orientation and vertical order (O3 follow-up)', '');
-P(`Scope: the ${validGoldens.length} of 50 golden circuits where both our projection and schematizer produced a drawing (sample JSONL: \`${jsonl}\`). O3 is \`compareGolden\` from \`scripts/golden-compare.mjs\`; orientations are the horizontal/vertical axis of a two-terminal part, vertical order is \`sgn(y_b - y_a)\` with the 12 px level band.`, '');
+P(`Scope: the ${validGoldens.length} of 50 golden circuits where both our projection and schematizer produced a drawing (sample JSONL: \`${jsonl}\`; the review snapshot of 37 was taken before the last golden, school-miniorgan, finished writing). O3 is \`compareGolden\` from \`scripts/golden-compare.mjs\`; orientations are the horizontal/vertical axis of a two-terminal part, vertical order is \`sgn(y_b - y_a)\` with the 12 px level band.`, '');
 P('## O3 means on the both-drew panel', '');
 P('| engine | score | h | v | copper | ports | orient |');
 P('|---|---:|---:|---:|---:|---:|---:|');
@@ -278,6 +278,9 @@ for (const g of validGoldens) {
 P('');
 
 P('## Part orientation: kinds and roles', '');
+const railMismatches = orientMismatches.filter(m => /GND|supply/.test(m.role)).length;
+const railSignalMismatches = orientMismatches.filter(m => /GND|supply/.test(m.role) && !(/GND/.test(m.role) && /supply/.test(m.role))).length;
+P(`There are ${orientMismatches.length} two-pin parts across ${new Set(orientMismatches.map(m => m.golden)).size} goldens where schematizer's vertical/horizontal axis matches the golden and ours does not. ${railMismatches} of them have at least one pin on GND/supply; ${railSignalMismatches} are rail-to-signal parts (the classic pull-up/pull-down/series-to-ground orientation). The gap is not spread evenly across kinds: the top rows below are the combinations to fix first.`, '');
 P('A part is in this table when both engines drew it with two pins and the golden draws it with two pins. `golden V%` is the fraction the hand drawing stood upright (vertical); `ours agree%` / `schem agree%` are the fraction of those parts whose horizontal/vertical axis matches the golden; `schem agrees, ours not` is the n contributing to the O3 orient gap. Role is from the circuit nets on the part\'s two pins: `GND`, `supply`, `MCU pin`, `IC pin` (4+ pins), `3-pin part`, `2-pin part` or `open` (highest-priority non-open net category on that pin).', '');
 P('| kind | role (pin1-side – pin2-side) | n | golden V% | ours agree% | schem agree% | schem agrees, ours not |');
 P('|---|---|---:|---:|---:|---:|---:|');

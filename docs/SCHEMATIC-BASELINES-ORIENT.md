@@ -1,6 +1,6 @@
 # Schematic baselines — orientation and vertical order (O3 follow-up)
 
-Scope: the 38 of 50 golden circuits where both our projection and schematizer produced a drawing (sample JSONL: `/mnt/storage/schem-baselines/jsonl/sample.jsonl`). O3 is `compareGolden` from `scripts/golden-compare.mjs`; orientations are the horizontal/vertical axis of a two-terminal part, vertical order is `sgn(y_b - y_a)` with the 12 px level band.
+Scope: the 38 of 50 golden circuits where both our projection and schematizer produced a drawing (sample JSONL: `/mnt/storage/schem-baselines/jsonl/sample.jsonl`; the review snapshot of 37 was taken before the last golden, school-miniorgan, finished writing). O3 is `compareGolden` from `scripts/golden-compare.mjs`; orientations are the horizontal/vertical axis of a two-terminal part, vertical order is `sgn(y_b - y_a)` with the 12 px level band.
 
 ## O3 means on the both-drew panel
 
@@ -53,6 +53,8 @@ Per golden:
 | `school-miniorgan-107056.circuit` | 1 | 77% | 66% | 78% | 91% | 54% | 28% | 33% | 59% | 2 | 4 |
 
 ## Part orientation: kinds and roles
+
+There are 132 two-pin parts across 32 goldens where schematizer's vertical/horizontal axis matches the golden and ours does not. 113 of them have at least one pin on GND/supply; 102 are rail-to-signal parts (the classic pull-up/pull-down/series-to-ground orientation). The gap is not spread evenly across kinds: the top rows below are the combinations to fix first.
 
 A part is in this table when both engines drew it with two pins and the golden draws it with two pins. `golden V%` is the fraction the hand drawing stood upright (vertical); `ours agree%` / `schem agree%` are the fraction of those parts whose horizontal/vertical axis matches the golden; `schem agrees, ours not` is the n contributing to the O3 orient gap. Role is from the circuit nets on the part's two pins: `GND`, `supply`, `MCU pin`, `IC pin` (4+ pins), `3-pin part`, `2-pin part` or `open` (highest-priority non-open net category on that pin).
 
