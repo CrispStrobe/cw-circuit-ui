@@ -909,6 +909,46 @@ stage 8 engine).
 Seen side by side with NetlistDraw on 8 circuits: 3 clearly better (47, 06,
 38), 19 fixed by 10e, 4 unchanged. Transistor drivers (10, 33) still lie in
 one row: stage 11.
+Still open after stage 8: SCHEM-BIG placement (pc118/pc117/pc110) — now
+stage 9 below.
+
+### Stage 9: big-machine placement (SCHEM-BIG; drafted on the VPS by clbw1, refereed here)
+
+Candidate `machineSweep` is promoted for dense sheets with >=70 electrical
+parts, which reaches exactly pc118-eight-bit-machine, pc110-the-machine and
+pc117-microcoded-machine in the 2,547-circuit pinned corpus. It starts from
+the stage-8 hub layout and:
+
+- **balances columns by weighted connectivity** (a 2-pin net wants adjacent
+  columns, a shared n-pin bus counts 1/(n-2), and a squared occupancy term
+  keeps one giant column from winning);
+- **orders each column by barycentre** and packs rows with pool-adjacent-
+  violators isotonic spacing (45px minimum gap) so boxes never overlap;
+- **aligns pins by median pin-offset** after a provisional side assignment,
+  then re-runs the normal facing rule. Median keeps a lone clock net from
+  dragging a 4-bit bus off the rows of its partner pins.
+
+One layout is evaluated per big sheet instead of the old multiple
+candidates, so projection time does not grow.
+
+| | before | after |
+|---|---|---|
+| pc118-eight-bit-machine | 65 | 40 |
+| pc110-the-machine | 48 | 22 |
+| pc117-microcoded-machine | 49 | 33 |
+| big-three total | 162 | 95 |
+| corpus defects | 459 | 392 (2,547 files, 0 sheets worse) |
+| islands / brokenPairs / crossings | 170 / 197 / 89 | 159 / 142 / 88 |
+| audit A-Y, Q2 | 0, 89 | 0, 89 (Q2 unchanged) |
+| goldens | 50/50 | 50/50 equivalent |
+| floor | hand 38 vs auto 45 | unchanged (hand 38 vs auto 45) |
+| pc118 projection time | 27.8 s VPS (5.5 s Mac) | 29.7 s VPS under load ~10 (~+7%; still under 8 s on Mac) |
+
+Worse-sheet list: **none** (only the three big sheets changed; every other
+sheet is byte-for-byte unchanged). `docs/schematic-readability-ratchet.json`
+is lowered to the after totals; `pc118` / `pc110` / `pc117` reviewed SVG
+baselines are refreshed. Goldens and floor are measured on the lite-work
+corpus; the readability corpus remains pinned by `CORPUS.json`.
 
 ## Gate policy
 
@@ -928,3 +968,9 @@ one row: stage 11.
 EXAMPLES_DIR=<lite-work>/overlay/scratch-gui/examples \
   node scripts/schematic-readability.mjs --out readability.jsonl --top 15
 ```
+
+Stage 9 on top of stage 10, refereed on the Mac (2026-12-21): corpus
+defects 449 -> 382 (islands 158 -> 147, brokenPairs 199 -> 144, crossings
+87 -> 86), no sheet worse than stage 10, goldens 50/50, O3 73, schematic
+tests green. Projection time on the Mac: pc117 7.3 -> 2.6 s, pc110 7.1 ->
+2.6 s, pc118 4.8 s unchanged.
