@@ -9,6 +9,20 @@ import { FOOTPRINTS, computeLeadMap } from '../src/model/footprints.js';
 import { BreadboardModel } from '../src/model/breadboard.js';
 
 describe('computeLeadMap', () => {
+  it('seats the DS1621 DIP on both rows beside the gutter', () => {
+    assert.deepEqual(computeLeadMap(FOOTPRINTS.ds1621, 'e2'), {
+      sda: 'f2', scl: 'f3', tout: 'f4', gnd: 'f5',
+      a2: 'e5', a1: 'e4', a0: 'e3', vcc: 'e2',
+    });
+  });
+
+  it('seats the ADXL345 pins in breakout connector order', () => {
+    assert.deepEqual(computeLeadMap(FOOTPRINTS.adxl345, 'b3'), {
+      gnd: 'b3', vcc: 'b4', cs: 'b5', int1: 'b6',
+      int2: 'b7', sdo: 'b8', sda: 'b9', scl: 'b10',
+    });
+  });
+
   it('resistor at e5 spans 4 columns', () => {
     const map = computeLeadMap(FOOTPRINTS.resistor, 'e5');
     assert.equal(map.a, 'e5');
