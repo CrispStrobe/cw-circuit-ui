@@ -79,3 +79,20 @@ test('flow: an MCU is the hub over a peripheral wired on as many pins', () => {
   const at = (id) => proj.symbols.find(s => s.id === id);
   assert.ok(at('OLED').x > at('uno1').x, 'display right of the MCU');
 });
+
+// Stage 7c: a driver pin -> resistor -> LED -> GND chain stands in one
+// column below the driver's row, joined by one straight wire.
+test('drop: the LED chain hangs below the MCU pin, resistor above LED', () => {
+  const parts = [part('uno1', 'arduino_uno'), part('r1', 'resistor'), part('led1', 'led'), part('g', 'gnd'), part('v', 'vcc')];
+  const nets = [net('n13', 'uno1.d13', 'r1.a'), net('nled', 'r1.b', 'led1.anode'),
+    net('gnd', 'uno1.gnd2', 'led1.cathode', 'g.gnd'), net('vcc', 'uno1.5v', 'v.vcc')];
+  const proj = projectSchematic(parts, nets);
+  const at = (id) => proj.symbols.find(s => s.id === id);
+  const r = at('r1'), led = at('led1');
+  assert.ok(r.rot && led.rot, 'both stand');
+  assert.equal(r.x, led.x, 'one column');
+  assert.ok(led.y > r.y, 'LED below the resistor');
+  assert.equal(led.pins.find(p => p.name === 'cathode').side, 'bottom', 'cathode toward ground');
+  const link = proj.wires.find(w => w.netId === 'nled');
+  assert.ok(link.segments && link.segments.length === 1 && link.segments[0].length === 2, 'one straight wire');
+});

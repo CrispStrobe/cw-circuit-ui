@@ -811,6 +811,12 @@ Flow is a variant, not a rule. The plain layout and `above` get a flow version, 
 
 No drawing gets worse. A naive version (flow inside every candidate, no fallback) gave 473 with 20 drawings worse. Goldens still disagree where people chose otherwise: 60-retro-console puts its matrices left of the MCU, and i2c-scanner its LED left. Audit A–Y stays at 0 and Q2 at 89; goldens 24/24.
 
+### Stage 7c, chains dropping to ground
+
+The 01-blink golden draws D13 → resistor → LED → GND the way every textbook does: the wire leaves the pin, the resistor stands below it, the LED below that, ground last. The projection drew the three in one row. In the upright pass (6b's final step, so judged per sheet by cost), a two-lead part that has no supply lead, a driver pin within one pin pitch of its row, and a two-pin net to a part whose other lead is GND now stands with that part in its own column: first lead `DROP_GAP` below the driver's row, then the second part. Only where both boxes are free. The router draws two leads that face each other in one column as one straight wire, not a trunk out in the gap and back.
+
+Defects 464 → 464 (the scorer counts nothing a horizontal chain does wrong). The comparator measures what changed: v 41 → 45%, orient 47 → 50%, mean 65 → 66%; 01-blink matches its golden on every metric. No drawing gets worse. Audit A–Y stays at 0 and Q2 at 89; goldens 24/24.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).
