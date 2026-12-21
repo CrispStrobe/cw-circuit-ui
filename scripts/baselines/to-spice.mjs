@@ -1,19 +1,26 @@
 #!/usr/bin/env node
 /**
  * Our circuit -> SPICE netlist shared by the round-2 SPICE engines
- * (NetlistDraw, wirewright; ASG never reached netlist conversion).
+ * (NetlistDraw, wirewright; ASG dropped).
  *
- * Device cards: R/C/L/D/Q/V/I for the standard primitives; every other part
- * (ICs/MCUs, switches, pots, 3-pin parts not in the primitive set) is an X
- * subcircuit instance with a generated .subckt declaring its named pins.
- * Pin order and pin names come from our projection symbols; the returned
- * `mapping` records every SPICE ref -> part id and SPICE node -> our netId so
- * a converter can map their drawing back without guessing.
+ * Exact component values come from source params (`part-values.mjs`):
+ * resistor ohms, capacitor farads, inductor henrys/henries, source volts,
+ * transistor/led/diode models. Two-terminal buttons/switches are written as
+ * 0-ohm R placeholders (`R... <n1> <n2> 0`) with the original kind kept in
+ * the mapping sidecar; two-terminal resistive transducers (ldr, ntc, speaker,
+ * earphone, dc_motor) are R with their exact ohms. Three-terminal transistors
+ * are Q cards in C B E order (by pin name, whichever order the projection
+ * stores); LEDs/diodes are D cards in anode cathode order. Every other part
+ * is an X subcircuit instance with explicit named pins and a `.subckt`
+ * declaration (empty body for black boxes: ICs/MCUs, potentiometers, DIPs,
+ * relays, ...). The returned mapping records every card's ref -> part id,
+ * terminal order and node -> our netId.
  */
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadSource, sourceMeta, netNames } from './common.mjs';
+import { loadSource, sourceMeta } from './common.mjs';
+import { paramsOf, valueFor } from './part-values.mjs';
 
 const safe = (s, fallback = 'x') => {
   let t = String(s).replace(/[^A-Za-z0-9_]/g, '_');
@@ -21,19 +28,15 @@ const safe = (s, fallback = 'x') => {
   if (/^\d/.test(t)) t = 'n_' + t;
   return t;
 };
-function uniq(base, used) {
-  let n = base, i = 2;
-  while (used.has(n)) n = `${base}_${i++}`;
-  used.add(n);
-  return n;
-}
-function spiceSupplyName(text) {
-  const t = String(text ?? '').trim();
-  if (/gnd/i.test(t)) return '0';
-  const m = t.match(/^([+-])?\s*(\d+(?:\.\d+)?)\s*V$/i);
-  if (m) return m[1] === '-' ? `VN${m[2].replace('.', '_')}` : `V${m[2].replace('.', '_')}`;
-  if (/^(vcc|vdd|vee|vss)$/i.test(t)) return t.toUpperCase();
-  return safe(t, 'VCC');
+const uniq = (base, used) => { let n = base, i = 2; while (used.has(n)) n = `${base}_${i++}`; used.add(n); return n; };
+const lower = (s) => String(s || '').toLowerCase();
+
+function findPin(pins, names) {
+  for (const n of names) {
+    const hit = pins.find(p => lower(p.name) === n);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 export function buildSpice(src, opts = {}) {
@@ -45,90 +48,149 @@ export function buildSpice(src, opts = {}) {
   const netByNode = new Map();
   const usedNodes = new Set(['0']);
   let netN = 0;
+  const spiceSupply = (text, port) => {
+    const t = String(text ?? '').trim();
+    if (port === 'gnd' || /gnd/i.test(t)) return '0';
+    const m = t.match(/^([+-])?\s*(\d+(?:\.\d+)?)\s*V$/i);
+    if (m) return (m[1] === '-' ? `VN${m[2].replace('.', '_')}` : `V${m[2].replace('.', '_')}`);
+    if (/^(vcc|vdd|vee|vss)$/i.test(t)) return t.toUpperCase();
+    const s = safe(t, 'VCC');
+    return /^V/i.test(s) ? s : `V_${s}`;
+  };
   for (const netId of sortedNets) {
     const port = meta.portByNet.get(netId);
     let name;
-    if (port?.port === 'gnd') name = '0';
-    else if (port) name = uniq(spiceSupplyName(port.text), usedNodes);
-    else {
-      do { name = `N${++netN}`; } while (usedNodes.has(name));
-      usedNodes.add(name);
-    }
+    if (port) {
+      const wanted = spiceSupply(port.text, port.port);
+      if (wanted === '0' && !netByNode.has('0')) name = '0';
+      else if (wanted === '0') name = uniq(`GND_${safe(port.text || 'GND')}`, usedNodes);
+      else name = uniq(wanted, usedNodes);
+    } else { do { name = `N${++netN}`; } while (usedNodes.has(name) || netByNode.has(name)); }
+    if (name !== '0') usedNodes.add(name);
     nodeNameByNet.set(netId, name);
     if (!netByNode.has(name)) netByNode.set(name, netId);
   }
-  const refByPart = new Map();
-  const partByRef = new Map();
-  const usedRefs = new Set();
-  const subckts = new Map(); // subcktName -> {pinFormal: ourPinName, ports: [...]}
-  const usedSubckts = new Set();
-  const lines = ['* bw-circuit-ui circuit'];
+  const lines = ['* bw-circuit-ui circuit (values from source params)'];
   const models = new Set();
+  const subckts = new Map(); // subName -> {ports, ourPins}
+  const usedSubNames = new Map(); // signature -> name
+  const partByRef = {};
+  const usedRefs = new Set();
+  let ncN = 0;
+  let subN = 0;
+
+  const nodeOf = (symId, pin, i) => {
+    if (pin.netId != null) return nodeNameByNet.get(pin.netId) ?? '0';
+    return `NC_${safe(symId)}_${i}_${++ncN}`;
+  };
 
   for (const sym of [...meta.symbols.values()].sort((a, b) => a.id.localeCompare(b.id))) {
     const pins = sym.pins;
-    const pinNodes = pins.map(p => p.netId != null ? nodeNameByNet.get(p.netId) : '0');
-    const pinByName = new Map(pins.map((p, i) => [p.name, pinNodes[i]]));
+    const params = paramsOf(src, sym.id);
     const kind = sym.kind;
-    let prefix = 'X', model = null, refSuffix = safe(sym.id);
+    const vals = valueFor(kind, params);
+    const pinNode = new Map(pins.map((p, i) => [p, nodeOf(sym.id, p, i)]));
+    let prefix = null, refBase = safe(sym.id), cardPins = pins, extraLine = '';
     let done = false;
-    const two = pins.length === 2 ? pinNodes : null;
+    const mkRef = (pref, base = safe(sym.id)) => uniq(`${pref}${base}`, usedRefs);
+    const two = pins.length === 2;
 
-    if (kind === 'resistor' && two) { prefix = 'R'; lines.push(`${prefix}${safe(sym.id)} ${two[0]} ${two[1]} ${opts.defaultR || '1k'}`); done = true; }
-    else if ((kind === 'ldr' || kind === 'ntc') && two) { prefix = 'R'; lines.push(`${prefix}${safe(sym.id)} ${two[0]} ${two[1]} ${opts.defaultR || '1k'}`); done = true; }
-    else if ((kind === 'capacitor' || kind === 'polarized_cap') && two) { prefix = 'C'; lines.push(`${prefix}${safe(sym.id)} ${two[0]} ${two[1]} ${opts.defaultC || '1u'}`); done = true; }
-    else if (kind === 'inductor' && two) { prefix = 'L'; lines.push(`${prefix}${safe(sym.id)} ${two[0]} ${two[1]} ${opts.defaultL || '1u'}`); done = true; }
-    else if ((kind === 'diode' || kind === 'zener' || kind === 'led') && two) {
-      prefix = 'D';
-      const mdl = kind === 'zener' ? 'ZENERMOD' : kind === 'led' ? 'LEDMOD' : 'DMOD';
-      models.add(mdl); model = mdl;
-      lines.push(`${prefix}${safe(sym.id)} ${two[0]} ${two[1]} ${mdl}`); done = true;
-    }
-    else if ((kind === 'vsource' || kind === 'battery') && two) {
-      prefix = 'V';
-      const val = opts.defaultV || '5';
-      lines.push(`${prefix}${safe(sym.id)} ${two[0]} ${two[1]} DC ${val}`); done = true;
-    }
-    else if (kind === 'isource' && two) {
-      prefix = 'I';
-      lines.push(`${prefix}${safe(sym.id)} ${two[0]} ${two[1]} DC ${opts.defaultI || '1m'}`); done = true;
-    }
-    else if ((kind === 'npn' || kind === 'pnp') && pinByName.has('collector') && pinByName.has('base') && pinByName.has('emitter')) {
-      prefix = 'Q';
-      const mdl = kind === 'npn' ? 'QNPN' : 'QPNP';
-      models.add(mdl);
-      lines.push(`${prefix}${safe(sym.id)} ${pinByName.get('collector')} ${pinByName.get('base')} ${pinByName.get('emitter')} ${mdl}`);
+    if ((kind === 'resistor' || kind === 'ldr' || kind === 'ntc') && two) {
+      prefix = 'R'; refBase = safe(sym.id);
+      const ref = mkRef(prefix, refBase);
+      const val = opts.defaultR && !vals.spice ? opts.defaultR : (vals.spice ?? '1k');
+      lines.push(`${ref} ${pinNode.get(pins[0])} ${pinNode.get(pins[1])} ${val}`);
       done = true;
+      partByRef[ref] = { partId: sym.id, kind, pins: pins.map(p => ({ name: p.name, node: pinNode.get(p) })) };
+    } else if ((kind === 'speaker' || kind === 'earphone' || kind === 'dc_motor') && two) {
+      // Exact ohms/windingR as a two-terminal R placeholder; original kind is kept in mapping.
+      const ref = mkRef('R', safe(sym.id));
+      const val = vals.spice ?? '1k';
+      lines.push(`${ref} ${pinNode.get(pins[0])} ${pinNode.get(pins[1])} ${val}`);
+      done = true;
+      partByRef[ref] = { partId: sym.id, kind, pins: pins.map(p => ({ name: p.name, node: pinNode.get(p) })) };
+    } else if ((kind === 'button' || kind === 'switch') && two) {
+      // Two-terminal switch/button placeholder understood by every engine: 0-ohm R.
+      const order = [findPin(pins, ['a']) || pins[0], findPin(pins, ['b']) || pins[1]];
+      const ref = mkRef('R', safe(sym.id));
+      lines.push(`${ref} ${pinNode.get(order[0])} ${pinNode.get(order[1])} 0`);
+      done = true;
+      partByRef[ref] = { partId: sym.id, kind, pins: order.map(p => ({ name: p.name, node: pinNode.get(p) })) };
+    } else if ((kind === 'capacitor' || kind === 'polarized_cap') && two) {
+      const ref = mkRef('C', safe(sym.id));
+      lines.push(`${ref} ${pinNode.get(pins[0])} ${pinNode.get(pins[1])} ${vals.spice ?? '1u'}`);
+      done = true;
+      partByRef[ref] = { partId: sym.id, kind, pins: pins.map(p => ({ name: p.name, node: pinNode.get(p) })) };
+    } else if (kind === 'inductor' && two) {
+      const ref = mkRef('L', safe(sym.id));
+      lines.push(`${ref} ${pinNode.get(pins[0])} ${pinNode.get(pins[1])} ${vals.spice ?? '1m'}`);
+      done = true;
+      partByRef[ref] = { partId: sym.id, kind, pins: pins.map(p => ({ name: p.name, node: pinNode.get(p) })) };
+    } else if ((kind === 'diode' || kind === 'zener' || kind === 'led') && two) {
+      const an = findPin(pins, ['anode', 'a', '+']) || pins[0];
+      const ca = findPin(pins, ['cathode', 'k', 'b', '-']) || pins.find(p => p !== an) || pins[1];
+      const order = [an, ca];
+      const mdl = vals.spice || (kind === 'led' ? 'LEDMOD' : kind === 'zener' ? 'ZENERMOD' : 'DMOD');
+      models.add(mdl);
+      const ref = mkRef('D', safe(sym.id));
+      lines.push(`${ref} ${pinNode.get(an)} ${pinNode.get(ca)} ${mdl}`);
+      done = true;
+      partByRef[ref] = { partId: sym.id, kind, pins: order.map(p => ({ name: p.name, node: pinNode.get(p) })) };
+    } else if ((kind === 'vsource' || kind === 'battery') && two) {
+      const pos = findPin(pins, ['pos', 'plus', '+', 'p']) || pins[0];
+      const neg = findPin(pins, ['neg', 'minus', '-', 'n']) || pins.find(p => p !== pos) || pins[1];
+      const val = vals.spice ?? '5';
+      const ref = mkRef('V', safe(sym.id));
+      lines.push(`${ref} ${pinNode.get(pos)} ${pinNode.get(neg)} DC ${val}`);
+      done = true;
+      partByRef[ref] = { partId: sym.id, kind, pins: [pos, neg].map(p => ({ name: p.name, node: pinNode.get(p) })) };
+    } else if (kind === 'isource' && two) {
+      const pos = findPin(pins, ['pos', 'plus', '+', 'p']) || pins[0];
+      const neg = findPin(pins, ['neg', 'minus', '-', 'n']) || pins.find(p => p !== pos) || pins[1];
+      const ref = mkRef('I', safe(sym.id));
+      lines.push(`${ref} ${pinNode.get(pos)} ${pinNode.get(neg)} DC ${vals.spice ?? '1m'}`);
+      done = true;
+      partByRef[ref] = { partId: sym.id, kind, pins: [pos, neg].map(p => ({ name: p.name, node: pinNode.get(p) })) };
+    } else if (pins.length === 3) {
+      const c = findPin(pins, ['collector', 'c']);
+      const b = findPin(pins, ['base', 'b']);
+      const e = findPin(pins, ['emitter', 'e']);
+      if (c && b && e) {
+        const pnp = kind === 'pnp';
+        const mdl = pnp ? 'QPNP' : 'QNPN';
+        models.add(mdl);
+        const ref = mkRef('Q', safe(sym.id));
+        lines.push(`${ref} ${pinNode.get(c)} ${pinNode.get(b)} ${pinNode.get(e)} ${mdl}`);
+        done = true;
+        partByRef[ref] = { partId: sym.id, kind, pins: [c, b, e].map(p => ({ name: p.name, node: pinNode.get(p) })) };
+      }
     }
     if (!done) {
-      // generic X subcircuit with named pins
-      const usedPins = new Set();
-      const formal = pins.map((p, i) => uniq(safe(p.name || `pin${i + 1}`, `pin${i + 1}`), usedPins));
-      const kindSafe = safe(kind, 'part');
-      const pinSig = formal.join('_');
-      let subName = safe(`BW_${kindSafe}_${pins.length}_${pinSig}`).slice(0, 80);
-      let n = 2; const base = subName;
-      while (usedSubckts.has(subName) && subckts.get(subName)?.ports.join(',') !== formal.join(',')) subName = `${base}_${n++}`;
-      if (!subckts.has(subName)) {
-        usedSubckts.add(subName);
+      // Generic X subcircuit with named pins; preserve every pin and its order.
+      const formalUsed = new Set();
+      const formal = pins.map((p, i) => uniq(safe(p.name || `pin${i + 1}`, `pin${i + 1}`), formalUsed));
+      const sig = `${kind}|${formal.join('|')}`;
+      let subName = usedSubNames.get(sig);
+      if (!subName) {
+        subName = `BW_${safe(kind, 'part')}_${pins.length}_${formal.join('_')}`;
+        if (subName.length > 96) subName = `BW_${safe(kind, 'part')}_${pins.length}_${++subN}`;
+        while (subckts.has(subName)) subName = `${subName}_${++subN}`;
+        usedSubNames.set(sig, subName);
         subckts.set(subName, { ports: formal, ourPins: pins.map(p => p.name) });
       }
-      prefix = 'X';
-      lines.push(`${prefix}${safe(sym.id)} ${pinNodes.join(' ')} ${subName}`.trim());
+      const ref = mkRef('X', safe(sym.id));
+      const nodes = pins.map(p => pinNode.get(p));
+      lines.push(`${ref}${nodes.length ? ' ' + nodes.join(' ') : ''} ${subName}`);
+      done = true;
+      partByRef[ref] = { partId: sym.id, kind, pins: pins.map(p => ({ name: p.name, node: pinNode.get(p) })), subckt: subName };
     }
-    const ref = `${prefix}_${safe(sym.id)}`;
-    // SPICE element name is prefix + rest; we build lines with prefix + safe id,
-    // which is the same as `ref` except when safe id starts with prefix char.
-    const lineRef = lines[lines.length - 1].split(/\s+/)[0];
-    refByPart.set(sym.id, lineRef);
-    partByRef.set(lineRef, { partId: sym.id, kind, pins: pins.map((p, i) => ({ name: p.name, index: i, node: pinNodes[i] })) });
   }
   for (const mdl of [...models].sort()) {
     if (mdl === 'QNPN') lines.push('.model QNPN NPN');
     else if (mdl === 'QPNP') lines.push('.model QPNP PNP');
     else if (mdl === 'ZENERMOD') lines.push('.model ZENERMOD D(IS=1e-14)');
     else if (mdl === 'LEDMOD') lines.push('.model LEDMOD D(IS=1e-14)');
-    else lines.push('.model DMOD D(IS=1e-14)');
+    else lines.push(`.model ${mdl} D(IS=1e-14)`);
   }
   for (const [name, info] of subckts) {
     lines.push(`.subckt ${name} ${info.ports.join(' ')}`);
@@ -140,7 +202,7 @@ export function buildSpice(src, opts = {}) {
     mapping: {
       netByNode: Object.fromEntries(netByNode),
       nodeByNet: Object.fromEntries([...nodeNameByNet].map(([k, v]) => [k, v])),
-      partByRef: Object.fromEntries([...partByRef].map(([k, v]) => [k, { partId: v.partId, kind: v.kind, pins: v.pins }])),
+      partByRef,
       subckts: Object.fromEntries(subckts),
     },
   };

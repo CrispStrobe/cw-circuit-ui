@@ -45,6 +45,7 @@ import { fromCircuitgenSvg } from './from-circuitgen.mjs';
 import { buildNetlistSvgInput } from './to-netlistsvg.mjs';
 import { fromNetlistSvg } from './from-netlistsvg.mjs';
 import { fromWirewrightAsc } from './from-wirewright.mjs';
+import { runGuard } from './guard.mjs';
 import { scoreSchematic, DEFECT_KEYS } from '../schematic-readability.mjs';
 import { compareGolden } from '../golden-compare.mjs';
 
@@ -184,7 +185,14 @@ class WorkerClient {
 }
 
 let workers = {};
-let netlistSvgNs = null, netlistSvgSkin = null;
+let netlistSvgNs = null, netlistSvgSkin = null, tscSvgMod = null;
+async function ensureTscSvg() {
+  if (tscSvgMod) return tscSvgMod;
+  const base = path.join(TOOLS, 'tscircuit', 'node_modules', 'circuit-to-svg');
+  tscSvgMod = await import(pathToFileURL(path.join(base, 'dist', 'index.js')).href)
+    .catch(() => import(pathToFileURL(path.join(base, 'index.js')).href));
+  return tscSvgMod;
+}
 async function ensureNetlistSvg() {
   if (netlistSvgNs) return;
   const require = createRequire(NETLISTSVG_DIR.endsWith('/') ? NETLISTSVG_DIR : NETLISTSVG_DIR + '/');
@@ -238,9 +246,21 @@ function runSchematizerFair(src, work, slug, opts, stageLog) {
       if (ok) {
         // Keep winner file for inspection/render.
         try { writeFileSync(path.join(dir, 'circuit.kicad_sch'), readFileSync(sch, 'utf8')); } catch { /* ignore */ }
-        const convMs = Date.now() - t0 - attempts.reduce((a, x) => a + x.ms, 0);
+        const drawMs = Date.now() - t0;
+        // Independent engine SVG for the conversion guard (same options/seed).
+        const svgOut = path.join(dir, 'svg-out');
+        rmSync(svgOut, { recursive: true, force: true }); mkdirSync(svgOut, { recursive: true });
+        const svgArgs = [netFile, '-t', 'kicad9', '-f', 'svg', '-o', svgOut, '--top-name', 'circuit', '--no-progress',
+          '--seed', String(seed), '--tries', String(st.tries), ...(st.autoStub ? ['--auto-stub'] : [])];
+        const rsvg = runProc(SCHEMATIZER, svgArgs, { cwd: dir, timeout: opts.timeout, nice: opts.nice });
+        const svgFile = path.join(svgOut, 'circuit.svg');
+        let nativeSvg = null;
+        if (rsvg.ok && existsSync(svgFile)) {
+          nativeSvg = readFileSync(svgFile, 'utf8');
+          writeFileSync(path.join(dir, 'circuit.svg'), nativeSvg);
+        }
         return {
-          proj, ms: Date.now() - t0,
+          proj, ms: drawMs, guardMs: rsvg.ms, nativeSvg,
           retryStage: st.stage, retryStageLabel: st.label, retrySeed: seed, retryTries: st.tries, retryAutoStub: st.autoStub,
           retryAttempts: attempts.length,
           retryStages: attempts.map(a => ({ stage: a.stage, seed: a.seed, tries: a.tries, autoStub: a.autoStub, ok: a.ok, ms: a.ms })),
@@ -257,6 +277,23 @@ function runSchematizerFair(src, work, slug, opts, stageLog) {
 function rowBase(file, engine, mode) { return { file, engine, mode }; }
 function errorRow(file, engine, mode, error, ms, extra = {}) {
   return { ...rowBase(file, engine, mode), error: String(error).slice(0, 900), ms, ...extra };
+}
+function finalizeRow({ file, engine, mode, proj, artifacts, ms, engineMs, convertMs, extra = {}, golden, examples }) {
+  const guard = runGuard(engine, proj, artifacts || {});
+  if (!guard.ok) {
+    const msg = `guard: ${guard.reason || 'wire geometry mismatch'}`;
+    return {
+      ...rowBase(file, engine, mode), ms, ...(engineMs != null ? { engineMs } : {}), ...(convertMs != null ? { convertMs } : {}),
+      guard, convertError: msg, error: `convertError: ${msg}`, ...extra,
+    };
+  }
+  const row = {
+    ...rowBase(file, engine, mode), ms, ...(engineMs != null ? { engineMs } : {}), ...(convertMs != null ? { convertMs } : {}),
+    guard, guardPass: true, ...extra,
+  };
+  addMetrics(row, proj);
+  addMatch(row, golden, examples, proj);
+  return row;
 }
 async function runTscFair(src, golden, examples, work, slug, opts) {
   const rows = [];
@@ -278,9 +315,13 @@ async function runTscFair(src, golden, examples, work, slug, opts) {
       const proj = fromCircuitJsonFair(cj, src);
       const convertMs = Date.now() - t1;
       writeFileSync(path.join(modeDir, 'projection.json'), JSON.stringify(proj));
-      const row = { ...rowBase(relFile(slug), 'tscircuit-fair', mode), ms: Date.now() - t0, engineMs: res.ms, convertMs };
-      addMetrics(row, proj);
-      addMatch(row, golden, examples, proj);
+      const svgMod = await ensureTscSvg();
+      const nativeSvg = svgMod.convertCircuitJsonToSchematicSvg(cj);
+      writeFileSync(path.join(modeDir, 'native.svg'), nativeSvg);
+      const row = finalizeRow({
+        file: currentRel, engine: 'tscircuit-fair', mode, proj, artifacts: { svg: nativeSvg },
+        ms: Date.now() - t0, engineMs: res.ms, convertMs, golden, examples,
+      });
       rows.push(row);
     } catch (e) { rows.push(errorRow(relFile(slug), 'tscircuit-fair', mode, e.message, Date.now() - t0)); }
   }
@@ -302,16 +343,19 @@ async function runTrace(src, golden, examples, work, slug, opts) {
     const proj = fromTraceOutput(out, src.proj, ctx);
     writeFileSync(path.join(dir, 'solver-output.json'), JSON.stringify({ traces: out.traces, netLabelPlacements: out.netLabelPlacements }));
     writeFileSync(path.join(dir, 'projection.json'), JSON.stringify(proj));
-    const row = { ...rowBase(currentRel, 'tscircuit-trace-solver', 'our-placement'), ms: Date.now() - t0, engineMs: res.ms,
-      directConnections: input.directConnections.length, netConnections: input.netConnections.length,
-      solverPhases: res.phases ?? null, solverIterations: res.iterations ?? null };
-    addMetrics(row, proj);
-    addMatch(row, golden, examples, proj);
+    const row = finalizeRow({
+      file: currentRel, engine: 'tscircuit-trace-solver', mode: 'our-placement', proj,
+      artifacts: { traceOutput: out }, ms: Date.now() - t0, engineMs: res.ms, golden, examples,
+      extra: {
+        directConnections: input.directConnections.length, netConnections: input.netConnections.length,
+        solverPhases: res.phases ?? null, solverIterations: res.iterations ?? null,
+      },
+    });
     return [row];
   } catch (e) { return [errorRow(currentRel, 'tscircuit-trace-solver', 'our-placement', e.message, Date.now() - t0)]; }
 }
 
-async function runSpiceEngines(src, work, slug, opts, which) {
+async function runSpiceEngines(src, golden, examples, work, slug, opts, which) {
   const rows = [];
   const dir = path.join(work, slug, which); mkdirSync(dir, { recursive: true });
   const sp = buildSpice(src);
@@ -334,8 +378,12 @@ async function runSpiceEngines(src, work, slug, opts, which) {
         const scene = JSON.parse(readFileSync(outFile, 'utf8'));
         const proj = fromNetlistDraw(scene, src);
         writeFileSync(path.join(dir, `${engine}.projection.json`), JSON.stringify(proj));
-        const row = { ...rowBase(currentRel, 'netlistdraw', engine), ms: Date.now() - t0, engineMs: res.ms, layoutEngine: res.layoutEngine };
-        addMetrics(row, proj);
+        const nativeSvg = existsSync(svgFile) ? readFileSync(svgFile, 'utf8') : null;
+        const row = finalizeRow({
+          file: currentRel, engine: 'netlistdraw', mode: engine, proj,
+          artifacts: { svg: nativeSvg }, ms: Date.now() - t0, engineMs: res.ms, golden, examples,
+          extra: { layoutEngine: res.layoutEngine },
+        });
         rows.push(row);
       } catch (e) { rows.push(errorRow(currentRel, 'netlistdraw', engine, e.message, Date.now() - t0)); }
     }
@@ -354,8 +402,10 @@ async function runSpiceEngines(src, work, slug, opts, which) {
         const svg = readFileSync(svgFile, 'utf8');
         const proj = fromCircuitgenSvg(svg, plan, src);
         writeFileSync(path.join(dir, `${mode}.projection.json`), JSON.stringify(proj));
-        const row = { ...rowBase(currentRel, 'circuitgen', mode), ms: Date.now() - t0, engineMs: res.ms, optimize };
-        addMetrics(row, proj);
+        const row = finalizeRow({
+          file: currentRel, engine: 'circuitgen', mode, proj, artifacts: { svg },
+          ms: Date.now() - t0, engineMs: res.ms, golden, examples, extra: { optimize },
+        });
         rows.push(row);
       } catch (e) { rows.push(errorRow(currentRel, 'circuitgen', mode, e.message, Date.now() - t0)); }
     }
@@ -372,12 +422,15 @@ async function runSpiceEngines(src, work, slug, opts, which) {
       const missing = allParts.filter(id => !renderedInsts.has(id));
       if (missing.length > 0) {
         rows.push(errorRow(currentRel, 'wirewright', 'hola',
-          `incomplete drawing: rendered ${renderedInsts.size}/${allParts.length} symbols; dropped ${missing.length} part(s) (${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', ...' : ''})`,
-          Date.now() - t0, { renderedParts: renderedInsts.size, sourceParts: allParts.length, missingParts: missing.length }));
+          `unsupported-kind: rendered ${renderedInsts.size}/${allParts.length} symbols; dropped ${missing.length} part(s) (${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', ...' : ''})`,
+          Date.now() - t0, { renderedParts: renderedInsts.size, sourceParts: allParts.length, missingParts: missing.length, missing }));
       } else {
         writeFileSync(path.join(dir, 'projection.json'), JSON.stringify(proj));
-        const row = { ...rowBase(currentRel, 'wirewright', 'hola'), ms: Date.now() - t0, engineMs: r.ms, renderedParts: renderedInsts.size, sourceParts: allParts.length };
-        addMetrics(row, proj);
+        const row = finalizeRow({
+          file: currentRel, engine: 'wirewright', mode: 'hola', proj, artifacts: { asc },
+          ms: Date.now() - t0, engineMs: r.ms, golden, examples,
+          extra: { renderedParts: renderedInsts.size, sourceParts: allParts.length },
+        });
         rows.push(row);
       }
     } catch (e) { rows.push(errorRow(currentRel, 'wirewright', 'hola', `convert: ${e.message}`, Date.now() - t0)); }
@@ -397,9 +450,10 @@ async function runNetlistSvg(src, golden, examples, work, slug, opts) {
     writeFileSync(path.join(dir, 'out.svg'), svg);
     const proj = fromNetlistSvg(svg, plan, src);
     writeFileSync(path.join(dir, 'projection.json'), JSON.stringify(proj));
-    const row = { ...rowBase(currentRel, 'netlistsvg', 'analog'), ms: Date.now() - t0, engineMs: Date.now() - t0 };
-    addMetrics(row, proj);
-    addMatch(row, golden, examples, proj);
+    const row = finalizeRow({
+      file: currentRel, engine: 'netlistsvg', mode: 'analog', proj, artifacts: { svg },
+      ms: Date.now() - t0, engineMs: Date.now() - t0, golden, examples,
+    });
     return [row];
   } catch (e) { return [errorRow(currentRel, 'netlistsvg', 'analog', e.message, Date.now() - t0)]; }
 }
@@ -470,7 +524,7 @@ async function main() {
     };
     for (const eng of engines) {
       if (eng === 'ours') {
-        const row = { ...rowBase(currentRel, 'ours', 'projection'), ms: loadMs, loadMs };
+        const row = { ...rowBase(currentRel, 'ours', 'projection'), ms: loadMs, loadMs, guardPass: null, guardNote: 'reference projection (no conversion)' };
         addMetrics(row, src.proj);
         addMatch(row, golden, examples, src.proj);
         emit([row]);
@@ -478,12 +532,16 @@ async function main() {
         const r = runSchematizerFair(src, work, slug, { timeout, nice }, stageLog);
         if (r.error) emit([errorRow(currentRel, 'schematizer-fair', 'fair-retry', r.error, r.ms, { retryAttempts: r.retryAttempts, retryStages: r.retryStages })]);
         else {
-          const row = { ...rowBase(currentRel, 'schematizer-fair', 'fair-retry'), ms: r.ms, engineMs: r.ms,
-            retryStage: r.retryStage, retryStageLabel: r.retryStageLabel, retrySeed: r.retrySeed, retryTries: r.retryTries, retryAutoStub: r.retryAutoStub,
-            retryAttempts: r.retryAttempts, retryStages: r.retryStages };
-          addMetrics(row, r.proj);
-          addMatch(row, golden, examples, r.proj);
           writeFileSync(path.join(work, slug, 'schematizer-fair', 'projection.json'), JSON.stringify(r.proj));
+          const row = finalizeRow({
+            file: currentRel, engine: 'schematizer-fair', mode: 'fair-retry', proj: r.proj,
+            artifacts: { svg: r.nativeSvg }, ms: r.ms, engineMs: r.ms, golden, examples,
+            extra: {
+              guardMs: r.guardMs,
+              retryStage: r.retryStage, retryStageLabel: r.retryStageLabel, retrySeed: r.retrySeed, retryTries: r.retryTries, retryAutoStub: r.retryAutoStub,
+              retryAttempts: r.retryAttempts, retryStages: r.retryStages,
+            },
+          });
           emit([row]);
         }
       } else if (eng === 'tscircuit-fair') {
@@ -491,18 +549,13 @@ async function main() {
       } else if (eng === 'trace-solver') {
         emit(await runTrace(src, golden, examples, work, slug, { timeout }));
       } else if (eng === 'netlistdraw' || eng === 'circuitgen' || eng === 'wirewright') {
-        const rows = await runSpiceEngines(src, work, slug, { timeout, nice, cgTimeout, wwTimeout }, eng);
-        // attach golden match for scored rows
-        for (const r of rows) if (!r.error) {
-          const pf = eng === 'wirewright' ? path.join(work, slug, eng, 'projection.json') : path.join(work, slug, eng, `${r.mode}.projection.json`);
-          addMatch(r, golden, examples, JSON.parse(readFileSync(pf, 'utf8')));
-        }
+        const rows = await runSpiceEngines(src, golden, examples, work, slug, { timeout, nice, cgTimeout, wwTimeout }, eng);
         emit(rows);
       } else if (eng === 'netlistsvg') {
         emit(await runNetlistSvg(src, golden, examples, work, slug, { timeout }));
       } else if (eng === 'asg') {
         emit([errorRow(currentRel, 'asg', 'xschem',
-          'asg 1.1.0 installed (pip) in isolated venv, but importing/CLI fails: ModuleNotFoundError: No module named bentley_ottmann (not patched)', 0)]);
+          'ASG 1.1.0 dropped: installed bentley-ottmann 2.3.0 + numpy + lark (metadata declared no deps); CLI starts but fails on a minimal .spc with ValueError: too many values to unpack (asg.generation.constraint_asg), and its SPICE grammar lacks .model/V/I/switch used by our netlists; not patched.', 0)]);
       } else {
         emit([errorRow(currentRel, eng, 'default', `unknown engine ${eng}`, 0)]);
       }

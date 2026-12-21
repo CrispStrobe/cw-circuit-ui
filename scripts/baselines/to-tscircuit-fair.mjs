@@ -9,6 +9,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSource, sourceMeta } from './common.mjs';
+import { paramsOf, valueFor } from './part-values.mjs';
 
 export function safeSelectorName(id) {
   let s = String(id).replace(/[^A-Za-z0-9_]/g, '_');
@@ -29,6 +30,7 @@ export const REAL_COMPONENTS = {
   diode: { type: 'diode', props: {}, pins: { anode: 1, cathode: 2 } },
   zener: { type: 'diode', props: { variant: 'zener' }, pins: { anode: 1, cathode: 2 } },
   npn: { type: 'transistor', props: { type: 'npn' }, pins: { collector: 1, base: 2, emitter: 3 } },
+  tip120: { type: 'transistor', props: { type: 'npn' }, pins: { collector: 1, base: 2, emitter: 3 } },
   pnp: { type: 'transistor', props: { type: 'pnp' }, pins: { collector: 1, base: 2, emitter: 3 } },
   button: { type: 'pushbutton', props: {}, pins: { a: 1, b: 2 } },
   switch: { type: 'switch', props: {}, pins: { a: 1, b: 2 } },
@@ -99,9 +101,10 @@ export function toTscircuitFairSpec(src) {
     usedNames.set(id, name);
     const pinNames = sym.pins.map(p => p.name);
     const plan = planForPart(sym.kind, pinNames);
+    const vals = valueFor(sym.kind, paramsOf(src, id));
     components.push({
       id, name, kind: sym.kind,
-      type: plan.type, props: plan.props,
+      type: plan.type, props: { ...plan.props, ...(vals.tsc || {}) },
       ...(plan.pinLabels ? { pinLabels: plan.pinLabels } : {}),
       pins: sym.pins.map(p => ({
         name: p.name, netId: p.netId,

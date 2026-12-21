@@ -17,6 +17,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSource, sourceMeta, netNames } from './common.mjs';
+import { paramsOf, valueFor } from './part-values.mjs';
 
 const MM = 2.54;
 const BODY_HALF_W = 5.08;
@@ -106,10 +107,11 @@ export function toSchematizerFair(src) {
         nets.get(netName).nodes.push({ ref: sym.id, pin: num, pintype: 'PASSIVE' });
       }
     });
+    const vals = valueFor(sym.kind, paramsOf(src, sym.id));
     components.push({
       ref: sym.id,
       lib_id: def.libId,
-      value: sym.kind,
+      value: vals.display || sym.kind,
       footprint: '',
       hiertuple: [''],
       symtx: '',

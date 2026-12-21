@@ -76,6 +76,8 @@ export function fromNetlistDraw(scene, src) {
         pins.push({ name: ourPin, x, y, netId, side: tp.position === 'left' ? 'left' : tp.position === 'right' ? 'right' : tp.position === 'top' ? 'top' : 'bottom' });
         rawPins.push({ x, y, netId });
       }
+      const order = orig.pins.map(p => p.name);
+      pins.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
       const out = {
         id: pm.partId, kind: orig.kind,
         x: (pos.x + size.w / 2) * scale, y: (pos.y + size.h / 2) * scale,
@@ -88,7 +90,7 @@ export function fromNetlistDraw(scene, src) {
       if (!pm) continue;
       const orig = meta.symbols.get(pm.partId);
       if (!orig) continue;
-      const sub = subcktForPart.get(orig.pins.map(p => p.name).join('|'));
+      const sub = (pm.subckt && sp.subckts?.[pm.subckt]) || subcktForPart.get(orig.pins.map(p => p.name).join('|'));
       const formalToOur = new Map((sub?.ports || []).map((p, i) => [p, sub.ourPins[i]]));
       const pins = [];
       for (const t of node.terminals || []) {
@@ -110,6 +112,8 @@ export function fromNetlistDraw(scene, src) {
         pins.push({ name: ourPin, x, y, netId, side: bp.isInput ? 'left' : 'right' });
         rawPins.push({ x, y, netId });
       }
+      const order = orig.pins.map(p => p.name);
+      pins.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
       symbols.push({
         id: pm.partId, kind: orig.kind,
         x: (pos.x + size.w / 2) * scale, y: (pos.y + size.h / 2) * scale,
@@ -133,30 +137,37 @@ export function fromNetlistDraw(scene, src) {
     }
   }
   for (const w of scene.wires || []) {
+    const netName = named.get(w.netId);
+    const netId = netName != null ? (nodeToNet[netName] ?? null) : null;
     for (const pl of w.polylines || []) {
       for (let i = 0; i + 1 < pl.length; i++) {
         const a = { x: pl[i].x * scale, y: pl[i].y * scale };
         const b = { x: pl[i + 1].x * scale, y: pl[i + 1].y * scale };
-        rawEdges.push({ a, b });
+        rawEdges.push({ a, b, netId });
       }
     }
   }
-  // Recover every wire's netId from geometry (which pin/label it touches).
+  // Engine's scene carries the wire net; only fall back to geometry for an
+  // unresolved net name (should not happen with our SPICE mapping).
+  let needGeom = rawEdges.some(e => e.netId == null);
   const fallbackText = new Map();
   for (const [netId, p] of meta.portByNet) {
     if (!fallbackText.has(p.text)) fallbackText.set(p.text, netId);
     else if (fallbackText.get(p.text) !== netId) fallbackText.set(p.text, null);
   }
   for (const [k, v] of [...fallbackText]) if (v == null) fallbackText.delete(k);
-  const rec = recoverNets({ pins: rawPins, segments: rawEdges, labels: rawLabels, fallbackText });
+  if (needGeom) {
+    const rec = recoverNets({ pins: rawPins, segments: rawEdges.map(e => ({ a: e.a, b: e.b })), labels: rawLabels, fallbackText });
+    rawEdges.forEach((e, i) => { if (e.netId == null) e.netId = rec.segNet[i]; });
+  }
   const groups = new Map();
-  rawEdges.forEach((e, i) => {
-    const netId = rec.segNet[i];
-    if (!groups.has(netId)) groups.set(netId, []);
-    groups.get(netId).push([e.a, e.b]);
-  });
+  for (const e of rawEdges) {
+    if (e.netId == null) continue;
+    if (!groups.has(e.netId)) groups.set(e.netId, []);
+    groups.get(e.netId).push([e.a, e.b]);
+  }
   const wires = [...groups].map(([netId, segments]) => ({ netId, segments }));
-  const labelsOut = rawLabels.map(({ gx, gy, ...l }) => ({ ...l, netId: l.resolvedNetId || l.netId }));
+  const labelsOut = rawLabels.map(({ gx, gy, ...l }) => ({ ...l, netId: l.netId }));
   return normalizeSheet({ symbols, wires, netLabels: labelsOut, junctions: [] }, 20);
 }
 

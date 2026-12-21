@@ -11,6 +11,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSource, sourceMeta, cliArgs } from './common.mjs';
+import { paramsOf, valueFor } from './part-values.mjs';
 
 const safe = (s, fb = 'x') => {
   let t = String(s).replace(/[^A-Za-z0-9_]/g, '_');
@@ -88,11 +89,12 @@ export function buildNetlistSvgInput(src) {
       portMap[key] = { pinName: p.name, netId: p.netId };
     });
     if (Object.keys(connections).length === 0) continue;
+    const vals = valueFor(sym.kind, paramsOf(src, partId));
     cells[cellName] = {
       type,
       port_directions,
       connections,
-      attributes: { ref: partId, value: sym.kind, ...(sym.kind ? {} : {}) },
+      attributes: { ref: partId, value: vals.display || sym.kind },
     };
     plan.cells[cellName] = { partId, kind: sym.kind, type, useDef, portMap };
     plan.kindOf[partId] = sym.kind;

@@ -67,6 +67,9 @@ for (const k of orderedKeys) {
   const scored = g.rows.filter(r => !r.error);
   const errs = g.rows.filter(r => r.error);
   const o3rows = scored.filter(r => typeof r.matchScore === 'number');
+  const guardRows = g.rows.filter(r => r.guard && typeof r.guard === 'object');
+  const guardPass = guardRows.filter(r => r.guard.ok);
+  const convertErrs = g.rows.filter(r => r.convertError);
   const defects = scored.map(r => r.defects || 0);
   const struct = scored.map(r => r.structural || 0);
   const conv = scored.map(r => r.convention || 0);
@@ -90,6 +93,11 @@ for (const k of orderedKeys) {
     engine: g.engine, mode: g.mode,
     rows: g.rows.length, scored: scored.length, errors: errs.length,
     errorRate: r4(g.rows.length ? errs.length / g.rows.length : null),
+    guard: {
+      evaluated: guardRows.length, pass: guardPass.length, fail: convertErrs.length,
+      passRate: guardRows.length ? r4(guardPass.length / guardRows.length) : null,
+    },
+    cleanRate: scored.length ? r4(scored.filter(r => (r.defects || 0) === 0).length / scored.length) : null,
     defectFree: scored.filter(r => (r.defects || 0) === 0).length,
     defects: { mean: r2(mean(defects)), median: r2(median(defects)), max: defects.length ? Math.max(...defects) : null },
     structural: { mean: r2(mean(struct)), median: r2(median(struct)), sum: struct.reduce((a, b) => a + b, 0) },
@@ -142,14 +150,16 @@ md.push(`### Round 2 aggregate sample table (all ${files.length} circuits)`);
 md.push('');
 md.push('Defects are `mean (struct/conv)` per scored circuit; `—` means the engine produced no scored row. O3 is the mean `compareGolden` score on the golden circuits the engine actually drew (`n` of 50); components are mean agreeing fraction.');
 md.push('');
-md.push('| engine | mode | scored/err | defect-free | mean defects (S/C) | median defects | O3 n | O3 mean | h | v | copper | ports | orient | median ms |');
-md.push('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
+md.push('| engine | mode | scored/err | guard pass | clean % | mean defects (S/C) | median defects | O3 n | O3 mean | h | v | copper | ports | orient | median ms |');
+md.push('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
 for (const g of out.groups) {
   const d = g.scored ? `${g.defects.mean} (${g.structural.mean}/${g.convention.mean})` : '—';
   const med = g.scored ? g.defects.median : '—';
   const o3 = g.o3.n ? pct(g.o3.mean) : '—';
   const f = m => g.o3.n ? pct(g.o3.frac[m].mean) : '—';
-  md.push(`| ${g.engine} | ${g.mode} | ${g.scored}/${g.errors} | ${g.defectFree} | ${d} | ${med} | ${g.o3.n} | ${o3} | ${f('h')} | ${f('v')} | ${f('copper')} | ${f('ports')} | ${f('orient')} | ${g.ms.median == null ? '—' : Math.round(g.ms.median)} |`);
+  const gp = g.guard.evaluated ? `${pct(g.guard.passRate)} (${g.guard.pass}/${g.guard.evaluated})` : 'n/a';
+  const clean = g.scored ? pct(g.cleanRate) : 'n/a';
+  md.push(`| ${g.engine} | ${g.mode} | ${g.scored}/${g.errors} | ${gp} | ${clean} | ${d} | ${med} | ${g.o3.n} | ${o3} | ${f('h')} | ${f('v')} | ${f('copper')} | ${f('ports')} | ${f('orient')} | ${g.ms.median == null ? '—' : Math.round(g.ms.median)} |`);
 }
 md.push('');
 if (commonPanel.length) {

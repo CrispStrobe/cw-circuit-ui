@@ -7,6 +7,7 @@ import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadSource, sourceMeta } from './common.mjs';
+import { paramsOf, valueFor } from './part-values.mjs';
 
 const safe = (s, fb = 'x') => {
   let t = String(s).replace(/[^A-Za-z0-9_]/g, '_');
@@ -23,6 +24,7 @@ const BUILTIN = {
   polarized_cap: { type: 'capacitor', pins: ['a', 'b'], shape: 'two', map: { pos: 'a', neg: 'b' } },
   inductor: { type: 'inductor', pins: ['a', 'b'], shape: 'two', map: { a: 'a', b: 'b' } },
   diode: { type: 'diode', pins: ['a', 'b'], shape: 'two', map: { anode: 'a', cathode: 'b' } },
+  zener: { type: 'diode', pins: ['a', 'b'], shape: 'two', map: { anode: 'a', cathode: 'b' } },
   led: { type: 'led', pins: ['a', 'b'], shape: 'two', map: { anode: 'a', cathode: 'b' } },
   switch: { type: 'switch', pins: ['a', 'b'], shape: 'two', map: { a: 'a', b: 'b' } },
   button: { type: 'switch', pins: ['a', 'b'], shape: 'two', map: { a: 'a', b: 'b' } },
@@ -30,6 +32,7 @@ const BUILTIN = {
   vsource: { type: 'battery', pins: ['p', 'n'], shape: 'source', map: { pos: 'p', neg: 'n' } },
   isource: { type: 'dc_source', pins: ['p', 'n'], shape: 'source', map: { pos: 'p', neg: 'n' } },
   npn: { type: 'npn', pins: ['C', 'B', 'E'], shape: 'bjt', map: { collector: 'C', base: 'B', emitter: 'E' } },
+  tip120: { type: 'npn', pins: ['C', 'B', 'E'], shape: 'bjt', map: { collector: 'C', base: 'B', emitter: 'E' } },
   pnp: { type: 'pnp', pins: ['C', 'B', 'E'], shape: 'bjt', map: { collector: 'C', base: 'B', emitter: 'E' } },
 };
 const VALUE_DEFAULT = { resistor: '1k', capacitor: '1u', polarized_cap: '10u', inductor: '1u', diode: 'D', led: 'LED', battery: '5', vsource: '5', isource: '1m' };
@@ -86,17 +89,20 @@ export function buildCircuitgenInput(src) {
       shape = 'ic';
     }
     const local = shapePins(shape, cgPins);
+    const vals = valueFor(sym.kind, paramsOf(src, sym.id));
+    const canOmitPins = !!(def && cgPins.length === def.pins.length && cgPins.every(x => def.pins.includes(x)));
     components.push({
       id: cid, type,
-      value: VALUE_DEFAULT[sym.kind] ?? sym.kind,
-      // Built-in types carry their own default pins; omit the optional pins
-      // key so circuitgen's classic two-terminal path accepts the netlist too.
-      ...(!def ? { pins: cgPins } : {}),
+      value: vals.cg ?? sym.kind,
+      // Built-in types with their default pins omit the optional pins key so
+      // circuitgen's classic two-terminal path accepts the netlist too.
+      ...(canOmitPins ? {} : { pins: cgPins }),
     });
     const cgPinNet = {};
     for (const p of ourPins) if (p.netId != null) cgPinNet[ourToCg.get(p.name)] = p.netId;
     plan.parts[cid] = {
       partId: sym.id, kind: sym.kind, type, shape,
+      value: vals.cg ?? sym.kind,
       cgPins, ourToCg: Object.fromEntries(ourToCg),
       localPins: Object.fromEntries(cgPins.map(p => [p, local[p]])),
       cgPinNet,

@@ -92,10 +92,12 @@ export function fromWirewrightAsc(asc, src) {
         if (!pmPin) continue;
         const px = (x + rx) * LT_SCALE, py = (y + ry) * LT_SCALE;
         const netId = nodeToNet[pmPin.node] ?? null;
-        const ourName = orig.pins[idx]?.name ?? pmPin.name;
+        const ourName = pmPin.name;
         pins.push({ name: ourName, x: px, y: py, netId, side: ry < 0 ? 'top' : ry > 0 ? 'bottom' : (rx < 0 ? 'left' : 'right') });
         rawPins.push({ x: px, y: py, netId });
       }
+      const order = orig.pins.map(p => p.name);
+      pins.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name));
       const xs = pins.map(p => p.x), ys = pins.map(p => p.y);
       const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
       const cy = (Math.min(...ys) + Math.max(...ys)) / 2;

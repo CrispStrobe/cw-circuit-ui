@@ -94,6 +94,17 @@ export function renderSchematicSvg({ parts = [], wires = [], nets = null }, opts
     return {...part, terminals};
   });
   const p = projectSchematic(normalizedParts, netList);
+  return renderProjectionSvg(p, opts);
+}
+
+/**
+ * Render an already-computed projection (the scorer/baseline projection shape
+ * too) with the same headless SVG drawing code. No layout is recomputed.
+ *
+ * @param {object} p projection from projectSchematic
+ * @param {{dark?: boolean}} [opts]
+ */
+export function renderProjectionSvg(p, opts = {}) {
   const boundsFor = s => {
     if (!s.generic && shapeFor(s.kind, s.params || {})) {
       return {left: s.x - 25, right: s.x + 25, top: s.y - 22, bottom: s.y + 22};
