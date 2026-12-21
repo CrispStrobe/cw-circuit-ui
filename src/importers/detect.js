@@ -23,6 +23,7 @@ import { looksLikeFritzing } from './fritzing.js';
 import { looksLikeKicadPcb } from './kicad-pcb.js';
 import { looksLikeEasyEdaProPcb } from './easyeda-pro-pcb.js';
 import { looksLikeSpice } from './spice.js';
+import { looksLikeCircuitJs } from './circuitjs.js';
 import { looksLikeLtspiceAsc } from './ltspice-asc.js';
 
 /**
@@ -34,6 +35,9 @@ export function detectFormat(text, filename = '') {
   // LTspice ASCII schematics have a Version/SHEET header. This must precede
   // SPICE's heuristic: an ASC TEXT directive may contain netlist-looking text.
   if (looksLikeLtspiceAsc(text)) return 'ltspice-asc';
+  // CircuitJS1 saved circuits begin with a `$` options line and element lines
+  // with numeric coordinates. Content first, before SPICE's shape heuristic.
+  if (looksLikeCircuitJs(text)) return 'circuitjs';
   if (/<eagle\b/i.test(text)) return 'eagle';
   // Fritzing. XML like EAGLE, so it is checked in the same breath and
   // separated by its own root/instance markers rather than by extension.
@@ -75,6 +79,7 @@ export function detectFormat(text, filename = '') {
   if (/\.sch$/i.test(filename)) return 'eagle';
   if (/\.net$/i.test(filename)) return 'kicad-netlist';
   if (/\.(cir|sp|spi|ckt)$/i.test(filename)) return 'spice';
+  if (/\.circuitjs$/i.test(filename)) return 'circuitjs';
   if (/\.asc$/i.test(filename)) return 'ltspice-asc';
   return null;
 }
