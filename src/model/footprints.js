@@ -48,6 +48,29 @@ const BUILTIN_FOOTPRINTS = {
   attiny2313: {refTerminal: 'vcc', straddlesGutter: true, leads: {'pa2': {dRow: 5, dCol: 0}, 'pd0': {dRow: 5, dCol: 1}, 'pd1': {dRow: 5, dCol: 2}, 'pa1': {dRow: 5, dCol: 3}, 'pa0': {dRow: 5, dCol: 4}, 'pd2': {dRow: 5, dCol: 5}, 'pd3': {dRow: 5, dCol: 6}, 'pd4': {dRow: 5, dCol: 7}, 'pd5': {dRow: 5, dCol: 8}, 'gnd': {dRow: 5, dCol: 9}, 'pd6': {dRow: 0, dCol: 9}, 'pb0': {dRow: 0, dCol: 8}, 'pb1': {dRow: 0, dCol: 7}, 'pb2': {dRow: 0, dCol: 6}, 'pb3': {dRow: 0, dCol: 5}, 'pb4': {dRow: 0, dCol: 4}, 'pb5': {dRow: 0, dCol: 3}, 'pb6': {dRow: 0, dCol: 2}, 'pb7': {dRow: 0, dCol: 1}, 'vcc': {dRow: 0, dCol: 0}}},
   attiny13: {refTerminal: 'vcc', straddlesGutter: true, leads: {'pb5': {dRow: 5, dCol: 0}, 'pb3': {dRow: 5, dCol: 1}, 'pb4': {dRow: 5, dCol: 2}, 'gnd': {dRow: 5, dCol: 3}, 'pb0': {dRow: 0, dCol: 3}, 'pb1': {dRow: 0, dCol: 2}, 'pb2': {dRow: 0, dCol: 1}, 'vcc': {dRow: 0, dCol: 0}}},
   at24c64: {refTerminal: 'vcc', straddlesGutter: true, leads: {'a0': {dRow: 5, dCol: 0}, 'a1': {dRow: 5, dCol: 1}, 'a2': {dRow: 5, dCol: 2}, 'gnd': {dRow: 5, dCol: 3}, 'sda': {dRow: 0, dCol: 3}, 'scl': {dRow: 0, dCol: 2}, 'wp': {dRow: 0, dCol: 1}, 'vcc': {dRow: 0, dCol: 0}}},
+  // DS1621 DIP-8 pin configuration, viewed from the top.
+  // https://www.analog.com/media/en/technical-documentation/data-sheets/ds1621.pdf
+  ds1621: {
+    refTerminal: 'vcc',
+    straddlesGutter: true,
+    leads: {
+      sda: { dRow: 5, dCol: 0 }, scl: { dRow: 5, dCol: 1 },
+      tout: { dRow: 5, dCol: 2 }, gnd: { dRow: 5, dCol: 3 },
+      a2: { dRow: 0, dCol: 3 }, a1: { dRow: 0, dCol: 2 },
+      a0: { dRow: 0, dCol: 1 }, vcc: { dRow: 0, dCol: 0 },
+    },
+  },
+  // ADXL345 eight-pin 2.54 mm breakout header, in connector order.
+  // https://cdn.sparkfun.com/datasheets/Sensors/Accelerometers/ADXL345_Breakout.pdf
+  adxl345: {
+    refTerminal: 'gnd',
+    leads: {
+      gnd: { dRow: 0, dCol: 0 }, vcc: { dRow: 0, dCol: 1 },
+      cs: { dRow: 0, dCol: 2 }, int1: { dRow: 0, dCol: 3 },
+      int2: { dRow: 0, dCol: 4 }, sdo: { dRow: 0, dCol: 5 },
+      sda: { dRow: 0, dCol: 6 }, scl: { dRow: 0, dCol: 7 },
+    },
+  },
   // Single-lead power taps: one leg into a strip (or rail) is how a real
   // supply wire lands on a board.
   vcc: {
