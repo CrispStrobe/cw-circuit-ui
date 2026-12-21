@@ -26,7 +26,7 @@ first if you need to touch them.
   35 → 49%, mean 62 → 66%. SCHEM-ONE measured and stopped: the one-defect
   sheets are island/crossing trades (I²C pull-up across SDA, as the goldens
   draw it).
-- **SCHEM-BIG** *(CLAIMED 2026-12-21, schem-quality session, branch `feat/schematic-big`)* — the 60+ symbol machines (pc118 65, pc117 54,
+- **SCHEM-BIG** *(stage 8 MERGED 2026-12-21, #282: L-routes, blank bands, baryPins candidate, goldens 24 -> 50, panel memoized; corpus 464 -> 459. Placement work CLAIMED by VPS session clbw1, branch `feat/schematic-big-placement`, review by schem-quality session)* — the 60+ symbol machines (pc118 65, pc117 54,
   pc110 48 defects: 167 of 464) need placement work (chip order for straight
   bus runs, as the hand-drawn pc114), not more candidates: shortFirst/above/
   noFace are all worse on pc118 (69–86). Flow (7b) is off above 30 symbols.
