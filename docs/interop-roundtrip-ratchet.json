@@ -33,6 +33,10 @@
     "eagle": {
       "exact": 100,
       "classed": 100
+    },
+    "circuit-json": {
+      "exact": 100,
+      "classed": 100
     }
   }
 }

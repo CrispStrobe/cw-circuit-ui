@@ -48,6 +48,8 @@ const TREE_MAX_CROSSINGS = 1; // one crossing reads better than a net of labels 
 // pins: the pairwise search is quadratic in obstacle routes.
 const FOREST_MAX_PINS = 12;
 const FOREST_NEAR = 3; // candidate partners per pin
+const MAZE_MAX_SYMBOLS = 60; // stage 11b: maze fallback for obstacle routes on sheets up to this size
+const MAZE_BUDGET = 60000; // A* node expansions per layout
 const FOREST_ROUTE_BUDGET = 120; // obstacle routes per layout (pc118: 3 s -> 12 s unbounded)
 const FOREST_DIRECT_SYMBOLS = 60; // above: forests without a plain twin
 const FOREST_TRIES = 3;
@@ -103,7 +105,15 @@ const FUNCTION_NAME = /^(sda|scl|sck|sclk|mosi|miso|copi|cipo|cs|ss|ce|csn|nss|t
  *   The ENGINE nets — wires and breadboard strips already merged, so the
  *   schematic shows electrical truth, not drawing artifacts.
  */
-export function projectSchematic(parts, nets) {
+export function projectSchematic(parts, nets, options = {}) {
+  // options.noMaze: the stage 11b maze fallback off (tests compare both)
+  const mazeWas = mazeEnabled;
+  mazeEnabled = !options.noMaze;
+  try { return projectChosen(parts, nets); } finally { mazeEnabled = mazeWas; }
+}
+let mazeEnabled = true;
+
+function projectChosen(parts, nets) {
   const {layout, opts} = bestFlatLayout(parts, nets);
   // Stage 6b: upright two-lead parts, tried LAST on the chosen layout and
   // kept unless the sheet's own cost rises. Folded into every candidate it
@@ -2234,7 +2244,89 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const cost = length + Math.max(0, segments.length - 1) * 12 + crossings * CROSS_COST;
       if (cost < bestCost) { best = segments; bestCost = cost; best.crossings = crossings; }
     }
-    return best;
+    if ((best && !best.crossings) || opts.noMaze || !mazeEnabled || symbols.length > MAZE_MAX_SYMBOLS || mazeBudget <= 0) return best;
+    // no clear shape, or only one that crosses: a maze path may do without
+    const maze = mazeRoute(start, end, netId, [...xs], [...ys], clear);
+    if (!maze) return best;
+    if (!best) return maze;
+    const len = (sg) => sg.reduce((n, [u, v]) => n + Math.abs(u.x - v.x) + Math.abs(u.y - v.y), 0) + (sg.length - 1) * 12 + sg.crossings * CROSS_COST;
+    return len(maze) < len(best) ? maze : best;
+  };
+
+  // Stage 11b: when no shape of up to three bends is clear, search the same
+  // grid lines (box edges + 10, the two pins) with A*: any number of bends,
+  // each bend 12 and each crossing CROSS_COST, every step under the same
+  // clearance rules. What fell back to labels was often a wire around two
+  // parts, not none at all (islands: a part with every lead a label).
+  let mazeBudget = MAZE_BUDGET;
+  const mazeRoute = (start, end, netId, xsIn, ysIn, clear) => {
+    const xs = [...new Set(xsIn)].sort((u, v) => u - v);
+    const ys = [...new Set(ysIn)].sort((u, v) => u - v);
+    const ix0 = xs.indexOf(start.x), iy0 = ys.indexOf(start.y);
+    const ix1 = xs.indexOf(end.x), iy1 = ys.indexOf(end.y);
+    if (ix0 < 0 || iy0 < 0 || ix1 < 0 || iy1 < 0) return null;
+    const DX = [1, -1, 0, 0], DY = [0, 0, 1, -1];
+    const key = (i, j, d) => (i * ys.length + j) * 5 + d;
+    const h = (i, j) => Math.abs(xs[i] - end.x) + Math.abs(ys[j] - end.y);
+    const g = new Map(), prev = new Map();
+    // binary heap on f
+    const heap = [];
+    const push = (f, k) => {
+      heap.push([f, k]); let c = heap.length - 1;
+      while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; }
+    };
+    const pop = () => {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) {
+        heap[0] = last; let c = 0;
+        for (;;) {
+          const l = 2 * c + 1, r = l + 1; let m = c;
+          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
+          if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
+          if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m;
+        }
+      }
+      return top;
+    };
+    const k0 = key(ix0, iy0, 4);
+    g.set(k0, 0); push(h(ix0, iy0), k0);
+    let found = null;
+    while (heap.length) {
+      if (--mazeBudget <= 0) return null;
+      const [, k] = pop();
+      const d = k % 5, cell = (k - d) / 5, j = cell % ys.length, i = (cell - j) / ys.length;
+      if (i === ix1 && j === iy1) { found = k; break; }
+      const gk = g.get(k);
+      for (let nd = 0; nd < 4; nd++) {
+        if (d !== 4 && nd === (d ^ 1)) continue; // no U-turn in place
+        const ni = i + DX[nd], nj = j + DY[nd];
+        if (ni < 0 || nj < 0 || ni >= xs.length || nj >= ys.length) continue;
+        const a = {x: xs[i], y: ys[j]}, b = {x: xs[ni], y: ys[nj]};
+        if (!clear([a, b])) continue;
+        const step = Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
+          + (d !== 4 && nd !== d ? 12 : 0) + crossCount(a, b, netId) * CROSS_COST;
+        const nk = key(ni, nj, nd), ng = gk + step;
+        if (ng < (g.get(nk) ?? Infinity)) { g.set(nk, ng); prev.set(nk, k); push(ng + h(ni, nj), nk); }
+      }
+    }
+    if (found === null) return null;
+    const pts = [];
+    for (let k = found; k !== undefined; k = prev.get(k)) {
+      const d = k % 5, cell = (k - d) / 5, j = cell % ys.length, i = (cell - j) / ys.length;
+      pts.push({x: xs[i], y: ys[j]});
+    }
+    pts.reverse();
+    const out = [];
+    for (const pt of pts) {
+      out.push(pt);
+      while (out.length >= 3) {
+        const [u, v, w] = out.slice(-3);
+        if ((u.x === v.x && v.x === w.x) || (u.y === v.y && v.y === w.y)) out.splice(out.length - 2, 1); else break;
+      }
+    }
+    const segments = out.slice(1).map((pt, n) => [{x: out[n].x, y: out[n].y}, {x: pt.x, y: pt.y}]);
+    segments.crossings = segments.reduce((n, [u, v]) => n + crossCount(u, v, netId), 0);
+    return segments;
   };
 
   // A net whose trunk hits a body need not become labels: join its pins one

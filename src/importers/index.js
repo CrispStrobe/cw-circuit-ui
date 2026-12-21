@@ -44,6 +44,7 @@ import { importSpice } from './spice.js';
 import { importCircuitJs, looksLikeCircuitJs } from './circuitjs.js';
 import { importLtspiceAsc, parseLtspiceAscDocument } from './ltspice-asc.js';
 import { parseLtspiceAsy } from './ltspice-asy.js';
+import { importCircuitJson } from './circuit-json.js';
 import { importYosysJson } from './yosys-json.js';
 
 const IMPORTERS = {
@@ -69,6 +70,7 @@ const IMPORTERS = {
   'spice':         importSpice,
   'circuitjs':     importCircuitJs,
   'ltspice-asc':   importLtspiceAsc,
+  'circuit-json':  importCircuitJson,
   'yosys-json':    importYosysJson,
 };
 
@@ -109,6 +111,8 @@ export const IMPORT_FORMATS = [
     labelDe: 'Steckbrett-Dokument (.fz)', accept: '.fz,.fzz' },
   { id: 'wokwi', label: 'Diagram (diagram.json)', labelDe: 'Diagramm (diagram.json)',
     accept: '.json' },
+  { id: 'circuit-json', label: 'tscircuit Circuit JSON (.json)',
+    labelDe: 'tscircuit Circuit JSON (.json)', accept: '.json' },
   { id: 'spice', label: 'SPICE netlist (.cir/.sp/.net)',
     labelDe: 'SPICE-Netzliste (.cir/.sp/.net)', accept: '.cir,.sp,.spi,.ckt,.net' },
   { id: 'circuitjs', label: 'CircuitJS / Falstad circuit (.txt/.circuitjs)',

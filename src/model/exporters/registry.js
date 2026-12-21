@@ -55,6 +55,7 @@ import { exportWokwi } from '../../importers/wokwi.js';
 import { renderSchematicSvg } from '../schematic-svg.js';
 import { toCircuitikz } from './circuitikz.js';
 import { exportNets } from './circuit-nets.js';
+import { toCircuitJson } from './circuit-json.js';
 
 /**
  * The schematic as a document — X0.4.
@@ -210,6 +211,33 @@ export const CIRCUIT_EXPORTS = [
         report: {
           skipped: skipped.map(s => `${s.id} (${s.kind}): no diagram type for this kind`),
           warnings: substituted.map(s => `${s.id}: ${s.note}`),
+        },
+      };
+    },
+  },
+  {
+    id: 'circuit-json',
+    label: 'tscircuit Circuit JSON (.json)',
+    labelDe: 'tscircuit Circuit JSON (.json)',
+    needs: 'circuit',
+    run: ({ circuit }) => {
+      const { text, report } = toCircuitJson(circuit);
+      return {
+        files: [{ name: 'circuit-json.json', text, mime: 'application/json' }],
+        report: {
+          skipped: report.skipped.map(s => `${s.id} (${s.kind}): ${s.reason}`),
+          warnings: [
+            ...report.lossy.map(l => `${l.id} (${l.kind}): ${l.reason}`),
+            ...(report.paramLossy.length
+              ? [`${report.paramLossy.length} part(s) lost parameters with no Circuit JSON field: `
+                + Object.keys(report.droppedParams).sort().join(', ')]
+              : []),
+          ],
+          instructions: 'Circuit JSON source domain + schematic projection; '
+            + 'breadboard connectivity is carried through resolved nets.',
+          lossy: report.lossy,
+          kindsWithoutEquivalent: report.kindsWithoutEquivalent,
+          droppedParams: report.droppedParams,
         },
       };
     },
