@@ -85,6 +85,7 @@ const INPUT_KINDS = new Set(['button', 'switch', 'slide_switch', 'potentiometer'
   'sound_module', 'ultrasonic', 'phototransistor', 'dip_switch_spst', 'ds18b20', 'microphone']);
 const MCU_KIND = /^(arduino_|mcu$|pi_pico|attiny|atmega|stm32|stc1|stc8|esp32|esp8266|microbit|calliope|rp2040)/;
 const FLOW_SLACK = 4;
+const LIGHT_KINDS = new Set(['led', 'rgb_led', 'diode', 'zener']); // stage 10: lie in rows on a pair
 const DROP_GAP = 10; // stage 7c: lead-to-lead gap in a chain dropped to ground // pins one side may run ahead of the other for flow
 // Lead names of two-terminal and discrete parts: they say which END of a
 // part a pin is, not what signal the net carries.
@@ -1089,26 +1090,63 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     };
     const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
     for (const s of symbols) {
-      if (s.generic || s.pendant || s.pins.length !== 2 || PORT_KINDS.has(s.kind)) continue;
+      if (s.generic || s.pins.length !== 2 || PORT_KINDS.has(s.kind)) continue;
+      if (s.pendant && opts.noShunt) continue;
       if (!s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
         Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9)) continue;
       const sup = s.pins.filter(p => p.netId && isSupplyNet(p.netId));
-      if (sup.length !== 1) continue;
-      const sig = s.pins.find(p => p !== sup[0]);
-      if (!sig.netId || (netPins.get(sig.netId) ?? []).length < 3) continue;
-      const up = supplyKindOf(sup[0].netId) === 'vcc';
+      // Stage 10: a source between VCC and GND stands too, + up
+      // (goldens: 12 of 12 upright, the projection 0).
+      const across = sup.length === 2 && !opts.noShunt &&
+        supplyKindOf(sup[0].netId) !== supplyKindOf(sup[1].netId);
+      if (sup.length !== 1 && !across) continue;
+      const top = across ? sup.find(p => supplyKindOf(p.netId) === 'vcc') : null;
+      const sig = across ? null : s.pins.find(p => p !== sup[0]);
+      // Stage 10: the signal net may be a plain pair as well (a pull-up on
+      // one input: goldens 36 of 44 upright, the projection 2).
+      if (!across && (!sig.netId || (netPins.get(sig.netId) ?? []).length < (opts.noShunt ? 3 : 2))) continue;
+      // ...but not an LED on a pair: in a bank people lay them in rows
+      // (goldens: 13 of 37 upright); a chain from a driver pin is 7c's.
+      if (!across && !opts.noShunt && LIGHT_KINDS.has(s.kind) && (netPins.get(sig.netId) ?? []).length === 2) continue;
+      const up = across || supplyKindOf(sup[0].netId) === 'vcc';
+      const lead = across ? top : sup[0];
       // rot 90 turns the left lead up, 270 turns it down
-      const rot = (sup[0].side === 'left') === up ? 90 : 270;
-      const turned = s.pins.map(p => {
+      const rot = (lead.side === 'left') === up ? 90 : 270;
+      const turnedAt = (cx, cy) => s.pins.map(p => {
         const lx = p.x - s.x;
         const ly = rot === 90 ? lx : -lx;
-        return {...p, side: ly < 0 ? 'top' : 'bottom', x: s.x, y: s.y + ly};
+        return {...p, side: ly < 0 ? 'top' : 'bottom', x: cx, y: cy + ly};
       });
-      const cand = {...s, rot, pins: turned};
-      const cb = boxOf(cand);
-      if (symbols.some(o => o !== s && hit(cb, boxOf(o)))) continue;
-      s.rot = rot;
-      s.pins = turned;
+      // Stage 10: first about the SIGNAL lead, which then stays where its
+      // wire already ends; then about the centre, as before.
+      const centres = [];
+      if (sig && !opts.noShunt) {
+        const ly = (rot === 90 ? 1 : -1) * (sig.x - s.x);
+        centres.push([sig.x, sig.y - ly]);
+      }
+      centres.push([s.x, s.y]);
+      for (const [cx, cy] of centres) {
+        const cand = {...s, x: cx, y: cy, rot, pins: turnedAt(cx, cy)};
+        const cb = boxOf(cand);
+        const blockers = symbols.filter(o => o !== s && hit(cb, boxOf(o)));
+        if (blockers.length) {
+          // Stage 10: a part standing down to GND blocked only by parts
+          // BELOW it in its own column makes room: that column's lower
+          // parts move down (nothing is routed yet; the sheet's cost decides).
+          // A part standing UP to VCC moves the parts ABOVE it up instead.
+          if (opts.noShunt || across) continue;
+          const beyond = (o) => up ? boxOf(o).b < s.y : boxOf(o).t > s.y;
+          if (!blockers.every(o => o.col === s.col && beyond(o))) continue;
+          const delta = (up ? -1 : 1) * (Math.max(...blockers.map(o => up ? boxOf(o).b - cb.t : cb.b - boxOf(o).t)) + 4);
+          const side = symbols.filter(o => o !== s && o.col === s.col && (up ? o.y < s.y : o.y > s.y));
+          const moved = side.map(o => ({...o, y: o.y + delta, pins: o.pins.map(p => ({...p, y: p.y + delta}))}));
+          const others = symbols.filter(o => o !== s && !side.includes(o));
+          if (moved.some(m => others.some(o => hit(boxOf(m), boxOf(o))) || hit(boxOf(m), cb))) continue;
+          for (const o of side) { o.y += delta; for (const p of o.pins) p.y += delta; }
+        }
+        s.x = cx; s.y = cy; s.rot = rot; s.pins = cand.pins;
+        break;
+      }
     }
 
     // Stage 7c, chains dropping to ground. A driver pin -> series part ->
