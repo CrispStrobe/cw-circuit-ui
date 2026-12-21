@@ -113,6 +113,10 @@ export function applyMeterLoads(uiParts, engineParts, nets) {
   }
 
   const known = new Set(parts.map(p => p.id));
+  // A header's pins beyond the engine's p1..p8 (circuit.js engineTerminalsFor)
+  // are left out quietly: the engine part declares only the pins it models.
+  const headerPins = new Map(parts.filter(p => p.kind === 'header' && Array.isArray(p.terminals))
+    .map(p => [p.id, new Set(p.terminals)]));
   // Expected absentees say nothing: a non-loading meter, and a generic chip
   // (schematic-only, never simulated -- circuit.js GENERIC_IC).
   const meterIds = new Set([...meters.map(m => m.id),
@@ -124,6 +128,7 @@ export function applyMeterLoads(uiParts, engineParts, nets) {
     for (const t of n.terminals || []) {
       const map = rename.get(t.part);
       if (map) { terminals.push({ ...t, terminal: map[t.terminal] ?? t.terminal }); continue; }
+      if (headerPins.has(t.part) && !headerPins.get(t.part).has(t.terminal)) continue;
       if (!known.has(t.part)) {
         // Never hand the engine a dangling reference. A non-loading meter is
         // EXPECTED here and says nothing; anything else is a bug upstream, and

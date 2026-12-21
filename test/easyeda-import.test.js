@@ -418,11 +418,12 @@ describe('kinds: spicePre first, part number ahead of it', () => {
   test('a connector\'s width comes from its PIN COUNT', () => {
     assert.deepEqual(map({ spicePre: 'P', pinCount: 2 }).params, { pins: 2 });
     assert.deepEqual(map({ spicePre: 'P', pinCount: 20 }).params, { pins: 20 });
-    // ...and the pin MAP stops where the engine's header model does.
-    assert.equal(Object.keys(map({ spicePre: 'P', pinCount: 20 }).pins).length, 8 * 2,
-      'both the "1" and "P1" spellings of the first eight pins, and no more');
-    assert.equal(map({ spicePre: 'P', pinCount: 20 }).pins['9'], undefined,
-      'p9 would be a wire the board accepts and ignores');
+    // ...and every pin is mapped (a header has up to 40; the circuit gives a
+    // header params.pins terminals, circuit.js terminalsForKind).
+    assert.equal(Object.keys(map({ spicePre: 'P', pinCount: 20 }).pins).length, 20 * 2,
+      'both the "1" and "P1" spellings of all twenty pins');
+    assert.equal(map({ spicePre: 'P', pinCount: 20 }).pins['9'], 'p9');
+    assert.equal(map({ spicePre: 'P', pinCount: 50 }).pins['41'], undefined, 'and no more than 40');
   });
 
   test('a header numbered P1/P2/P3 wires as well as one numbered 1/2/3', () => {

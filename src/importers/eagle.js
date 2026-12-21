@@ -89,7 +89,7 @@ const BJT_PINS = { B: 'base', C: 'collector', E: 'emitter', '1': 'base', '2': 'c
  * Found by the terminal-name contract in engine-contract.test.js, which was
  * written for the KiCad importers and immediately caught this one here.
  */
-const HEADER_TERMINALS = 8;
+const HEADER_TERMINALS = 40;
 
 /** An n-pin header, with p1..pn terminals. Connectors differ only in width. */
 function headerPins(n) {
@@ -104,7 +104,7 @@ function headerOf(n, ds) {
     pins: headerPins(n),
     _note: `EAGLE ${ds} imported as a ${n}-pin header`
       + (n > HEADER_TERMINALS
-        ? `; only the first ${HEADER_TERMINALS} pins can be wired -- the engine's header model has ${HEADER_TERMINALS} terminals`
+        ? `; only the first ${HEADER_TERMINALS} pins can be wired -- a header has at most ${HEADER_TERMINALS} pins`
         : ''),
   };
 }
