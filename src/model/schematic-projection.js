@@ -1320,7 +1320,73 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     };
     const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
     const stood = [];
+    const flatTwo = (s) => !s.generic && s.pins.length === 2 && !PORT_KINDS.has(s.kind) && !s.rot &&
+      s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
+        Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9);
+    const acrossRails = (s) => {
+      const k = s.pins.map(p => (p.netId ? supplyKindOf(p.netId) : null));
+      return k[0] && k[1] && k[0] !== k[1];
+    };
+    // Stage 11c, decoupling banks. Parts across the rails (VCC to GND: the
+    // decoupling caps beside a chip) were laid one per row in a column, so
+    // none could stand -- each was blocked by the next. People draw such a
+    // bank as a row of upright parts, VCC up and GND down (human KiCad
+    // sheets: 70 of 89 upright, on 19 sheets; flat on 5). Every pin is a
+    // power port, so the bank moves without a wire: it is re-laid as a grid
+    // in its column's own width, the parts below move down by what it grew,
+    // and nothing changes if the grid would touch anything.
+    if (!opts.noShunt && !opts.noBank) {
+      const byCol = new Map();
+      for (const s of symbols) if (flatTwo(s) && acrossRails(s)) {
+        if (!byCol.has(s.col)) byCol.set(s.col, []);
+        byCol.get(s.col).push(s);
+      }
+      for (const group of byCol.values()) {
+        if (group.length < 2) continue;
+        group.sort((a, b) => a.y - b.y || a.x - b.x);
+        const stand = (s, cx, cy) => {
+          const lead = s.pins.find(p => supplyKindOf(p.netId) === 'vcc');
+          const rot = lead.side === 'left' ? 90 : 270;
+          return {...s, x: cx, y: cy, rot, pins: s.pins.map(p => {
+            const lx = p.x - s.x;
+            const ly = rot === 90 ? lx : -lx;
+            return {...p, side: ly < 0 ? 'top' : 'bottom', x: cx, y: cy + ly};
+          })};
+        };
+        const proto = group.map(s => boxOf(stand(s, 0, 0)));
+        const px = Math.max(...proto.map(b => b.r - b.l)) + 8;
+        const py = Math.max(...proto.map(b => b.b - b.t)) + 6;
+        const oldBoxes = group.map(boxOf);
+        const left = Math.min(...oldBoxes.map(b => b.l));
+        const top = Math.min(...oldBoxes.map(b => b.t));
+        const oldBottom = Math.max(...oldBoxes.map(b => b.b));
+        const rest = symbols.filter(o => !group.includes(o));
+        // the room to the right: up to the nearest box of another column
+        // beside the bank's rows
+        const fence = Math.min(...rest.filter(o => o.col !== group[0].col)
+          .map(boxOf).filter(b => b.l >= left - 1 && b.t < oldBottom + py * group.length && b.b > top)
+          .map(b => b.l), Infinity);
+        const perRow = Math.max(1, Math.min(group.length, Math.floor((Math.min(fence, left + px * group.length) - left) / px + 1e-9)));
+        const rows = Math.ceil(group.length / perRow);
+        const placed = group.map((s, i) => {
+          const c = i % perRow, r = Math.floor(i / perRow);
+          const b0 = proto[i];
+          return stand(s, left - b0.l + c * px, top - b0.t + r * py);
+        });
+        const newBottom = Math.max(...placed.map(c => boxOf(c).b));
+        const grow = Math.max(0, newBottom - oldBottom);
+        const below = rest.filter(o => o.col === group[0].col && boxOf(o).t >= oldBottom - 1);
+        const shifted = new Map(below.map(o => [o, {...o, y: o.y + grow, pins: o.pins.map(q => ({...q, y: q.y + grow}))}]));
+        const view = rest.map(o => shifted.get(o) ?? o);
+        const clash = placed.some(c => view.some(o => hit(boxOf(c), boxOf(o))))
+          || [...shifted.values()].some(m => rest.some(o => !shifted.has(o) && hit(boxOf(m), boxOf(o))));
+        if (clash || rows * perRow < group.length) continue;
+        for (const o of below) { o.y += grow; for (const q of o.pins) q.y += grow; }
+        group.forEach((s, i) => { const c = placed[i]; s.x = c.x; s.y = c.y; s.rot = c.rot; s.pins = c.pins; stood.push(s); });
+      }
+    }
     for (const s of symbols) {
+      if (stood.includes(s)) continue;
       if (s.generic || s.pins.length !== 2 || PORT_KINDS.has(s.kind)) continue;
       if (s.pendant && opts.noShunt) continue;
       if (!s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&

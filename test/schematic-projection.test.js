@@ -3,7 +3,7 @@
 import './_setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Circuit, resetIds } from '../src/model/circuit.js';
+import { Circuit, resetIds, terminalsForKind } from '../src/model/circuit.js';
 import { projectSchematic } from '../src/model/schematic-projection.js';
 import { FOOTPRINTS, computeLeadMap } from '../src/model/footprints.js';
 import path from 'node:path';
@@ -411,4 +411,33 @@ test('stage 11b: the maze router wires a pair the shape search left as labels', 
   assert.ok(without.brokenPairs > 0, 'without the maze a pair is labels (else this proves nothing)');
   assert.ok(withMaze.brokenPairs < without.brokenPairs, 'the maze wires it');
   assert.ok(withMaze.crossings <= without.crossings, 'without adding a crossing');
+});
+// ── stage 11c: decoupling banks (docs/SCHEMATIC-READABILITY-PLAN.md) ──
+test('decoupling caps across the rails stand upright in a row, VCC up', () => {
+  const parts = [
+    { id: 'v1', kind: 'vcc', params: { volts: 5 } }, { id: 'g1', kind: 'gnd', params: {} },
+    { id: 'u1', kind: '74hc00', params: {} },
+    { id: 'r1', kind: 'resistor', params: { ohms: 1000 } },
+    { id: 'c1', kind: 'capacitor', params: { farads: 1e-7 } },
+    { id: 'c2', kind: 'capacitor', params: { farads: 1e-7 } },
+    { id: 'c3', kind: 'capacitor', params: { farads: 1e-6 } },
+  ].map(p => ({ ...p, x: 0, y: 0, terminals: terminalsForKind(p.kind, p.params) }));
+  const nets = [
+    { id: 'vcc', terminals: [{ part: 'v1', terminal: 'vcc' }, { part: 'u1', terminal: 'vcc' },
+      { part: 'c1', terminal: 'a' }, { part: 'c2', terminal: 'a' }, { part: 'c3', terminal: 'a' }] },
+    { id: 'gnd', terminals: [{ part: 'g1', terminal: 'gnd' }, { part: 'u1', terminal: 'gnd' },
+      { part: 'c1', terminal: 'b' }, { part: 'c2', terminal: 'b' }, { part: 'c3', terminal: 'b' }] },
+    { id: 'in', terminals: [{ part: 'u1', terminal: '1a' }, { part: 'r1', terminal: 'a' }] },
+    { id: 'pull', terminals: [{ part: 'r1', terminal: 'b' }, { part: 'v1', terminal: 'vcc' }] },
+  ];
+  const p = projectSchematic(parts, nets);
+  const caps = ['c1', 'c2', 'c3'].map(id => p.symbols.find(s => s.id === id));
+  for (const c of caps) {
+    const [a, b] = c.pins;
+    assert.equal(a.x, b.x, `${c.id} stands upright`);
+    const vcc = c.pins.find(q => q.netId === 'vcc'), gnd = c.pins.find(q => q.netId === 'gnd');
+    assert.ok(vcc.y < gnd.y, `${c.id}: VCC lead above the GND lead`);
+  }
+  assert.equal(new Set(caps.map(c => c.y)).size, 1, 'one row');
+  assert.equal(new Set(caps.map(c => c.x)).size, 3, 'side by side');
 });
