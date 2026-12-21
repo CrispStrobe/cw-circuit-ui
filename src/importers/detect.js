@@ -23,8 +23,10 @@ import { looksLikeFritzing } from './fritzing.js';
 import { looksLikeKicadPcb } from './kicad-pcb.js';
 import { looksLikeEasyEdaProPcb } from './easyeda-pro-pcb.js';
 import { looksLikeSpice } from './spice.js';
+import { looksLikeCircuitJs } from './circuitjs.js';
 import { looksLikeLtspiceAsc } from './ltspice-asc.js';
 import { looksLikeCircuitJson } from './circuit-json.js';
+import { looksLikeYosysJson } from './yosys-json.js';
 
 /**
  * @param {string} text      Raw file content
@@ -35,6 +37,9 @@ export function detectFormat(text, filename = '') {
   // LTspice ASCII schematics have a Version/SHEET header. This must precede
   // SPICE's heuristic: an ASC TEXT directive may contain netlist-looking text.
   if (looksLikeLtspiceAsc(text)) return 'ltspice-asc';
+  // CircuitJS1 saved circuits begin with a `$` options line and element lines
+  // with numeric coordinates. Content first, before SPICE's shape heuristic.
+  if (looksLikeCircuitJs(text)) return 'circuitjs';
   if (/<eagle\b/i.test(text)) return 'eagle';
   // Fritzing. XML like EAGLE, so it is checked in the same breath and
   // separated by its own root/instance markers rather than by extension.
@@ -70,6 +75,8 @@ export function detectFormat(text, filename = '') {
   // circuit JSON is an OBJECT with a `parts` array; EasyEDA/Wokwi are objects
   // with their own keys, so a typed top-level array is unambiguous.
   if (looksLikeCircuitJson(text)) return 'circuit-json';
+  // Yosys JSON netlists: a JSON object with `modules` and per-module `cells`.
+  if (looksLikeYosysJson(text)) return 'yosys-json';
   // SPICE, LAST among the content rules and before any extension fallback.
   // A deck has no magic first line — line one is free-text by definition — so
   // it can only be recognised by the shape of its body, and every structured
@@ -80,6 +87,7 @@ export function detectFormat(text, filename = '') {
   if (/\.sch$/i.test(filename)) return 'eagle';
   if (/\.net$/i.test(filename)) return 'kicad-netlist';
   if (/\.(cir|sp|spi|ckt)$/i.test(filename)) return 'spice';
+  if (/\.circuitjs$/i.test(filename)) return 'circuitjs';
   if (/\.asc$/i.test(filename)) return 'ltspice-asc';
   return null;
 }
