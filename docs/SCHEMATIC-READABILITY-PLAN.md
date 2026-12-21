@@ -885,18 +885,30 @@ one row.
   an upright part's real body (12 x 30), not the flat box. Text on a wire is
   the scorer's job (textOnCopper), not this test's.
 
-Gate (vs stage 8 baseline l2): corpus defects 459 -> 455 (islands 170 -> 157,
-crossings 89 -> 87, brokenPairs 197 -> 199, textOnCopper 1 -> 9, one
-leaderEndNear); 2,434 / 2,547 sheets defect-free (was 2,432). 7 sheets
-worse by 1-2 each (pc114 23 -> 25, pc82 3 -> 5, nand-one-shot, push-pull,
-pc81, pc83, pc86). Audit Q2 unchanged at 89, goldens 50/50 electrically
-equivalent, O3 golden-compare mean 72 -> 73. Tests: the loop draws as the
-textbook, an upright decoupling cap puts its supply end up (both fail on the
+- **10e, input pairs**: a pull-up and a switch to GND on one input, stood in
+  one column from their own rows, came out inverted (19-logic-or-gate: the
+  switch above, reaching down past the pull-up). They are flipped to hang
+  from one point on the signal, pull-up above, switch below.
+- A name with no clear spot now counts in `layoutCost`, so a candidate layout
+  with room for every name wins (text on copper 25 -> 2 across the corpus
+  while this stage was developed).
+- Tried and dropped: chains rising to VCC as a mirror of 7c. Nothing changed,
+  because 10a had already stood those parts. A voltage-ordered layout is the
+  real fix (stage 11).
+
+Gate (vs stage 8 baseline l2): corpus defects 459 -> 449 (islands 170 -> 158,
+crossings 89 -> 87; brokenPairs 197 -> 199 on pc111 and pc114, textOnCopper
+1 -> 2 on lab-superregen-fm, leaderEndNear 0 -> 1 on lab-applause-meter;
+those floors are raised in the ratchet). 2,436 / 2,547 sheets defect-free
+(was 2,432). Audit Q2 unchanged at 89, goldens 50/50 electrically
+equivalent, O3 golden match 72 -> 73 (vertical 52 -> 54, orientation
+64 -> 66). Tests: the loop draws as the textbook, an upright decoupling cap
+puts its supply end up, a pull-up hangs above its button (each fails on the
 stage 8 engine).
 
-Open: the textOnCopper rise is upright names meeting bus wires on big MCU
-sheets (pc114, pc82/83); next stage should test name candidates against the
-routed copper rather than the pre-route estimate.
+Seen side by side with NetlistDraw on 8 circuits: 3 clearly better (47, 06,
+38), 19 fixed by 10e, 4 unchanged. Transistor drivers (10, 33) still lie in
+one row: stage 11.
 
 ## Gate policy
 
