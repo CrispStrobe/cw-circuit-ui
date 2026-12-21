@@ -53,6 +53,7 @@ import { exportGerbers } from './gerber.js';
 import { exportWokwi } from '../../importers/wokwi.js';
 import { renderSchematicSvg } from '../schematic-svg.js';
 import { toCircuitikz } from './circuitikz.js';
+import { exportNets } from './circuit-nets.js';
 
 /**
  * The schematic as a document — X0.4.
@@ -71,7 +72,7 @@ import { toCircuitikz } from './circuitikz.js';
  * lies, in another medium.
  */
 function schematicDocument(circuit) {
-  const r = renderSchematicSvg({ parts: circuit.parts, wires: circuit.wires });
+  const r = renderSchematicSvg({ parts: circuit.parts, wires: circuit.wires, nets: exportNets(circuit) });
   const warnings = [];
   if (r.generic > 0) {
     warnings.push(`${r.generic} part(s) drawn as a labelled box rather than a `
@@ -140,7 +141,7 @@ export const CIRCUIT_EXPORTS = [
     needs: 'circuit',
     run: ({ circuit, terminalsForKind }) => {
       const { text, warnings, skipped } = toKicadSch(
-        { parts: circuit.parts, wires: circuit.wires },
+        { parts: circuit.parts, wires: circuit.wires, nets: exportNets(circuit) },
         terminalsForKind ? { terminalsForKind } : {});
       return {
         files: [{ name: 'circuit.kicad_sch', text, mime: 'text/plain' }],
@@ -183,7 +184,7 @@ export const CIRCUIT_EXPORTS = [
       // From the circuit's own parts and wires, NOT the netlist: extractNetlist
       // drops power rails and infrastructure, and a round trip that loses
       // every GND symbol is not a round trip.
-      const { xml, warnings } = toEagleSch({ parts: circuit.parts, wires: circuit.wires });
+      const { xml, warnings } = toEagleSch({ parts: circuit.parts, wires: circuit.wires, nets: exportNets(circuit) });
       return {
         files: [{ name: 'circuit.sch', text: xml, mime: 'application/xml' }],
         report: {
@@ -202,7 +203,7 @@ export const CIRCUIT_EXPORTS = [
     needs: 'circuit',
     run: ({ circuit }) => {
       const { text, skipped, substituted } = exportWokwi(
-        { parts: circuit.parts, wires: circuit.wires });
+        { parts: circuit.parts, wires: circuit.wires, nets: exportNets(circuit) });
       return {
         files: [{ name: 'diagram.json', text, mime: 'application/json' }],
         report: {

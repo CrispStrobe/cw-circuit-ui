@@ -47,7 +47,7 @@ const KIND_TO_EAGLE = {
   // with it -- 84 of 287 corpus files stopped round-tripping and the only
   // symptom was a net count that had quietly shrunk. importer-exporter
   // symmetry is now a test, not a hope.
-  polarized_cap: { deviceset: 'CPOL-EU', pins: { a: '1', b: '2' }, value: (p) => p.farads },
+  polarized_cap: { deviceset: 'CPOL-EU', pins: { pos: '+', neg: '-', a: '+', b: '-' }, value: (p) => p.farads },
   nmos:         { deviceset: 'MOSFET-N', pins: { gate: 'G', drain: 'D', source: 'S' } },
   pmos:         { deviceset: 'MOSFET-P', pins: { gate: 'G', drain: 'D', source: 'S' } },
   npn:          { deviceset: 'NPN', pins: { base: 'B', collector: 'C', emitter: 'E' } },
@@ -145,6 +145,21 @@ function netsFromWires(parts, wires, warnings = []) {
 }
 
 /**
+ * Every kind without a deviceset: `BW_<kind>` in our own library, pins named
+ * exactly after the terminals, read back by importers/eagle.js. Before this
+ * every MCU board, LDR, display and 555 was skipped with its nets (the same
+ * gap the KiCad writer had; see kicad-sch.js genericFor).
+ */
+function genericEagle(part, nets) {
+  const terms = new Set(Array.isArray(part.terminals) ? part.terminals : []);
+  for (const n of nets || []) for (const t of n.terminals) if (t.part === part.id) terms.add(t.terminal);
+  if (!terms.size) return null;
+  const pins = {};
+  for (const t of terms) pins[t] = t;
+  return { deviceset: `BW_${String(part.kind).replace(/[^A-Za-z0-9_.-]/g, '_')}`, pins };
+}
+
+/**
  * Serialize a circuit to EAGLE 6 .sch XML.
  *
  * @param {{parts: Array, wires?: Array, nets?: Array}} circuit
@@ -157,7 +172,7 @@ export function toEagleSch({ parts = [], wires = [], nets = null }) {
 
   const partLines = [];
   for (const p of parts) {
-    const e = p.kind === 'header' ? headerFor(p) : eagleFor(p.kind);
+    const e = (p.kind === 'header' ? headerFor(p) : eagleFor(p.kind)) || genericEagle(p, nets);
     if (!e) {
       skipped.push({ id: p.id, kind: p.kind });
       warnings.push('No EAGLE deviceset for kind "' + p.kind + '" (' + p.id + ') — part and its nets omitted');

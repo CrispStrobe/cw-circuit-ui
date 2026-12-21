@@ -1,0 +1,35 @@
+{
+  "step": 10,
+  "sample": 255,
+  "measured": "2026-12-21",
+  "floors": {
+    "kicad-sch": {
+      "exact": 98,
+      "classed": 98
+    },
+    "kicad-net": {
+      "exact": 96.1,
+      "classed": 96.9
+    },
+    "spice": {
+      "exact": 1.6,
+      "classed": 12.2
+    },
+    "easyeda-native": {
+      "exact": 100,
+      "classed": 100
+    },
+    "ltspice-asc": {
+      "exact": 1.6,
+      "classed": 10.6
+    },
+    "wokwi": {
+      "exact": 0,
+      "classed": 48.2
+    },
+    "eagle": {
+      "exact": 89.4,
+      "classed": 89.4
+    }
+  }
+}

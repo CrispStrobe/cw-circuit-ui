@@ -1,4 +1,5 @@
 /** Bounded LTspice Version-4 ASCII schematic serializer. */
+import { exportNets } from './circuit-nets.js';
 import { wireEndpoint, isBoardEndpoint } from '../wire-endpoints.js';
 import { parseSpiceValue } from '../si.js';
 import { sourceDocumentProjection } from '../source-document-projection.js';
@@ -121,7 +122,11 @@ function terminalPoints(spec, terminal) {
   return spec.terminals?.[terminal] ? [spec.terminals[terminal]] : [];
 }
 
-function netGroups(parts, wires, warnings) {
+function netGroups(parts, wires, warnings, resolved = null) {
+  if (resolved) {
+    const known = new Set(parts.map(part => part.id));
+    return resolved.map(n => n.terminals.filter(t => known.has(t.part))).filter(g => g.length);
+  }
   const byId = new Map(parts.map(part => [part.id, part]));
   const parent = new Map();
   const find = key => {
@@ -220,7 +225,7 @@ export function toLtspiceAsc(circuit = {}) {
   }
 
   let netOrdinal = 0;
-  for (const group of netGroups(parts, wires, warnings)) {
+  for (const group of netGroups(parts, wires, warnings, exportNets(circuit))) {
     const ground = group.some(member => parts.find(part => part.id === member.part)?.kind === 'gnd');
     const name = ground ? '0' : `_BW_NET_${++netOrdinal}`;
     for (const member of group) {
