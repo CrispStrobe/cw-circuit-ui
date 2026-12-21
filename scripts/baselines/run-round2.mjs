@@ -348,7 +348,7 @@ async function runSpiceEngines(src, work, slug, opts, which) {
       const t0 = Date.now();
       const svgFile = path.join(dir, `${mode}.svg`);
       try {
-        const res = await w.request({ id: `${slug}:${mode}`, raw: rawFile, optimize, svgFile }, opts.timeout);
+        const res = await w.request({ id: `${slug}:${mode}`, raw: rawFile, optimize, svgFile }, opts.cgTimeout ?? opts.timeout);
         if (!res.ok) { rows.push(errorRow(currentRel, 'circuitgen', mode, res.error || 'worker error', res.ms || Date.now() - t0)); continue; }
         const svg = readFileSync(svgFile, 'utf8');
         const proj = fromCircuitgenSvg(svg, plan, src);
@@ -361,7 +361,7 @@ async function runSpiceEngines(src, work, slug, opts, which) {
   } else if (which === 'wirewright') {
     const t0 = Date.now();
     const ascFile = path.join(dir, 'circuit.asc');
-    const r = runProc(WIREWRIGHT, ['render', spFile, '-o', ascFile, '--placer', 'hola'], { cwd: dir, timeout: opts.timeout, nice: opts.nice });
+    const r = runProc(WIREWRIGHT, ['render', spFile, '-o', ascFile, '--placer', 'hola'], { cwd: dir, timeout: opts.wwTimeout ?? opts.timeout, nice: opts.nice });
     if (!r.ok) { rows.push(errorRow(currentRel, 'wirewright', 'hola', r.error, r.ms)); return rows; }
     if (!existsSync(ascFile)) { rows.push(errorRow(currentRel, 'wirewright', 'hola', `no .asc written`, Date.now() - t0)); return rows; }
     try {
@@ -426,6 +426,8 @@ async function main() {
   const out = opts.out || path.join(STORAGE, 'jsonl', opts.sample ? 'round2-sample.jsonl' : 'round2-run.jsonl');
   const work = opts.work || path.join(STORAGE, 'work-r2');
   const timeout = opts.timeout !== undefined ? Number(opts.timeout) : 120000;
+  const cgTimeout = opts['cg-timeout'] !== undefined ? Number(opts['cg-timeout']) : Math.min(timeout, 45000);
+  const wwTimeout = opts['ww-timeout'] !== undefined ? Number(opts['ww-timeout']) : Math.min(timeout, 45000);
   const nice = opts.nice !== undefined ? Number(opts.nice) : 0;
   const stageLogFile = opts['stage-log'] || path.join(path.dirname(out), 'round2-schematizer-stages.jsonl');
   mkdirSync(path.dirname(out), { recursive: true });
@@ -488,7 +490,7 @@ async function main() {
       } else if (eng === 'trace-solver') {
         emit(await runTrace(src, golden, examples, work, slug, { timeout }));
       } else if (eng === 'netlistdraw' || eng === 'circuitgen' || eng === 'wirewright') {
-        const rows = await runSpiceEngines(src, work, slug, { timeout, nice }, eng);
+        const rows = await runSpiceEngines(src, work, slug, { timeout, nice, cgTimeout, wwTimeout }, eng);
         // attach golden match for scored rows
         for (const r of rows) if (!r.error) {
           const pf = eng === 'wirewright' ? path.join(work, slug, eng, 'projection.json') : path.join(work, slug, eng, `${r.mode}.projection.json`);
