@@ -211,7 +211,7 @@ export function renderSchematicSvg({ parts = [], wires = [], nets = null }, opts
           + LABEL + '" stroke="none">'
           + esc(pin.name) + '</text>');
       }
-      for (const line of kindCaption(s.kind)) {
+      for (const line of kindCaption(s.kind, s.params)) {
         bits.push('<text x="0" y="' + (-halfH + line.dy) + '" text-anchor="middle" font-size="' + line.size + '" '
           + 'font-family="monospace" fill="' + STROKE + '" stroke="none">' + esc(line.text) + '</text>');
       }

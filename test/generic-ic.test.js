@@ -10,6 +10,8 @@ import { Circuit, GENERIC_IC } from '../src/model/circuit.js';
 import { projectSchematic } from '../src/model/schematic-projection.js';
 import { importKicadSch } from '../src/importers/kicad-sch.js';
 import { genericChipFor } from '../src/importers/kicad-common.js';
+import { renderSchematicSvg } from '../src/model/schematic-svg.js';
+import { captionText } from '../src/model/schematic-symbols.js';
 
 // A one-sheet KiCad 6 schematic: a resistor R1 whose pin 1 meets pin 3 (SDA)
 // of a symbol from a library we have no rule for.
@@ -108,6 +110,17 @@ test('the schematic draws a generic chip as a box with its wired pins', () => {
   assert.ok(sda && sda.netId, 'the wired SDA pin is drawn on its net');
   const r1 = proj.symbols.find(s => s.id === 'R1');
   assert.ok(r1.pins.some(p => p.netId === sda.netId), 'and joins R1 there');
+});
+
+test('a generic box is captioned with the part, not with generic_ic', () => {
+  assert.equal(captionText('generic_ic', { _value: 'STM32F405RGTx', symbol: 'MCU_ST:STM32F405RGTx' }), 'STM32F405RGTx');
+  assert.equal(captionText('generic_ic', { symbol: 'Device:Crystal_GND24' }), 'Crystal_GND24');
+  assert.equal(captionText('generic_ic', {}), 'generic_ic', 'nothing better to say');
+  assert.equal(captionText('char_lcd', { _value: 'HD44780' }), 'char_lcd', 'known kinds keep their kind');
+  const r = importKicadSch(SHEET.replace('(property "Value" "MYSTERY8"', '(property "Value" "MX-8A"'));
+  const { svg } = renderSchematicSvg({ parts: r.parts, wires: r.wires });
+  assert.match(svg, />MX-8A</, 'the exported drawing names the chip by its value');
+  assert.doesNotMatch(svg, />generic_ic</);
 });
 
 test('a generic chip survives KiCad and EAGLE export and re-import with its pins', async () => {
