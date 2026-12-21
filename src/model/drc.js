@@ -275,6 +275,22 @@ export function runDrc(circuit, board) {
     }
   }
 
+  // A generic chip (circuit.js GENERIC_IC) is drawn and exported but never
+  // simulated: say so once per chip, or a reader takes silence at its pins
+  // for a measurement.
+  for (const part of parts.filter(p => p.kind === 'generic_ic')) {
+    const symbol = part.params?.symbol || part.params?._value || 'unknown';
+    warnings.push({
+      severity: 'info',
+      rule: 'generic-chip-not-simulated',
+      partId: part.id,
+      explanation: `${part.id} (${symbol}) has no simulation model: it was imported as a generic chip `
+        + 'with its own pins. It is drawn, wired and exported, but the simulation treats its pins as open.',
+      fix: 'Nothing to do for a drawing or an export. To simulate the circuit, replace it with a modelled part.',
+      msg: 'generic-chip-not-simulated', args: { id: part.id, symbol },
+    });
+  }
+
   // ── Rule 1: Source-current violation ──────────────────────────────
   for (const part of parts) {
     if (part.kind !== 'mcu') continue;

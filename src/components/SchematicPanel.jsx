@@ -89,7 +89,7 @@ function Symbol({ s }) {
         </g>
       );
     })}
-    {kindCaption(kind).map((line, i) => (
+    {kindCaption(kind, params).map((line, i) => (
       <text key={`cap${i}`} x={0} y={-halfH + line.dy} textAnchor="middle" fill={STROKE}
         fontSize={line.size} fontFamily="monospace" stroke="none">{line.text}</text>
     ))}

@@ -113,7 +113,10 @@ export function applyMeterLoads(uiParts, engineParts, nets) {
   }
 
   const known = new Set(parts.map(p => p.id));
-  const meterIds = new Set(meters.map(m => m.id));
+  // Expected absentees say nothing: a non-loading meter, and a generic chip
+  // (schematic-only, never simulated -- circuit.js GENERIC_IC).
+  const meterIds = new Set([...meters.map(m => m.id),
+    ...(uiParts || []).filter(p => p.kind === 'generic_ic').map(p => p.id)]);
   const dropped = new Set();
   const outNets = [];
   for (const n of nets) {

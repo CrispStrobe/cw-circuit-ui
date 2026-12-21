@@ -510,6 +510,23 @@ export function portShowsText(label) {
 }
 
 /**
+ * What a generic box is called. A schematic-only chip (`generic_ic`, an
+ * imported symbol we have no model for) is named by its value
+ * ("STM32F405RGTx"), else by its library symbol without the library
+ * ("Device:Crystal_GND24" -> "Crystal_GND24"); never by the word generic_ic,
+ * which says nothing about the part.
+ */
+export function captionText(kind, params) {
+  if (kind === 'generic_ic' && params) {
+    const v = String(params._value ?? '').trim();
+    if (v) return v;
+    const sym = String(params.symbol ?? '').trim();
+    if (sym) return sym.slice(sym.lastIndexOf(':') + 1);
+  }
+  return String(kind ?? '');
+}
+
+/**
  * The kind caption inside a generic box: the WHOLE kind name, shrunk to fit
  * the 52px box (48px usable), never cut. Cutting to 9 characters drew
  * `arduino_n` and `char_lcd_` (1,306 captions over 1,144 circuits at the
@@ -517,8 +534,8 @@ export function portShowsText(label) {
  * underscore nearest its middle. Returns lines as {text, size, dy}, dy
  * relative to the box top. ONE definition for the SVG exporter and the panel.
  */
-export function kindCaption(kind) {
-  const text = String(kind ?? '');
+export function kindCaption(kind, params) {
+  const text = captionText(kind, params);
   const ADV = 0.6, WIDTH = 48, MAX = 7, MIN = 4.5;
   const fit = (s) => Math.min(MAX, WIDTH / (ADV * Math.max(1, s.length)));
   if (fit(text) >= MIN) return [{ text, size: +fit(text).toFixed(2), dy: 9 }];

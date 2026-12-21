@@ -70,6 +70,10 @@ export const DRC_DE = {
     explanation: a => `${a.pin} ist kein zugänglicher H1-Anschluss des ESP32-4848S040. Interne LCD-, Touch- und Speicher-Pins sowie GPIO22–25 können keine Erweiterungsanschlüsse sein.`,
     fix: 'H1 GPIO1, GPIO2, GPIO40, GPIO43 oder GPIO44 verwenden und eine eventuell bestückte Relais-/Audio-Option prüfen.',
   },
+  'generic-chip-not-simulated': {
+    explanation: a => `${a.id} (${a.symbol}) hat kein Simulationsmodell: Es wurde als generischer Chip mit seinen eigenen Pins importiert. Er wird gezeichnet, verdrahtet und exportiert, aber die Simulation behandelt seine Pins als offen.`,
+    fix: 'Für eine Zeichnung oder einen Export ist nichts zu tun. Zum Simulieren durch ein Bauteil mit Modell ersetzen.',
+  },
   'board-rail-not-simulated': {
     explanation: a => `${a.pin} ist ein Versorgungs-Pin der Platine ${a.kind}. Die Simulation bildet diese Platine nur als Pins ab, ihre Schienen führen also nichts – ein Stromkreis, der hierüber zurückläuft, wirkt offen, nicht wie Masse.`,
     fix: 'Für den simulierten Aufbau den Rückleiter an ein GND-Bauteil führen (und die Versorgung an ein VCC-Bauteil). Auf der echten Platine ist der Pin in Ordnung.',
