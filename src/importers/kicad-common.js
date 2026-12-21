@@ -687,7 +687,7 @@ export function genericChipFor(pins) {
     const num = String(p.num ?? '').trim();
     if (!num || terminalOf.has(num)) continue;
     const raw = String(p.name ?? '').trim();
-    let word = raw.replace(/^~\{(.*)\}$/, '$1_n').replace(/[{}~]/g, '').toLowerCase()
+    let word = raw.replace(/^~\{(.*)\}$/, '$1_n').replace(/^~([^{~].*)$/, '$1_n').replace(/[{}~]/g, '').toLowerCase()
       .replace(/[^a-z0-9_+.-]+/g, '_').replace(/^_+|_+$/g, '');
     if (!word || /^[-+._]+$/.test(word)) word = `p${num}`;
     let t = word;

@@ -17,7 +17,7 @@
  */
 
 import { parseSexpr, findAll, findOne, getVal } from './sexpr.js';
-import { mapKicadSymbol, terminalFor } from './kicad-common.js';
+import { mapKicadSymbol, terminalFor, genericChipFor, kicadSymbolKnown } from './kicad-common.js';
 
 // ── Mapping table: KiCad libsource/value → engine kind ──────────────
 //
@@ -205,6 +205,11 @@ export function importKicadNetlist(text) {
     return { parts: [], wires: [], warnings: ['No (components) section found'], unmapped: [] };
   }
 
+  const netsNodeForPins = findOne(tree, 'nets');
+  const pinsOf = pinsFromNodes(netsNodeForPins ? findAll(netsNodeForPins, 'net').map(net => ({
+    nodes: findAll(net, 'node').map(n => ({ ref: getVal(n, 'ref'), pin: getVal(n, 'pin'), pinfunction: getVal(n, 'pinfunction') })),
+  })) : []);
+  const generic = [];
   for (const comp of findAll(comps, 'comp')) {
     const ref = getVal(comp, 'ref');
     const value = getVal(comp, 'value');
@@ -213,8 +218,9 @@ export function importKicadNetlist(text) {
     const part = libsourceNode ? getVal(libsourceNode, 'part') : '';
     const fullPart = part ? `${lib}:${part}` : '';
 
-    const mapping = netlistMapping(lib, part, value, ref);
+    let mapping = netlistMapping(lib, part, value, ref);
     if (mapping === null) continue; // explicitly skipped (power flags etc)
+    mapping = genericMapping(mapping, { ref, value, lib, part }, pinsOf, generic, warnings);
 
     if (!mapping) {
       unmapped.push({ ref, value, libsource: fullPart || part || value });
@@ -233,6 +239,7 @@ export function importKicadNetlist(text) {
     if (mapping.kind === 'capacitor' && value) {
       params._value = value; // pass through for display
     }
+    if (mapping.kind === 'generic_ic' && value) params._value = value;
 
     parts.push({
       id: partId,
@@ -290,7 +297,46 @@ export function importKicadNetlist(text) {
     }
   }
 
-  return { parts, wires, warnings, unmapped };
+  return { parts, wires, warnings, unmapped, generic };
+}
+
+
+/**
+ * Pins per reference, read from the net nodes: a netlist lists a part's
+ * pins only where they join a net, with the pin's name in `pinfunction`
+ * (s-expression netlists; the XML variant carries the number only).
+ */
+function pinsFromNodes(nets) {
+  const byRef = new Map();
+  for (const net of nets) {
+    for (const n of net.nodes) {
+      if (!byRef.has(n.ref)) byRef.set(n.ref, []);
+      byRef.get(n.ref).push({ num: n.pin, name: n.pinfunction && n.pinfunction !== '~' ? n.pinfunction : '' });
+    }
+  }
+  return byRef;
+}
+
+/**
+ * A component no rule knows becomes a schematic-only generic chip with the
+ * pins the nets name (2026-12-21 ruling; kicad-sch.js does the same), and so
+ * does our own exported `bw:generic_ic` box. A symbol the rules DO know but
+ * whose value we refuse stays unmapped: a known part we will not guess.
+ */
+function genericMapping(mapping, { ref, value, lib, part }, pinsOf, generic, warnings) {
+  if (mapping && mapping.kind !== 'generic_ic') return mapping;
+  const libId = part ? `${lib}:${part}` : '';
+  if (!mapping && libId && kicadSymbolKnown(libId)) return mapping;
+  const g = genericChipFor(pinsOf.get(ref));
+  if (!g) return mapping;
+  const own = mapping && mapping.kind === 'generic_ic';
+  if (!own) {
+    generic.push({ ref, value, libsource: libId || value });
+    warnings.push(`${ref} (${libId || value}): no model; imported as a generic chip with its `
+      + `${g.params.pins.length} connected pins -- drawn and exported, not simulated`);
+  }
+  return { kind: g.kind, pinMap: Object.fromEntries(g.terminalOf),
+    params: { ...g.params, ...(own ? {} : { symbol: libId || value }) } };
 }
 
 /**
@@ -303,13 +349,16 @@ function importKicadXml(text) {
   const unmapped = [];
   const parts = [];
   const partMap = new Map();
+  const pinsOf = pinsFromNodes(parsed.nets);
+  const generic = [];
 
   for (const comp of parsed.components) {
     const { ref, value, lib, part } = comp;
     const fullPart = part ? `${lib}:${part}` : '';
 
-    const mapping = netlistMapping(lib, part, value, ref);
+    let mapping = netlistMapping(lib, part, value, ref);
     if (mapping === null) continue;
+    mapping = genericMapping(mapping, comp, pinsOf, generic, warnings);
 
     if (!mapping) {
       unmapped.push({ ref, value, libsource: fullPart || part || value });
@@ -327,6 +376,7 @@ function importKicadXml(text) {
     if ((mapping.kind === 'capacitor' || mapping.kind === 'polarized_cap') && value) {
       params._value = value;
     }
+    if (mapping.kind === 'generic_ic' && value) params._value = value;
 
     parts.push({ id: partId, kind: mapping.kind, params: Object.keys(params).length ? params : {}, x: 0, y: 0 });
     partMap.set(ref, { ...mapping, partId });
@@ -364,7 +414,7 @@ function importKicadXml(text) {
     }
   }
 
-  return { parts, wires, warnings, unmapped };
+  return { parts, wires, warnings, unmapped, generic };
 }
 
 /**
