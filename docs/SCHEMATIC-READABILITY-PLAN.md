@@ -860,6 +860,44 @@ the lead. It now picks a sideways pin and a wire ending horizontally.
 Still open: SCHEM-BIG placement (pc118/pc117/pc110, 160+ defects), handed to
 the VPS session as stage 9 (draft) on `feat/schematic-big-placement`.
 
+### Stage 10 (2026-12-21): upright supply parts, partner swap, U-routes
+
+Goal: the series loop a textbook draws -- source standing with + up, a wire
+over the top, the load hanging below -- instead of everything lying flat on
+one row.
+
+- **10a, upright supply parts widened**: light two-pin parts (R, C, L, LED,
+  diode, sources) bridging a supply and a signal stand up, supply end toward
+  its rail; parts in pairs too; candidates centred on the signal lead; room is
+  made when a column is taken. A source stands with + up.
+- **10b, partner-row swap**: an upright part whose top and bottom pins each go
+  to exactly one partner, stacked the wrong way round, swaps those partners'
+  rows when that collides with nothing (the loop's R above its LED).
+- **10c, U-routes**: a two-pin net whose pins both face down (or both up) goes
+  out, across and back as one U at 14/28/42 px reach; taken only when
+  collision-, crossing- and dot-clean.
+- **10d, name and value as one block** beside an upright part, on whichever
+  side is free of wires (right, left, then higher); the old name candidates
+  are the fallback.
+- Tried and reverted: LED cathode-to-GND turned upright. Orientation
+  agreement with the goldens dropped 60 -> 58 %.
+- The legibility test "stubs never cross a foreign symbol body" now measures
+  an upright part's real body (12 x 30), not the flat box. Text on a wire is
+  the scorer's job (textOnCopper), not this test's.
+
+Gate (vs stage 8 baseline l2): corpus defects 459 -> 455 (islands 170 -> 157,
+crossings 89 -> 87, brokenPairs 197 -> 199, textOnCopper 1 -> 9, one
+leaderEndNear); 2,434 / 2,547 sheets defect-free (was 2,432). 7 sheets
+worse by 1-2 each (pc114 23 -> 25, pc82 3 -> 5, nand-one-shot, push-pull,
+pc81, pc83, pc86). Audit Q2 unchanged at 89, goldens 50/50 electrically
+equivalent, O3 golden-compare mean 72 -> 73. Tests: the loop draws as the
+textbook, an upright decoupling cap puts its supply end up (both fail on the
+stage 8 engine).
+
+Open: the textOnCopper rise is upright names meeting bus wires on big MCU
+sheets (pc114, pc82/83); next stage should test name candidates against the
+routed copper rather than the pre-route estimate.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).
