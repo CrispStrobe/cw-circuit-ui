@@ -616,7 +616,7 @@ gets its row in `THIRD-PARTY.md` the same day.
 Claim lanes in `brickwright-lite/LANES.md` before starting; lite pushes are
 serialised through whoever holds the serializer role. This branch
 (`fable/pcb-support`) lives in its own worktree
-(`~/code/wt-fable/bw-circuit-ui-pcb`); parallel sessions never share a tree.
+(its own worktree; locations in `DEV.md`); parallel sessions never share a tree.
 
 ---
 

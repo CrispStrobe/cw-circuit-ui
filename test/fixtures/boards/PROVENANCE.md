@@ -9,7 +9,7 @@ carve-out check is not optional). Files were fetched from the raw URLs
 below; sha256 prefixes recorded so drift is visible.
 
 Boards whose licences do NOT permit redistribution (GPL, CC-BY-SA, NC) are
-NOT here — they live in the LOCAL corpus (`~/code/pcb-corpus-local`, or
+NOT here — they live in the LOCAL corpus (`a local, never-committed corpus folder (see `DEV.md`)`, or
 `$BW_PCB_CORPUS`), which `test/board-corpus.test.js` sweeps when present
 and skips cleanly when not, exactly like the `~/Downloads` live boards.
 

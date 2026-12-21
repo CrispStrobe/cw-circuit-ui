@@ -26,6 +26,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getSupportedFormats, IMPORT_FORMATS, NOT_OFFERED, importCircuit }
   from '../src/importers/index.js';
+import { detectFormat } from '../src/importers/detect.js';
 import { importWokwi, exportWokwi } from '../src/importers/wokwi.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -59,6 +60,20 @@ describe('the import menu offers formats that exist (X0.5)', () => {
     // shape sneaking back.
     assert.ok(!/pickImport\('[a-z-]+'\)/.test(canvas),
       'pickImport must take a registry entry, not a hand-typed id');
+  });
+
+  it('CircuitJS is offered with both extensions and reached by content detection', () => {
+    const fmt = IMPORT_FORMATS.find(f => f.id === 'circuitjs');
+    assert.ok(fmt, 'circuitjs is in the import menu');
+    assert.match(fmt.accept, /\.txt/);
+    assert.match(fmt.accept, /\.circuitjs/);
+    assert.match(fmt.labelDe, /CircuitJS|Falstad/);
+    const src = `$ 1 5.0E-6 10 50 5.0
+r 0 0 32 0 0 1000
+g 32 0 32 16 0
+`;
+    assert.equal(detectFormat(src, 'picked.txt'), 'circuitjs');
+    assert.equal(importCircuit('circuitjs', src).parts.length, 2);
   });
 
   it('modern KiCad offers explicit multi-file hierarchy selection through the shared importer', () => {
