@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import { Circuit, resetIds } from '../src/model/circuit.js';
 import { projectSchematic } from '../src/model/schematic-projection.js';
 import { FOOTPRINTS, computeLeadMap } from '../src/model/footprints.js';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs';
 
 const buildSeated = () => {
   resetIds();
@@ -388,4 +391,24 @@ test('stage 10: a pull-up and its button hang from one point, pull-up above', ()
   assert.ok(ra.y < rb.y, 'pull-up: VCC end on top');
   assert.ok(ba.y < bb.y, 'button: GND end at the bottom');
   assert.ok(r.y < b.y, 'pull-up above the button');
+});
+
+// ── stage 11b: maze fallback for obstacle routes ──────────────────────────
+
+test('stage 11b: the maze router wires a pair the shape search left as labels', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, '60-retro-console', 'circuit.arduino-mega.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../scripts/schematic-readability.mjs');
+  const score = (opts) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, opts));
+  };
+  const without = score({ noMaze: true });
+  const withMaze = score({});
+  assert.ok(without.brokenPairs > 0, 'without the maze a pair is labels (else this proves nothing)');
+  assert.ok(withMaze.brokenPairs < without.brokenPairs, 'the maze wires it');
+  assert.ok(withMaze.crossings <= without.crossings, 'without adding a crossing');
 });

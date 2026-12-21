@@ -974,3 +974,21 @@ defects 449 -> 382 (islands 158 -> 147, brokenPairs 199 -> 144, crossings
 87 -> 86), no sheet worse than stage 10, goldens 50/50, O3 73, schematic
 tests green. Projection time on the Mac: pc117 7.3 -> 2.6 s, pc110 7.1 ->
 2.6 s, pc118 4.8 s unchanged.
+
+### Stage 11b: maze fallback for obstacle routes (2026-12-21)
+
+When no wire shape of up to three bends between two pins is clear, or the
+best one crosses foreign copper, an A* search over the same grid lines
+(pins plus every body edge +10) finds a path with any number of bends,
+under the same clearance rules (bodies, foreign pins and copper, label
+text, leader ends), costing 12 per bend and CROSS_COST per crossing. It
+replaces the shape only when it is cheaper. Sheets up to 60 symbols, at
+most 60,000 node expansions per layout. Corpus 382 -> 356 (islands 147 ->
+134, brokenPairs 144 -> 131, crossings 86 -> 90, railLabels 2 -> 0,
+textOnCopper 2 -> 1, leaderEndNear 1 -> 0); 25 sheets better, 8 one defect
+worse; goldens 50/50, O3 73. `projectSchematic(parts, nets, {noMaze: true})`
+switches it off for comparison.
+
+Gate lesson: the gate script hard-coded one worktree's path, so two gates
+"of" this stage measured stage 9 instead (382 -> 382). It now runs in its
+own working directory.
