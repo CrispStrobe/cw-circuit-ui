@@ -30,6 +30,22 @@ first if you need to touch them.
   pc110 48 defects: 167 of 464) need placement work (chip order for straight
   bus runs, as the hand-drawn pc114), not more candidates: shortFirst/above/
   noFace are all worse on pc118 (69–86). Flow (7b) is off above 30 symbols.
+- **SCHEM-ORIENT** *(CLAIMED 2026-12-21, schem-quality, branch `feat/schematic-orient`)* — stage 10:
+  two-lead parts with a supply lead stand upright (VCC above, GND below), sources + up.
+  Goldens: orientation agreement 47 -> 60 %, O3 mean 67 -> 72. Not landed until the corpus
+  gate is clean (first run: 459 -> 471, text on copper 1 -> 25).
+- **IO-EXPORT-TRUTH** *(CLAIMED 2026-12-21, schem-quality)* — every exporter takes the
+  resolved nets (breadboard-seated connections are lost today: schematic SVG/PNG export drops
+  pin links in 142 of 510 sampled circuits) plus an export->import round-trip oracle with a
+  ratchet. Measured on 255 circuits: EasyEDA 90 % exact, KiCad sch 5 %, KiCad netlist 0 % (our
+  .net is unreadable by our own importer: pin names vs numbers), Wokwi 0 %, SPICE/LTspice 2 %.
+- **IO-CIRCUIT-JSON** *(CLAIMED 2026-12-21, VPS session clio, review by schem-quality)* —
+  tscircuit Circuit JSON import + export (versioned, loss report), round-trip oracle entry;
+  later Yosys JSON netlist import, then Logisim `.circ`.
+- **IO-CIRCUITJS + SCHEM-EXT-GOLDENS** *(CLAIMED 2026-12-21, VPS session clgold, review by
+  schem-quality)* — Falstad/CircuitJS import; external human-drawn references (KiCad
+  open-hardware schematics, CircuitJS examples) as goldens in circuit-oracle-corpora only
+  (licence-triaged, never in product repos).
 - **LANE-PR-SERVO-UNO** *(DONE 2026-12-19, #263)* — `feat/orange-servo-palette`
   and `feat/uno-kit-water-module` landed; their engine halves in cw-board #919.
 - **LAND-386-IRQ** *(DONE 2026-12-19, #263 + cw-board #919)* —
