@@ -68,7 +68,7 @@ pass.** It was invisible twice over:
 1. the file was not in `npm test`; and
 2. its corpus resolved to a single hardcoded
    `$HOME/code/lego/brickwright-lite/overlay/scratch-gui/examples` — a path
-   that exists on neither this VPS (the repo is under `/mnt/volume1`) nor CI
+   that exists on neither the server checkout (outside the home directory) nor CI
    (`HOME` is `/home/runner`) — so `haveExamples` was false everywhere and both
    corpus blocks **skipped, silently, always**.
 
