@@ -1039,3 +1039,61 @@ sheet. Vertical order between parts on a signal net stays at chance level
 (pairs on nets of up to 8 parts: 427 agree, 491 disagree, 199 level on
 one side). No further orientation or ordering rule is supported by this
 panel.
+
+### Stages 11d-11f: shunts beside their pin, dividers, parts behind a bank (2026-12-22)
+
+After 11c, 105 of the corpus's 112 non-machine islands had one shape: a
+two-lead part with one rail end (pull-up, pull-down, sensor resistor) on a
+signal net of three or more pins, placed a column away from that net, so its
+pin got a label and no copper.
+
+- **11d, shunts on 3+-pin nets.** The pendant pass (6a) only took nets of
+  two pins. With `multiPendant` it also takes larger nets: the shunt moves
+  beside the nearest free pin of its net. As the default this fixed 36
+  defects and added 104 (the 70-calculator family went from 1 to 10), so it is a
+  set of candidate layouts (four for small sheets, three for 31-100,
+  counting the `noDivider` twins below). The new
+  candidates get forest slots of their own (`bestFlatLayout`): sharing the
+  three slots, they pushed an older candidate out and lab-electronic-fuse
+  went from 0 to 2. Now every layout tried before is still tried.
+- **11e, dividers.** A net with two shunts, one to VCC and one to GND, is a
+  divider: both stand beside the pin they feed, VCC over GND, the node
+  level with the pin (or stacked above/below and further out when two
+  dividers feed adjacent pins). `noDivider` twins keep the old choice
+  available. Generic boxes are skipped: they cannot stand, and standing
+  them drew leads ending beside their pins (audit Q2 77 / 101 until fixed).
+- **11f, parts behind a series bank.** A chip that three or more series
+  two-lead parts connect to the hub (a display behind its segment
+  resistors) stands one column beyond the bank, even when some of its
+  pins (digit commons) run to the hub directly. Seeded at depth 1 it
+  shared the resistors' column and every segment net became two labels.
+  It changes 46 corpus sheets, 33 defects to 20, none worse. `noBehind`
+  switches it off.
+
+| | master (11c) | 11d-11f |
+|---|---|---|
+| corpus defects (2,547 sheets) | 356 | 300, 27 better, none worse |
+| islands / brokenPairs / crossings | 134 / 131 / 90 | 102 / 121 / 75 |
+| textOnCopper | 1 | 2 (lab-2bit-adc trades a crossing for it, total 2 -> 2) |
+| truth audit | Q2 71 / 89 | same |
+| goldens / O3 (ours, 50) | 50/50, 73 | 50/50, 73 |
+| defects on the golden circuits (hand 38) | 41 | 34 |
+
+The textOnCopper rise comes from `layoutCost` approximating the scorer's text checks;
+counting text exactly in the cost is a follow-up.
+
+Tests (`schematic-projection`): a pull-down on a 3-pin line is a pendant
+with copper; a divider stands VCC over GND level with its pin; a chip fed
+through three series resistors stands beyond them. Each fails with its rule
+switched off.
+
+The gate script checked goldens against `EXAMPLES_DIR` (the corpus copy),
+where every golden whose example changed since it was drawn fails on its
+source checksum (38 / 50). Goldens and the compare step now use the app's
+examples (`GOLDEN_DIR` overrides).
+
+**Measured and not built:** multi-pin pendants on the machine sheets
+(pc109/110/117/118: 114 -> 115, plus text defects); ten times the maze
+budget (217 -> 216 on the mid sheets); strict trunks on all dense sheets
+(217 -> 217). What is left on the machines is broken pairs between far chip
+pins (58 of the 131) and DIP-pitch pull-down banks (lines 18 px apart).

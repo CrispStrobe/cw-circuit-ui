@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The schematic gate: one command that says whether a projection change may land.
 #
-#   EXAMPLES_DIR=<example corpus> GATE_OUT=<scratch dir> scripts/schematic-gate.sh BASE NEW [--suite]
+#   EXAMPLES_DIR=<example corpus> GATE_OUT=<scratch dir> [GOLDEN_DIR=<app examples>] scripts/schematic-gate.sh BASE NEW [--suite]
 #
 # BASE and NEW name readability rows (<GATE_OUT>/<name>.jsonl). NEW is written
 # now from this checkout; BASE must exist (write it once from the commit you
@@ -37,8 +37,13 @@ const better = [...b.entries()].filter(([f, r]) => a.has(f) && r.defects < a.get
 console.log('worse', worse.length, 'better', better); for (const w of worse.slice(0, 40)) console.log('  ' + w);
 JS
 echo "== audit"; nice -n 5 node scripts/schematic-audit.mjs 2>&1 | grep -E "^[A-Z]" | grep -v " 0 / " | grep -v "^Worst"
-echo "== goldens"; node scripts/golden-check.mjs 2>&1 | tail -1
-echo "== compare"; node scripts/golden-compare.mjs 2>&1 | tail -1; node scripts/golden-compare.mjs --floor 2>&1 | tail -1
+# The goldens were drawn from the app's own examples (each records its
+# source's sha256), not from the corpus copy: checked against EXAMPLES_DIR
+# every golden whose example later changed fails on [sha]. GOLDEN_DIR
+# overrides golden-check's default (the app's examples).
+echo "== goldens"; env -u EXAMPLES_DIR node scripts/golden-check.mjs ${GOLDEN_DIR:+--dir "$GOLDEN_DIR"} 2>&1 | tail -1
+GD=(${GOLDEN_DIR:+--dir "$GOLDEN_DIR"})
+echo "== compare"; env -u EXAMPLES_DIR node scripts/golden-compare.mjs ${GD[@]+"${GD[@]}"} 2>&1 | tail -1; env -u EXAMPLES_DIR node scripts/golden-compare.mjs --floor ${GD[@]+"${GD[@]}"} 2>&1 | tail -1
 if [ "${3:-}" = "--suite" ]; then
   echo "== baselines"; nice -n 5 node scripts/render-schematic.mjs --baselines 2>&1 | tail -1
   git checkout -q -- docs/schematic-baselines/CORPUS.json 2>/dev/null
