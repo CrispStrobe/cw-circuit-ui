@@ -43,10 +43,20 @@ const SIX_GOLDENS = [
 function findExamples(explicit) {
   if (explicit) return explicit;
   if (process.env.EXAMPLES_DIR) return process.env.EXAMPLES_DIR;
-  for (const cand of [
-    path.resolve(ROOT, '..', 'lite-work', 'overlay', 'scratch-gui', 'examples'),
-    '/mnt/volume1/code/sb3-creator/examples',
-  ]) if (existsSync(cand)) return cand;
+  let dir = path.resolve(ROOT);
+  for (;;) {
+    for (const rel of [
+      'lego/brickwright-lite/overlay/scratch-gui/examples',
+      'lite-work/overlay/scratch-gui/examples',
+      'sb3-creator/examples',
+    ]) {
+      const cand = path.join(dir, rel);
+      if (existsSync(cand)) return cand;
+    }
+    const up = path.dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
   return null;
 }
 

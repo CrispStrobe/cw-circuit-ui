@@ -54,8 +54,22 @@ function findExamples(explicit) {
     if (!existsSync(process.env.EXAMPLES_DIR)) throw new Error(`EXAMPLES_DIR=${process.env.EXAMPLES_DIR} does not exist`);
     return process.env.EXAMPLES_DIR;
   }
-  const roots = corpusRoots(path.join(ROOT, 'scripts'));
-  return roots.find(r => existsSync(r)) || null;
+  // Prefer the lite-work overlay corpus the goldens were drawn against.
+  let dir = path.resolve(ROOT);
+  for (;;) {
+    for (const rel of [
+      'lego/brickwright-lite/overlay/scratch-gui/examples',
+      'lite-work/overlay/scratch-gui/examples',
+      'sb3-creator/examples',
+    ]) {
+      const cand = path.join(dir, rel);
+      if (existsSync(cand)) return cand;
+    }
+    const up = path.dirname(dir);
+    if (up === dir) break;
+    dir = up;
+  }
+  return null;
 }
 
 function readGoldens() {
@@ -212,9 +226,9 @@ async function main() {
       if (engine === 'ours') {
         const st = Date.now();
         addMetrics(row, src.proj);
-        row.ms = Date.now() - st;
+        row.scoreMs = Date.now() - st;
+        row.ms = loadMs; // our layout phase (loadSource = parse + projectSchematic)
         row.loadMs = loadMs;
-        row.structural = row.structural; // explicit
         if (goldenEntry) addMatch(row, goldenEntry.golden, examples, src.proj);
         appendFileSync(out, JSON.stringify(row) + '\n'); rows++;
         continue;

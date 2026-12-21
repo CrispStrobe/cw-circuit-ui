@@ -272,3 +272,25 @@ export function cliArgs(argv = process.argv.slice(2)) {
   }
   return { positional, opts };
 }
+
+/** Compact serializable metadata cache (avoids re-running projectSchematic in the second engine pass). */
+export function serializeMeta(meta) {
+  return {
+    symbols: [...meta.symbols.values()].map(s => ({
+      id: s.id, kind: s.kind, label: s.label,
+      pins: s.pins.map(p => ({ name: p.name, netId: p.netId, side: p.side })),
+    })),
+    ports: [...meta.portByNet.entries()].map(([netId, p]) => ({ netId, ...p })),
+  };
+}
+
+export function srcFromSerializedMeta(data) {
+  const proj = {
+    symbols: data.symbols.map(s => ({
+      id: s.id, kind: s.kind, label: s.label,
+      pins: s.pins.map(p => ({ name: p.name, netId: p.netId, side: p.side })),
+    })),
+    netLabels: (data.ports || []).map(p => ({ netId: p.netId, text: p.text, port: p.port })),
+  };
+  return { proj };
+}
