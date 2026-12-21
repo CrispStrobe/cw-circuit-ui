@@ -49,6 +49,22 @@ export function parseEagleValue(raw) {
   return null;
 }
 
+/** The pins of one deviceset, from its `<connect pin= pad=>` entries, in pad order. */
+function devicesetPins(text, name) {
+  const esc = String(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const m = text.match(new RegExp(`<deviceset\\s+[^>]*name="${esc}"[^>]*>([\\s\\S]*?)</deviceset>`));
+  if (!m) return [];
+  const out = []; const seen = new Set();
+  for (const c of m[1].matchAll(/<connect\s+([^>]*?)\/?>/g)) {
+    const pin = (c[1].match(/\bpin="([^"]*)"/) || [])[1];
+    const pad = (c[1].match(/\bpad="([^"]*)"/) || [])[1];
+    if (!pin || seen.has(pin)) continue;
+    seen.add(pin);
+    out.push({ t: pin, num: pad || String(out.length + 1), name: pin });
+  }
+  return out.sort((x, y) => (Number(x.num) || 0) - (Number(y.num) || 0));
+}
+
 // ── deviceset → engine kind ────────────────────────────────────────
 // Matched against the deviceset name, which is the stable part of an EAGLE
 // library reference (the device suffix is the package: R-EU_0207/10).
@@ -321,6 +337,9 @@ export function importEagle(text) {
     }
     if (hit._note) warnings.push(`${a.name}: ${hit._note}`);
     const params = { ...hit.params };
+    // A generic chip names its own terminals (circuit.js GENERIC_IC): read
+    // them back from our deviceset's connects, or it returns with no pins.
+    if (hit.kind === 'generic_ic' && !params.pins?.length) params.pins = devicesetPins(text, a.deviceset);
     if (a.value) params._value = a.value;      // keep the human string for display
     parts.push({ id: a.name, kind: hit.kind, params, x: 0, y: 0 });
     pinMaps.set(a.name, hit.pins || {});
@@ -334,6 +353,7 @@ export function importEagle(text) {
   // Star from the first pin, matching kicad-netlist.js: the engine unions
   // terminals per net, so any spanning shape is equivalent.
   const known = new Set(parts.map((p) => p.id));
+  const genericParts = new Map(parts.filter(p => p.kind === 'generic_ic' && Array.isArray(p.params.pins) && !p.params.pins.length).map(p => [p.id, p]));
   for (const netM of text.matchAll(/<net\s+([^>]*?)>([\s\S]*?)<\/net>/g)) {
     const netName = attrs(netM[1]).name || '?';
     const refs = [];
@@ -375,6 +395,10 @@ export function importEagle(text) {
         continue;
       }
       refs.push({ part: a.part, terminal: term });
+      // a generic chip written without its deviceset: its wired pins are all
+      // there is to read back
+      const gp = genericParts.get(a.part);
+      if (gp && !gp.params.pins.some(q => q.t === term)) gp.params.pins.push({ t: term, num: String(gp.params.pins.length + 1), name: term });
     }
     // Dedupe by electrical NODE before wiring the star. Real schematics repeat
     // a pinref: Adafruit's Relay FeatherWing lists JP4 pin 1 twice in one net,

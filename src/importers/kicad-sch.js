@@ -49,7 +49,7 @@
 import { parseSexpr, findAll, findOne } from './sexpr.js';
 import {
   NetSolver, placePin, mapKicadSymbol, terminalFor, makeId, wiresFromNets,
-  NON_ELECTRICAL, ptKey,
+  NON_ELECTRICAL, ptKey, genericChipFor, kicadSymbolKnown,
 } from './kicad-common.js';
 
 /** `(at x y [rot])` anywhere in a node. */
@@ -399,9 +399,47 @@ function hierarchyLoss(losses, warnings, ref, kind, reason, source = '') {
   warnings.push(`${ref}: ${reason}; the safe one-level subset was imported, but numeric analysis is blocked.`);
 }
 
+
+
+/**
+ * Our own exporter writes a generic chip as a `bw:generic_ic__<tag>` box
+ * whose pins are named after its terminals; the kind alone maps back with no
+ * pins, so rebuild them from the placed symbol, or the chip returns empty.
+ */
+function withGenericPins(hit, pl) {
+  if (!hit || hit.kind !== 'generic_ic' || hit.params?.pins?.length) return hit;
+  const pins = [];
+  const seen = new Set();
+  for (const p of pl.pins || []) {
+    if (!p.name || p.name === '~' || seen.has(p.name)) continue;
+    seen.add(p.name);
+    pins.push({ t: p.name, num: String(p.num), name: p.name });
+  }
+  return { ...hit, params: { ...hit.params, pins } };
+}
+
+/**
+ * The fallback for a symbol no mapping rule knows: a schematic-only generic
+ * chip from the placed symbol's own pins (see genericChipFor). Recorded in
+ * `generic`, not `unmapped`: the part is on the board, only not simulated.
+ */
+function genericHitter(generic, warnings) {
+  return (pl, ref) => {
+    if (kicadSymbolKnown(pl.libId, pl.isPower)) return null;
+    const g = genericChipFor(pl.pins);
+    if (!g) return null;
+    generic.push({ ref, value: pl.value, libsource: pl.libId });
+    warnings.push(`${ref} (${pl.libId}${pl.value ? ` = ${pl.value}` : ''}): no model; `
+      + `imported as a generic chip with its ${g.params.pins.length} pins -- drawn and exported, not simulated`);
+    return { kind: g.kind, params: { ...g.params, symbol: pl.libId },
+      pins: Object.fromEntries(g.terminalOf), terminals: g.params.pins.map(p => p.t) };
+  };
+}
+
 /** Import one root plus explicitly supplied direct children. */
 function importKicadHierarchy(text, opts) {
   const warnings = []; const losses = []; const unmapped = []; const ignored = []; const parts = [];
+  const generic = []; const genericHit = genericHitter(generic, warnings);
   const supplied = suppliedFiles(opts);
   const rootName = String(opts.rootName || '<root>');
   const root = resolveKicadSch(text);
@@ -512,7 +550,8 @@ function importKicadHierarchy(text, opts) {
         ignored.push({ ref: scopedRef, libsource: placement.libId });
         continue;
       }
-      const hit = mapKicadSymbol(placement.libId, placement.value, placement.isPower);
+      const hit = withGenericPins(mapKicadSymbol(placement.libId, placement.value, placement.isPower), placement)
+        || genericHit(placement, scopedRef);
       if (!hit) {
         unmapped.push({ ref: scopedRef, value: placement.value, libsource: placement.libId });
         warnings.push(`Unmapped component: ${scopedRef} (${placement.libId}`
@@ -553,7 +592,7 @@ function importKicadHierarchy(text, opts) {
   warnings.push(`geometry: ${attached}/${pinCount} mapped pins landed on a net `
     + `(${nets} nets across ${sheets.length} sheet instance(s))`);
   if (floating) warnings.push(`${floating} pin(s) touch no wire, junction or label`);
-  return { parts, wires, unmapped, ignored, warnings, losses,
+  return { parts, wires, unmapped, generic, ignored, warnings, losses,
     hierarchy: { root: rootName, suppliedChildren: sheets.length - 1,
       referencedChildren: root.sheetDefs.length, supportedDepth: 1 } };
 }
@@ -568,6 +607,8 @@ export function importKicadSch(text, opts = {}) {
   if (opts.files) return importKicadHierarchy(text, opts);
   const warnings = [];
   const unmapped = [];
+  const generic = [];
+  const genericHit = genericHitter(generic, warnings);
   const ignored = [];
   const parts = [];
 
@@ -582,7 +623,7 @@ export function importKicadSch(text, opts = {}) {
     const name = pl.libId.includes(':') ? pl.libId.slice(pl.libId.indexOf(':') + 1) : pl.libId;
     if (NON_ELECTRICAL.test(name)) { ignored.push({ ref: pl.ref, libsource: pl.libId }); continue; }
 
-    const hit = mapKicadSymbol(pl.libId, pl.value, pl.isPower);
+    const hit = withGenericPins(mapKicadSymbol(pl.libId, pl.value, pl.isPower), pl) || genericHit(pl, pl.ref);
     if (!hit) {
       unmapped.push({ ref: pl.ref, value: pl.value, libsource: pl.libId });
       warnings.push(`Unmapped component: ${pl.ref} (${pl.libId}${pl.value ? ` = ${pl.value}` : ''})`);
@@ -635,5 +676,5 @@ export function importKicadSch(text, opts = {}) {
     + `(${nets} nets, ${r.labels} labels)`);
   if (floating) warnings.push(`${floating} pin(s) touch no wire, junction or label`);
 
-  return { parts, wires, unmapped, ignored, warnings };
+  return { parts, wires, unmapped, generic, ignored, warnings };
 }

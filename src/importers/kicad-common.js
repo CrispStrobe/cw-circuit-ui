@@ -634,6 +634,19 @@ export function mapKicadSymbol(libId, value, isPower = false) {
 }
 
 /**
+ * Does some mapping rule RECOGNISE this symbol, whatever its value? A known
+ * part whose value is refused (a VSOURCE with `SINE(...)`) must stay
+ * unmapped -- it is a voltage source we will not guess, not an unknown chip.
+ * Only a symbol nothing recognises becomes a generic chip.
+ */
+export function kicadSymbolKnown(libId, isPower = false) {
+  const s = String(libId);
+  const name = s.includes(':') ? s.slice(s.indexOf(':') + 1) : s;
+  if (isPower || s.startsWith('bw:')) return true;
+  return KICAD_RULES.some(([re]) => re.test(name));
+}
+
+/**
  * Resolve one pin of a placed symbol to an engine terminal name.
  *
  * @param {object} hit   the mapKicadSymbol result
@@ -651,6 +664,39 @@ export function terminalFor(hit, num, pname, ptype) {
   if (hit.byType && ptype && hit.byType[ptype]) return hit.byType[ptype];
   if (hit.byName && pname && pname !== '~') return normalizeEaglePin(pname);
   return undefined;
+}
+
+/**
+ * A schematic-only chip for a symbol no rule maps (2026-12-21 ruling): the
+ * board imports, draws and exports instead of failing on one FPGA or RF
+ * module. Terminals come from the file's OWN pins, one per pin number;
+ * the engine never sees the part (circuit.js), so it is open pins in the
+ * simulation, and the importer says so.
+ *
+ * A terminal is the pin's name, lower-cased (`SDA` -> `sda`, `~{RESET}` ->
+ * `reset_n`), or `p<number>` where the name is empty or not a usable word.
+ * A name used twice keeps the first pin and gives the rest `<name>_<number>`
+ * (three GND pins: gnd, gnd_9, gnd_17).
+ *
+ * @param {Array<{num:string,name:string,type?:string}>} pins
+ * @returns {{kind:'generic_ic', params:{pins:Array<{t:string,num:string,name:string}>}, terminalOf:Map<string,string>}|null}
+ */
+export function genericChipFor(pins) {
+  const seen = new Set(), out = [], terminalOf = new Map();
+  for (const p of pins || []) {
+    const num = String(p.num ?? '').trim();
+    if (!num || terminalOf.has(num)) continue;
+    const raw = String(p.name ?? '').trim();
+    let word = raw.replace(/^~\{(.*)\}$/, '$1_n').replace(/[{}~]/g, '').toLowerCase()
+      .replace(/[^a-z0-9_+.-]+/g, '_').replace(/^_+|_+$/g, '');
+    if (!word || /^[-+._]+$/.test(word)) word = `p${num}`;
+    let t = word;
+    if (seen.has(t)) t = `${word}_${num}`;
+    while (seen.has(t)) t = `${t}_`;
+    seen.add(t); terminalOf.set(num, t);
+    out.push({ t, num, name: raw || num });
+  }
+  return out.length ? { kind: 'generic_ic', params: { pins: out }, terminalOf } : null;
 }
 
 /** Sanitise a KiCad reference into an id, keeping it unique. `#PWR01` becomes `PWR01`. */

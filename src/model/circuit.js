@@ -1297,7 +1297,7 @@ export class Circuit {
     // Board-level MCU kinds (arduino_nano, pi_pico, etc.) map to 'mcu' for the engine.
     // Meters are held back HERE and folded in by applyMeterLoads below, once
     // the nets exist and it is known which probes are wired — see meter-load.js.
-    const engineParts = this.parts.filter(p => p.kind !== 'meter' && p.kind !== 'breadboard').map(p => ({
+    const engineParts = this.parts.filter(p => !NOT_ENGINE_KINDS.has(p.kind)).map(p => ({
       id: p.id,
       kind: engineKindFor(p.kind),
       params: engineParamsFor(p),
@@ -1502,7 +1502,7 @@ export class Circuit {
    * @param {{fresh?: boolean}} [options] - `fresh: true` for a load; see `_installBoard`.
    */
   syncWithExternalNets(nets, { fresh = false } = {}) {
-    const engineParts = this.parts.filter(p => p.kind !== 'meter' && p.kind !== 'breadboard').map(p => ({
+    const engineParts = this.parts.filter(p => !NOT_ENGINE_KINDS.has(p.kind)).map(p => ({
       id: p.id,
       kind: engineKindFor(p.kind),
       params: engineParamsFor(p),
@@ -1861,6 +1861,17 @@ export class Circuit {
 const ENGINE_AUTHORITY_EXEMPT = new Set(['header']);
 
 /**
+ * A chip no mapping rule knows, imported with its own pins so the board
+ * draws and exports (2026-12-21 ruling). It is NOT simulated: the engine is
+ * never given it, its terminals are dropped from the engine's nets the way a
+ * non-loading meter's are, and the nets themselves still join every other
+ * part, so the rest of the circuit solves as if its pins were open.
+ */
+export const GENERIC_IC = 'generic_ic';
+/** Parts the engine never sees: layout-only, instruments, generic chips. */
+const NOT_ENGINE_KINDS = new Set(['meter', 'breadboard', GENERIC_IC]);
+
+/**
  * Return the terminal names for a given part kind.
  *
  * ENGINE-FIRST. bw-board's registered device model is the authority for
@@ -1894,6 +1905,9 @@ function warnUnknownTerminals(kind) {
 /** @internal Exported for the contract test only. */
 export function terminalsForKind(kind, params) {
   if (kind === WIRED_386DX_FIXTURE) return wired386FixtureTerminals(params);
+  // A generic chip names its pins itself (importers' genericChipFor); no
+  // engine model, sidecar or table could know them.
+  if (kind === GENERIC_IC) return (params?.pins || []).map(p => String(p.t));
   if (!ENGINE_AUTHORITY_EXEMPT.has(kind)) {
     const fromEngine = engineTerminals(kind, params);
     if (fromEngine) return fromEngine;
