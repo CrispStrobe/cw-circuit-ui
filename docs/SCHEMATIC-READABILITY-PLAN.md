@@ -998,3 +998,44 @@ switches it off for comparison.
 Gate lesson: the gate script hard-coded one worktree's path, so two gates
 "of" this stage measured stage 9 instead (382 -> 382). It now runs in its
 own working directory.
+
+### Stage 11c: decoupling banks (2026-12-21)
+
+Evidence first, from the external panel (58 open-hardware KiCad sheets drawn
+by people, `scripts/golden-panel-stats.mjs`): two-lead parts with both leads
+on rails (decoupling capacitors) stand upright in 70 of 89 cases, on 19
+sheets (largest share from one sheet: 11), flat in 16 on 5 sheets. Master drew
+50 of those 70 flat: one per row in a column, so none could stand, each
+blocked by the next.
+
+The pass: two or more flat parts across the rails in one column are re-laid
+as a grid of upright parts, VCC up and GND down, in the column's own width
+(fenced by the nearest box of another column); parts below in the column
+move down by what the bank grew; nothing changes if the grid would touch
+anything. Every pin is a power port, so no wire moves. `opts.noBank` (and
+`noShunt`) switch it off.
+
+| | master (after 11b) | 11c |
+|---|---|---|
+| corpus defects (2,547 sheets) | 356 | 356, no sheet worse |
+| truth audit | Q2 71 / 89 | same |
+| goldens / O3 (ours, 50) | 50/50, 73 | 50/50, 73 |
+| KiCad panel O3 mean | 62.6 | 65 |
+| KiCad panel orientation agreement | 50.6 % | 60 % |
+
+The corpus does not move because its benches rarely carry banks of
+decoupling caps; the human sheets do. The test (`schematic-projection`,
+"decoupling caps across the rails stand upright in a row") caught a
+floating-point bug before landing: with a 44.8 px pitch, `3 * px / px`
+floored to 2 and broke a row of three.
+
+**Measured and not built** (same panel, same tool): resistors with one
+supply lead are upright 52 / flat 28 in people's sheets and 58 / 22 in ours,
+and which ones a person stands up is not predictable from the netlist;
+two-pin connectors are "upright" 26 / 15 because KiCad's connector symbol
+stacks its pins, not because of placement; capacitors with no supply lead
+lean upright only because of one sheet (21 of 26); op-amp feedback has one
+sheet. Vertical order between parts on a signal net stays at chance level
+(pairs on nets of up to 8 parts: 427 agree, 491 disagree, 199 level on
+one side). No further orientation or ordering rule is supported by this
+panel.
