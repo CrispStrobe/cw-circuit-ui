@@ -41,6 +41,7 @@ import { importEasyEdaProPcbAsCircuit } from './easyeda-pro-pcb.js';
 import { importFritzing } from './fritzing.js';
 import { importWokwi, exportWokwi } from './wokwi.js';
 import { importSpice } from './spice.js';
+import { importCircuitJs, looksLikeCircuitJs } from './circuitjs.js';
 import { importLtspiceAsc, parseLtspiceAscDocument } from './ltspice-asc.js';
 import { parseLtspiceAsy } from './ltspice-asy.js';
 import { importYosysJson } from './yosys-json.js';
@@ -66,6 +67,7 @@ const IMPORTERS = {
   // SPICE netlist — the universal bridge: every schematic tool exports one,
   // including the ones whose native formats are closed (ROADMAP X1.1).
   'spice':         importSpice,
+  'circuitjs':     importCircuitJs,
   'ltspice-asc':   importLtspiceAsc,
   'yosys-json':    importYosysJson,
 };
@@ -88,7 +90,7 @@ const IMPORTERS = {
  */
 export const IMPORT_FORMATS = [
   { id: null, label: 'File (auto-detect)', labelDe: 'Datei (automatisch)',
-    accept: '.sch,.net,.xml,.json,.kicad_sch,.fz,.fzz,.lib,.asc' },
+    accept: '.sch,.net,.xml,.json,.kicad_sch,.fz,.fzz,.lib,.asc,.txt,.circuitjs' },
   { id: 'eagle', label: 'EAGLE schematic (.sch)', labelDe: 'EAGLE-Schaltplan (.sch)',
     accept: '.sch,.xml' },
   { id: 'kicad-sch', label: 'KiCad 6+ schematic (.kicad_sch)',
@@ -109,6 +111,8 @@ export const IMPORT_FORMATS = [
     accept: '.json' },
   { id: 'spice', label: 'SPICE netlist (.cir/.sp/.net)',
     labelDe: 'SPICE-Netzliste (.cir/.sp/.net)', accept: '.cir,.sp,.spi,.ckt,.net' },
+  { id: 'circuitjs', label: 'CircuitJS / Falstad circuit (.txt/.circuitjs)',
+    labelDe: 'CircuitJS-/Falstad-Schaltung (.txt/.circuitjs)', accept: '.txt,.circuitjs' },
   { id: 'ltspice-asc', label: 'LTspice schematic + symbols (.asc, .asy)',
     labelDe: 'LTspice-Schaltplan + Symbole (.asc, .asy)', accept: '.asc,.asy', multi: true,
     hint: 'Pick one .asc schematic plus any explicitly supplied .asy symbol files it uses.',
