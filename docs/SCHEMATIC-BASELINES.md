@@ -3180,7 +3180,7 @@ Rendered by `scripts/baselines/render-png.mjs` (SVG → PNG via resvg, 2000 px w
 | `pc28-logic-interlock.circuit` | `pc28-logic-interlock.circuit.ours.png` | `pc28-logic-interlock.circuit.schematizer.png` | `pc28-logic-interlock.circuit.tscircuit.png` | `pc28-logic-interlock.circuit.golden.png` |
 | `z80-bench.circuit` | `z80-bench.circuit.ours.png` | — (failed to route) | `z80-bench.circuit.tscircuit.png` | `z80-bench.circuit.golden.png` |
 
-The three big machines: schematizer returned a routing error with the fixed seed/options (recorded as `error` rows in the sample JSONL too), so no schematizer PNG exists for them. The six goldens are one per stratum (1: 38-npn-switch, 2: 01-blink, 3: disp-sevenseg, 4: 55-oled-hello, 5: pc28-logic-interlock, 6: z80-bench).
+The three big machines and `z80-bench`: schematizer returned a routing error with the fixed seed/options (recorded as `error` rows in the sample JSONL too), so no schematizer PNG exists for those four. The six goldens are one per stratum (1: 38-npn-switch, 2: 01-blink, 3: disp-sevenseg, 4: 55-oled-hello, 5: pc28-logic-interlock, 6: z80-bench).
 
 ## Orientation / vertical-order follow-up
 
