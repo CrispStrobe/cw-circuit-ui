@@ -85,6 +85,7 @@ const INPUT_KINDS = new Set(['button', 'switch', 'slide_switch', 'potentiometer'
   'sound_module', 'ultrasonic', 'phototransistor', 'dip_switch_spst', 'ds18b20', 'microphone']);
 const MCU_KIND = /^(arduino_|mcu$|pi_pico|attiny|atmega|stm32|stc1|stc8|esp32|esp8266|microbit|calliope|rp2040)/;
 const FLOW_SLACK = 4;
+const LIGHT_KINDS = new Set(['led', 'rgb_led', 'diode', 'zener']); // stage 10: lie in rows on a pair
 const DROP_GAP = 10; // stage 7c: lead-to-lead gap in a chain dropped to ground // pins one side may run ahead of the other for flow
 // Lead names of two-terminal and discrete parts: they say which END of a
 // part a pin is, not what signal the net carries.
@@ -221,6 +222,8 @@ function layoutCost(r) {
     if (pins.length === 2 && labelled.has(net) && !(byNet.get(net) || []).length) n++;
   }
   for (const l of r.netLabels) if (/^N\d+$/.test(l.text)) n++;
+  // a part name with no clear spot sits on a wire (the scorer's textOnCopper)
+  for (const sym of r.symbols) if (sym._nameStuck) n++;
   // rail labels: a supply net labelled as text instead of a port glyph
   for (const l of r.netLabels) if (powerNets.has(l.netId) && !l.port) n++;
   // a leader ending beside another net's wire reads as running into it
@@ -1088,27 +1091,116 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         t: Math.min(s.y - half, ...ys) - 16, b: Math.max(s.y + half, ...ys) + (s.generic ? 2 : 12)};
     };
     const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    const stood = [];
     for (const s of symbols) {
-      if (s.generic || s.pendant || s.pins.length !== 2 || PORT_KINDS.has(s.kind)) continue;
+      if (s.generic || s.pins.length !== 2 || PORT_KINDS.has(s.kind)) continue;
+      if (s.pendant && opts.noShunt) continue;
       if (!s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
         Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9)) continue;
       const sup = s.pins.filter(p => p.netId && isSupplyNet(p.netId));
-      if (sup.length !== 1) continue;
-      const sig = s.pins.find(p => p !== sup[0]);
-      if (!sig.netId || (netPins.get(sig.netId) ?? []).length < 3) continue;
-      const up = supplyKindOf(sup[0].netId) === 'vcc';
+      // Stage 10: a source between VCC and GND stands too, + up
+      // (goldens: 12 of 12 upright, the projection 0).
+      const across = sup.length === 2 && !opts.noShunt &&
+        supplyKindOf(sup[0].netId) !== supplyKindOf(sup[1].netId);
+      if (sup.length !== 1 && !across) continue;
+      const top = across ? sup.find(p => supplyKindOf(p.netId) === 'vcc') : null;
+      const sig = across ? null : s.pins.find(p => p !== sup[0]);
+      // Stage 10: the signal net may be a plain pair as well (a pull-up on
+      // one input: goldens 36 of 44 upright, the projection 2).
+      if (!across && (!sig.netId || (netPins.get(sig.netId) ?? []).length < (opts.noShunt ? 3 : 2))) continue;
+      // ...but not an LED on a pair: in a bank people lay them in rows
+      // (goldens: 13 of 37 upright); a chain from a driver pin is 7c's.
+      if (!across && !opts.noShunt && LIGHT_KINDS.has(s.kind) && (netPins.get(sig.netId) ?? []).length === 2) continue;
+      const up = across || supplyKindOf(sup[0].netId) === 'vcc';
+      const lead = across ? top : sup[0];
       // rot 90 turns the left lead up, 270 turns it down
-      const rot = (sup[0].side === 'left') === up ? 90 : 270;
-      const turned = s.pins.map(p => {
+      const rot = (lead.side === 'left') === up ? 90 : 270;
+      const turnedAt = (cx, cy) => s.pins.map(p => {
         const lx = p.x - s.x;
         const ly = rot === 90 ? lx : -lx;
-        return {...p, side: ly < 0 ? 'top' : 'bottom', x: s.x, y: s.y + ly};
+        return {...p, side: ly < 0 ? 'top' : 'bottom', x: cx, y: cy + ly};
       });
-      const cand = {...s, rot, pins: turned};
-      const cb = boxOf(cand);
-      if (symbols.some(o => o !== s && hit(cb, boxOf(o)))) continue;
-      s.rot = rot;
-      s.pins = turned;
+      // Stage 10: first about the SIGNAL lead, which then stays where its
+      // wire already ends; then about the centre, as before.
+      const centres = [];
+      if (sig && !opts.noShunt) {
+        const ly = (rot === 90 ? 1 : -1) * (sig.x - s.x);
+        centres.push([sig.x, sig.y - ly]);
+      }
+      centres.push([s.x, s.y]);
+      for (const [cx, cy] of centres) {
+        const cand = {...s, x: cx, y: cy, rot, pins: turnedAt(cx, cy)};
+        const cb = boxOf(cand);
+        const blockers = symbols.filter(o => o !== s && hit(cb, boxOf(o)));
+        if (blockers.length) {
+          // Stage 10: a part standing down to GND blocked only by parts
+          // BELOW it in its own column makes room: that column's lower
+          // parts move down (nothing is routed yet; the sheet's cost decides).
+          // A part standing UP to VCC moves the parts ABOVE it up instead.
+          if (opts.noShunt || across) continue;
+          const beyond = (o) => up ? boxOf(o).b < s.y : boxOf(o).t > s.y;
+          if (!blockers.every(o => o.col === s.col && beyond(o))) continue;
+          const delta = (up ? -1 : 1) * (Math.max(...blockers.map(o => up ? boxOf(o).b - cb.t : cb.b - boxOf(o).t)) + 4);
+          const side = symbols.filter(o => o !== s && o.col === s.col && (up ? o.y < s.y : o.y > s.y));
+          const moved = side.map(o => ({...o, y: o.y + delta, pins: o.pins.map(p => ({...p, y: p.y + delta}))}));
+          const others = symbols.filter(o => o !== s && !side.includes(o));
+          if (moved.some(m => others.some(o => hit(boxOf(m), boxOf(o))) || hit(boxOf(m), cb))) continue;
+          for (const o of side) { o.y += delta; for (const p of o.pins) p.y += delta; }
+        }
+        s.x = cx; s.y = cy; s.rot = rot; s.pins = cand.pins;
+        stood.push(s);
+        break;
+      }
+    }
+
+    // Stage 10: rows chosen while a part lay flat can be upside down once it
+    // stands: battery + -> R on the BOTTOM row, - -> LED on the top, and the
+    // return wire has no drawable path (it fell back to labels). When each
+    // lead has exactly one partner and the two partners share a column, the
+    // top lead's partner takes the upper row.
+    if (!opts.noShunt) {
+      const partnerOf = (s, pin) => {
+        const others = (netPins.get(pin.netId) ?? []).filter(t => t.part !== s.id);
+        return others.length === 1 ? symbols.find(o => o.id === others[0].part) ?? null : null;
+      };
+      for (const s of stood) {
+        const [hi, lo] = [...s.pins].sort((a, b) => a.y - b.y);
+        if (!hi.netId || !lo.netId) continue;
+        const pa = partnerOf(s, hi); const pb = partnerOf(s, lo);
+        if (!pa || !pb || pa === pb || pa === s || pb === s) continue;
+        if (Math.abs(pa.x - pb.x) > 1 || pa.y <= pb.y) continue;
+        const dy = pa.y - pb.y;
+        const movedA = {...pa, y: pa.y - dy, pins: pa.pins.map(p => ({...p, y: p.y - dy}))};
+        const movedB = {...pb, y: pb.y + dy, pins: pb.pins.map(p => ({...p, y: p.y + dy}))};
+        const rest = symbols.filter(o => o !== pa && o !== pb);
+        if ([movedA, movedB].some(m => rest.some(o => hit(boxOf(m), boxOf(o))))) continue;
+        for (const [o, d] of [[pa, -dy], [pb, dy]]) { o.y += d; for (const p of o.pins) p.y += d; }
+      }
+
+      // Stage 10: a pull-up and a switch to GND on one input, stood in one
+      // column from their own rows, end up inverted -- the switch above,
+      // reaching down past the pull-up that reaches up (19-logic-or-gate).
+      // Flip them so both hang from one point on the signal: VCC part above,
+      // GND part below, the textbook input.
+      const sigPin = (s) => s.pins.find(p => p.netId && !isSupplyNet(p.netId));
+      const railOf = (s) => { const p = s.pins.find(q => q.netId && isSupplyNet(q.netId)); return p ? supplyKindOf(p.netId) : null; };
+      for (const u of stood) {
+        if (railOf(u) !== 'vcc') continue;
+        const su = sigPin(u);
+        if (!su) continue;
+        const d = stood.find(o => o !== u && railOf(o) === 'gnd' && sigPin(o)?.netId === su.netId &&
+          Math.abs(o.x - u.x) <= 1 && o.y < u.y);
+        if (!d) continue;
+        const sd = sigPin(d);
+        const top = Math.min(...u.pins.map(p => p.y), ...d.pins.map(p => p.y));
+        const du = top - Math.min(...u.pins.map(p => p.y));
+        const dd = (su.y + du) - sd.y;
+        const mu = {...u, y: u.y + du, pins: u.pins.map(p => ({...p, y: p.y + du}))};
+        const md = {...d, y: d.y + dd, pins: d.pins.map(p => ({...p, y: p.y + dd}))};
+        const rest = symbols.filter(o => o !== u && o !== d);
+        if ([mu, md].some(m => rest.some(o => hit(boxOf(m), boxOf(o))))) continue;
+        for (const [o, k] of [[u, du], [d, dd]]) { o.y += k; for (const p of o.pins) p.y += k; }
+      }
     }
 
     // Stage 7c, chains dropping to ground. A driver pin -> series part ->
@@ -2160,6 +2252,31 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         }
       }
     }
+    // Stage 10: two upright parts' end leads on the same side (a standing
+    // battery's - and the bottom of the chain it feeds) close the loop with
+    // one U under (or over) both, as the goldens draw it, not with labels.
+    if (r.pins.length === 2 && !opts.noEll && !opts.noShunt) {
+      const [p, q] = r.pins;
+      if (p.side === q.side && (p.side === 'bottom' || p.side === 'top') && Math.abs(p.x - q.x) > 1) {
+        const down = p.side === 'bottom';
+        let routedU = false;
+        for (const reach of [14, 28, 42]) {
+          const y0 = down ? Math.max(p.y, q.y) + reach : Math.min(p.y, q.y) - reach;
+          const u = {netId: r.netId, segments: [
+            [{x: p.x, y: p.y}, {x: p.x, y: y0}],
+            [{x: p.x, y: y0}, {x: q.x, y: y0}],
+            [{x: q.x, y: y0}, {x: q.x, y: q.y}]]}; // own points: the sheet shift moves each
+          if (!routeCollisions(u).length && u.segments.every(([a, b]) => crossCount(a, b, r.netId) === 0)
+            && !dotCrowded(p.x, y0, r.netId) && !dotCrowded(q.x, y0, r.netId)) {
+            wires.push(u);
+            registerRoute(u);
+            routedU = true;
+            break;
+          }
+        }
+        if (routedU) continue;
+      }
+    }
     const mates = gapUse.get(r.gap);
     const slot = mates.indexOf(r.netId);
     const gapCenter = gapCenterOf(r.gap);
@@ -2309,6 +2426,16 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         [UPRIGHT_TEXT_DX + w / 2, -3], [-(UPRIGHT_TEXT_DX + w / 2), -3],
         [UPRIGHT_TEXT_DX + w / 2, -18], [-(UPRIGHT_TEXT_DX + w / 2), -18],
         [0, -PIN_HALF - 20], [0, PIN_HALF + 20],
+        // Stage 10: more parts stand, so more names meet a wire on both
+        // sides at the default heights: try further up and down the body.
+        ...[12, -33, 27].flatMap(dy => [[UPRIGHT_TEXT_DX + w / 2, dy], [-(UPRIGHT_TEXT_DX + w / 2), dy]]),
+        [0, -PIN_HALF - 32], [0, PIN_HALF + 32],
+        // Still nothing clear (a long name between two trunks): step out
+        // past the neighbouring wire, then further above and below, before
+        // falling back to the first spot on copper.
+        ...[14, 28, 42].flatMap(k => [-3, 12, -18].flatMap(dy =>
+          [[UPRIGHT_TEXT_DX + k + w / 2, dy], [-(UPRIGHT_TEXT_DX + k + w / 2), dy]])),
+        [0, -PIN_HALF - 44], [0, PIN_HALF + 44], [0, -PIN_HALF - 56], [0, PIN_HALF + 56],
       ] : [
         [0, defaultY], [-(w / 2 + 8), defaultY], [w / 2 + 8, defaultY],
         [0, defaultY - 9], [0, below], [0, below + 9],
@@ -2320,7 +2447,38 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         const b = bodyBounds(o); return {x1: b.left, x2: b.right, y1: b.top, y2: b.bottom};
       });
       const clear = (c) => { const bx = boxAt(c); return !hit(bx, ink) && !hit(bx, others) && !hit(bx, placed) && !hit(bx, bodies); };
-      const pick = candidates.find(clear) ?? candidates[0];
+      if (sym.rot && art?.value) {
+        // Stage 10: an upright part's name AND value move as one block --
+        // right of the leads, else left, else higher on either side. The
+        // value stayed pinned right while the name moved, and with many
+        // more parts standing, it sat on the trunk beside them (the corpus's
+        // text on copper went 1 -> 25).
+        const vw = TEXT_ADVANCE * 8 * 6;
+        const blocks = [[1, -3, 9], [-1, -3, 9], [1, -18, -6], [-1, -18, -6]];
+        const valueBox = (side, vdy) => side > 0
+          ? {x1: sym.x + UPRIGHT_TEXT_DX, x2: sym.x + UPRIGHT_TEXT_DX + vw, y1: sym.y + vdy - 6, y2: sym.y + vdy + 2}
+          : {x1: sym.x - UPRIGHT_TEXT_DX - vw, x2: sym.x - UPRIGHT_TEXT_DX, y1: sym.y + vdy - 6, y2: sym.y + vdy + 2};
+        const fits = ([side, dy, vdy]) => {
+          const vb = valueBox(side, vdy);
+          return clear([side * (UPRIGHT_TEXT_DX + w / 2), dy]) && !hit(vb, ink) && !hit(vb, others)
+            && !hit(vb, placed) && !hit(vb, bodies);
+        };
+        const block = blocks.find(fits);
+        if (block) {
+          const [side, dy, vdy] = block;
+          sym.labelAt = {dx: side * (UPRIGHT_TEXT_DX + w / 2), dy};
+          sym.valueAt = {dx: side * UPRIGHT_TEXT_DX, dy: vdy, anchor: side > 0 ? 'start' : 'end'};
+          placed.push(boxAt([side * (UPRIGHT_TEXT_DX + w / 2), dy]), valueBox(side, vdy));
+          continue;
+        }
+        // No side holds both (a long name beside a wire): the name alone
+        // takes the first clear spot, above or below included, as before.
+      }
+      const found = candidates.find(clear);
+      const pick = found ?? candidates[0];
+      // No clear spot: the name lands on copper. layoutCost counts it, so a
+      // candidate layout with room for every name wins (stage 10).
+      if (!found) Object.defineProperty(sym, '_nameStuck', {value: true, configurable: true});
       if (pick !== candidates[0] || sym.rot) sym.labelAt = {dx: pick[0], dy: pick[1]};
       placed.push(boxAt(pick));
     }

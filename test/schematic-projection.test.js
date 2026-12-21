@@ -294,10 +294,98 @@ test('two-pin teaching nets detour around symbols before falling back to labels'
     ],
   });
   const p = projectSchematic(c.parts, c.board.getNets());
-  assert.ok(p.detouredRoutingNets.length >= 1, 'at least one return path uses a drawn detour');
+  // Since stage 10 the battery stands (+ up) and the loop closes with a U and
+  // a chain, so no detour may be needed at all. The point stands either way:
+  // a signal net of this loop is drawn as copper, never as labels.
+  const nonGround = p.netLabels.filter(l => l.text !== 'GND');
+  assert.deepEqual(nonGround.map(l => l.netId), [], 'only the ground symbols are labels; every signal net is copper');
+  assert.ok(p.wires.length >= 2, 'the loop is drawn as copper');
   for (const netId of p.detouredRoutingNets) {
     const wire = p.wires.find(w => w.netId === netId);
     assert.ok(wire?.segments?.length >= 2, `${netId} has an orthogonal detour`);
     assert.ok(!p.netLabels.some(label => label.netId === netId), `${netId} is not replaced by labels`);
   }
+});
+
+// ── stage 10: upright supply parts (docs/SCHEMATIC-READABILITY-PLAN.md) ──
+
+const loop = () => {
+  resetIds();
+  return Circuit.fromJSON({ vcc: 5, parts: [
+    { id: 'bat', kind: 'battery', params: { volts: 9 } },
+    { id: 'r', kind: 'resistor', params: { ohms: 1000 } },
+    { id: 'led', kind: 'led', params: {} },
+  ], wires: [
+    { from: 'bat', fromTerminal: 'pos', to: 'r', toTerminal: 'a' },
+    { from: 'r', fromTerminal: 'b', to: 'led', toTerminal: 'anode' },
+    { from: 'led', fromTerminal: 'cathode', to: 'bat', toTerminal: 'neg' },
+  ] });
+};
+
+test('stage 10: a source-resistor-LED loop draws like the textbook', async () => {
+  const c = loop();
+  const p = projectSchematic(c.parts, c.board.getNets());
+  const sym = (id) => p.symbols.find((s) => s.id === id);
+  const pin = (id, name) => sym(id).pins.find((q) => q.name === name);
+  // The source stands with + up.
+  assert.equal(pin('bat', 'pos').x, pin('bat', 'neg').x, 'battery stands upright');
+  assert.ok(pin('bat', 'pos').y < pin('bat', 'neg').y, '+ is on top');
+  // The resistor and the LED hang in one column, current flowing down.
+  assert.equal(pin('r', 'a').x, pin('led', 'anode').x, 'R and LED share a column');
+  assert.ok(pin('r', 'b').y <= pin('led', 'anode').y, 'LED below the resistor');
+  assert.ok(pin('led', 'anode').y < pin('led', 'cathode').y, 'LED points down');
+  // + reaches R over the top, as one wire, not as labels.
+  const top = Math.min(pin('bat', 'pos').y, pin('r', 'a').y);
+  const plus = p.wires.find((w) => w.netId === pin('bat', 'pos').netId);
+  assert.ok(plus, 'the + net is a drawn wire');
+  const runs = plus.segments.filter(([u, v]) => u.y === v.y && u.x !== v.x);
+  assert.ok(runs.length >= 1 && runs.every(([u]) => u.y <= top), 'the U runs above both parts');
+  assert.deepEqual([...new Set(p.netLabels.map((l) => l.text ?? l.name))], ['GND'], 'only ground symbols');
+  const { scoreSchematic } = await import('../scripts/schematic-readability.mjs');
+  const d = scoreSchematic(p);
+  for (const k of ['textOnCopper', 'crossings', 'islands', 'brokenPairs']) assert.equal(d[k] ?? 0, 0, k);
+});
+
+test('stage 10: an upright shunt puts its supply end up and ground end down', () => {
+  resetIds();
+  const c = Circuit.fromJSON({ vcc: 5, parts: [
+    { id: 'VCC', kind: 'vcc', params: {} }, { id: 'GND', kind: 'gnd', params: {} },
+    { id: 'u', kind: 'attiny85', params: {} },
+    { id: 'c1', kind: 'capacitor', params: { farads: 1e-7 } },
+  ], wires: [
+    { from: 'VCC', fromTerminal: 'vcc', to: 'u', toTerminal: 'vcc' },
+    { from: 'u', fromTerminal: 'gnd', to: 'GND', toTerminal: 'gnd' },
+    { from: 'VCC', fromTerminal: 'vcc', to: 'c1', toTerminal: 'a' },
+    { from: 'c1', fromTerminal: 'b', to: 'GND', toTerminal: 'gnd' },
+  ] });
+  const p = projectSchematic(c.parts, c.board.getNets());
+  const cap = p.symbols.find((s) => s.id === 'c1');
+  const [a, b] = ['a', 'b'].map((n) => cap.pins.find((q) => q.name === n));
+  assert.equal(a.x, b.x, 'the decoupling cap stands upright');
+  assert.ok(a.y < b.y, 'its supply end is on top');
+});
+
+test('stage 10: a pull-up and its button hang from one point, pull-up above', () => {
+  resetIds();
+  const c = Circuit.fromJSON({ vcc: 5, parts: [
+    { id: 'VCC', kind: 'vcc', params: {} }, { id: 'GND', kind: 'gnd', params: {} },
+    { id: 'u', kind: 'attiny85', params: {} },
+    { id: 'rpu', kind: 'resistor', params: { ohms: 1e4 } },
+    { id: 'btn', kind: 'button', params: {} },
+  ], wires: [
+    { from: 'VCC', fromTerminal: 'vcc', to: 'u', toTerminal: 'vcc' },
+    { from: 'u', fromTerminal: 'gnd', to: 'GND', toTerminal: 'gnd' },
+    { from: 'VCC', fromTerminal: 'vcc', to: 'rpu', toTerminal: 'a' },
+    { from: 'rpu', fromTerminal: 'b', to: 'u', toTerminal: 'pb3' },
+    { from: 'btn', fromTerminal: 'a', to: 'u', toTerminal: 'pb3' },
+    { from: 'btn', fromTerminal: 'b', to: 'GND', toTerminal: 'gnd' },
+  ] });
+  const p = projectSchematic(c.parts, c.board.getNets());
+  const r = p.symbols.find((s) => s.id === 'rpu'); const b = p.symbols.find((s) => s.id === 'btn');
+  const [ra, rb] = ['a', 'b'].map((n) => r.pins.find((q) => q.name === n));
+  const [ba, bb] = ['a', 'b'].map((n) => b.pins.find((q) => q.name === n));
+  assert.ok(ra.x === rb.x && ba.x === bb.x, 'both stand');
+  assert.ok(ra.y < rb.y, 'pull-up: VCC end on top');
+  assert.ok(ba.y < bb.y, 'button: GND end at the bottom');
+  assert.ok(r.y < b.y, 'pull-up above the button');
 });

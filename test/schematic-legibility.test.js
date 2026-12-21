@@ -70,8 +70,12 @@ test('stubs never cross a foreign symbol body', () => {
       for (const s of proj.symbols) {
         const pinOfSymbol = s.pins.some(p => p.netId === w.netId && p.y === y);
         if (pinOfSymbol) continue; // its own stub may touch its own edge
-        const crosses = y > s.y - HALF_H && y < s.y + HALF_H
-          && x1 < s.x + HALF_W && x2 > s.x - HALF_W;
+        // An upright part (stage 6b/10) is its body turned: narrow across
+        // (art +-7, +-12 with margin), long along. Its name beside it is
+        // text, and text on copper is the scorer's textOnCopper, not this.
+        const hw = s.rot ? 12 : HALF_W, hh = s.rot ? 30 : HALF_H;
+        const crosses = y > s.y - hh && y < s.y + hh
+          && x1 < s.x + hw && x2 > s.x - hw;
         assert.ok(!crosses, `net ${w.netId} stub at y=${y} crosses ${s.id}`);
       }
     }
