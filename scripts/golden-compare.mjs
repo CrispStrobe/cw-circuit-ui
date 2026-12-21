@@ -37,8 +37,10 @@ const METRICS = ['h', 'v', 'copper', 'ports', 'orient'];
 
 const sgn = (d) => (Math.abs(d) <= LEVEL ? 0 : Math.sign(d));
 
-export function compareGolden(golden, examples) {
-  const { proj, netParts, kindOf, implicitGroundNet } = loadCircuit(path.join(examples, golden.source.path));
+export function compareGolden(golden, examples, projOverride = null) {
+  const loaded = loadCircuit(path.join(examples, golden.source.path));
+  const { netParts, kindOf, implicitGroundNet } = loaded;
+  const proj = projOverride || loaded.proj;
   const P = new Map(proj.symbols.map(s => [s.id, s]));
   const G = new Map(golden.symbols.map(s => [s.id, s]));
   const both = [...G.keys()].filter(id => P.has(id));
