@@ -135,8 +135,8 @@ export async function measure(root, step, pairs = PAIRS) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const arg = (k, d) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : d; };
-  const { corpusRoots } = await import(path.join(ROOT, 'test', 'corpus-root.mjs'));
-  const root = process.env.EXAMPLES_DIR || corpusRoots(path.join(ROOT, 'test'))[0];
+  const { findCorpus } = await import(path.join(ROOT, 'test', 'corpus-root.mjs'));
+  const root = findCorpus(path.join(ROOT, 'test'));
   if (!root) { console.error('no corpus: set EXAMPLES_DIR'); process.exit(2); }
   const step = Number(arg('--step', 10));
   const res = await measure(root, step);

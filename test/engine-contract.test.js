@@ -412,12 +412,10 @@ describe('what EasyEDA can import, and what survives being written back out', ()
      * unexportable kind fails here, and so does fixing one of these without
      * striking it off.
      */
-    const NO_EAGLE_INVERSE = new Set([
-        '74ls161', 'ams1117_33', 'ams1117_50', 'cd4093', 'cd4511', 'dht11', 'dht22',
-        'ds1302', 'ds18b20', 'ds3231', 'hd44780', 'lm339', 'lm358', 'lm393',
-        'lm7809', 'lm7812', 'max7219', 'pcf8574', 'potentiometer', 'relay',
-        'ssd1306', 'timer_555', 'timer_556', 'tip120', 'vsource',
-    ]);
+    // Empty since IO-EXPORT-TRUTH (#285): a kind the EAGLE vocabulary has no
+    // readable deviceset for is written as an exact `BW_<kind>` box that
+    // importEagle maps back, so all 25 kinds listed here before now survive.
+    const NO_EAGLE_INVERSE = new Set([]);
 
     /** Export two of a kind, wire them, read it back. Returns the kinds seen. */
     const roundTrip = (kind, params) => {

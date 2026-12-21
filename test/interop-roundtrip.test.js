@@ -18,7 +18,7 @@ import { Circuit } from '../src/model/circuit.js';
 import { CIRCUIT_EXPORTS, runExport } from '../src/model/exporters/registry.js';
 import { importCircuit } from '../src/importers/index.js';
 import { exportNets } from '../src/model/exporters/circuit-nets.js';
-import { corpusRoots } from './corpus-root.mjs';
+import { findCorpus } from './corpus-root.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -102,7 +102,7 @@ test('an MCU board survives KiCad and EAGLE as a generic box with its nets', asy
 });
 
 test('interop round-trip ratchet: no format gets worse on the corpus sample', async (t) => {
-  const root = process.env.EXAMPLES_DIR || corpusRoots(here)[0];
+  const root = findCorpus(here);
   if (!root) { t.skip('no example corpus (set EXAMPLES_DIR)'); return; }
   const ratchet = JSON.parse(readFileSync(path.join(here, '..', 'docs', 'interop-roundtrip-ratchet.json'), 'utf8'));
   const { measure } = await import('../scripts/interop-roundtrip.mjs');
