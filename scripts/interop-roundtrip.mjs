@@ -36,7 +36,7 @@ const { SIDECAR_FORMATS } = await import(path.join(ROOT, 'src', 'model', 'export
 export const PAIRS = [
   ['kicad-sch', 'kicad-sch'], ['kicad-net', 'kicad-netlist'], ['spice', 'spice'],
   ['easyeda-native', 'easyeda'], ['ltspice-asc', 'ltspice-asc'], ['wokwi', 'wokwi'],
-  ['eagle', 'eagle'],
+  ['eagle', 'eagle'], ['circuit-json', 'circuit-json'],
 ];
 
 const POWER = new Set(['vcc', 'gnd']);
