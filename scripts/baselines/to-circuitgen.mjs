@@ -72,6 +72,7 @@ export function buildCircuitgenInput(src) {
   for (const sym of sorted) {
     const cid = uniq(safe(sym.id), usedCids);
     const ourPins = sym.pins;
+    if (!ourPins.length) continue; // non-electrical annotation (e.g. light_path beam)
     const def = BUILTIN[sym.kind];
     let type, cgPins, ourToCg, shape;
     if (def && ourPins.length <= def.pins.length && ourPins.every(p => def.map[p.name])) {

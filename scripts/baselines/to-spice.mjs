@@ -86,6 +86,7 @@ export function buildSpice(src, opts = {}) {
 
   for (const sym of [...meta.symbols.values()].sort((a, b) => a.id.localeCompare(b.id))) {
     const pins = sym.pins;
+    if (!pins.length) continue; // non-electrical annotation (e.g. light_path beam)
     const params = paramsOf(src, sym.id);
     const kind = sym.kind;
     const vals = valueFor(kind, params);

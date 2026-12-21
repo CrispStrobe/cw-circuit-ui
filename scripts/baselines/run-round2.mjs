@@ -418,18 +418,18 @@ async function runSpiceEngines(src, golden, examples, work, slug, opts, which) {
     try {
       const asc = readFileSync(ascFile, 'utf8');
       const { proj, renderedInsts } = fromWirewrightAsc(asc, src);
-      const allParts = [...src.proj.symbols.map(s => s.id)];
+      const allParts = src.proj.symbols.filter(s => (s.pins || []).length > 0).map(s => s.id);
       const missing = allParts.filter(id => !renderedInsts.has(id));
       if (missing.length > 0) {
         rows.push(errorRow(currentRel, 'wirewright', 'hola',
-          `unsupported-kind: rendered ${renderedInsts.size}/${allParts.length} symbols; dropped ${missing.length} part(s) (${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', ...' : ''})`,
+          `unsupported-kind: rendered ${allParts.filter(id => renderedInsts.has(id)).length}/${allParts.length} electrical symbols; dropped ${missing.length} part(s) (${missing.slice(0, 5).join(', ')}${missing.length > 5 ? ', ...' : ''})`,
           Date.now() - t0, { renderedParts: renderedInsts.size, sourceParts: allParts.length, missingParts: missing.length, missing }));
       } else {
         writeFileSync(path.join(dir, 'projection.json'), JSON.stringify(proj));
         const row = finalizeRow({
           file: currentRel, engine: 'wirewright', mode: 'hola', proj, artifacts: { asc },
           ms: Date.now() - t0, engineMs: r.ms, golden, examples,
-          extra: { renderedParts: renderedInsts.size, sourceParts: allParts.length },
+          extra: { renderedParts: allParts.filter(id => renderedInsts.has(id)).length, sourceParts: allParts.length },
         });
         rows.push(row);
       }

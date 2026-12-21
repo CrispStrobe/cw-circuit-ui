@@ -6,6 +6,8 @@ This measures two other schematic engines on OUR circuits with OUR scorer
 (`scripts/schematic-readability.mjs`), so we can see where another engine beats
 `src/model/schematic-projection.js`. The engines are yardsticks only.
 
+> **Round-1 tscircuit numbers are invalid: untyped input.** Round 1 gave tscircuit only generic `<chip>` symbols and ordinary trace chains for supplies, never its component templates or rail nets. Those columns are kept below for history only; the fair rerun is in the Round 2 section at the end of this file.
+
 ## Tools, versions, where they live
 
 - **schematizer** 0.3.0 (devbisme, MIT), Python 3.12, installed in the venv
@@ -13,7 +15,7 @@ This measures two other schematic engines on OUR circuits with OUR scorer
   Compile engine (`_engine.abi3.so`) is used by default. Invoked as a CLI with
   `--tool kicad9 --format kicad --top-name circuit --seed 1 --no-progress`.
   (The `--format svg` path is used only for the review PNGs.)
-- **tscircuit** `@tscircuit/core` 0.0.2548 (MIT), Node v24.22.1, installed
+- **tscircuit** `@tscircuit/core` 0.0.2548 (MIT), Node v24.22.1, installed (round-1 tscircuit numbers are **invalid: untyped input**; see Round 2)
   out of tree in `/mnt/volume1/tools/schem-baselines/tscircuit/node_modules`
   together with `@tscircuit/schematic-match-adapt`, `@tscircuit/schematic-trace-solver`,
   `circuit-to-svg`, `@resvg/resvg-js`. npm resolved the peer graph with
@@ -167,6 +169,8 @@ directly.
 
 ## Sample results
 
+> Round-1 `tscircuit` columns in this section are **invalid: untyped input**; ignore them and use the Round 2 section.
+
 All 53 sample circuits (50 goldens + `pc118-eight-bit-machine`, `pc117-microcoded-machine`, `pc110-the-machine`) have rows — 159 JSONL rows total. Defect column is `total (structural/convention)`; structural = islands + brokenPairs + crossings. O3 is the golden structural match score (mean of agreeing h/v/copper/ports/orient). Time is wall-clock ms of the engine phase.
 
 | circuit | stratum | ours defects | ours ms | schematizer defects | schematizer ms | tscircuit defects | tscircuit ms | O3 ours | O3 schem | O3 tsc |
@@ -260,6 +264,8 @@ Sorted by total-defect gap (ours − baseline). `S gap` / `C gap` split the gap 
 None.
 
 ## Full-corpus results
+
+> Round-1 `tscircuit` columns in this section are **invalid: untyped input**; ignore them and use the Round 2 section.
 
 All 2,547 circuits have 3 engine rows (7,641 rows, no skipped circuit). The full run took 12:32:28–12:58:56 UTC (26.5 min) with persistent workers under `nice -n 15`, two half-manifests at a time and one engine phase at a time: ours 9.5 min, schematizer 1 min, tscircuit 16 min. Full native per-circuit intermediates were discarded after conversion to keep shared storage light; full JSONL is `/mnt/storage/schem-baselines/jsonl/full.jsonl` (halves `full-1.jsonl` + `full-2.jsonl`), and sample native outputs remain under `/mnt/storage/schem-baselines/work/`.
 
@@ -3185,3 +3191,414 @@ The three big machines and `z80-bench`: schematizer returned a routing error wit
 ## Orientation / vertical-order follow-up
 
 See [`docs/SCHEMATIC-BASELINES-ORIENT.md`](SCHEMATIC-BASELINES-ORIENT.md) for the O3 orientation and vertical-order analysis requested by the Mac review.
+
+## Round 2 — fair baselines (tscircuit, schematizer) + additional engines
+
+Round 1 above is kept unchanged. **Round 1 tscircuit numbers are invalid: untyped input** — every part was a generic `<chip>` and VCC/GND were ordinary `<trace>` chains, so tscircuit's placement never saw real templates or rail nets. Round 2 gives tscircuit real components/named pins/rail nets (and runs its trace solver alone on our placement), gives schematizer two-pin KiCad-style symbols and SKiDL hints, adds a schematizer retry ladder, and adds netlistsvg (analog skin), ASG, NetlistDraw, circuitgen and wirewright. Same scorer (`scripts/schematic-readability.mjs`), same O3 (`scripts/golden-compare.mjs`), same 53-circuit sample, same rule that an engine failure is still a row with `error`. A separate converted-projection guard is described below.
+
+### Tools, exact versions
+
+| engine | version / commit | license | location |
+|---|---|---|---|
+| schematizer (fair) | 0.3.0 | MIT | `/mnt/volume1/tools/schem-baselines/venv` |
+| tscircuit core | 0.0.2548; `@tscircuit/matchpack` 0.0.100; `@tscircuit/schematic-match-adapt` 0.0.22; `@tscircuit/schematic-trace-solver` 0.0.214 | MIT | `/mnt/volume1/tools/schem-baselines/tscircuit/node_modules` |
+| netlistsvg | 1.0.2 (`lib/analog.svg`, ELK layered) | MIT | `/mnt/volume1/tools/schem-baselines/netlistsvg/node_modules/netlistsvg` |
+| NetlistDraw | core 0.2.3, commit `708c2f43e7c9c8e8f964bb292b4a9c7537cd65fa` (2026-12-20) | MIT (provenance NOTICE) | `/mnt/volume1/tools/schem-baselines/more/NetlistDraw` |
+| circuitgen | 1.1.0 (offline `from_netlist`; no LLM provider) | MIT | `/mnt/volume1/tools/schem-baselines/more/circuitgen-venv` |
+| wirewright | 0.2.0, commit `9be0ca53493c9659c90cb8608f1dfa8d30650f65` (2026-11-30); `hola-graph` 0.2.0 | MIT | `/mnt/volume1/tools/schem-baselines/more/wirewright`, `wirewright-venv` |
+| ASG | 1.1.0 + `bentley-ottmann` 2.3.0, `numpy`, `lark` in its venv; dropped with reason | — | `/mnt/volume1/tools/schem-baselines/asg-venv` |
+
+Out-of-tree tools only; nothing added to this repo's `package.json`. Round-2 adapters live in `scripts/baselines/` (`part-values.mjs`, `to-spice.mjs`, `to-tscircuit-fair.mjs`, `from-tscircuit-fair.mjs`, `tscircuit-fair-worker.mjs`, `to-schematizer-fair.mjs`, `trace-solver-adapter.mjs`, `trace-solver-worker.mjs`, `to-netlistsvg.mjs`, `from-netlistsvg.mjs`, `to-circuitgen.mjs`, `from-circuitgen.mjs`, `circuitgen-worker.py`, `from-netlistdraw.mjs`, `netlistdraw-worker.mjs`, `from-wirewright.mjs`, `guard.mjs`, `run-round2.mjs`, `summarize-round2.mjs`, `render-round2-contact.mjs`, `make-round2-report.mjs`). Outputs: `/mnt/storage/schem-baselines/jsonl/round2-sample.jsonl`, `round2-schematizer-stages.jsonl`, `round2-sample-summary.json`, `/mnt/storage/schem-baselines/ROUND2.md`, `round2-contact-sheet.png`, native work in `/mnt/storage/schem-baselines/work-r2/`.
+
+### Exact input per engine / mode
+
+#### Common exact values and pin conventions (`part-values.mjs`)
+- Every adapter reads the source circuit's real `params`, not fixed placeholders: resistor `ohms` (e.g. `r1=470`, `rb1=10000`), capacitor/polarized_cap `farads`, inductor `henrys`/`henries`, vsource/battery `volts`, diode/LED `vf`/`color`, potentiometer `ohms`, transistor `beta`. Only absent params get a documented fallback (`R=1k`, `C=1u`, `L=1mH`, `V=5`, `LED=red`).
+- Two-terminal `button`/`switch`: SPICE uses an ideal 2-terminal `R` card with value `0` (mapping sidecar keeps original kind/pins, so the engine draws a resistor placeholder); circuitgen uses its built-in `switch`; tscircuit uses `pushbutton`/`switch`. Other multi-pin switches (DIP, slide) stay generic named-pin boxes/subcircuits; potentiometers keep all three named pins `a,b,wiper`.
+- Transistors with base/collector/emitter names (`npn`, `pnp`, `tip120`) are emitted as `Q` cards in **C B E** order by pin name and mapped by name in every adapter; LEDs/diodes are `D` cards in **anode, cathode** order by pin name. NetlistDraw's hierarchy-block scene omits power-named block pins (`supplyNets` not rendered) — recorded as an engine limitation, not hidden.
+
+#### schematizer-fair (`schematizer-fair:fair-retry`)
+- `skidl-generic-netlist` v1; KiCad Device:R-style symbols for two-pin parts (body 2.032 × 5.08 mm, pins (0, ±3.81 mm), length 1.27 mm, top angle 270 / bottom 90); generic labelled boxes for multi-pin parts; SKiDL component/net keys (`symtx`, `orientation_locked`, `fields`, `stub`, `stub_explicit`, `netio`, `implicit`, `attrs`); component `value` carries the displayed exact value.
+- CLI `schematizer netlist.json -t kicad9 -f kicad -o out --top-name circuit --no-progress --seed S --tries T [--auto-stub]`. Retry ladder: stage 0 `seed=1 tries=1`; 1 `seed=1 tries=8`; 2 `seeds=2,3,4,5 tries=1`; 3 `auto-stub seed=1 tries=1`; 4 `auto-stub seed=1 tries=4`. A circuit errors only after all stages fail. The winning options are rerun with `-f svg` to produce the engine SVG for the guard.
+
+#### tscircuit-fair (`tscircuit-fair:{default,match-adapt,grid,flex,relative}`)
+- Real `<resistor resistance>`, `<capacitor capacitance [polarized]>`, `<led>`, `<diode [variant=zener]>`, `<transistor type=npn|pnp>`, `<pushbutton>`, `<switch>`, `<potentiometer maxResistance pinVariant=three_pin>`, `<battery voltage>`, `<voltagesource voltage>`, `<inductor inductance>` with exact values; other parts/MCUs use `<chip pinLabels>` in our pin order. Pins map by name (anode/cathode, collector/base/emitter, pos/neg, a/b/wiper).
+- Supply ports become `net.GND` / `net.VCC` / `net.V5` / ... (one trace from each supply pin to the net); non-supply nets with ≥2 pins use a sorted `<Trace>` chain. Board props: `default {}` (core 0.0.2548 resolves to match-adapt); `match-adapt {schLayout:{matchAdapt:true}}`; `grid {schLayout:{grid:true}}`; `flex {schLayout:{flex:true}}`; `relative {schLayout:{layoutMode:'relative'}}`. Top-level `layoutMode:'grid'|'flex'|'match-adapt'` is ignored by 0.0.2548. Output is circuit-json converted by `from-tscircuit-fair.mjs`; circuit-to-svg makes the engine SVG for the guard.
+
+#### tscircuit trace solver alone (`tscircuit-trace-solver:our-placement`)
+- Chips are OUR fixed projection symbols/pins (36×28 px or 52 px generic box, positions ÷90 to solver units). Every 2-pin non-supply net is a `directConnection`; every multi-pin net and supply-port net is a `netConnection` (ground `isGround:true`); orientations follow core (ground `y-`, power `y+`, unnamed signal nets all directions). Output `solver.netLabelToTraceSolver.getOutput()` converted with core's label-skip/rail rules. `solver-output.json` doubles as the guard's native wire geometry (the solver itself has no full schematic SVG).
+
+#### netlistsvg (`netlistsvg:analog`)
+- Yosys JSON with analog skin symbols (`r_v`, `c_v`, `l_v`, `d_v`, `d_led_v`, `v`, `i`, `q_npn`, `q_pnp`, and `generic` boxes for multi-pin parts/MCUs), exact value attributes, one `vcc`/`gnd` cell per supply label; rendered by `netlistsvg.render(lib/analog.svg, json)` (ELK layered DOWN). `from-netlistsvg.mjs` parses the rendered SVG and maps bits back through the deterministic plan; scale 0.9 px/unit.
+
+#### ASG (`asg:xschem`) — dropped with reason
+- `pip install asg` gave 1.1.0 with empty Requires; importing failed on `bentley_ottmann`, then `numpy`, then `lark`. Those were installed (`bentley-ottmann 2.3.0`, latest `numpy`, `lark`); the CLI starts but fails even on a minimal `.spc` with `ValueError: too many values to unpack (expected 2)` in `asg.generation.constraint_asg`. Its SPICE grammar also lacks `.model`, `V`, `I`, `switch` cards used by our netlists. ASG is dropped with this reason (no ASG source patch); every ASG sample row is that error row.
+
+#### NetlistDraw (`netlistdraw:auto`, `netlistdraw:elk`)
+- Shared SPICE (`to-spice.mjs`): exact `R/C/L/V/I` values; `.model DMOD/ZENERMOD/LEDMOD D(IS=1e-14)`, `.model QNPN NPN` / `QPNP PNP`; C-B-E Q and anode-cathode D pin order; 0-ohm R for 2-pin buttons/switches; X subckt instance + empty `.subckt` declaration with named pins for every other part. `generateSchematic(text,{format:'spice',layout:{engine:'auto'|'elk',rails:'auto'},output:{format:'svg'}})`. `auto` tries semantic layout (including hierarchy blocks) then ELK; `elk` forces ELK layered fallbacks. `from-netlistdraw.mjs` uses the scene's own wire net ids (direct name→our net map), positions/pins/template orientation, power nodes→port labels; scale 0.9 px/unit. Engine SVG is the guard reference.
+
+#### circuitgen (`circuitgen:plain`, `circuitgen:optimize`)
+- Offline `{components:[{id,type,value,pins?}], nets:[{name,pins}]}` with exact values (`part-values.mjs`), IDs/pins sanitized to circuitgen limits, builtin types (`resistor`, `capacitor`, `inductor`, `diode`, `led`, `switch`, `battery`, `dc_source`, `npn`, `pnp`) omit `pins` when default so its classic two-terminal path accepts them; other parts use `bw_<kind>` custom boxes with explicit pins. `from_netlist(raw, output=None, optimize=False|True)`. Rendered output takes either the classic `engine.py` network layout (23 px grid) or the general router (`placement.py`/`routing.py`, 24 px grid; `optimize=True` widens candidates/`choose_better_layout`). `from-circuitgen.mjs` parses both SVG forms (and pin maps through the plan); SVG is the guard reference.
+
+#### wirewright (`wirewright:hola`)
+- Shared SPICE; CLI `wirewright render circuit.sp -o circuit.asc --placer hola` (default `--rails clustered`; no `--use-patterns`). Wirewright 0.2.0 is pre-alpha: parser supports R/C/L/D/Q/V/I/M/S/B/E and opamp/opamp2 subcircuits, and has no generic multi-pin symbol (X subckt bodies are inlined; our IC/MCU/pot/DIP bodies are empty so those parts are dropped). We score only circuits where **every** source part was rendered; otherwise the row is `unsupported-kind: rendered k/n symbols; dropped ...` (which names the dropped parts). `from-wirewright.mjs` parses SYMBOL/SYMATTR/WIRE/FLAG from `.asc` using wirewright's built-in pin offsets/orientations, scale 18/16 px per LTspice grid unit; `.asc` WIRE segments are the guard reference.
+
+### Conversion guard
+- `guard.mjs` re-renders every converted `projection.json` with OUR schematic SVG renderer (`renderProjectionSvg` in `src/model/schematic-svg.js`), extracts the rendered wire layer, extracts the engine's own native wire geometry (schematizer teal `#008484` lines; tscircuit `sch-trace-path` paths through circuit-to-svg's transform; trace-solver tracPaths; NetlistDraw 1.3-width polylines; circuitgen `path.wire` / legacy `line.wire`; netlistsvg `line.net_N`; wirewright `WIRE` lines), fits scale/translation and x/y sign (handles tscircuit's y-up circuit coords versus y-down SVG), and requires >= 0.90 wire-segment coverage in BOTH directions at 1.5 px tolerance. Guard failures are `convertError` rows and are never scored; guard pass rate is reported per engine/mode in `ROUND2.md`.
+- Timeouts: 120 s per engine job (schematizer per attempt, each tsc mode, trace solver, NetlistDraw mode, netlistsvg render); 45 s per circuitgen mode and 45 s per wirewright render. Timeouts are `error` rows. Every row has `engine`, `mode`, `ms`, and either `guard`+metrics+`matchScore` or `error`/`convertError`.
+
+### Addendum observations — NetlistDraw benchmarks / AMSchem
+- `benchmarks/gallery/svg-metrics.mjs` measures crossings, visible wire length, component overlaps, label overlaps, labels touching wires and explicit/dashed bulk routes, alongside electrical-preservation checks; its Gallery references are downloaded CC0-1.0 projects, not AMSchem.
+- `examples/amschem/` contains 10 AMSchem Core40 **source Spectre netlists** from `AMSchem-core40-dataset.zip`. The archive has no separate license/attribution manifest; NetlistDraw attributes them to AMSchem and notes they are not relicensed by NetlistDraw's MIT license (consult amschem.com benchmark terms). We did not copy any into this repo. `examples/amschem/canvas-demo/*.icproj.json` are NetlistDraw's own Analog Canvas exports for import/export demos, **not human-drawn reference schematics**; no human-drawn AMSchem references ship in the NetlistDraw checkout, so no extra golden source was added.
+
+### Round-2 sample results
+
+Full report: `/mnt/storage/schem-baselines/ROUND2.md`; contact sheet: `/mnt/storage/schem-baselines/round2-contact-sheet.png`.
+
+Reproduce: `node scripts/baselines/run-round2.mjs --sample --timeout 120000 --cg-timeout 45000 --ww-timeout 45000 --out /mnt/storage/schem-baselines/jsonl/round2-sample.jsonl --work /mnt/storage/schem-baselines/work-r2`, then `node scripts/baselines/summarize-round2.mjs`, `node scripts/baselines/make-round2-report.mjs`, `node scripts/baselines/render-round2-contact.mjs`.
+
+### Round 2 aggregate sample table (all 53 circuits)
+
+Defects are `mean (struct/conv)` per scored circuit; `—` means the engine produced no scored row. O3 is the mean `compareGolden` score on the golden circuits the engine actually drew (`n` of 50); components are mean agreeing fraction.
+
+| engine | mode | scored/err | guard pass | clean % | mean defects (S/C) | median defects | O3 n | O3 mean | h | v | copper | ports | orient | median ms |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| ours | projection | 53/0 | n/a | 60% | 4.04 (3.98/0.06) | 0 | 50 | 67% | 52% | 46% | 91% | 98% | 46% | 590 |
+| schematizer-fair | fair-retry | 53/0 | 100% (53/53) | 26% | 18.79 (13.77/5.02) | 4 | 50 | 72% | 43% | 55% | 97% | 97% | 70% | 454 |
+| tscircuit-fair | default | 53/0 | 100% (53/53) | 6% | 24.26 (9.09/15.17) | 6 | 50 | 61% | 45% | 27% | 74% | 96% | 63% | 933 |
+| tscircuit-fair | match-adapt | 53/0 | 100% (53/53) | 6% | 24.26 (9.09/15.17) | 6 | 50 | 61% | 45% | 27% | 74% | 96% | 63% | 694 |
+| tscircuit-fair | grid | 53/0 | 100% (53/53) | 4% | 23.81 (17.55/6.26) | 8 | 50 | 48% | 34% | 40% | 38% | 96% | 34% | 569 |
+| tscircuit-fair | flex | 53/0 | 100% (53/53) | 0% | 31.6 (19.96/11.64) | 7 | 50 | 42% | 36% | 21% | 21% | 96% | 34% | 512 |
+| tscircuit-fair | relative | 47/6 | 100% (47/47) | 0% | 255.96 (13.77/242.19) | 46 | 45 | 41% | 15% | 21% | 37% | 95% | 35% | 572 |
+| tscircuit-trace-solver | our-placement | 53/0 | 100% (53/53) | 8% | 13.77 (8.36/5.42) | 6 | 50 | 59% | 52% | 46% | 55% | 97% | 46% | 141 |
+| netlistdraw | auto | 53/0 | 100% (53/53) | 0% | 206.79 (195.02/11.77) | 12 | 50 | 66% | 45% | 55% | 95% | 72% | 66% | 159 |
+| netlistdraw | elk | 53/0 | 100% (53/53) | 0% | 564.77 (552.06/12.72) | 12 | 50 | 68% | 50% | 59% | 95% | 72% | 66% | 213 |
+| circuitgen | plain | 34/19 | 100% (34/34) | 79% | 0.38 (0/0.38) | 0 | 34 | 42% | 42% | 35% | 100% | 0% | 33% | 3521 |
+| circuitgen | optimize | 35/18 | 100% (35/35) | 77% | 0.37 (0/0.37) | 0 | 35 | 42% | 41% | 35% | 100% | 0% | 35% | 4828 |
+| netlistsvg | analog | 49/4 | 100% (49/49) | 8% | 545801.71 (545801.02/0.69) | 17 | 46 | 73% | 51% | 53% | 96% | 99% | 64% | 273 |
+| wirewright | hola | 6/47 | 100% (6/6) | 0% | 23.83 (9.5/14.33) | 29 | 6 | 48% | 32% | 30% | 0% | 100% | 76% | 863 |
+| asg | xschem | 0/53 | n/a | n/a | — | — | 0 | — | — | — | — | — | — | — |
+
+Common both-drew panel (goldens where all 13 comparison engine/modes scored): **31 circuits**. O3 means on that exact panel:
+
+| engine | mode | O3 on common panel |
+|---|---|---:|
+| ours | projection | 66% (n=31) |
+| schematizer-fair | fair-retry | 73% (n=31) |
+| tscircuit-fair | default | 60% (n=31) |
+| tscircuit-fair | match-adapt | 60% (n=31) |
+| tscircuit-fair | grid | 46% (n=31) |
+| tscircuit-fair | flex | 38% (n=31) |
+| tscircuit-fair | relative | 38% (n=31) |
+| tscircuit-trace-solver | our-placement | 57% (n=31) |
+| netlistdraw | auto | 72% (n=31) |
+| netlistdraw | elk | 74% (n=31) |
+| circuitgen | plain | 42% (n=31) |
+| circuitgen | optimize | 42% (n=31) |
+| netlistsvg | analog | 75% (n=31) |
+| wirewright | hola | 48% (n=4) |
+
+### Round 2 defect classes (means per scored circuit; sums in parentheses)
+
+| engine | mode | defects | islands | lonePower | brokenPairs | railLabels | autoNames | crossings | bends | textOnCopper | leaderEndNear | textOnText | textOnBody | truncated | gndHigh | vccLow | area |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| ours | projection | 4.04 (214) | 1.38 (73) | 0 (0) | 2.09 (111) | 0 (0) | 0 (0) | 0.51 (27) | 17.15 (909) | 0 (0) | 0.06 (3) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 741915.31 (39321511.2) |
+| schematizer-fair | fair-retry | 18.79 (996) | 5.77 (306) | 0 (0) | 4.25 (225) | 0.06 (3) | 0 (0) | 3.75 (199) | 13.06 (692) | 1.47 (78) | 0.6 (32) | 0.77 (41) | 2.11 (112) | 0 (0) | 0 (0) | 0 (0) | 415994.12 (22047688.312) |
+| tscircuit-fair | default | 24.26 (1286) | 1.87 (99) | 0.02 (1) | 3.49 (185) | 0.08 (4) | 0 (0) | 3.74 (198) | 38.64 (2048) | 12.53 (664) | 0.3 (16) | 1.85 (98) | 0.4 (21) | 0 (0) | 0 (0) | 0 (0) | 1037596.56 (54992617.77890799) |
+| tscircuit-fair | match-adapt | 24.26 (1286) | 1.87 (99) | 0.02 (1) | 3.49 (185) | 0.08 (4) | 0 (0) | 3.74 (198) | 38.64 (2048) | 12.53 (664) | 0.3 (16) | 1.85 (98) | 0.4 (21) | 0 (0) | 0 (0) | 0 (0) | 1037596.56 (54992617.77890799) |
+| tscircuit-fair | grid | 23.81 (1262) | 8.4 (445) | 0.08 (4) | 7.43 (394) | 0.21 (11) | 0 (0) | 1.72 (91) | 36.89 (1955) | 3.66 (194) | 0.25 (13) | 1.6 (85) | 0.47 (25) | 0 (0) | 0 (0) | 0 (0) | 999084.09 (52951456.998452) |
+| tscircuit-fair | flex | 31.6 (1675) | 11.13 (590) | 0.11 (6) | 8.4 (445) | 0.28 (15) | 0 (0) | 0.43 (23) | 23.25 (1232) | 1.17 (62) | 0.75 (40) | 1.4 (74) | 7.92 (420) | 0 (0) | 0 (0) | 0 (0) | 2233921.12 (118397819.55494995) |
+| tscircuit-fair | relative | 255.96 (12030) | 11.15 (524) | 0.13 (6) | 2.47 (116) | 0.38 (18) | 0 (0) | 0.15 (7) | 12.21 (574) | 5.81 (273) | 3.62 (170) | 232.23 (10915) | 0.02 (1) | 0 (0) | 0 (0) | 0 (0) | 47314.13 (2223764.1761) |
+| tscircuit-trace-solver | our-placement | 13.77 (730) | 2.42 (128) | 0.04 (2) | 4.02 (213) | 2.4 (127) | 0 (0) | 1.92 (102) | 36.42 (1930) | 1.72 (91) | 0.13 (7) | 0.34 (18) | 0.79 (42) | 0 (0) | 0 (0) | 0 (0) | 620490.28 (32885984.702490006) |
+| netlistdraw | auto | 206.79 (10960) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 195.02 (10336) | 114.66 (6077) | 11.77 (624) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 954529.02 (50590037.820700005) |
+| netlistdraw | elk | 564.77 (29933) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 552.06 (29259) | 64.3 (3408) | 11.72 (621) | 0 (0) | 0.58 (31) | 0.42 (22) | 0 (0) | 0 (0) | 0 (0) | 892131.62 (47282976.021400005) |
+| circuitgen | plain | 0.38 (13) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 26.29 (894) | 0.38 (13) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 1153847.78 (39230824.410000004) |
+| circuitgen | optimize | 0.37 (13) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 26.54 (929) | 0.37 (13) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 1020383.7 (35713429.54) |
+| netlistsvg | analog | 545801.71 (26744284) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 545801.02 (26744250) | 211.31 (10354) | 0.69 (34) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 4700369.98 (230318129.17000002) |
+| wirewright | hola | 23.83 (143) | 0 (0) | 0 (0) | 0 (0) | 0.5 (3) | 6.5 (39) | 9.5 (57) | 47.5 (285) | 7.33 (44) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 0 (0) | 1982860 (11897160) |
+| asg | xschem | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |
+
+### Round 2 errors per engine/mode
+
+| engine | mode | errors | distinct messages | example |
+|---|---|---:|---:|---|
+| ours | projection | 0 | 0 | — |
+| schematizer-fair | fair-retry | 0 | 0 | — |
+| tscircuit-fair | default | 0 | 0 | — |
+| tscircuit-fair | match-adapt | 0 | 0 | — |
+| tscircuit-fair | grid | 0 | 0 | — |
+| tscircuit-fair | flex | 0 | 0 | — |
+| tscircuit-fair | relative | 6 | 1 | tscircuit-fair timeout after 120000ms |
+| tscircuit-trace-solver | our-placement | 0 | 0 | — |
+| netlistdraw | auto | 0 | 0 | — |
+| netlistdraw | elk | 0 | 0 | — |
+| circuitgen | plain | 19 | 6 | circuitgen timeout after 45000ms |
+| circuitgen | optimize | 18 | 2 | circuitgen timeout after 45000ms |
+| netlistsvg | analog | 4 | 1 | no SVG output |
+| wirewright | hola | 47 | 46 | unsupported-kind: rendered 2/3 symbols; dropped 1 part(s) (uno1) |
+| asg | xschem | 53 | 1 | ASG 1.1.0 dropped: installed bentley-ottmann 2.3.0 + numpy + lark (metadata declared no deps); CLI starts but fails on a minimal .spc with ValueError: too many values to unpack (as |
+
+**tscircuit-fair:relative errors (6)**
+
+- 6× `tscircuit-fair timeout after 120000ms` — e.g. `lab-schmitt-clap/circuit.json`, `lab-toggle-flip-flop/circuit.json`, `lab-touch-darlington/circuit.json`, `pc114-alu-flags/circuit.json`, `school-led-people-dog-3aa-220/circuit.json`, `pc118-eight-bit-machine/circuit.json`
+
+**circuitgen:plain errors (19)**
+
+- 12× `circuitgen timeout after 45000ms` — e.g. `60-retro-console/circuit-flat.json`, `disp-sevenseg/circuit.json`, `eater6502-blink/circuit.json`, `lab-counter-timer/circuit.json`, `lab-motor-speed/circuit.json`, `lab-nand-code-lock/circuit.json`
+- 1× `NetlistRenderError: No verified layout after routing and spacing retries: Unable to construct an electrically verified schematic. all-wire: No collision-free path for net n2 | all-wire: Wires from n7 and n3 intersect | wide-first: No collision-free path for ne` — e.g. `arduino-04-read-ascii-string/circuit.json`
+- 1× `NetlistRenderError: No verified layout after routing and spacing retries: Unable to construct an electrically verified schematic. all-wire: Wires from n1 and n4 intersect | all-wire: Wires from n2 and n3 intersect | wide-first: Wires from n1 and n4 intersect |` — e.g. `i2c-scanner/circuit.arduino-nano.json`
+- 1× `NetlistRenderError: No verified layout after routing and spacing retries: Unable to construct an electrically verified schematic. all-wire: No collision-free path for net n2 | all-wire: No collision-free path for net n3 | wide-first: No collision-free path for` — e.g. `lab-2bit-dac/circuit.json`
+- 1× `NetlistRenderError: No verified layout after routing and spacing retries: Unable to construct an electrically verified schematic. all-wire: Wires from n5 and n3 intersect | all-wire: Wires from n3 and n4 intersect | wide-first: Wires from n4 and n6 intersect |` — e.g. `lab-amp-horn/circuit.json`
+- 3× `NetlistRenderError: No verified layout after routing and spacing retries: Circuit exceeds router grid limits` — e.g. `pc118-eight-bit-machine/circuit.json`, `pc117-microcoded-machine/circuit.json`, `pc110-the-machine/circuit.json`
+
+**circuitgen:optimize errors (18)**
+
+- 15× `circuitgen timeout after 45000ms` — e.g. `60-retro-console/circuit-flat.json`, `arduino-04-read-ascii-string/circuit.json`, `disp-sevenseg/circuit.json`, `eater6502-blink/circuit.json`, `i2c-scanner/circuit.arduino-nano.json`, `lab-2bit-dac/circuit.json`
+- 3× `NetlistRenderError: No verified layout after routing and spacing retries: Circuit exceeds router grid limits` — e.g. `pc118-eight-bit-machine/circuit.json`, `pc117-microcoded-machine/circuit.json`, `pc110-the-machine/circuit.json`
+
+**netlistsvg:analog errors (4)**
+
+- 4× `no SVG output` — e.g. `lab-2bit-dac/circuit.json`, `lab-nand-code-lock/circuit.json`, `pc93-nand-is-universal/circuit.json`, `z80-bench/circuit.json`
+
+**wirewright:hola errors (47)**
+
+- 1× `unsupported-kind: rendered 2/3 symbols; dropped 1 part(s) (uno1)` — e.g. `01-blink/circuit.arduino-uno.json`
+- 2× `unsupported-kind: rendered 4/5 symbols; dropped 1 part(s) (mcu1)` — e.g. `06-active-low-high/circuit.json`, `33-inductive-no-flyback/circuit-flat.stc12c5a60s2.json`
+- 1× `unsupported-kind: rendered 4/6 symbols; dropped 2 part(s) (uno1, POT_pot)` — e.g. `10-motor-speed/circuit.arduino-uno.json`
+- 1× `unsupported-kind: rendered 6/7 symbols; dropped 1 part(s) (uno1)` — e.g. `19-logic-or-gate/circuit-flat.arduino-uno.json`
+- 1× `unsupported-kind: rendered 2/4 symbols; dropped 2 part(s) (mega1, LCD)` — e.g. `49-lcd-hello/circuit-flat.arduino-mega.json`
+- 1× `unsupported-kind: rendered 2/4 symbols; dropped 2 part(s) (uno1, OLED)` — e.g. `55-oled-hello/circuit.arduino-uno.json`
+- 1× `unsupported-kind: rendered 7/12 symbols; dropped 5 part(s) (stc151, dis2, dis3, ls1, dis1)` — e.g. `60-retro-console/circuit-flat.json`
+- 1× `unsupported-kind: rendered 3/6 symbols; dropped 3 part(s) (nano, lcd1, load1)` — e.g. `74-ammeter/circuit.json`
+- 1× `unsupported-kind: rendered 3/8 symbols; dropped 5 part(s) (board, potR, potG, potB, rgb)` — e.g. `arduino-04-read-ascii-string/circuit.json`
+- 1× `unsupported-kind: rendered 12/13 symbols; dropped 1 part(s) (board)` — e.g. `arduino-05-arrays/circuit.json`
+- 1× `unsupported-kind: rendered 2/4 symbols; dropped 2 part(s) (board, us)` — e.g. `arduino-06-ping/circuit-flat.pico.json`
+- 1× `unsupported-kind: rendered 2/4 symbols; dropped 2 part(s) (MCU, BUZZ_speaker)` — e.g. `arduino-sk-p06-light-theremin/circuit-flat.json`
+- 1× `unsupported-kind: rendered 2/4 symbols; dropped 2 part(s) (MCU, TILT_tilt)` — e.g. `arduino-sk-p11-crystal-ball/circuit.attiny85.json`
+- 1× `unsupported-kind: rendered 7/9 symbols; dropped 2 part(s) (mcu1, dis1)` — e.g. `disp-sevenseg/circuit.json`
+- 1× `unsupported-kind: rendered 16/22 symbols; dropped 6 part(s) (cpu, ram, rom, via, glue1, ...)` — e.g. `eater6502-blink/circuit.json`
+- 1× `unsupported-kind: rendered 4/7 symbols; dropped 3 part(s) (MCU, RTC_clock, EEPROM_memory)` — e.g. `i2c-scanner/circuit.arduino-nano.json`
+- 1× `unsupported-kind: rendered 8/12 symbols; dropped 4 part(s) (slide_switch_6, slide_switch_7, lm324_13, voltmeter_14)` — e.g. `lab-2bit-dac/circuit.json`
+- 1× `unsupported-kind: rendered 7/9 symbols; dropped 2 part(s) (lm386_3, oscilloscope_10)` — e.g. `lab-amp-horn/circuit.json`
+- 1× `unsupported-kind: rendered 11/12 symbols; dropped 1 part(s) (potentiometer_10)` — e.g. `lab-astable-blinker/circuit.json`
+- 1× `unsupported-kind: rendered 7/11 symbols; dropped 4 part(s) (potentiometer_4, voltmeter_10, voltmeter_11, voltmeter_12)` — e.g. `lab-ce-vs-follower/circuit.json`
+- 1× `unsupported-kind: rendered 17/19 symbols; dropped 2 part(s) (osc, cnt)` — e.g. `lab-counter-timer/circuit.json`
+- 1× `unsupported-kind: rendered 9/10 symbols; dropped 1 part(s) (oscilloscope_11)` — e.g. `lab-lc-oscillator/circuit.json`
+- 1× `unsupported-kind: rendered 5/8 symbols; dropped 3 part(s) (u1, meter, pot)` — e.g. `lab-led-light-sensor/circuit.json`
+- 1× `unsupported-kind: rendered 9/13 symbols; dropped 4 part(s) (pot, u1, am, vm)` — e.g. `lab-led-threshold/circuit.json`
+- 1× `unsupported-kind: rendered 7/8 electrical symbols; dropped 1 part(s) (phototransistor_6)` — e.g. `lab-liquid-level/circuit.json`
+- 1× `unsupported-kind: rendered 6/10 symbols; dropped 4 part(s) (shunt_sw, mt_meter, ma_meter, mb_meter)` — e.g. `lab-meter-shunt/circuit.json`
+- 1× `unsupported-kind: rendered 15/22 symbols; dropped 7 part(s) (dc_motor_encoder_3, timer_555_7, analog_meter_13, potentiometer_15, lm358_16, ...)` — e.g. `lab-motor-speed/circuit.json`
+- 1× `unsupported-kind: rendered 16/18 symbols; dropped 2 part(s) (slide_switch_3, slide_switch_5)` — e.g. `lab-motorboat/circuit.json`
+- 1× `unsupported-kind: rendered 11/15 symbols; dropped 4 part(s) (sw, u1, u2, k1)` — e.g. `lab-nand-code-lock/circuit.json`
+- 1× `unsupported-kind: rendered 14/15 symbols; dropped 1 part(s) (npn_4)` — e.g. `lab-noise-drum/circuit.json`
+- 1× `unsupported-kind: rendered 3/6 symbols; dropped 3 part(s) (am, load, vm_load)` — e.g. `lab-power-matching/circuit.json`
+- 1× `unsupported-kind: rendered 17/18 symbols; dropped 1 part(s) (bias)` — e.g. `lab-schmitt-clap/circuit.json`
+- 1× `unsupported-kind: rendered 7/8 symbols; dropped 1 part(s) (field_probe_3)` — e.g. `lab-touch-paper/circuit.json`
+- 1× `unsupported-kind: rendered 14/17 symbols; dropped 3 part(s) (u1, u2, swi)` — e.g. `pc105-instruction-decoder/circuit.json`
+- 1× `unsupported-kind: rendered 37/47 symbols; dropped 10 part(s) (a_lo, a_hi, b_lo, b_hi, swm, ...)` — e.g. `pc114-alu-flags/circuit.json`
+- 1× `unsupported-kind: rendered 6/7 symbols; dropped 1 part(s) (gate1)` — e.g. `pc28-logic-interlock/circuit.json`
+- 1× `unsupported-kind: rendered 18/21 symbols; dropped 3 part(s) (timer_555_3, decade_counter_4, tilt_sensor_9)` — e.g. `pc83-gluecksrad/circuit.json`
+- 1× `unsupported-kind: rendered 4/6 symbols; dropped 2 part(s) (sw1, u1)` — e.g. `pc90-74hc08-and-gate/circuit.json`
+- 1× `unsupported-kind: rendered 8/11 symbols; dropped 3 part(s) (sw1, u1, u2)` — e.g. `pc93-nand-is-universal/circuit.json`
+- 1× `unsupported-kind: rendered 2/4 symbols; dropped 2 part(s) (pot1, pico1)` — e.g. `pico03-two-tasks/circuit-flat.json`
+- 1× `unsupported-kind: rendered 17/19 symbols; dropped 2 part(s) (resistor_4, diode_19)` — e.g. `school-led-people-dog-3aa-220/circuit.json`
+- 1× `unsupported-kind: rendered 16/24 symbols; dropped 8 part(s) (potentiometer_27, potentiometer_34, potentiometer_40, potentiometer_46, potentiometer_52, ...)` — e.g. `school-miniorgan-107056/circuit.json`
+- 1× `unsupported-kind: rendered 0/6 symbols; dropped 6 part(s) (cpu, ram, rom, acia, glue1, ...)` — e.g. `z80-bench/circuit.json`
+- 1× `unsupported-kind: rendered 80/117 symbols; dropped 37 part(s) (step, wrap, rom_lo, rom_hi, pc, ...)` — e.g. `pc118-eight-bit-machine/circuit.json`
+- 1× `unsupported-kind: rendered 56/81 symbols; dropped 25 part(s) (step, wrap, rom_lo, rom_hi, pc, ...)` — e.g. `pc117-microcoded-machine/circuit.json`
+- 1× `unsupported-kind: rendered 62/89 symbols; dropped 27 part(s) (ring, pc, ram, mar, ir, ...)` — e.g. `pc110-the-machine/circuit.json`
+
+**asg:xschem errors (53)**
+
+- 53× `ASG 1.1.0 dropped: installed bentley-ottmann 2.3.0 + numpy + lark (metadata declared no deps); CLI starts but fails on a minimal .spc with ValueError: too many values to unpack (asg.generation.constraint_asg), and its SPICE grammar lacks .model/V/I/switch used` — e.g. `01-blink/circuit.arduino-uno.json`, `06-active-low-high/circuit.json`, `10-motor-speed/circuit.arduino-uno.json`, `19-logic-or-gate/circuit-flat.arduino-uno.json`, `33-inductive-no-flyback/circuit-flat.stc12c5a60s2.json`, `38-npn-switch/circuit.json`
+
+### Schematizer fair retry ladder — attempts and errors per stage
+
+| stage | label | attempts | routed ok | errors | first-success rows |
+|---|---|---:|---:|---:|---:|
+| 0 | seed=1 tries=1 | 53 | 37 | 16 | 37 |
+| 1 | seed=1 tries=8 | 16 | 6 | 10 | 6 |
+| 2 | seeds=2..5 tries=1 | 40 | 0 | 40 | 0 |
+| 3 | auto-stub seed=1 tries=1 | 10 | 10 | 0 | 10 |
+
+Circuits still erroring after all stages: **0** of 53.
+
+### Round 2 per-circuit sample tables
+
+Cells are `defects (S/C)`, `O3`, or `ERR`; `—` = no row. Columns are engine:mode.
+
+#### Defects per circuit (structural/convention)
+
+| circuit | ours:projection | schematizer-fair:fair-retry | tscircuit-fair:default | tscircuit-fair:match-adapt | tscircuit-fair:grid | tscircuit-fair:flex | tscircuit-fair:relative | tscircuit-trace-solver:our-placement | netlistdraw:auto | netlistdraw:elk | circuitgen:plain | circuitgen:optimize | netlistsvg:analog | wirewright:hola | asg:xschem |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `01-blink/circuit.arduino-uno.json` | 0 (0/0) | 0 (0/0) | 2 (1/1) | 2 (1/1) | 5 (5/0) | 2 (2/0) | 9 (5/4) | 1 (1/0) | 2 (0/2) | 2 (0/2) | 0 (0/0) | 0 (0/0) | 0 (0/0) | ERR | ERR |
+| `06-active-low-high/circuit.json` | 0 (0/0) | 0 (0/0) | 2 (0/2) | 2 (0/2) | 3 (3/0) | 3 (3/0) | 12 (4/8) | 1 (1/0) | 5 (1/4) | 4 (0/4) | 0 (0/0) | 0 (0/0) | 7 (7/0) | ERR | ERR |
+| `10-motor-speed/circuit.arduino-uno.json` | 0 (0/0) | 0 (0/0) | 4 (3/1) | 4 (3/1) | 7 (4/3) | 4 (4/0) | 21 (10/11) | 2 (0/2) | 4 (0/4) | 6 (1/5) | 0 (0/0) | 0 (0/0) | 53 (52/1) | ERR | ERR |
+| `19-logic-or-gate/circuit-flat.arduino-uno.json` | 0 (0/0) | 0 (0/0) | 5 (3/2) | 5 (3/2) | 2 (2/0) | 9 (8/1) | 36 (10/26) | 1 (1/0) | 8 (2/6) | 10 (2/8) | 0 (0/0) | 0 (0/0) | 19 (19/0) | ERR | ERR |
+| `33-inductive-no-flyback/circuit-flat.stc12c5a60s2.json` | 0 (0/0) | 0 (0/0) | 0 (0/0) | 0 (0/0) | 1 (1/0) | 4 (4/0) | 12 (7/5) | 3 (2/1) | 4 (1/3) | 4 (0/4) | 0 (0/0) | 0 (0/0) | 4 (4/0) | ERR | ERR |
+| `38-npn-switch/circuit.json` | 0 (0/0) | 0 (0/0) | 3 (1/2) | 3 (1/2) | 1 (1/0) | 4 (4/0) | 27 (9/18) | 2 (1/1) | 4 (0/4) | 5 (0/5) | 0 (0/0) | 0 (0/0) | 1 (1/0) | 14 (4/10) | ERR |
+| `47-battery-led/circuit.json` | 0 (0/0) | 0 (0/0) | 1 (0/1) | 1 (0/1) | 1 (1/0) | 3 (0/3) | 12 (3/9) | 0 (0/0) | 3 (0/3) | 3 (0/3) | 0 (0/0) | 0 (0/0) | 0 (0/0) | 5 (0/5) | ERR |
+| `49-lcd-hello/circuit-flat.arduino-mega.json` | 0 (0/0) | 1 (1/0) | 4 (3/1) | 4 (3/1) | 0 (0/0) | 3 (3/0) | 5 (2/3) | 4 (2/2) | 4 (2/2) | 3 (1/2) | 0 (0/0) | 0 (0/0) | 17 (17/0) | ERR | ERR |
+| `55-oled-hello/circuit.arduino-uno.json` | 0 (0/0) | 1 (1/0) | 4 (3/1) | 4 (3/1) | 1 (1/0) | 3 (3/0) | 7 (4/3) | 4 (2/2) | 4 (2/2) | 3 (1/2) | 0 (0/0) | 0 (0/0) | 17 (17/0) | ERR | ERR |
+| `60-retro-console/circuit-flat.json` | 1 (1/0) | 24 (24/0) | 10 (5/5) | 10 (5/5) | 6 (5/1) | 5 (5/0) | 30 (7/23) | 15 (12/3) | 336 (330/6) | 683 (676/7) | ERR | ERR | 768 (768/0) | ERR | ERR |
+| `74-ammeter/circuit.json` | 0 (0/0) | 2 (2/0) | 6 (4/2) | 6 (4/2) | 3 (2/1) | 6 (6/0) | 11 (4/7) | 4 (2/2) | 6 (3/3) | 6 (3/3) | 0 (0/0) | 0 (0/0) | 56 (56/0) | ERR | ERR |
+| `arduino-04-read-ascii-string/circuit.json` | 0 (0/0) | 5 (5/0) | 9 (7/2) | 9 (7/2) | 10 (10/0) | 11 (11/0) | 46 (17/29) | 9 (7/2) | 18 (15/3) | 8 (5/3) | ERR | ERR | 94 (94/0) | ERR | ERR |
+| `arduino-05-arrays/circuit.json` | 0 (0/0) | 15 (13/2) | 6 (0/6) | 6 (0/6) | 18 (16/2) | 23 (23/0) | 167 (20/147) | 3 (3/0) | 27 (15/12) | 17 (5/12) | 1 (0/1) | 1 (0/1) | 7 (7/0) | ERR | ERR |
+| `arduino-06-ping/circuit-flat.pico.json` | 0 (0/0) | 0 (0/0) | 5 (2/3) | 5 (2/3) | 6 (5/1) | 6 (6/0) | 13 (6/7) | 2 (1/1) | 4 (2/2) | 2 (0/2) | 0 (0/0) | 0 (0/0) | 27 (26/1) | ERR | ERR |
+| `arduino-sk-p06-light-theremin/circuit-flat.json` | 0 (0/0) | 0 (0/0) | 1 (1/0) | 1 (1/0) | 0 (0/0) | 4 (4/0) | 9 (6/3) | 0 (0/0) | 2 (0/2) | 3 (1/2) | 0 (0/0) | 0 (0/0) | 4 (4/0) | ERR | ERR |
+| `arduino-sk-p11-crystal-ball/circuit.attiny85.json` | 0 (0/0) | 1 (0/1) | 4 (2/2) | 4 (2/2) | 1 (1/0) | 2 (2/0) | 8 (4/4) | 2 (2/0) | 2 (0/2) | 2 (0/2) | 0 (0/0) | 0 (0/0) | 16 (15/1) | ERR | ERR |
+| `disp-sevenseg/circuit.json` | 0 (0/0) | 20 (19/1) | 5 (3/2) | 5 (3/2) | 12 (12/0) | 12 (12/0) | 57 (15/42) | 13 (13/0) | 28 (21/7) | 28 (21/7) | ERR | ERR | 14 (14/0) | ERR | ERR |
+| `eater6502-blink/circuit.json` | 1 (1/0) | 21 (20/1) | 51 (5/46) | 51 (5/46) | 40 (38/2) | 37 (36/1) | 247 (28/219) | 21 (10/11) | 2400 (2384/16) | 2400 (2384/16) | ERR | ERR | 12656 (12656/0) | ERR | ERR |
+| `i2c-scanner/circuit.arduino-nano.json` | 0 (0/0) | 6 (6/0) | 9 (8/1) | 9 (8/1) | 5 (3/2) | 7 (7/0) | 21 (7/14) | 9 (4/5) | 8 (4/4) | 10 (5/5) | ERR | ERR | 433 (432/1) | ERR | ERR |
+| `lab-2bit-dac/circuit.json` | 0 (0/0) | 23 (16/7) | 12 (5/7) | 12 (5/7) | 8 (5/3) | 6 (5/1) | 64 (5/59) | 17 (6/11) | 31 (23/8) | 29 (20/9) | ERR | ERR | ERR | ERR | ERR |
+| `lab-amp-horn/circuit.json` | 0 (0/0) | 3 (0/3) | 10 (3/7) | 10 (3/7) | 11 (4/7) | 17 (11/6) | 46 (7/39) | 8 (2/6) | 10 (3/7) | 10 (2/8) | ERR | 1 (0/1) | 124 (122/2) | ERR | ERR |
+| `lab-applause-meter/circuit.json` | 1 (1/0) | 2 (2/0) | 5 (3/2) | 5 (3/2) | 8 (5/3) | 10 (4/6) | 137 (11/126) | 6 (5/1) | 12 (0/12) | 14 (1/13) | 1 (0/1) | 1 (0/1) | 1 (1/0) | 29 (9/20) | ERR |
+| `lab-astable-blinker/circuit.json` | 0 (0/0) | 7 (4/3) | 8 (4/4) | 8 (4/4) | 13 (5/8) | 4 (4/0) | 125 (12/113) | 6 (3/3) | 15 (4/11) | 16 (5/11) | 1 (0/1) | 1 (0/1) | 7 (6/1) | ERR | ERR |
+| `lab-battery-threshold/circuit.json` | 0 (0/0) | 7 (0/7) | 8 (0/8) | 8 (0/8) | 15 (12/3) | 12 (12/0) | 192 (15/177) | 17 (11/6) | 16 (0/16) | 24 (2/22) | 0 (0/0) | 0 (0/0) | 14 (14/0) | 34 (15/19) | ERR |
+| `lab-ce-vs-follower/circuit.json` | 1 (1/0) | 0 (0/0) | 6 (3/3) | 6 (3/3) | 10 (8/2) | 7 (7/0) | 54 (8/46) | 7 (1/6) | 14 (7/7) | 12 (4/8) | 2 (0/2) | 1 (0/1) | 49 (48/1) | ERR | ERR |
+| `lab-counter-timer/circuit.json` | 4 (4/0) | 20 (19/1) | 21 (9/12) | 21 (9/12) | 23 (20/3) | 19 (17/2) | 244 (24/220) | 16 (12/4) | 31 (14/17) | 52 (35/17) | ERR | ERR | 372 (372/0) | ERR | ERR |
+| `lab-lc-oscillator/circuit.json` | 0 (0/0) | 3 (1/2) | 4 (1/3) | 4 (1/3) | 4 (3/1) | 1 (1/0) | 55 (9/46) | 4 (1/3) | 12 (3/9) | 12 (2/10) | 0 (0/0) | 0 (0/0) | 17 (16/1) | ERR | ERR |
+| `lab-led-light-sensor/circuit.json` | 0 (0/0) | 2 (2/0) | 5 (1/4) | 5 (1/4) | 4 (4/0) | 7 (7/0) | 39 (11/28) | 12 (6/6) | 6 (1/5) | 7 (2/5) | 0 (0/0) | 0 (0/0) | 48 (48/0) | ERR | ERR |
+| `lab-led-threshold/circuit.json` | 0 (0/0) | 2 (0/2) | 12 (5/7) | 12 (5/7) | 10 (8/2) | 12 (12/0) | 88 (11/77) | 5 (2/3) | 12 (3/9) | 9 (0/9) | 0 (0/0) | 0 (0/0) | 347 (347/0) | ERR | ERR |
+| `lab-liquid-level/circuit.json` | 0 (0/0) | 2 (0/2) | 4 (0/4) | 4 (0/4) | 7 (7/0) | 8 (8/0) | 39 (8/31) | 7 (4/3) | 8 (1/7) | 7 (0/7) | 0 (0/0) | 0 (0/0) | 0 (0/0) | ERR | ERR |
+| `lab-meter-shunt/circuit.json` | 0 (0/0) | 0 (0/0) | 5 (1/4) | 5 (1/4) | 5 (4/1) | 5 (4/1) | 55 (11/44) | 5 (4/1) | 11 (5/6) | 7 (1/6) | 0 (0/0) | 0 (0/0) | 2 (2/0) | ERR | ERR |
+| `lab-motor-speed/circuit.json` | 1 (1/0) | 16 (7/9) | 21 (12/9) | 21 (12/9) | 41 (27/14) | 28 (26/2) | 251 (26/225) | 42 (16/26) | 39 (24/15) | 97 (79/18) | ERR | ERR | 4306 (4297/9) | ERR | ERR |
+| `lab-motorboat/circuit.json` | 1 (1/0) | 9 (2/7) | 19 (5/14) | 19 (5/14) | 14 (3/11) | 9 (6/3) | 193 (13/180) | 18 (2/16) | 20 (4/16) | 35 (10/25) | 1 (0/1) | 1 (0/1) | 8 (5/3) | ERR | ERR |
+| `lab-nand-code-lock/circuit.json` | 2 (2/0) | 20 (20/0) | 20 (10/10) | 20 (10/10) | 12 (10/2) | 16 (15/1) | 119 (20/99) | 13 (7/6) | 42 (32/10) | 54 (44/10) | ERR | ERR | ERR | ERR | ERR |
+| `lab-noise-drum/circuit.json` | 1 (1/0) | 4 (1/3) | 8 (1/7) | 8 (1/7) | 9 (6/3) | 10 (10/0) | 128 (15/113) | 10 (5/5) | 16 (2/14) | 18 (0/18) | 0 (0/0) | 0 (0/0) | 8 (7/1) | ERR | ERR |
+| `lab-power-matching/circuit.json` | 0 (0/0) | 0 (0/0) | 0 (0/0) | 0 (0/0) | 4 (0/4) | 7 (4/3) | 16 (4/12) | 1 (1/0) | 6 (3/3) | 3 (0/3) | 0 (0/0) | 0 (0/0) | 5 (5/0) | ERR | ERR |
+| `lab-schmitt-clap/circuit.json` | 3 (3/0) | 7 (3/4) | 9 (1/8) | 9 (1/8) | 10 (10/0) | 13 (13/0) | ERR | 5 (4/1) | 22 (6/16) | 26 (11/15) | ERR | ERR | 49 (49/0) | ERR | ERR |
+| `lab-toggle-flip-flop/circuit.json` | 1 (1/0) | 9 (8/1) | 7 (0/7) | 7 (0/7) | 12 (6/6) | 6 (6/0) | ERR | 6 (4/2) | 15 (2/13) | 23 (5/18) | 4 (0/4) | 4 (0/4) | 8 (8/0) | 29 (14/15) | ERR |
+| `lab-touch-darlington/circuit.json` | 1 (1/0) | 4 (3/1) | 5 (1/4) | 5 (1/4) | 8 (7/1) | 13 (13/0) | ERR | 5 (0/5) | 10 (1/9) | 10 (1/9) | 0 (0/0) | 0 (0/0) | 8 (8/0) | 32 (15/17) | ERR |
+| `lab-touch-paper/circuit.json` | 0 (0/0) | 3 (2/1) | 3 (0/3) | 3 (0/3) | 4 (4/0) | 7 (7/0) | 36 (8/28) | 4 (4/0) | 7 (0/7) | 9 (0/9) | 0 (0/0) | 0 (0/0) | 9 (9/0) | ERR | ERR |
+| `pc105-instruction-decoder/circuit.json` | 2 (2/0) | 28 (25/3) | 25 (15/10) | 25 (15/10) | 28 (21/7) | 22 (22/0) | 183 (15/168) | 19 (13/6) | 40 (26/14) | 70 (56/14) | ERR | ERR | 1270 (1270/0) | ERR | ERR |
+| `pc114-alu-flags/circuit.json` | 17 (17/0) | 33 (33/0) | 67 (24/43) | 67 (24/43) | 81 (66/15) | 88 (61/27) | ERR | 30 (22/8) | 433 (396/37) | 607 (570/37) | ERR | ERR | 29895 (29895/0) | ERR | ERR |
+| `pc28-logic-interlock/circuit.json` | 0 (0/0) | 0 (0/0) | 5 (2/3) | 5 (2/3) | 1 (1/0) | 6 (6/0) | 33 (7/26) | 0 (0/0) | 8 (2/6) | 7 (1/6) | 0 (0/0) | 0 (0/0) | 2 (2/0) | ERR | ERR |
+| `pc83-gluecksrad/circuit.json` | 2 (2/0) | 15 (11/4) | 17 (5/12) | 17 (5/12) | 27 (21/6) | 29 (29/0) | 357 (29/328) | 30 (5/25) | 56 (38/18) | 43 (20/23) | ERR | ERR | 131 (127/4) | ERR | ERR |
+| `pc90-74hc08-and-gate/circuit.json` | 0 (0/0) | 6 (6/0) | 6 (3/3) | 6 (3/3) | 5 (4/1) | 5 (5/0) | 24 (8/16) | 1 (0/1) | 5 (1/4) | 5 (1/4) | 0 (0/0) | 0 (0/0) | 292 (292/0) | ERR | ERR |
+| `pc93-nand-is-universal/circuit.json` | 2 (2/0) | 15 (15/0) | 11 (8/3) | 11 (8/3) | 12 (10/2) | 14 (14/0) | 71 (11/60) | 7 (7/0) | 27 (19/8) | 32 (24/8) | ERR | ERR | ERR | ERR | ERR |
+| `pico03-two-tasks/circuit-flat.json` | 0 (0/0) | 0 (0/0) | 0 (0/0) | 0 (0/0) | 1 (1/0) | 2 (2/0) | 9 (4/5) | 0 (0/0) | 2 (0/2) | 2 (0/2) | 0 (0/0) | 0 (0/0) | 1 (1/0) | ERR | ERR |
+| `school-led-people-dog-3aa-220/circuit.json` | 0 (0/0) | 2 (1/1) | 12 (0/12) | 12 (0/12) | 22 (15/7) | 18 (18/0) | ERR | 4 (0/4) | 18 (1/17) | 22 (0/22) | 3 (0/3) | 3 (0/3) | 0 (0/0) | ERR | ERR |
+| `school-miniorgan-107056/circuit.json` | 1 (1/0) | 16 (3/13) | 10 (7/3) | 10 (7/3) | 35 (17/18) | 26 (26/0) | 362 (15/347) | 13 (1/12) | 45 (29/16) | 17 (1/16) | 0 (0/0) | 0 (0/0) | 123 (115/8) | ERR | ERR |
+| `z80-bench/circuit.json` | 3 (3/0) | 10 (10/0) | 66 (42/24) | 66 (42/24) | 11 (4/7) | 6 (6/0) | 34 (8/26) | 15 (5/10) | 1638 (1638/0) | 1638 (1638/0) | ERR | ERR | ERR | ERR | ERR |
+| `pc118-eight-bit-machine/circuit.json` | 78 (75/3) | 249 (190/59) | 304 (103/201) | 304 (103/201) | 276 (205/71) | 461 (221/240) | ERR | 130 (97/33) | 2737 (2657/80) | 10847 (10767/80) | ERR | ERR | 18102510 (18102510/0) | ERR | ERR |
+| `pc117-microcoded-machine/circuit.json` | 44 (44/0) | 191 (123/68) | 201 (70/131) | 201 (70/131) | 190 (136/54) | 292 (153/139) | 3727 (80/3647) | 87 (68/19) | 1224 (1168/56) | 5736 (5680/56) | ERR | ERR | 4044092 (4044092/0) | ERR | ERR |
+| `pc110-the-machine/circuit.json` | 47 (47/0) | 192 (132/60) | 239 (87/152) | 239 (87/152) | 219 (161/58) | 341 (160/181) | 4599 (84/4515) | 84 (61/23) | 1503 (1441/62) | 7234 (7172/62) | ERR | ERR | 4546393 (4546393/0) | ERR | ERR |
+
+#### O3 per circuit
+
+| circuit | ours:projection | schematizer-fair:fair-retry | tscircuit-fair:default | tscircuit-fair:match-adapt | tscircuit-fair:grid | tscircuit-fair:flex | tscircuit-fair:relative | tscircuit-trace-solver:our-placement | netlistdraw:auto | netlistdraw:elk | circuitgen:plain | circuitgen:optimize | netlistsvg:analog | wirewright:hola | asg:xschem |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `01-blink/circuit.arduino-uno.json` | 100% | 70% | 60% | 60% | 40% | 30% | 30% | 100% | 70% | 90% | 20% | 20% | 80% | ERR | ERR |
+| `06-active-low-high/circuit.json` | 55% | 75% | 75% | 75% | 45% | 40% | 50% | 55% | 80% | 100% | 30% | 30% | 90% | ERR | ERR |
+| `10-motor-speed/circuit.arduino-uno.json` | 80% | 60% | 63% | 63% | 50% | 48% | 40% | 75% | 80% | 70% | 47% | 47% | 67% | ERR | ERR |
+| `19-logic-or-gate/circuit-flat.arduino-uno.json` | 79% | 83% | 73% | 73% | 50% | 30% | 28% | 69% | 90% | 85% | 33% | 33% | 73% | ERR | ERR |
+| `33-inductive-no-flyback/circuit-flat.stc12c5a60s2.json` | 72% | 63% | 50% | 50% | 37% | 52% | 47% | 72% | 78% | 78% | 30% | 30% | 72% | ERR | ERR |
+| `38-npn-switch/circuit.json` | 60% | 70% | 55% | 55% | 60% | 45% | 35% | 60% | 80% | 80% | 65% | 65% | 75% | 45% | ERR |
+| `47-battery-led/circuit.json` | 57% | 63% | 63% | 63% | 77% | 47% | 27% | 57% | 73% | 73% | 63% | 63% | 83% | 53% | ERR |
+| `49-lcd-hello/circuit-flat.arduino-mega.json` | 82% | 76% | 66% | 66% | 28% | 24% | 24% | 62% | 70% | 62% | 32% | 32% | 76% | ERR | ERR |
+| `55-oled-hello/circuit.arduino-uno.json` | 66% | 84% | 58% | 58% | 44% | 24% | 24% | 46% | 78% | 70% | 32% | 32% | 68% | ERR | ERR |
+| `60-retro-console/circuit-flat.json` | 83% | 77% | 66% | 66% | 69% | 61% | 54% | 78% | 45% | 64% | ERR | ERR | 71% | ERR | ERR |
+| `74-ammeter/circuit.json` | 70% | 70% | 75% | 75% | 45% | 40% | 30% | 50% | 80% | 83% | 38% | 38% | 63% | ERR | ERR |
+| `arduino-04-read-ascii-string/circuit.json` | 89% | 71% | 69% | 69% | 64% | 64% | 47% | 80% | 31% | 33% | ERR | ERR | 64% | ERR | ERR |
+| `arduino-05-arrays/circuit.json` | 88% | 80% | 48% | 48% | 62% | 62% | 60% | 73% | 35% | 45% | 55% | 58% | 52% | ERR | ERR |
+| `arduino-06-ping/circuit-flat.pico.json` | 58% | 58% | 43% | 43% | 57% | 54% | 34% | 51% | 56% | 64% | 38% | 38% | 54% | ERR | ERR |
+| `arduino-sk-p06-light-theremin/circuit-flat.json` | 83% | 78% | 57% | 57% | 40% | 25% | 25% | 73% | 90% | 90% | 40% | 40% | 63% | ERR | ERR |
+| `arduino-sk-p11-crystal-ball/circuit.attiny85.json` | 60% | 80% | 43% | 43% | 30% | 23% | 27% | 40% | 73% | 87% | 33% | 33% | 73% | ERR | ERR |
+| `disp-sevenseg/circuit.json` | 91% | 73% | 61% | 61% | 61% | 64% | 53% | 79% | 39% | 39% | ERR | ERR | 69% | ERR | ERR |
+| `eater6502-blink/circuit.json` | 74% | 61% | 49% | 49% | 64% | 61% | 63% | 73% | 34% | 34% | ERR | ERR | 42% | ERR | ERR |
+| `i2c-scanner/circuit.arduino-nano.json` | 56% | 80% | 61% | 61% | 46% | 36% | 30% | 56% | 77% | 73% | ERR | ERR | 71% | ERR | ERR |
+| `lab-2bit-dac/circuit.json` | 58% | 41% | 39% | 39% | 35% | 37% | 31% | 51% | 44% | 48% | ERR | ERR | ERR | ERR | ERR |
+| `lab-amp-horn/circuit.json` | 65% | 86% | 64% | 64% | 45% | 34% | 37% | 49% | 67% | 58% | ERR | 50% | 65% | ERR | ERR |
+| `lab-applause-meter/circuit.json` | 65% | 68% | 62% | 62% | 51% | 52% | 45% | 63% | 68% | 69% | 43% | 43% | 73% | 43% | ERR |
+| `lab-astable-blinker/circuit.json` | 55% | 77% | 65% | 65% | 51% | 38% | 43% | 43% | 72% | 76% | 38% | 38% | 80% | ERR | ERR |
+| `lab-battery-threshold/circuit.json` | 56% | 72% | 64% | 64% | 36% | 22% | 48% | 43% | 82% | 82% | 38% | 38% | 95% | 52% | ERR |
+| `lab-ce-vs-follower/circuit.json` | 54% | 78% | 57% | 57% | 27% | 33% | 40% | 46% | 69% | 66% | 46% | 44% | 77% | ERR | ERR |
+| `lab-counter-timer/circuit.json` | 70% | 72% | 59% | 59% | 47% | 44% | 43% | 60% | 65% | 65% | ERR | ERR | 64% | ERR | ERR |
+| `lab-lc-oscillator/circuit.json` | 56% | 79% | 62% | 62% | 26% | 27% | 31% | 43% | 82% | 72% | 41% | 43% | 88% | ERR | ERR |
+| `lab-led-light-sensor/circuit.json` | 56% | 86% | 54% | 54% | 56% | 36% | 36% | 52% | 80% | 74% | 46% | 46% | 71% | ERR | ERR |
+| `lab-led-threshold/circuit.json` | 42% | 88% | 60% | 60% | 42% | 34% | 46% | 39% | 81% | 89% | 28% | 28% | 76% | ERR | ERR |
+| `lab-liquid-level/circuit.json` | 63% | 77% | 56% | 56% | 45% | 20% | 40% | 53% | 73% | 80% | 58% | 58% | 87% | ERR | ERR |
+| `lab-meter-shunt/circuit.json` | 50% | 80% | 48% | 48% | 44% | 50% | 33% | 34% | 64% | 70% | 35% | 35% | 72% | ERR | ERR |
+| `lab-motor-speed/circuit.json` | 59% | 71% | 52% | 52% | 39% | 39% | 39% | 51% | 61% | 60% | ERR | ERR | 67% | ERR | ERR |
+| `lab-motorboat/circuit.json` | 55% | 71% | 50% | 50% | 50% | 41% | 48% | 45% | 76% | 77% | 46% | 46% | 72% | ERR | ERR |
+| `lab-nand-code-lock/circuit.json` | 71% | 81% | 79% | 79% | 56% | 42% | 34% | 66% | 76% | 81% | ERR | ERR | ERR | ERR | ERR |
+| `lab-noise-drum/circuit.json` | 65% | 75% | 61% | 61% | 51% | 41% | 51% | 53% | 66% | 65% | 42% | 42% | 66% | ERR | ERR |
+| `lab-power-matching/circuit.json` | 54% | 75% | 74% | 74% | 47% | 53% | 45% | 54% | 63% | 68% | 55% | 55% | 78% | ERR | ERR |
+| `lab-schmitt-clap/circuit.json` | 53% | 62% | 72% | 72% | 45% | 37% | ERR | 49% | 71% | 71% | ERR | ERR | 75% | ERR | ERR |
+| `lab-toggle-flip-flop/circuit.json` | 46% | 86% | 66% | 66% | 49% | 36% | ERR | 37% | 72% | 72% | 42% | 42% | 82% | 49% | ERR |
+| `lab-touch-darlington/circuit.json` | 62% | 73% | 67% | 67% | 43% | 33% | ERR | 60% | 70% | 72% | 44% | 44% | 78% | 44% | ERR |
+| `lab-touch-paper/circuit.json` | 50% | 73% | 70% | 70% | 45% | 33% | 35% | 45% | 73% | 83% | 34% | 34% | 90% | ERR | ERR |
+| `pc105-instruction-decoder/circuit.json` | 77% | 67% | 70% | 70% | 50% | 57% | 59% | 71% | 58% | 58% | ERR | ERR | 62% | ERR | ERR |
+| `pc114-alu-flags/circuit.json` | 62% | 71% | 72% | 72% | 63% | 54% | ERR | 64% | 54% | 61% | ERR | ERR | 57% | ERR | ERR |
+| `pc28-logic-interlock/circuit.json` | 70% | 83% | 60% | 60% | 55% | 43% | 25% | 60% | 73% | 68% | 57% | 57% | 89% | ERR | ERR |
+| `pc83-gluecksrad/circuit.json` | 74% | 67% | 55% | 55% | 51% | 50% | 50% | 67% | 66% | 59% | ERR | ERR | 66% | ERR | ERR |
+| `pc90-74hc08-and-gate/circuit.json` | 70% | 44% | 76% | 76% | 47% | 39% | 28% | 60% | 68% | 68% | 39% | 39% | 72% | ERR | ERR |
+| `pc93-nand-is-universal/circuit.json` | 87% | 67% | 56% | 56% | 59% | 55% | 53% | 79% | 50% | 50% | ERR | ERR | ERR | ERR | ERR |
+| `pico03-two-tasks/circuit-flat.json` | 87% | 73% | 60% | 60% | 53% | 47% | 47% | 87% | 63% | 70% | 33% | 33% | 87% | ERR | ERR |
+| `school-led-people-dog-3aa-220/circuit.json` | 58% | 87% | 70% | 70% | 36% | 33% | ERR | 54% | 80% | 86% | 34% | 34% | 84% | ERR | ERR |
+| `school-miniorgan-107056/circuit.json` | 77% | 47% | 46% | 46% | 37% | 37% | 57% | 70% | 54% | 49% | 71% | 71% | 56% | ERR | ERR |
+| `z80-bench/circuit.json` | 67% | 61% | 74% | 74% | 66% | 67% | 58% | 68% | 20% | 20% | ERR | ERR | ERR | ERR | ERR |
+| `pc118-eight-bit-machine/circuit.json` | — | — | — | — | — | — | ERR | — | — | — | ERR | ERR | — | ERR | ERR |
+| `pc117-microcoded-machine/circuit.json` | — | — | — | — | — | — | — | — | — | — | ERR | ERR | — | ERR | ERR |
+| `pc110-the-machine/circuit.json` | — | — | — | — | — | — | — | — | — | — | ERR | ERR | — | ERR | ERR |
+
+#### Wall-clock ms per circuit
+
+| circuit | ours:projection | schematizer-fair:fair-retry | tscircuit-fair:default | tscircuit-fair:match-adapt | tscircuit-fair:grid | tscircuit-fair:flex | tscircuit-fair:relative | tscircuit-trace-solver:our-placement | netlistdraw:auto | netlistdraw:elk | circuitgen:plain | circuitgen:optimize | netlistsvg:analog | wirewright:hola | asg:xschem |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `01-blink/circuit.arduino-uno.json` | 81 | 435 | 3976 | 659 | 532 | 515 | 492 | 431 | 600 | 551 | 542 | 561 | 783 | ERR 697 | ERR 0 |
+| `06-active-low-high/circuit.json` | 37 | 410 | 570 | 526 | 401 | 459 | 1312 | 322 | 371 | 341 | 1753 | 2854 | 385 | ERR 713 | ERR 0 |
+| `10-motor-speed/circuit.arduino-uno.json` | 23 | 419 | 699 | 951 | 754 | 605 | 841 | 219 | 254 | 261 | 2277 | 3750 | 428 | ERR 829 | ERR 0 |
+| `19-logic-or-gate/circuit-flat.arduino-uno.json` | 20 | 525 | 699 | 581 | 478 | 744 | 539 | 181 | 326 | 327 | 2030 | 2648 | 262 | ERR 630 | ERR 0 |
+| `33-inductive-no-flyback/circuit-flat.stc12c5a60s2.json` | 17 | 371 | 540 | 449 | 432 | 443 | 453 | 119 | 156 | 168 | 1907 | 2528 | 178 | ERR 575 | ERR 0 |
+| `38-npn-switch/circuit.json` | 27 | 319 | 444 | 333 | 347 | 359 | 391 | 60 | 76 | 117 | 754 | 1195 | 179 | 672 | ERR 0 |
+| `47-battery-led/circuit.json` | 25 | 463 | 320 | 467 | 1044 | 614 | 1612 | 453 | 244 | 203 | 41 | 42 | 285 | 867 | ERR 0 |
+| `49-lcd-hello/circuit-flat.arduino-mega.json` | 97 | 425 | 510 | 488 | 415 | 375 | 620 | 114 | 114 | 274 | 1808 | 2454 | 189 | ERR 620 | ERR 0 |
+| `55-oled-hello/circuit.arduino-uno.json` | 82 | 452 | 440 | 360 | 386 | 368 | 463 | 103 | 93 | 332 | 1541 | 2049 | 173 | ERR 745 | ERR 0 |
+| `60-retro-console/circuit-flat.json` | 4411 | 2729 | 964 | 770 | 584 | 519 | 1008 | 559 | 1308 | 522 | ERR 45017 | ERR 45026 | 619 | ERR 667 | ERR 0 |
+| `74-ammeter/circuit.json` | 101 | 356 | 844 | 615 | 456 | 504 | 524 | 140 | 130 | 155 | 4674 | 6995 | 188 | ERR 607 | ERR 0 |
+| `arduino-04-read-ascii-string/circuit.json` | 15 | 341 | 556 | 525 | 467 | 453 | 485 | 126 | 142 | 135 | ERR 42481 | ERR 45004 | 482 | ERR 593 | ERR 0 |
+| `arduino-05-arrays/circuit.json` | 22 | 2184 | 1155 | 731 | 665 | 440 | 534 | 120 | 132 | 176 | 9793 | 12541 | 232 | ERR 640 | ERR 0 |
+| `arduino-06-ping/circuit-flat.pico.json` | 14 | 375 | 410 | 389 | 533 | 446 | 474 | 91 | 123 | 137 | 3499 | 4290 | 201 | ERR 603 | ERR 0 |
+| `arduino-sk-p06-light-theremin/circuit-flat.json` | 8 | 354 | 391 | 424 | 542 | 344 | 460 | 83 | 91 | 125 | 692 | 986 | 184 | ERR 621 | ERR 0 |
+| `arduino-sk-p11-crystal-ball/circuit.attiny85.json` | 31 | 365 | 509 | 382 | 372 | 458 | 448 | 56 | 91 | 85 | 529 | 745 | 152 | ERR 700 | ERR 0 |
+| `disp-sevenseg/circuit.json` | 21 | 512 | 611 | 578 | 549 | 496 | 530 | 99 | 153 | 151 | ERR 45038 | ERR 45037 | 273 | ERR 578 | ERR 0 |
+| `eater6502-blink/circuit.json` | 7581 | 2774 | 2607 | 2411 | 1646 | 1208 | 1962 | 1596 | 6826 | 749 | ERR 45061 | ERR 45029 | 1580 | ERR 712 | ERR 0 |
+| `i2c-scanner/circuit.arduino-nano.json` | 211 | 698 | 933 | 547 | 536 | 457 | 680 | 134 | 122 | 172 | ERR 41367 | ERR 45014 | 204 | ERR 594 | ERR 0 |
+| `lab-2bit-dac/circuit.json` | 1372 | 325 | 972 | 717 | 597 | 523 | 562 | 181 | 214 | 319 | ERR 39757 | ERR 45010 | ERR 320 | ERR 665 | ERR 0 |
+| `lab-amp-horn/circuit.json` | 50 | 392 | 506 | 435 | 580 | 448 | 602 | 89 | 106 | 160 | ERR 18821 | 23953 | 347 | ERR 657 | ERR 0 |
+| `lab-applause-meter/circuit.json` | 895 | 329 | 1249 | 776 | 1160 | 462 | 561 | 643 | 240 | 195 | 1389 | 2030 | 192 | 754 | ERR 0 |
+| `lab-astable-blinker/circuit.json` | 748 | 405 | 559 | 603 | 460 | 448 | 453 | 100 | 120 | 245 | 3968 | 6543 | 220 | ERR 1051 | ERR 0 |
+| `lab-battery-threshold/circuit.json` | 1394 | 333 | 595 | 601 | 524 | 665 | 515 | 151 | 132 | 188 | 7401 | 10276 | 252 | 1135 | ERR 0 |
+| `lab-ce-vs-follower/circuit.json` | 780 | 430 | 534 | 448 | 538 | 490 | 502 | 167 | 199 | 375 | 19973 | 32382 | 265 | ERR 880 | ERR 0 |
+| `lab-counter-timer/circuit.json` | 2300 | 468 | 2286 | 1333 | 874 | 851 | 986 | 329 | 190 | 446 | ERR 45019 | ERR 45071 | 366 | ERR 744 | ERR 0 |
+| `lab-lc-oscillator/circuit.json` | 707 | 716 | 951 | 587 | 620 | 503 | 558 | 104 | 123 | 304 | 1902 | 3495 | 325 | ERR 707 | ERR 0 |
+| `lab-led-light-sensor/circuit.json` | 674 | 369 | 669 | 491 | 543 | 451 | 617 | 145 | 152 | 281 | 4950 | 6508 | 219 | ERR 658 | ERR 0 |
+| `lab-led-threshold/circuit.json` | 819 | 534 | 759 | 792 | 543 | 512 | 677 | 96 | 183 | 155 | 7573 | 14589 | 312 | ERR 978 | ERR 0 |
+| `lab-liquid-level/circuit.json` | 436 | 374 | 508 | 460 | 399 | 480 | 580 | 122 | 417 | 277 | 4360 | 4828 | 148 | ERR 652 | ERR 0 |
+| `lab-meter-shunt/circuit.json` | 870 | 759 | 478 | 527 | 440 | 423 | 470 | 80 | 159 | 152 | 3543 | 7131 | 152 | ERR 604 | ERR 0 |
+| `lab-motor-speed/circuit.json` | 2268 | 375 | 1315 | 1272 | 979 | 841 | 1232 | 162 | 257 | 280 | ERR 45025 | ERR 45040 | 722 | ERR 747 | ERR 0 |
+| `lab-motorboat/circuit.json` | 3194 | 785 | 1087 | 864 | 684 | 554 | 733 | 169 | 245 | 264 | 19911 | 25941 | 193 | ERR 1062 | ERR 0 |
+| `lab-nand-code-lock/circuit.json` | 1480 | 762 | 902 | 741 | 622 | 530 | 760 | 346 | 190 | 611 | ERR 45020 | ERR 45021 | ERR 274 | ERR 699 | ERR 0 |
+| `lab-noise-drum/circuit.json` | 952 | 547 | 934 | 705 | 566 | 564 | 627 | 155 | 130 | 203 | 4315 | 5561 | 216 | ERR 993 | ERR 0 |
+| `lab-power-matching/circuit.json` | 287 | 338 | 478 | 383 | 397 | 449 | 399 | 75 | 111 | 130 | 1803 | 2406 | 409 | ERR 579 | ERR 0 |
+| `lab-schmitt-clap/circuit.json` | 2196 | 2133 | 994 | 749 | 560 | 492 | ERR 120031 | 141 | 147 | 213 | ERR 45007 | ERR 45048 | 511 | ERR 1447 | ERR 0 |
+| `lab-toggle-flip-flop/circuit.json` | 1900 | 385 | 4590 | 852 | 829 | 488 | ERR 120012 | 127 | 194 | 401 | 11928 | 19615 | 350 | 1548 | ERR 0 |
+| `lab-touch-darlington/circuit.json` | 412 | 414 | 3892 | 635 | 510 | 621 | ERR 120025 | 126 | 124 | 182 | 6668 | 13457 | 219 | 859 | ERR 0 |
+| `lab-touch-paper/circuit.json` | 590 | 344 | 3694 | 586 | 569 | 503 | 752 | 116 | 103 | 137 | 7977 | 10747 | 313 | ERR 689 | ERR 0 |
+| `pc105-instruction-decoder/circuit.json` | 1191 | 851 | 1331 | 1065 | 755 | 598 | 742 | 263 | 174 | 175 | ERR 45100 | ERR 45118 | 618 | ERR 723 | ERR 0 |
+| `pc114-alu-flags/circuit.json` | 13842 | 3571 | 7182 | 5222 | 4314 | 2448 | ERR 120028 | 3494 | 3337 | 620 | ERR 45044 | ERR 45119 | 3295 | ERR 1056 | ERR 0 |
+| `pc28-logic-interlock/circuit.json` | 9 | 557 | 6504 | 735 | 634 | 558 | 498 | 160 | 283 | 197 | 9759 | 11195 | 198 | ERR 744 | ERR 0 |
+| `pc83-gluecksrad/circuit.json` | 1829 | 608 | 1578 | 1315 | 1561 | 1260 | 995 | 220 | 258 | 264 | ERR 45028 | ERR 45028 | 561 | ERR 1051 | ERR 0 |
+| `pc90-74hc08-and-gate/circuit.json` | 17 | 2184 | 1052 | 737 | 507 | 544 | 572 | 97 | 86 | 126 | 4001 | 6244 | 257 | ERR 697 | ERR 0 |
+| `pc93-nand-is-universal/circuit.json` | 255 | 762 | 857 | 694 | 726 | 587 | 564 | 120 | 142 | 150 | ERR 45011 | ERR 45043 | ERR 214 | ERR 609 | ERR 0 |
+| `pico03-two-tasks/circuit-flat.json` | 10 | 454 | 863 | 791 | 661 | 460 | 559 | 62 | 76 | 100 | 705 | 827 | 157 | ERR 611 | ERR 0 |
+| `school-led-people-dog-3aa-220/circuit.json` | 32 | 417 | 945 | 775 | 630 | 592 | ERR 120023 | 121 | 117 | 150 | 3005 | 3093 | 314 | ERR 790 | ERR 0 |
+| `school-miniorgan-107056/circuit.json` | 2411 | 556 | 4712 | 1344 | 1147 | 778 | 971 | 169 | 415 | 250 | 35997 | 35740 | 491 | ERR 1073 | ERR 0 |
+| `z80-bench/circuit.json` | 6137 | 2151 | 3141 | 2292 | 954 | 1554 | 1253 | 972 | 4133 | 1229 | ERR 45102 | ERR 45125 | ERR 807 | ERR 542 | ERR 0 |
+| `pc118-eight-bit-machine/circuit.json` | 18415 | 12811 | 63933 | 60463 | 24866 | 32705 | ERR 120100 | 86503 | 23896 | 2113 | ERR 230 | ERR 167 | 191787 | ERR 1734 | ERR 0 |
+| `pc117-microcoded-machine/circuit.json` | 30407 | 6575 | 30796 | 24026 | 8499 | 18920 | 104610 | 21340 | 10756 | 1575 | ERR 186 | ERR 198 | 84025 | ERR 1942 | ERR 0 |
+| `pc110-the-machine/circuit.json` | 31793 | 8676 | 34500 | 25464 | 10511 | 16648 | 93021 | 14828 | 13348 | 3579 | ERR 487 | ERR 156 | 41659 | ERR 1105 | ERR 0 |
+
