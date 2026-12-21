@@ -179,7 +179,7 @@ export function kicadSymbolFor(part, usedTerminals = [], opts = {}) {
   const spec = KIND_TO_KICAD[part.kind];
   if (spec && spec.power) return null;
   const stock = spec || (part.kind === 'header' ? headerFor(part, usedTerminals)
-    : logicFor(part.kind, declared || usedTerminals));
+    : logicFor(part.kind, declared || (part.terminals?.length ? part.terminals : usedTerminals)));
   // A stock symbol only when our own importer reads it back as THIS kind
   // with every terminal the part uses: at24c02 on 24LC256 lost a0-a2/wp,
   // battery_coin came back as battery. Otherwise the exact generic box.
@@ -187,10 +187,19 @@ export function kicadSymbolFor(part, usedTerminals = [], opts = {}) {
   return genericFor(part, declared, usedTerminals);
 }
 
+/** The Value field the schematic writer puts on `part` drawn as `spec`. */
+export function shownValue(spec, part) {
+  const value = spec.value ? spec.value(part.params || {}) : undefined;
+  return (value !== undefined && value !== null && value !== '')
+    ? value : ((part.params || {})._value ?? part.kind);
+}
+
 /** Does `spec` survive our KiCad importer as part.kind with `used` terminals? */
 export function readsBack(spec, part, used) {
   let hit;
-  try { hit = mapKicadSymbol(spec.lib, '', false); } catch { return false; }
+  // Some stock symbols are recognised by their Value (a VSOURCE reads its
+  // volts there), so ask with the Value this writer will emit.
+  try { hit = mapKicadSymbol(spec.lib, String(shownValue(spec, part)), false); } catch { return false; }
   if (!hit || hit.kind !== part.kind) return false;
   const allow = hit.terminals ? new Set(hit.terminals) : null;
   return used.every((t) => {
@@ -357,6 +366,7 @@ export function toKicadSch({ parts = [], wires = [], nets: resolved = null }, op
 
   const defs = new Map();          // lib id -> {pins:[{num,name,type,x,y}]}
   const placed = [];               // {part, def, at, pinAt: Map(terminal -> [x,y])}
+  const pinKeyOf = new Map();       // lib id -> its pin map, to catch a clash
 
   parts.forEach((p, idx) => {
     const terms = [...(usedTerms.get(p.id) || [])].sort();
@@ -381,8 +391,16 @@ export function toKicadSch({ parts = [], wires = [], nets: resolved = null }, op
     // Build (or reuse) the library definition. Pins go down the left side and
     // then the right, which is arbitrary and consistent -- the sheet is
     // generated, so legibility comes from the labels, not the layout.
+    // One library entry per lib id: a second instance whose pin map differs
+    // (a symbol generated from the pins IT uses) would read its pins through
+    // the first one's numbering. Give it its own exact box instead.
+    const pinKey = JSON.stringify(Object.entries(spec.pins).sort()) + JSON.stringify(spec.pinNames || {});
+    if (defs.has(spec.lib) && pinKeyOf.get(spec.lib) !== pinKey) {
+      spec = genericFor(p, null, terms);
+    }
     const entries = Object.entries(spec.pins);
     if (!defs.has(spec.lib)) {
+      pinKeyOf.set(spec.lib, JSON.stringify(Object.entries(spec.pins).sort()) + JSON.stringify(spec.pinNames || {}));
       const half = Math.ceil(entries.length / 2);
       const pins = entries.map(([, num], i) => {
         const left = i < half;
@@ -465,9 +483,7 @@ export function toKicadSch({ parts = [], wires = [], nets: resolved = null }, op
   out.push('\t)');
 
   for (const pl of placed) {
-    const value = pl.spec.value ? pl.spec.value(pl.part.params || {}) : undefined;
-    const shown = (value !== undefined && value !== null && value !== '')
-      ? value : ((pl.part.params || {})._value ?? pl.part.kind);
+    const shown = shownValue(pl.spec, pl.part);
     out.push('\t(symbol');
     out.push(`\t\t(lib_id ${q(pl.spec.lib)})`);
     out.push(`\t\t(at ${pl.at.x} ${pl.at.y} 0)`);

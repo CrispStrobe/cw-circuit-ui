@@ -111,5 +111,98 @@ test('interop round-trip ratchet: no format gets worse on the corpus sample', as
     const got = res.formats[fmt];
     assert.ok(got.exact >= floor.exact && got.classed >= floor.classed,
       `${fmt} round trip got worse: ${JSON.stringify(got)} vs floor ${JSON.stringify(floor)}`);
+    if (floor.bareClassed !== undefined) {
+      assert.ok(got.bare.classed >= floor.bareClassed,
+        `${fmt} without its sidecar got worse: ${JSON.stringify(got.bare)} vs ${floor.bareClassed}`);
+    }
   }
+});
+
+// ── identity sidecar (src/model/exporters/identity-sidecar.js) ──────────
+
+// An STC controller with its VCC rail symbol: none of SPICE, LTspice or
+// Wokwi has an element for either.
+const blink = () => Circuit.fromJSON({ vcc: 5, parts: [
+  { id: 'U1', kind: 'stc15_mcu', params: {}, terminals: ['p1.0', 'vcc', 'gnd'], x: 0, y: 0 },
+  { id: 'VCC', kind: 'vcc', params: {}, terminals: ['vcc'], x: 0, y: 0 },
+  { id: 'R1', kind: 'resistor', params: { ohms: 220 }, terminals: ['a', 'b'], x: 0, y: 0 },
+  { id: 'D1', kind: 'led', params: {}, terminals: ['anode', 'cathode'], x: 0, y: 0 },
+], wires: [
+  { from: 'U1', fromTerminal: 'p1.0', to: 'R1', toTerminal: 'a' },
+  { from: 'R1', fromTerminal: 'b', to: 'D1', toTerminal: 'anode' },
+  { from: 'D1', fromTerminal: 'cathode', to: 'U1', toTerminal: 'gnd' },
+  { from: 'VCC', fromTerminal: 'vcc', to: 'U1', toTerminal: 'vcc' },
+] });
+
+test('lossy formats bring the controller home through the sidecar', async () => {
+  for (const [exp, imp] of [['spice', 'spice'], ['ltspice-asc', 'ltspice-asc'], ['wokwi', 'wokwi']]) {
+    const c = blink();
+    const { files } = await runExport(CIRCUIT_EXPORTS.find((e) => e.id === exp), { circuit: c });
+    const back = importCircuit(imp, files[0].text, {});
+    assert.ok(back.sidecar, `${exp}: the sidecar was read`);
+    const b = Circuit.fromJSON({ parts: back.parts, wires: back.wires });
+    const u = b.parts.find((p) => p.kind === 'stc15_mcu');
+    const r = b.parts.find((p) => p.kind === 'resistor');
+    assert.ok(u && b.parts.some((p) => p.kind === 'vcc'), `${exp}: controller and rail restored`);
+    assert.ok(joined(b.resolvedNets, `${u.id}.p1.0`, `${r.id}.a`), `${exp}: p1.0 still drives R1`);
+    const bare = importCircuit(imp, files[0].text, { ignoreSidecar: true });
+    assert.ok(!bare.parts.some((p) => p.kind === 'stc15_mcu'),
+      `${exp}: the format itself cannot hold the controller (else this test proves nothing)`);
+  }
+});
+
+test('an edited deck wins over its sidecar, and says so', async () => {
+  const c = blink();
+  const { files } = await runExport(CIRCUIT_EXPORTS.find((e) => e.id === 'spice'), { circuit: c });
+  const edited = files[0].text.replace(/^(R\S*\s+\S+\s+\S+\s+)\S+/m, '$12k');
+  assert.notEqual(edited, files[0].text, 'the resistor card was edited');
+  const back = importCircuit('spice', edited, {});
+  assert.ok(!back.sidecar, 'sidecar ignored');
+  assert.equal(back.parts.find((p) => p.kind === 'resistor').params.ohms, 2000, 'the edit is kept');
+  assert.ok(back.warnings.some((w) => /edited after BrickWright exported it/.test(w)));
+});
+
+test('the sidecar is invisible to simulators and position-blind in Wokwi', async () => {
+  const c = blink();
+  const deck = (await runExport(CIRCUIT_EXPORTS.find((e) => e.id === 'spice'), { circuit: c })).files[0].text;
+  const bare = (await runExport(CIRCUIT_EXPORTS.find((e) => e.id === 'spice'), { circuit: c, noSidecar: true })).files[0].text;
+  const cards = (t) => t.split('\n').filter((l) => l.trim() && !l.trim().startsWith('*'));
+  assert.deepEqual(cards(deck), cards(bare), 'only comment lines were added');
+  const asc = (await runExport(CIRCUIT_EXPORTS.find((e) => e.id === 'ltspice-asc'), { circuit: c })).files[0].text;
+  assert.ok(asc.split('\n').filter((l) => l.includes('bw-circuit')).every((l) => /^TEXT .* ;bw-circuit /.test(l)),
+    'LTspice: comment TEXT only');
+  const doc = JSON.parse((await runExport(CIRCUIT_EXPORTS.find((e) => e.id === 'wokwi'), { circuit: c })).files[0].text);
+  doc.parts.forEach((p) => { p.top += 40; p.left -= 12; });
+  assert.ok(importCircuit('wokwi', JSON.stringify(doc), {}).sidecar, 'moving parts in Wokwi keeps the sidecar');
+});
+
+test('two instances of one symbol keep their own pins in KiCad', async () => {
+  // i8086-blink: two 74hc138s, the second using y3b. The library symbol was
+  // generated from the FIRST instance's pins, so y3b came back as y0b.
+  const all = ['a', 'b', 'c', 'g1', 'g2ab', 'g2bb', 'y0b', 'y1b', 'y2b', 'y3b', 'y4b', 'y5b', 'y6b', 'y7b', 'vcc', 'gnd'];
+  const c = Circuit.fromJSON({ vcc: 5, parts: [
+    { id: 'U1', kind: '74hc138', params: {}, terminals: all, x: 0, y: 0 },
+    { id: 'U2', kind: '74hc138', params: {}, terminals: all, x: 0, y: 0 },
+    { id: 'R1', kind: 'resistor', params: { ohms: 1e3 }, terminals: ['a', 'b'], x: 0, y: 0 },
+    { id: 'R2', kind: 'resistor', params: { ohms: 1e3 }, terminals: ['a', 'b'], x: 0, y: 0 },
+  ], wires: [
+    { from: 'U1', fromTerminal: 'y0b', to: 'R1', toTerminal: 'a' },
+    { from: 'U2', fromTerminal: 'y3b', to: 'R2', toTerminal: 'a' },
+    { from: 'R1', fromTerminal: 'b', to: 'R2', toTerminal: 'b' },
+  ] });
+  for (const [exp, imp] of [['kicad-sch', 'kicad-sch'], ['kicad-net', 'kicad-netlist']]) {
+    const { files } = await runExport(CIRCUIT_EXPORTS.find((e) => e.id === exp), { circuit: c });
+    const back = importCircuit(imp, files[0].text, {});
+    const b = Circuit.fromJSON({ parts: back.parts, wires: back.wires });
+    const sig = (cc) => cc.resolvedNets.map((n) => n.terminals.map((t) => `${cc.parts.find((p) => p.id === t.part).kind}.${t.terminal}`).sort().join(',')).sort();
+    assert.deepEqual(sig(b), sig(c), `${exp}: same nets`);
+  }
+});
+
+test('the sidecar survives an .asc handed over as UTF-16LE bytes', async () => {
+  const asc = (await runExport(CIRCUIT_EXPORTS.find((e) => e.id === 'ltspice-asc'), { circuit: blink() })).files[0].text;
+  const bytes = new Uint8Array(asc.length * 2 + 2); bytes[0] = 0xff; bytes[1] = 0xfe;
+  for (let i = 0; i < asc.length; i++) { const c = asc.charCodeAt(i); bytes[2 + 2 * i] = c & 0xff; bytes[3 + 2 * i] = c >> 8; }
+  const back = importCircuit('ltspice-asc', bytes, {});
+  assert.ok(back.sidecar && back.parts.some((p) => p.kind === 'stc15_mcu'));
 });

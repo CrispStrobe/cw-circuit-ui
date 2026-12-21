@@ -34,7 +34,7 @@ first if you need to touch them.
   two-lead parts with a supply lead stand upright (VCC above, GND below), sources + up.
   Goldens: orientation agreement 47 -> 60 %, O3 mean 67 -> 72. Not landed until the corpus
   gate is clean (first run: 459 -> 471, text on copper 1 -> 25).
-- **IO-EXPORT-TRUTH** *(PR open 2026-12-21: round trips on 255 circuits, exact nets: KiCad sch 5 -> 98 %, KiCad netlist 0 -> 96 %, EAGLE 2 -> 89 %, EasyEDA 90 -> 100 %, Wokwi 0 -> 48 % without power parts; SPICE/LTspice unchanged, see the PR. Ratchet `docs/interop-roundtrip-ratchet.json`)* — every exporter takes the
+- **IO-EXPORT-TRUTH** *(PR #285 2026-12-21: exact round trips on 255 circuits (849 held out: same), KiCad sch 5 -> 100 %, KiCad netlist 0 -> 100 %, EAGLE 2 -> 100 %, EasyEDA 90 -> 100 %, SPICE 2 -> 100 %, LTspice 2 -> 100 %, Wokwi 0 -> 100 %. The last three via an identity sidecar (`src/model/exporters/identity-sidecar.js`): ignored by simulators, dropped when the body is edited; their bare vocabulary is ratcheted separately (SPICE 12 %, LTspice 11 %, Wokwi 48 % classed). Ratchet `docs/interop-roundtrip-ratchet.json`)* — every exporter takes the
   resolved nets (breadboard-seated connections are lost today: schematic SVG/PNG export drops
   pin links in 142 of 510 sampled circuits) plus an export->import round-trip oracle with a
   ratchet. Measured on 255 circuits: EasyEDA 90 % exact, KiCad sch 5 %, KiCad netlist 0 % (our

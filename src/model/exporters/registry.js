@@ -39,6 +39,7 @@
  * @module
  */
 
+import { attachSidecar, SIDECAR_FORMATS } from './identity-sidecar.js';
 import { extractNetlist } from '../netlist.js';
 import { toSpice } from './spice.js';
 import { toKicadNet } from './kicad.js';
@@ -318,5 +319,10 @@ export async function runExport(entry, ctx) {
   const full = { ...ctx };
   if (entry.needs === 'netlist' && !full.netlist) full.netlist = extractNetlist(ctx.circuit);
   const out = await entry.run(full);
-  return { files: out.files || [], report: out.report || {} };
+  const files = out.files || [];
+  // Lossy formats carry our own circuit beside their body (identity-sidecar.js).
+  if (SIDECAR_FORMATS[entry.id] && files[0] && ctx.circuit && !ctx.noSidecar) {
+    files[0] = { ...files[0], text: attachSidecar(entry.id, files[0].text, ctx.circuit, exportNets(ctx.circuit)) };
+  }
+  return { files, report: out.report || {} };
 }

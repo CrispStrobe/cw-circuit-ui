@@ -30,6 +30,7 @@ await import(path.join(ROOT, 'test', '_setup.js'));
 const { Circuit, resetIds } = await import(path.join(ROOT, 'src', 'model', 'circuit.js'));
 const { CIRCUIT_EXPORTS, runExport } = await import(path.join(ROOT, 'src', 'model', 'exporters', 'registry.js'));
 const { importCircuit } = await import(path.join(ROOT, 'src', 'importers', 'index.js'));
+const { SIDECAR_FORMATS } = await import(path.join(ROOT, 'src', 'model', 'exporters', 'identity-sidecar.js'));
 
 /** export id -> import id, for every format we both write and read. */
 export const PAIRS = [
@@ -63,10 +64,12 @@ export function netSignature(parts, nets, { dropPower = false, classed = false }
 }
 
 /** Round-trip one loaded Circuit through one format pair. */
-export async function roundTrip(circuit, exportId, importId) {
+export async function roundTrip(circuit, exportId, importId, { bare = false } = {}) {
   const entry = CIRCUIT_EXPORTS.find((e) => e.id === exportId);
-  const { files } = await runExport(entry, { circuit });
-  const imp = importCircuit(importId, files[0].text, {});
+  // bare: the format's own vocabulary, without the identity sidecar
+  // (identity-sidecar.js) that carries what the format cannot hold.
+  const { files } = await runExport(entry, { circuit, noSidecar: bare });
+  const imp = importCircuit(importId, files[0].text, { ignoreSidecar: bare });
   resetIds();
   const back = Circuit.fromJSON({ parts: imp.parts, wires: imp.wires });
   const r = {};
@@ -95,7 +98,8 @@ export function corpusFiles(root, step) {
 export async function measure(root, step, pairs = PAIRS) {
   // The engine logs every rejected netlist; a corpus run is not the place.
   const log = console.log; const warn = console.warn; const err = console.error;
-  const stats = Object.fromEntries(pairs.map(([e]) => [e, { n: 0, crash: 0, exact: 0, noPower: 0, classed: 0, failing: [] }]));
+  const stats = Object.fromEntries(pairs.map(([e]) => [e, { n: 0, crash: 0, exact: 0, noPower: 0, classed: 0, failing: [],
+    bare: SIDECAR_FORMATS[e] ? { exact: 0, noPower: 0, classed: 0 } : null }]));
   const files = corpusFiles(root, step);
   try {
     console.log = console.warn = console.error = () => {};
@@ -109,6 +113,11 @@ export async function measure(root, step, pairs = PAIRS) {
           const r = await roundTrip(c, e, i);
           for (const k of ['exact', 'noPower', 'classed']) if (r[k]) st[k]++;
           if (!r.classed) st.failing.push(path.relative(root, f));
+          if (st.bare) {
+            resetIds(); c = Circuit.fromJSON(JSON.parse(readFileSync(f, 'utf8')));
+            const b = await roundTrip(c, e, i, { bare: true });
+            for (const k of ['exact', 'noPower', 'classed']) if (b[k]) st.bare[k]++;
+          }
         } catch { st.crash++; st.failing.push(`CRASH ${path.relative(root, f)}`); }
       }
     }
@@ -117,7 +126,9 @@ export async function measure(root, step, pairs = PAIRS) {
   const out = {};
   for (const [e, s] of Object.entries(stats)) {
     out[e] = { circuits: s.n, crash: s.crash, exact: pct(s.exact, s.n), noPower: pct(s.noPower, s.n),
-      classed: pct(s.classed, s.n), failing: s.failing.slice(0, 8) };
+      classed: pct(s.classed, s.n), failing: s.failing.slice(0, 8),
+      ...(s.bare ? { bare: { exact: pct(s.bare.exact, s.n), noPower: pct(s.bare.noPower, s.n),
+        classed: pct(s.bare.classed, s.n) } } : {}) };
   }
   return { sample: files.length, step, formats: out };
 }
@@ -130,13 +141,15 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const step = Number(arg('--step', 10));
   const res = await measure(root, step);
   console.log(`sample ${res.sample} (every ${step}th)`);
-  console.log('format          crash  exact  noPower  classed');
+  console.log('format          crash  exact  noPower  classed   | bare: exact  noPower  classed');
   for (const [e, s] of Object.entries(res.formats)) {
-    console.log(`${e.padEnd(15)} ${String(s.crash).padStart(5)} ${String(s.exact).padStart(6)} ${String(s.noPower).padStart(8)} ${String(s.classed).padStart(8)}`);
+    const b = s.bare ? `   | ${String(s.bare.exact).padStart(11)} ${String(s.bare.noPower).padStart(8)} ${String(s.bare.classed).padStart(8)}` : '';
+    console.log(`${e.padEnd(15)} ${String(s.crash).padStart(5)} ${String(s.exact).padStart(6)} ${String(s.noPower).padStart(8)} ${String(s.classed).padStart(8)}${b}`);
   }
   const w = arg('--write-ratchet');
   if (w) {
-    const floors = Object.fromEntries(Object.entries(res.formats).map(([e, s]) => [e, { exact: s.exact, classed: s.classed }]));
+    const floors = Object.fromEntries(Object.entries(res.formats).map(([e, s]) => [e,
+      { exact: s.exact, classed: s.classed, ...(s.bare ? { bareClassed: s.bare.classed } : {}) }]));
     writeFileSync(w, JSON.stringify({ step, sample: res.sample, measured: new Date().toISOString().slice(0, 10), floors }, null, 2) + '\n');
     console.log(`wrote ${w}`);
   }
@@ -146,7 +159,8 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     let bad = 0;
     for (const [e, f] of Object.entries(floors)) {
       const s = res.formats[e];
-      if (!s || s.exact < f.exact || s.classed < f.classed) { bad++; console.log(`WORSE ${e}: ${JSON.stringify(s)} < ${JSON.stringify(f)}`); }
+      if (!s || s.exact < f.exact || s.classed < f.classed
+        || (f.bareClassed !== undefined && !(s.bare?.classed >= f.bareClassed))) { bad++; console.log(`WORSE ${e}: ${JSON.stringify(s)} < ${JSON.stringify(f)}`); }
     }
     process.exit(bad ? 1 : 0);
   }

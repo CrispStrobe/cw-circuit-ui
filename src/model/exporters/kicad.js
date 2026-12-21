@@ -16,7 +16,7 @@ import { netlistMapping, netlistTerminalOf } from '../../importers/kicad-netlist
 
 function netlistReadsBack(spec, part, terms) {
   const [lib, sym] = spec.lib.includes(':') ? spec.lib.split(':') : ['Device', spec.lib];
-  const m = netlistMapping(lib, sym, '', part.refdes);
+  const m = netlistMapping(lib, sym, String(part.value || part.kind), part.refdes);
   if (!m || m.kind !== part.kind) return false;
   return terms.every((t) => {
     const num = spec.pins[t];
