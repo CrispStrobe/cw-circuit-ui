@@ -1301,7 +1301,7 @@ export class Circuit {
       id: p.id,
       kind: engineKindFor(p.kind),
       params: engineParamsFor(p),
-      terminals: p.terminals,
+      terminals: engineTerminalsFor(p),
     }));
 
     // Build nets from wires. A {board, hole} endpoint becomes a pseudo-
@@ -1506,7 +1506,7 @@ export class Circuit {
       id: p.id,
       kind: engineKindFor(p.kind),
       params: engineParamsFor(p),
-      terminals: p.terminals,
+      terminals: engineTerminalsFor(p),
     }));
 
     const enginePartIds = new Set(engineParts.map(part => part.id));
@@ -1872,6 +1872,19 @@ export const GENERIC_IC = 'generic_ic';
 const NOT_ENGINE_KINDS = new Set(['meter', 'breadboard', GENERIC_IC]);
 
 /**
+ * The terminals the engine is given for a part. A header is passive in the
+ * engine (no stamp) and its device declares p1..p8; the part itself may have
+ * 1..40 pins (params.pins). Pins beyond the engine's eight are left out of
+ * the engine's part and nets (meter-load.js drops them quietly): they carry
+ * no behaviour, and the nets they sit on still join every other part.
+ */
+const ENGINE_HEADER_PINS = new Set(['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8']);
+function engineTerminalsFor(p) {
+  if (p.kind === 'header' && Array.isArray(p.terminals)) return p.terminals.filter(t => ENGINE_HEADER_PINS.has(t));
+  return p.terminals;
+}
+
+/**
  * Return the terminal names for a given part kind.
  *
  * ENGINE-FIRST. bw-board's registered device model is the authority for
@@ -1923,6 +1936,11 @@ export function terminalsForKind(kind, params) {
     'vcc', 'gnd', 'mcu', 'led_cube', 'breadboard',
     'arduino_uno', 'arduino_nano', 'arduino_mega', 'pi_pico', 'pybadge',
     'stc_mcu', 'stc15_mcu', 'microbit', 'microbit_breakout',
+    // A header's pin count is params.pins (1x2 .. 1x40); its 8-pin sidecar
+    // is the default art, not the part. Consulting the sidecar first made
+    // every header 8-way: a 2-pin header drew six phantom pins and a 12-pin
+    // one refused wires to p9..p12.
+    'header',
   ]);
   if (!DYNAMIC_SWITCH_KINDS.has(kind)) {
     const sc = sidecarTerminals(kind);

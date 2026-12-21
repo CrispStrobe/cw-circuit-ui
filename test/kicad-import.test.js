@@ -445,7 +445,9 @@ describe('KiCad 4/5 legacy schematic', () => {
       { encoding: 'utf8' });
     assert.equal(cli.status, 0, cli.stderr || cli.stdout);
     assert.match(cli.stdout, /\[kicad-legacy\]/);
-    assert.match(cli.stdout, /wires\s+: 8\b/,
+    // 9: the unknown U9 imports as a generic chip, and its hidden +5V pin
+    // joins the rail (8 before generic chips, when U9 was dropped).
+    assert.match(cli.stdout, /wires\s+: 9\b/,
       'the CLI must auto-load the adjacent .lib and retain the connected rails');
   });
 
@@ -494,6 +496,7 @@ describe('KiCad 4/5 legacy schematic', () => {
       'PWR01:vcc', 'PWR02:vcc', 'PWR03:gnd',
       'R1:resistor', 'R2:resistor', 'R3:resistor', 'R5:resistor',
       'SW1:slide_switch', 'SW2:slide_switch',
+      'U9:generic_ic', // no rule knows local:U9: a schematic-only chip with its library pins
     ]);
     assert.equal(r.parts.find((p) => p.id === 'R2').params.ohms, 4700);
     for (const ref of ['R1', 'R2', 'R3', 'R5']) {
@@ -502,7 +505,7 @@ describe('KiCad 4/5 legacy schematic', () => {
     }
   });
 
-  test('a rescued R with an ambiguous pinout stays unmapped', () => {
+  test('a rescued R with an ambiguous pinout is not guessed to be a resistor', () => {
     const needle = 'X ~ 2 0 -150 50 U 50 50 1 1 P\n';
     const ambiguousLib = LEGACY_LIB.replace(needle,
       needle + 'X ~ 3 150 0 50 L 50 50 1 1 P\n');
@@ -510,9 +513,10 @@ describe('KiCad 4/5 legacy schematic', () => {
     const r = importKicadLegacy(LEGACY, { lib: ambiguousLib });
     assert.deepEqual(r.parts.filter((p) => p.kind === 'resistor'), [],
       'the rescue name alone must not invent four two-terminal resistors');
-    assert.deepEqual(r.unmapped.filter((u) => /^R\d/.test(u.ref)).map((u) => u.ref).sort(),
-      ['R1', 'R2', 'R3', 'R5']);
-    assert.match(r.warnings.join(' '), /Unmapped component: R1/);
+    // ...it keeps its three pins as a schematic-only generic chip instead.
+    assert.deepEqual(r.parts.filter((p) => /^R\d/.test(p.id)).map((p) => `${p.id}:${p.kind}:${p.params.pins.length}`).sort(),
+      ['R1:generic_ic:3', 'R2:generic_ic:3', 'R3:generic_ic:3', 'R5:generic_ic:3']);
+    assert.match(r.warnings.join(' '), /R1 \(R-RESCUE-kicad-legacy-divider = 10k\): no model; imported as a generic chip/);
   });
 
   test('WITHOUT the library it says so instead of returning a wireless circuit', () => {

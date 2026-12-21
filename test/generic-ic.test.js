@@ -10,6 +10,9 @@ import { Circuit, GENERIC_IC } from '../src/model/circuit.js';
 import { projectSchematic } from '../src/model/schematic-projection.js';
 import { importKicadSch } from '../src/importers/kicad-sch.js';
 import { genericChipFor } from '../src/importers/kicad-common.js';
+import { importKicadNetlist } from '../src/importers/kicad-netlist.js';
+import { importKicadLegacy } from '../src/importers/kicad-legacy.js';
+import { readFileSync } from 'node:fs';
 import { renderSchematicSvg } from '../src/model/schematic-svg.js';
 import { captionText } from '../src/model/schematic-symbols.js';
 
@@ -123,7 +126,7 @@ test('a generic box is captioned with the part, not with generic_ic', () => {
   assert.doesNotMatch(svg, />generic_ic</);
 });
 
-test('a generic chip survives KiCad and EAGLE export and re-import with its pins', async () => {
+test('a generic chip survives KiCad (sheet and netlist) and EAGLE export and re-import with its pins', async () => {
   const { CIRCUIT_EXPORTS, runExport } = await import('../src/model/exporters/registry.js');
   const { importCircuit } = await import('../src/importers/index.js');
   const { terminalsForKind } = await import('../src/model/circuit.js');
@@ -136,10 +139,10 @@ test('a generic chip survives KiCad and EAGLE export and re-import with its pins
     { id: 'w2', from: { part: 'u1', terminal: 'gnd' }, to: { part: 'g1', terminal: 'gnd' } },
     { id: 'w3', from: { part: 'r1', terminal: 'b' }, to: { part: 'g1', terminal: 'gnd' } },
   ] });
-  for (const fmt of ['kicad-sch', 'eagle']) {
+  for (const [fmt, importer] of [['kicad-sch', 'kicad-sch'], ['eagle', 'eagle'], ['kicad-net', 'kicad-netlist']]) {
     // bare: the format's own vocabulary, no identity sidecar to lean on
     const { files } = await runExport(CIRCUIT_EXPORTS.find(e => e.id === fmt), { circuit: c, terminalsForKind, noSidecar: true });
-    const back = importCircuit(fmt, files[0].text, {});
+    const back = importCircuit(importer, files[0].text, {});
     const u1 = back.parts.find(p => p.id === 'u1');
     assert.equal(u1?.kind, GENERIC_IC, `${fmt}: kind`);
     assert.deepEqual(u1.params.pins.map(p => p.t).sort(), ['gnd', 'sda'], `${fmt}: pins`);
@@ -160,4 +163,51 @@ test('Circuit Check says a generic chip is not simulated', async () => {
   assert.equal(found[0].partId, 'u1');
   assert.equal(found[0].severity, 'info');
   assert.match(found[0].explanation, /Vendor:X/);
+});
+
+test('a KiCad NETLIST imports an unknown chip as generic, with the pins its nets name', () => {
+  const r = importKicadNetlist(`(export (version "E")
+    (components
+      (comp (ref "U1") (value "MX-8A") (libsource (lib "Vendor") (part "MYSTERY8")))
+      (comp (ref "R1") (value "10k") (libsource (lib "Device") (part "R"))))
+    (nets
+      (net (code "1") (name "SDA") (node (ref "U1") (pin "3") (pinfunction "SDA")) (node (ref "R1") (pin "1")))
+      (net (code "2") (name "/RST") (node (ref "U1") (pin "4") (pinfunction "~{RESET}")) (node (ref "R1") (pin "2")))))`);
+  assert.deepEqual(r.unmapped, []);
+  const u1 = r.parts.find(p => p.id === 'u1');
+  assert.equal(u1.kind, GENERIC_IC);
+  assert.deepEqual(u1.params.pins.map(p => p.t), ['sda', 'reset_n']);
+  assert.equal(u1.params._value, 'MX-8A');
+  assert.ok(r.wires.some(w => w.from === 'u1' && w.fromTerminal === 'reset_n' && w.to === 'r1'));
+});
+
+test('a legacy KiCad sheet imports an unknown chip as generic, with its library pins', () => {
+  const F = new URL('./fixtures/', import.meta.url);
+  const lib = readFileSync(new URL('kicad-legacy-divider.lib', F), 'utf8') + `
+DEF MYSTERY3 U 0 40 Y Y 1 F N
+DRAW
+X SDA 1 0 0 100 L 50 50 1 1 B
+X ~RESET 2 0 -100 100 L 50 50 1 1 I
+X GND 3 0 -200 100 L 50 50 1 1 W
+ENDDRAW
+ENDDEF
+`;
+  // U1's SDA pin end sits on R1's top pin (2000, 1350).
+  const sch = readFileSync(new URL('kicad-legacy-divider.sch', F), 'utf8').replace('$EndSCHEMATC', `$Comp
+L MYSTERY3 U1
+U 1 1 00000009
+P 2000 1350
+F 0 "U1" H 2000 1450 50  0000 C CNN
+F 1 "MX-3" H 2000 1250 50  0000 C CNN
+	1    2000 1350
+	1    0    0    -1
+$EndComp
+$EndSCHEMATC`);
+  const r = importKicadLegacy(sch, { lib });
+  const u1 = r.parts.find(p => p.id === 'U1');
+  assert.equal(u1.kind, GENERIC_IC);
+  assert.deepEqual(u1.params.pins.map(p => p.t), ['sda', 'reset_n', 'gnd'], 'legacy ~RESET is active-low too');
+  assert.ok(r.wires.some(w => [w.from, w.to].includes('U1') && [w.fromTerminal, w.toTerminal].includes('sda')),
+    'and its SDA pin joins R1');
+  assert.ok(!r.unmapped.some(u => u.ref === 'U1'));
 });

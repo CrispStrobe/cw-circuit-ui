@@ -121,7 +121,7 @@ const VREG_PINS = { 1: 'in', 2: 'gnd', 3: 'out', IN: 'in', OUT: 'out', GND: 'gnd
  * reason, as eagle.js and kicad-common.js -- emitting p9 produces a wire the
  * board silently ignores.
  */
-const HEADER_TERMINALS = 8;
+const HEADER_TERMINALS = 40;
 
 /**
  * A header's pin map, keyed by the pin NUMBER as written.
@@ -143,7 +143,7 @@ function headerOf(n, why) {
     pins,
     _note: n > HEADER_TERMINALS
       ? `${why || `imported as a ${n}-pin header`}; only the first ${HEADER_TERMINALS} pins can be wired `
-        + `-- the engine's header model has ${HEADER_TERMINALS} terminals`
+        + `-- a header has at most ${HEADER_TERMINALS} pins`
       : why,
   };
 }

@@ -42,6 +42,7 @@
 
 import {
   NetSolver, mapKicadSymbol, terminalFor, makeId, wiresFromNets, NON_ELECTRICAL, ptKey,
+  genericChipFor, kicadSymbolKnown,
 } from './kicad-common.js';
 
 /**
@@ -143,6 +144,7 @@ function isVerifiedRescuedResistor(libId, def, unit) {
 export function importKicadLegacy(text, opts = {}) {
   const warnings = [];
   const unmapped = [];
+  const generic = [];
   const ignored = [];
   const parts = [];
 
@@ -279,7 +281,20 @@ export function importKicadLegacy(text, opts = {}) {
     let entry = byRef.get(ref);
     if (entry === undefined) {
       const rescuedResistor = isVerifiedRescuedResistor(libId, def, unit);
-      const hit = mapKicadSymbol(rescuedResistor ? 'R' : libId, value, isPower);
+      let hit = mapKicadSymbol(rescuedResistor ? 'R' : libId, value, isPower);
+      // A symbol no rule knows becomes a schematic-only generic chip with the
+      // library's pins (all units), as in kicad-sch.js; a KNOWN symbol whose
+      // value we refuse stays unmapped.
+      if (!hit && def && !kicadSymbolKnown(libId, isPower)) {
+        const g = genericChipFor(def);
+        if (g) {
+          hit = { kind: g.kind, params: { ...g.params, symbol: libId },
+            pins: Object.fromEntries(g.terminalOf), terminals: g.params.pins.map(q => q.t) };
+          generic.push({ ref, value, libsource: libId });
+          warnings.push(`${ref} (${libId}${value ? ` = ${value}` : ''}): no model; imported as a generic `
+            + `chip with its ${g.params.pins.length} pins -- drawn and exported, not simulated`);
+        }
+      }
       if (!hit) {
         unmapped.push({ ref, value, libsource: libId });
         warnings.push(`Unmapped component: ${ref} (${libId}${value ? ` = ${value}` : ''})`);
@@ -373,7 +388,7 @@ export function importKicadLegacy(text, opts = {}) {
     + `(${nets} nets, ${labels} labels, EESchema version ${version})`);
   if (floating) warnings.push(`${floating} pin(s) touch no wire, junction or label`);
 
-  return { parts, wires, unmapped, ignored, warnings, needsLibrary, nodePartition };
+  return { parts, wires, unmapped, ignored, warnings, needsLibrary, nodePartition, generic };
 }
 
 /**

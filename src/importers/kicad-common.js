@@ -233,7 +233,7 @@ const FET_PINS = { 1: 'gate', 2: 'source', 3: 'drain', G: 'gate', S: 'source', D
  * pin MAP stops at what the engine can actually accept, and says so. Emitting
  * p9 instead produces a wire the board quietly ignores.
  */
-const HEADER_TERMINALS = 8;
+const HEADER_TERMINALS = 40;
 
 // ONE map for every three-pin regulator. There used to be two -- a `vin/vout`
 // one for lm7805 and an `in/out` one for vreg -- because the catalog sidecars
@@ -270,7 +270,7 @@ const headerOf = (n, why) => ({
   pins: Object.fromEntries(Array.from({ length: Math.min(n, HEADER_TERMINALS) },
     (_, i) => [String(i + 1), `p${i + 1}`])),
   _note: n > HEADER_TERMINALS
-    ? `${why || `imported as a ${n}-pin header`}; only the first ${HEADER_TERMINALS} pins can be wired -- the engine's header model has ${HEADER_TERMINALS} terminals`
+    ? `${why || `imported as a ${n}-pin header`}; only the first ${HEADER_TERMINALS} pins can be wired -- a header has at most ${HEADER_TERMINALS} pins`
     : why,
 });
 
@@ -687,7 +687,7 @@ export function genericChipFor(pins) {
     const num = String(p.num ?? '').trim();
     if (!num || terminalOf.has(num)) continue;
     const raw = String(p.name ?? '').trim();
-    let word = raw.replace(/^~\{(.*)\}$/, '$1_n').replace(/[{}~]/g, '').toLowerCase()
+    let word = raw.replace(/^~\{(.*)\}$/, '$1_n').replace(/^~([^{~].*)$/, '$1_n').replace(/[{}~]/g, '').toLowerCase()
       .replace(/[^a-z0-9_+.-]+/g, '_').replace(/^_+|_+$/g, '');
     if (!word || /^[-+._]+$/.test(word)) word = `p${num}`;
     let t = word;
