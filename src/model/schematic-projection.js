@@ -69,6 +69,10 @@ const CANDIDATE_MAX_SYMBOLS = 30;
 const UPRIGHT_PARTS = true;
 const UPRIGHT_MAX_SYMBOLS = 60;
 const SHORT_FIRST_MAX_SYMBOLS = 100;
+// Stage 9 (draft): dense machine sheets get column balancing, barycentric
+// row packing and pin-row alignment (option `machineSweep`).
+const MACHINE_MIN_SYMBOLS = 70;
+const MACHINE_GAP_Y = 45;
 const PAIR_REACH = 2 * COL_W; // dense sheets: two-pin nets this close stay copper
 
 const SOURCE_KINDS = new Set(['vsource', 'isource', 'vcc']);
@@ -779,13 +783,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
   }
 
-  // Every other generic box gets its pin sides from where its partners
-  // were placed: a pin faces the column its partner sits in, and each side
-  // runs top to bottom in the partners' order. In terminal order a seven-
-  // segment display's a..d sat left and e..g right while every resistor
-  // they drive sat to its right: 11 crossings in a sheet that needs none.
-  // The box keeps its height (each side holds at most its old count), so
-  // nothing placed around it moves.
+  const assignGenericPins = () => {
   for (const p of electrical) {
     if (opts.noFace || pinSides.has(p.id) || !layoutCol.has(p.id) || PORT_KINDS.has(p.kind)) continue;
     // Only art with anchors fixes where its leads are. Art without them
@@ -843,6 +841,225 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     m.perSide = Math.max(1, L.length, R.length);
     pinSides.set(p.id, m);
   }
+
+  };
+
+  // Stage 9 (draft): dense machine sheets. The hub grid already puts
+  // connected chips in the same or neighbouring columns, but a rank packs
+  // every part near the same hub row and leaves a 4-bit bus pointing up and
+  // down two thousand pixels. Balance the columns by connectivity, order
+  // each column by barycentre, then align the pins that share a signal net
+  // (median, so a lone clock net does not drag a whole bus off its partner).
+  // Pin rows are packed as an isotonic (pool-adjacent-violators) sequence so
+  // boxes never overlap and the page keeps a readable order.
+  if (opts.machineSweep) {
+    const medianOf = (vals, fallback) => {
+      if (!vals.length) return fallback;
+      vals.sort((a, b) => a[0] - b[0]);
+      let total = 0;
+      for (const [, w] of vals) total += w;
+      let acc = 0;
+      for (const [v, w] of vals) { acc += w; if (acc >= total / 2) return v; }
+      return vals[vals.length - 1][0];
+    };
+    const GAP = MACHINE_GAP_Y;
+    const heightOf = (p) => halfHeight(p) * 2 + SYMBOL_GAP_Y;
+    const half = new Map(electrical.map(p => [p.id, halfHeight(p)]));
+    {
+      // Balance the existing columns by weighted connectivity. A 2-pin net
+      // wants its ends in adjacent columns; shared multi-pin buses count
+      // for less (1/(n-2)) so their all-to-all clique cannot flatten the
+      // grid. Occupancy keeps a single giant column from winning.
+      const K = Math.max(...layoutCol.values()) + 1;
+      const loads = new Array(K).fill(0);
+      for (const p of electrical) if (layoutCol.has(p.id)) loads[layoutCol.get(p.id)] += heightOf(p);
+      const target = Math.max(1, loads.reduce((a, b) => a + b, 0) / K);
+      const cadj = new Map(electrical.map(p => [p.id, []]));
+      for (const [netId, pins] of netPins) {
+        if (isSupplyLike(netId)) continue;
+        const ids = [...new Set(pins.map(t => t.part).filter(id => layoutCol.has(id)))];
+        if (ids.length < 2) continue;
+        const w = ids.length === 2 ? 1 : 0.25 / (ids.length - 2);
+        for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+          cadj.get(ids[i]).push([ids[j], w]);
+          cadj.get(ids[j]).push([ids[i], w]);
+        }
+      }
+      const sameColCost = 0.35, longCost = 1.2, balance = 8;
+      const colCost = (a, b) => {
+        const d = Math.abs(a - b);
+        return d === 1 ? 0 : d === 0 ? sameColCost : longCost * (d - 1);
+      };
+      const byCost = electrical.filter(p => layoutCol.has(p.id))
+        .sort((a, b) => heightOf(b) - heightOf(a) || a.id.localeCompare(b.id));
+      for (let pass = 0; pass < 12; pass++) {
+        let moved = 0;
+        for (const p of byCost) {
+          const cur = layoutCol.get(p.id), h = heightOf(p);
+          const edgeOf = (d) => {
+            let e = 0;
+            for (const [n, w] of cadj.get(p.id)) e += w * colCost(d, layoutCol.get(n));
+            return e;
+          };
+          let best = cur;
+          let bestTotal = edgeOf(cur) + balance * (loads[cur] / target) ** 2;
+          for (let d = 0; d < K; d++) {
+            if (d === cur) continue;
+            const total = edgeOf(d) + balance * ((loads[d] + h) / target) ** 2;
+            if (total + 1e-9 < bestTotal) { bestTotal = total; best = d; }
+          }
+          if (best !== cur) {
+            loads[cur] -= h; loads[best] += h;
+            layoutCol.set(p.id, best);
+            moved++;
+          }
+        }
+        if (!moved) break;
+      }
+    }
+    const colMembers = new Map();
+    for (const p of electrical) {
+      if (!layoutCol.has(p.id)) continue;
+      const c = layoutCol.get(p.id);
+      if (!colMembers.has(c)) colMembers.set(c, []);
+      colMembers.get(c).push(p);
+    }
+    for (const list of colMembers.values()) list.sort((a, b) =>
+      (yOf.get(a.id) ?? 0) - (yOf.get(b.id) ?? 0) || a.id.localeCompare(b.id));
+    const adj = new Map(electrical.map(p => [p.id, new Map()]));
+    for (const [netId, pins] of netPins) {
+      if (isSupplyLike(netId)) continue;
+      const ids = [...new Set(pins.map(t => t.part).filter(id => layoutCol.has(id)))];
+      if (ids.length < 2) continue;
+      const w = ids.length === 2 ? 2 : 0.25 / (ids.length - 2);
+      for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+        const a = adj.get(ids[i]), b = adj.get(ids[j]);
+        a.set(ids[j], (a.get(ids[j]) ?? 0) + w);
+        b.set(ids[i], (b.get(ids[i]) ?? 0) + w);
+      }
+    }
+    const ys = new Map(yOf);
+    const colsSorted = [...colMembers.keys()].sort((a, b) => a - b);
+    const idealOf = (id) => {
+      let sw = 0, sy = 0;
+      for (const [n, w] of adj.get(id) ?? []) {
+        if (!ys.has(n)) continue;
+        sw += w; sy += w * ys.get(n);
+      }
+      return sw > 0 ? sy / sw : ys.get(id);
+    };
+    const pack = (ideal, steps, damped) => {
+      for (let sweep = 0; sweep < steps; sweep++) {
+        for (const c of colsSorted) {
+          const keyed = colMembers.get(c).map((p, i) => ({p, i, k: ideal(p.id)}));
+          keyed.sort((a, b) => a.k - b.k || a.i - b.i);
+          colMembers.set(c, keyed.map(x => x.p));
+        }
+        const next = new Map(ys);
+        for (const c of colsSorted) {
+          const list = colMembers.get(c), cum = [];
+          let g = 0;
+          for (let i = 0; i < list.length; i++) {
+            if (i > 0) g += half.get(list[i - 1].id) + half.get(list[i].id) + GAP;
+            cum.push(g);
+          }
+          const pool = [];
+          for (let i = 0; i < list.length; i++) {
+            const v = ideal(list[i].id) - cum[i];
+            pool.push({sum: v, n: 1});
+            while (pool.length > 1 && pool[pool.length - 2].sum / pool[pool.length - 2].n > pool[pool.length - 1].sum / pool[pool.length - 1].n) {
+              const b = pool.pop(), a = pool.pop();
+              pool.push({sum: a.sum + b.sum, n: a.n + b.n});
+            }
+          }
+          let idx = 0;
+          for (const blk of pool) {
+            const v = blk.sum / blk.n;
+            for (let k = 0; k < blk.n; k++, idx++) next.set(list[idx].id, v + cum[idx]);
+          }
+        }
+        for (const [id, y] of next) ys.set(id, damped && sweep < steps - 1 ? (ys.get(id) + y) / 2 : y);
+      }
+    };
+    // Centre-height pass first: mean barycentre pulls each part toward its
+    // neighbours and fixes the order within every column.
+    pack(idealOf, 8, true);
+    const updateY = () => {
+      const hubIds = new Map();
+      for (const v of hubPinY.values()) hubIds.set(v.hub, true);
+      const hubId = [...hubIds.keys()][0] ?? null;
+      const delta = hubId && ys.has(hubId) ? ys.get(hubId) - yOf.get(hubId) : 0;
+      for (const p of electrical) if (layoutCol.has(p.id)) yOf.set(p.id, ys.get(p.id));
+      if (delta) for (const v of hubPinY.values()) v.y += delta;
+    };
+    updateY();
+    // Provisional pin sides, then pin-offset-aware pass: median over each
+    // part's signal nets keeps a distant single clock net from pulling a
+    // bus off the rows of its parallel partner pins.
+    const hubEntries = new Map(pinSides);
+    assignGenericPins();
+    const normKey = (m, name) => {
+      if (!m) return null;
+      if (m.has(name)) return name;
+      const lc = String(name).toLowerCase();
+      for (const k of m.keys()) if (String(k).toLowerCase() === lc) return k;
+      return null;
+    };
+    const pinOff = (id, terminal) => {
+      const p = partById.get(id);
+      if (!p) return 0;
+      const terms = connectedTerms(p);
+      const m = pinSides.get(id);
+      if (m) {
+        const k = normKey(m, terminal);
+        if (k != null) return (m.get(k).index - (m.perSide - 1) / 2) * PIN_PITCH;
+      }
+      const lc = String(terminal).toLowerCase();
+      const i = terms.findIndex(t => String(t).toLowerCase() === lc);
+      if (i < 0 || terms.length <= 2) return 0;
+      const per = Math.ceil(terms.length / 2);
+      return ((i % per) - (per - 1) / 2) * PIN_PITCH;
+    };
+    const padj = new Map(electrical.map(p => [p.id, []]));
+    for (const [netId, pins] of netPins) {
+      if (isSupplyLike(netId)) continue;
+      const uniq = [], seenPart = new Set();
+      for (const t of pins) {
+        if (!layoutCol.has(t.part) || seenPart.has(t.part)) continue;
+        seenPart.add(t.part);
+        uniq.push(t);
+      }
+      if (uniq.length < 2) continue;
+      const w = uniq.length === 2 ? 2 : 0.25 / (uniq.length - 2);
+      for (let i = 0; i < uniq.length; i++) for (let j = 0; j < uniq.length; j++) {
+        if (i === j) continue;
+        const a = uniq[i], b = uniq[j];
+        padj.get(a.part).push({other: b.part,
+          delta: pinOff(b.part, b.terminal) - pinOff(a.part, a.terminal), w});
+      }
+    }
+    const idealPin = (id) => {
+      const vals = [];
+      for (const e of padj.get(id) ?? []) {
+        if (!ys.has(e.other)) continue;
+        vals.push([ys.get(e.other) + e.delta, e.w]);
+      }
+      return medianOf(vals, ys.get(id));
+    };
+    pack(idealPin, 8, true);
+    updateY();
+    pinSides.clear();
+    for (const [id, m] of hubEntries) pinSides.set(id, m);
+  }
+
+  // Every other generic box gets its pin sides from where its partners
+  // were placed: a pin faces the column its partner sits in, and each side
+  // runs top to bottom in the partners' order. In terminal order a seven-
+  // segment display's a..d sat left and e..g right while every resistor
+  // they drive sat to its right: 11 crossings in a sheet that needs none.
+  // The box keeps its height (each side holds at most its old count), so
+  // nothing placed around it moves.
+  assignGenericPins();
 
   // Symbols with pin geometry: 2-pin parts run left→right; more pins split
   // across the two sides in terminal order.
