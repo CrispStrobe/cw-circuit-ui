@@ -43,6 +43,7 @@ import { importWokwi, exportWokwi } from './wokwi.js';
 import { importSpice } from './spice.js';
 import { importLtspiceAsc, parseLtspiceAscDocument } from './ltspice-asc.js';
 import { parseLtspiceAsy } from './ltspice-asy.js';
+import { importCircuitJson } from './circuit-json.js';
 
 const IMPORTERS = {
   'eagle':         importEagle,
@@ -66,6 +67,7 @@ const IMPORTERS = {
   // including the ones whose native formats are closed (ROADMAP X1.1).
   'spice':         importSpice,
   'ltspice-asc':   importLtspiceAsc,
+  'circuit-json':  importCircuitJson,
 };
 
 /**
@@ -105,6 +107,8 @@ export const IMPORT_FORMATS = [
     labelDe: 'Steckbrett-Dokument (.fz)', accept: '.fz,.fzz' },
   { id: 'wokwi', label: 'Diagram (diagram.json)', labelDe: 'Diagramm (diagram.json)',
     accept: '.json' },
+  { id: 'circuit-json', label: 'tscircuit Circuit JSON (.json)',
+    labelDe: 'tscircuit Circuit JSON (.json)', accept: '.json' },
   { id: 'spice', label: 'SPICE netlist (.cir/.sp/.net)',
     labelDe: 'SPICE-Netzliste (.cir/.sp/.net)', accept: '.cir,.sp,.spi,.ckt,.net' },
   { id: 'ltspice-asc', label: 'LTspice schematic + symbols (.asc, .asy)',
