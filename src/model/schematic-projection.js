@@ -82,7 +82,8 @@ const OUTPUT_KINDS = new Set(['led', 'rgb_led', 'buzzer', 'piezo', 'speaker', 'e
 const INPUT_KINDS = new Set(['button', 'switch', 'slide_switch', 'potentiometer', 'ldr', 'ntc', 'tilt_sensor', 'pir',
   'sound_module', 'ultrasonic', 'phototransistor', 'dip_switch_spst', 'ds18b20', 'microphone']);
 const MCU_KIND = /^(arduino_|mcu$|pi_pico|attiny|atmega|stm32|stc1|stc8|esp32|esp8266|microbit|calliope|rp2040)/;
-const FLOW_SLACK = 4; // pins one side may run ahead of the other for flow
+const FLOW_SLACK = 4;
+const DROP_GAP = 10; // stage 7c: lead-to-lead gap in a chain dropped to ground // pins one side may run ahead of the other for flow
 // Lead names of two-terminal and discrete parts: they say which END of a
 // part a pin is, not what signal the net carries.
 const GENERIC_TERMINAL = /^(a|b|k|pos|neg|plus|minus|anode|cathode|collector|base|emitter|gate|drain|source|wiper|common|com|in|out|p|n|t?[12]|pin\d*|\d+|vcc|vdd|gnd|vss|v\+|v-)$/i;
@@ -1080,6 +1081,49 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       s.rot = rot;
       s.pins = turned;
     }
+
+    // Stage 7c, chains dropping to ground. A driver pin -> series part ->
+    // part to GND (01-blink: D13 -> resistor -> LED -> GND) is drawn the way
+    // people draw it: both parts standing in the series part's column, the
+    // first just below the driver's row, the second below it, ground last.
+    const plainTwo = (s) => !s.generic && !s.rot && s.pins.length === 2 && !PORT_KINDS.has(s.kind) &&
+      s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
+        Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9);
+    const stand = (s, topPin, cy) => {
+      // rot 90 turns the left lead up, 270 turns it down
+      const rot = topPin.side === 'left' ? 90 : 270;
+      return {...s, y: cy, rot, pins: s.pins.map(p => {
+        const lx = p.x - s.x;
+        const ly = rot === 90 ? lx : -lx;
+        return {...p, side: ly < 0 ? 'top' : 'bottom', x: s.x, y: cy + ly};
+      })};
+    };
+    for (const s of symbols) {
+      if (!plainTwo(s) || s.pins.some(p => !p.netId || isSupplyNet(p.netId))) continue;
+      for (const m of s.pins) {
+        const x = s.pins.find(p => p !== m);
+        const mates = netPins.get(m.netId) ?? [];
+        if (mates.length !== 2) continue;
+        const t = mates.find(t => t.part !== s.id);
+        const s2 = t && symbols.find(o => o.id === t.part);
+        if (!s2 || !plainTwo(s2)) continue;
+        const g = s2.pins.find(p => p.netId !== m.netId);
+        if (!g?.netId || supplyKindOf(g.netId) !== 'gnd') continue;
+        // the driver: another symbol's pin on x's net, in this row
+        const driven = symbols.some(o => o !== s && o !== s2 &&
+          o.pins.some(p => p.netId === x.netId && Math.abs(p.y - s.y) <= PIN_PITCH));
+        if (!driven) continue;
+        const y1 = s.y + PIN_HALF + DROP_GAP;
+        const a = stand(s, x, y1);
+        const top2 = s2.pins.find(p => p.netId === m.netId);
+        const b = stand({...s2, x: s.x, pins: s2.pins.map(p => ({...p, x: s.x + (p.x - s2.x)}))}, top2, y1 + 2 * PIN_HALF + DROP_GAP);
+        const ab = boxOf(a), bb = boxOf(b);
+        if (symbols.some(o => o !== s && o !== s2 && (hit(ab, boxOf(o)) || hit(bb, boxOf(o))))) continue;
+        s.y = a.y; s.rot = a.rot; s.pins = a.pins;
+        s2.x = b.x; s2.y = b.y; s2.rot = b.rot; s2.pins = b.pins; delete s2.pendant;
+        break;
+      }
+    }
   }
 
   // Net routing: every trunk lives in a GAP between symbol columns, never
@@ -2033,6 +2077,19 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const text = routeName.get(r.netId);
       for (const pin of r.pins) labelPin(r, text, pin);
       continue;
+    }
+    // Two leads facing each other in one column (a chain dropped to ground,
+    // 7c): one straight wire, not a trunk out in the gap and back.
+    if (r.pins.length === 2) {
+      const [p1, p2] = [...r.pins].sort((a, b) => a.y - b.y);
+      if (Math.abs(p1.x - p2.x) < 1e-9 && p1.side === 'bottom' && p2.side === 'top') {
+        const direct = {netId: r.netId, segments: [[{x: p1.x, y: p1.y}, {x: p2.x, y: p2.y}]]};
+        if (!routeCollisions(direct).length && crossCount(direct.segments[0][0], direct.segments[0][1], r.netId) === 0) {
+          wires.push(direct);
+          registerRoute(direct);
+          continue;
+        }
+      }
     }
     const mates = gapUse.get(r.gap);
     const slot = mates.indexOf(r.netId);
