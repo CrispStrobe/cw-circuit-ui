@@ -138,9 +138,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const args = process.argv.slice(2);
   const oi = args.indexOf('--out');
   const out = oi >= 0 ? args[oi + 1] : null;
-  const files = args.filter((a, i) => !a.startsWith('--') && args[i - 1] !== '--out');
   const ti = args.indexOf('--title');
   const title = ti >= 0 ? args[ti + 1] : 'Schematic baselines — sample';
+  const files = args.filter((a, i) => !a.startsWith('--') && !['--out', '--title'].includes(args[i - 1]));
   const md = summarize(files, title);
   if (out) writeFileSync(out, md + '\n');
   else console.log(md);
