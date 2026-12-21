@@ -152,7 +152,8 @@ class WorkerClient {
       }
     });
     proc.on('exit', (code, sig) => {
-      if (this.proc === proc) this.proc = null;
+      if (this.proc !== proc) return; // stale process after timeout/restart
+      this.proc = null;
       this.failAll(new Error(`${this.label} worker exited (${code ?? sig}) ${this.stderr.trim().slice(-300)}`));
     });
     proc.on('error', (e) => this.failAll(e));
