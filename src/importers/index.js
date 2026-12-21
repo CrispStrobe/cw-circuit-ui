@@ -43,6 +43,7 @@ import { importWokwi, exportWokwi } from './wokwi.js';
 import { importSpice } from './spice.js';
 import { importLtspiceAsc, parseLtspiceAscDocument } from './ltspice-asc.js';
 import { parseLtspiceAsy } from './ltspice-asy.js';
+import { importYosysJson } from './yosys-json.js';
 
 const IMPORTERS = {
   'eagle':         importEagle,
@@ -66,6 +67,7 @@ const IMPORTERS = {
   // including the ones whose native formats are closed (ROADMAP X1.1).
   'spice':         importSpice,
   'ltspice-asc':   importLtspiceAsc,
+  'yosys-json':    importYosysJson,
 };
 
 /**
@@ -111,6 +113,8 @@ export const IMPORT_FORMATS = [
     labelDe: 'LTspice-Schaltplan + Symbole (.asc, .asy)', accept: '.asc,.asy', multi: true,
     hint: 'Pick one .asc schematic plus any explicitly supplied .asy symbol files it uses.',
     hintDe: 'Einen .asc-Schaltplan und die benötigten .asy-Symboldateien auswählen.' },
+  { id: 'yosys-json', label: 'Yosys JSON netlist (.json)',
+    labelDe: 'Yosys-JSON-Netzliste (.json)', accept: '.json' },
 ];
 
 /**
