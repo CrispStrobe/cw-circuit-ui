@@ -24,6 +24,7 @@ import { looksLikeKicadPcb } from './kicad-pcb.js';
 import { looksLikeEasyEdaProPcb } from './easyeda-pro-pcb.js';
 import { looksLikeSpice } from './spice.js';
 import { looksLikeLtspiceAsc } from './ltspice-asc.js';
+import { looksLikeCircuitJson } from './circuit-json.js';
 
 /**
  * @param {string} text      Raw file content
@@ -65,6 +66,10 @@ export function detectFormat(text, filename = '') {
   // apart — same reason the EAGLE rule runs before KiCad's.
   if (looksLikeEasyEdaPcb(text)) return 'easyeda-pcb';
   if (looksLikeEasyEda(text)) return 'easyeda';
+  // tscircuit Circuit JSON: a top-level ARRAY of typed elements. Our own
+  // circuit JSON is an OBJECT with a `parts` array; EasyEDA/Wokwi are objects
+  // with their own keys, so a typed top-level array is unambiguous.
+  if (looksLikeCircuitJson(text)) return 'circuit-json';
   // SPICE, LAST among the content rules and before any extension fallback.
   // A deck has no magic first line — line one is free-text by definition — so
   // it can only be recognised by the shape of its body, and every structured

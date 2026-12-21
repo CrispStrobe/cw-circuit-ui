@@ -68,6 +68,7 @@ const EXCEPTIONS = new Set([
   //
   // Infrastructure / UI-only
   'breadboard',     // infrastructure, not a component
+  'generic_ic',     // an imported chip that names its own pins (circuit.js GENERIC_IC); no catalogue entry can know them
   'meter',          // UI-only instrument
   // Palette slug != sidecar slug (known mismatches, each needs a kind alias)
   'shift_register', // sidecar: 74hc595
