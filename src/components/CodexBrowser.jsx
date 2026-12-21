@@ -15,24 +15,10 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { DevicePicker } from './ExamplesBrowser.jsx';
+import { INTRO_L10N, LEVEL_COLORS, levelOf, levelLabel, levelStars, trailLevelRange, trailLevelText }
+  from '../intro-doc.jsx';
 
 // ── Shared intro helpers (same logic as ExamplesBrowser) ────────────
-
-const INTRO_L10N = {
-  en: { loading: 'Loading…', noIntro: 'No introduction available.',
-        level: 'Level', age: 'Age', prereqs: 'Prerequisites', teaches: 'Teaches',
-        openBench: 'Open on the bench' },
-  de: { loading: 'Wird geladen…', noIntro: 'Keine Einführung verfügbar.',
-        level: 'Stufe', age: 'Alter', prereqs: 'Voraussetzungen', teaches: 'Vermittelt',
-        openBench: 'Auf die Werkbank' },
-};
-
-const LEVEL_LABELS = {
-  en: { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' },
-  de: { beginner: 'Anfänger', intermediate: 'Fortgeschritten', advanced: 'Fortgeschritten+' },
-};
-
-const LEVEL_COLORS = { beginner: '#22c55e', intermediate: '#f59e0b', advanced: '#f97316' };
 
 function parseIntro(text) {
   const m = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
@@ -238,7 +224,6 @@ export function CodexBrowser({ curriculum, examples, lang = 'en', onLoadExample,
   };
 
   const t = INTRO_L10N[lang] || INTRO_L10N.en;
-  const ll = LEVEL_LABELS[lang] || LEVEL_LABELS.en;
 
   // Open station reader
   const openStation = useCallback((trail, chapterIdx, stationIdx, station, example) => {
@@ -345,7 +330,7 @@ export function CodexBrowser({ curriculum, examples, lang = 'en', onLoadExample,
                 {trail.title[lang] || trail.title.en}
               </div>
               <div style={{ fontSize: 10, color: p.muted, display: 'flex', gap: 8, alignItems: 'center' }}>
-                <span>{trail.audience}</span>
+                <span data-testid={`codex-trail-level-${trail.id}`}>{trailLevelText(trailLevelRange(trail, exampleMap), lang)}</span>
                 <span style={{ color: p.tick }}>
                   {trail.chapters.length} {lang === 'de' ? 'Kapitel' : 'ch.'}
                 </span>
@@ -382,7 +367,7 @@ export function CodexBrowser({ curriculum, examples, lang = 'en', onLoadExample,
           <div style={{ fontSize: 13, fontWeight: 700, color: p.heading, letterSpacing: '0.03em' }}>
             {trail.title[lang] || trail.title.en}
           </div>
-          <div style={{ fontSize: 9, color: p.muted }}>{trail.audience}</div>
+          <div style={{ fontSize: 9, color: p.muted }}>{trailLevelText(trailLevelRange(trail, exampleMap), lang)}</div>
         </div>
       </div>
 
@@ -471,9 +456,10 @@ export function CodexBrowser({ curriculum, examples, lang = 'en', onLoadExample,
                           flex: 1 }}>
                           {title}
                         </span>
-                        {station.level && (
-                          <span style={{ fontSize: 8, color: p.muted, flexShrink: 0 }}>
-                            L{station.level}
+                        {levelOf(station.level) > 0 && (
+                          <span style={{ fontSize: 8, color: p.muted, flexShrink: 0 }}
+                            title={levelLabel(station.level, lang)}>
+                            {levelStars(station.level)}
                           </span>
                         )}
                       </div>
@@ -517,9 +503,9 @@ export function CodexBrowser({ curriculum, examples, lang = 'en', onLoadExample,
                   || readerStation.example?.title?.[lang] || readerStation.example?.title?.en
                   || readerStation.station.example || '—'}
               </div>
-              {readerStation.example?.difficulty && (
-                <span style={{ color: p.muted, fontSize: 12 }}>
-                  {'★'.repeat(readerStation.example.difficulty)}{'☆'.repeat(3 - readerStation.example.difficulty)}
+              {levelOf(readerStation.example?.difficulty) > 0 && (
+                <span style={{ color: p.muted, fontSize: 12 }} title={levelLabel(readerStation.example.difficulty, lang)}>
+                  {levelStars(readerStation.example.difficulty)}
                 </span>
               )}
               <button type="button" onClick={closeReader} aria-label="Close"
@@ -545,18 +531,15 @@ export function CodexBrowser({ curriculum, examples, lang = 'en', onLoadExample,
               <>
                 {/* Badges */}
                 <div style={{display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap'}}>
-                  {introData.meta.level && (
-                    <span style={{fontSize: 10, padding: '1px 6px', borderRadius: 10,
-                      background: LEVEL_COLORS[introData.meta.level] || '#64748b', color: '#fff', fontWeight: 600}}>
-                      {t.level}: {ll[introData.meta.level] || introData.meta.level}
-                    </span>
-                  )}
-                  {introData.meta.age && (
-                    <span style={{fontSize: 10, padding: '1px 6px', borderRadius: 10,
-                      background: '#6366f1', color: '#fff', fontWeight: 600}}>
-                      {t.age}: {introData.meta.age}
-                    </span>
-                  )}
+                  {levelOf(readerStation.station?.level || readerStation.example?.difficulty) > 0 && (() => {
+                    const n = levelOf(readerStation.station?.level || readerStation.example?.difficulty);
+                    return (
+                      <span style={{fontSize: 10, padding: '1px 6px', borderRadius: 10,
+                        background: LEVEL_COLORS[n], color: '#fff', fontWeight: 600}}>
+                        {t.level}: {levelLabel(n, lang)}
+                      </span>
+                    );
+                  })()}
                   {Array.isArray(introData.meta.teaches) && introData.meta.teaches.map(tag => (
                     <span key={tag} style={{fontSize: 10, padding: '1px 6px', borderRadius: 10,
                       background: p.accentDim, color: p.text, border: `1px solid ${p.panelBorder}`}}>

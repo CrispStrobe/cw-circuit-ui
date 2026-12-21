@@ -153,7 +153,7 @@ describe('CodexBrowser manifest shape edge cases', () => {
   });
 
   it('handles empty chapters', () => {
-    const trail = { id: 't', title: { en: 'T' }, audience: '10+', chapters: [] };
+    const trail = { id: 't', title: { en: 'T' }, chapters: [] };
     const { total, seen } = trailProgress(trail, {});
     assert.equal(total, 0);
     assert.equal(seen, 0);
@@ -161,7 +161,7 @@ describe('CodexBrowser manifest shape edge cases', () => {
 
   it('handles empty stations array in a chapter', () => {
     const trail = {
-      id: 't', title: { en: 'T' }, audience: '10+',
+      id: 't', title: { en: 'T' },
       chapters: [{ title: { en: 'C' }, stations: [] }],
     };
     const { total, seen } = trailProgress(trail, {});
@@ -170,9 +170,9 @@ describe('CodexBrowser manifest shape edge cases', () => {
 
   it('handles stations with optional level field', () => {
     const map = buildExampleMap(EXAMPLES);
-    const station = { example: 'ex-1', level: 18, lead: { en: 'Level 18.' } };
+    const station = { example: 'ex-1', level: 4, lead: { en: 'Level 4.' } };
     assert.equal(classifyStation(station, map), 'example');
-    assert.equal(station.level, 18);
+    assert.equal(station.level, 4);
   });
 
   it('handles stations with optional title override', () => {

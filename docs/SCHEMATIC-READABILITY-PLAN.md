@@ -771,6 +771,46 @@ On the machine sheets about 40% of the broken pairs are 4-bit bundles between tw
 
 pc110 66 → 52. No drawing gets worse. Audit A–Y stays at 0 and Q2 at 89; goldens 24/24; suites 145/145.
 
+### Stage 7a, partly wired nets; the hand-drawn floor
+
+**The floor first.** `golden-compare.mjs --floor` scores each hand-drawn golden with the readability scorer's font-independent classes (islands, lonePower, brokenPairs, railLabels, crossings), beside the projection. It also reports a stricter reach: `apart` counts parts whose signal pins share no copper with any other part (a label on a stub does not count), and `split` counts two-pin nets not joined by copper. Before this stage the 24 hand drawings scored 30 and the engine 38. The gap was not the big bus sheets in general. pc114 (47 parts) is drawn by hand with 0 apart and 0 split, while the engine had 13 and 7. The z80/6502 hand drawings use labels more than the engine does. So islands on big sheets are not a floor, and the scorer measures something people avoid.
+
+**The fix.** A net of 3+ pins that got neither a trunk nor a detour tree used to become labels at every pin. Now it is joined as far as clean legs reach (`detourForest`): candidate legs between each pin and its 3 nearest partners, shortest first, each kept only if it crosses nothing and does not run over the net's own copper. Each leftover piece carries the net's label, one label per piece. The text of those labels also clears the net's own copper. Forests are laid after every whole tree and pair detour, so they take only space no whole net wanted; laid earlier, they pushed later detours into crossings (lab-astable-tone 2 → 11). At most 120 obstacle routes per layout.
+
+**Audit class K.** K forbade any net drawn with both copper and a label, because "nothing tells the reader the two halves are the same net". It now checks exactly that: a labelled net fails K if any of its copper pieces carries none of its labels. A labelled piece is the ordinary convention, a net name on a wire. The check is computed independently in the audit (its own piece finder) and tested both ways in `test/schematic-forest.test.js`. Before this stage, no drawing had copper and a label on one net, so on the old projection the new K gives the same 0.
+
+**Per sheet.** Every candidate layout is built without forests first. Up to 20 symbols, every candidate also gets a forest version; from 21 to 60, only the 3 cheapest do. A forest version wins ties against its own plain version. Above 60 symbols every layout simply has forests, with no plain twin. The layout cost now also counts the scorer's leaderEndNear, because forest labels made it a placement matter.
+
+| metric | 6c | 7a |
+|---|---|---|
+| total defects | 637 | 471 |
+| islands | 301 | 173 |
+| brokenPairs | 203 | 204 |
+| crossings | 126 | 90 |
+| defect-free drawings | 2383 | 2432 |
+| goldens, engine vs hand (floor classes) | 38 vs 30 | 24 vs 30 |
+
+No drawing gets worse. Audit A–Y stays at 0 and Q2 at 89; goldens 24/24; suites 145/145. Time per sheet: pc118 3.6 → 5.5 s, pc110 3.3 → 5.7 s, pc107 1.4 → 2.0 s, small sheets +0.2 to 0.8 s. Trial without the size limits reached 460 at up to 12 s a sheet.
+
+### Stage 7b, signal flow out of the microcontroller
+
+O3 found the engine agreeing with the hand drawings on left/right placement only 35% of the time: an MCU's LED chain went off to its left, and a 4-pin display tied an Uno on wired pins and became the hub on its id ("OLED" < "uno1"). Two rules:
+
+- **Hub.** On a tie in wired pins, a microcontroller (`MCU_KIND`) is the hub, ahead of the declared-terminal tie-break.
+- **Sides.** The hub's pin groups lean by the sub-circuit each reaches: `OUTPUT_KINDS` (LEDs, buzzers, motors, displays, relays, ...) to the right, `INPUT_KINDS` (buttons, switches, pots, sensors) to the left. Even or unknown groups take the emptier side, the right on a tie. A side may run at most 4 pins ahead of the other. Supply pins then fill the emptier side, as before.
+
+Flow is a variant, not a rule. The plain layout and `above` get a flow version, and the other candidates run as before. A flow layout wins ties, because flow is what people draw; it loses when it costs a defect. Sheets above 30 symbols keep their 7a layout (in trial, flow on them made pc110 4 worse with no candidate to fall back on).
+
+| metric | 7a | 7b |
+|---|---|---|
+| total defects | 471 | 464 |
+| islands | 173 | 168 |
+| brokenPairs | 204 | 202 |
+| O3 h (left/right agreement) | 35% | 49% |
+| O3 mean score | 62% | 65% |
+
+No drawing gets worse. A naive version (flow inside every candidate, no fallback) gave 473 with 20 drawings worse. Goldens still disagree where people chose otherwise: 60-retro-console puts its matrices left of the MCU, and i2c-scanner its LED left. Audit A–Y stays at 0 and Q2 at 89; goldens 24/24.
+
 ## Gate policy
 
 - O1 stays a hard 0 (unchanged).

@@ -455,13 +455,42 @@ function splitLabelNets (projection) {
 
 /**
  * CLASS K — one solver net drawn as copper in one place and as a label in
- * another. Half the pins are joined by a visible wire, the rest only by text;
- * nothing tells the reader the two halves are the same net.
+ * another, with nothing telling the reader the two halves are the same net:
+ * a labelled net with a piece of copper that carries none of its labels.
+ * (A piece that does carry the label is the ordinary convention -- a net
+ * name on a wire -- and is how a net too tangled to wire whole is drawn:
+ * wire what is near, label each piece. Before stage 7a any copper on a
+ * labelled net counted, which forbade that.)
  */
 function mixedRouting (projection) {
-    const copper = new Set((projection.wires || []).map((w) => w.netId));
-    const labelled = new Set((projection.netLabels || []).map((l) => l.netId));
-    return [...copper].filter((n) => labelled.has(n));
+    const labels = (projection.netLabels || []).filter((l) => !l.port);
+    const labelled = new Set(labels.map((l) => l.netId));
+    const segsOf = new Map();
+    for (const w of projection.wires || []) {
+        if (!labelled.has(w.netId)) continue;
+        const polys = w.segments ? w.segments
+            : [[{x: w.trunk.x, y: w.trunk.y1}, {x: w.trunk.x, y: w.trunk.y2}], ...(w.stubs || [])];
+        if (!segsOf.has(w.netId)) segsOf.set(w.netId, []);
+        for (const poly of polys) for (let i = 0; i + 1 < poly.length; i++) segsOf.get(w.netId).push([poly[i], poly[i + 1]]);
+    }
+    const on = (p, [a, b]) => p.x >= Math.min(a.x, b.x) - 0.5 && p.x <= Math.max(a.x, b.x) + 0.5 &&
+        p.y >= Math.min(a.y, b.y) - 0.5 && p.y <= Math.max(a.y, b.y) + 0.5;
+    const bad = [];
+    for (const [netId, segs] of segsOf) {
+        const up = segs.map((_, i) => i);
+        const find = (i) => (up[i] === i ? i : (up[i] = find(up[i])));
+        for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) {
+            const [a, b] = segs[i], [c, d] = segs[j];
+            if (on(a, segs[j]) || on(b, segs[j]) || on(c, segs[i]) || on(d, segs[i])) up[find(i)] = find(j);
+        }
+        const named = new Set();
+        for (const l of labels) {
+            if (l.netId !== netId) continue;
+            segs.forEach((s, i) => { if (on({x: l.x1, y: l.y1}, s)) named.add(find(i)); });
+        }
+        if (segs.some((_, i) => !named.has(find(i)))) bad.push(netId);
+    }
+    return bad;
 }
 
 
@@ -683,6 +712,7 @@ function pinNetDisagreement (projection, nets) {
 
 /** Q, R, S, T callable on a projection alone (mutation proofs). */
 export function orphanPinsOf (projection) { return orphanPins(projection); }
+export function mixedRoutingOf (projection) { return mixedRouting(projection); }
 export function orphanLeadsOf (projection) { return orphanLeads(projection); }
 export function fatJunctionsOf (projection) { return fatJunctions(projection, segmentsOf(projection)); }
 export function symbolContactOf (projection) { return symbolContact(projection, segmentsOf(projection)); }
