@@ -10,9 +10,10 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadSource, normalizeSheet, groupWiresByNet, cliArgs } from './common.mjs';
+import { loadSource, normalizeSheet, groupWiresByNet, recoverNets, cliArgs } from './common.mjs';
 import { buildCircuitgenInput } from './to-circuitgen.mjs';
 export const CG_GRID_PX = 24;
+export const CG_LEGACY_GRID_PX = 23; // engine.py legacy two-terminal layout
 
 const attr = (s, name) => {
   const m = s.match(new RegExp(`(?:^|\\s)${name}\\s*=\\s*"([^"]*)"`));
@@ -119,19 +120,35 @@ function parsePath(d) {
 export function fromCircuitgenSvg(svg, plan, src) {
   const symbols = [];
   const rawEdges = [];
-  // Wires
-  const wireRe = /<path\b([^>]*)>/g;
   let m;
-  while ((m = wireRe.exec(svg))) {
-    const a = m[1];
-    const cls = attr(a, 'class') || '';
-    if (!/\bwire\b/.test(cls)) continue;
-    const netName = decodeXml(attr(a, 'data-net') || '');
-    const netId = plan.nets[netName];
-    if (netId == null) continue;
-    const d = decodeXml(attr(a, 'd') || '');
-    for (const poly of parsePath(d)) {
-      for (let i = 0; i + 1 < poly.length; i++) rawEdges.push({ a: poly[i], b: poly[i + 1], netId });
+  const legacy = !/<path\b[^>]*class="wire"[^>]*data-net=/.test(svg);
+  // General routed SVG wires: <path class="wire" data-net="...">
+  if (!legacy) {
+    const wireRe = /<path\b([^>]*)>/g;
+    let m;
+    while ((m = wireRe.exec(svg))) {
+      const a = m[1];
+      const cls = attr(a, 'class') || '';
+      if (!/\bwire\b/.test(cls)) continue;
+      const netName = decodeXml(attr(a, 'data-net') || '');
+      const netId = plan.nets[netName];
+      if (netId == null) continue;
+      const d = decodeXml(attr(a, 'd') || '');
+      for (const poly of parsePath(d)) {
+        for (let i = 0; i + 1 < poly.length; i++) rawEdges.push({ a: poly[i], b: poly[i + 1], netId });
+      }
+    }
+  }
+  // Legacy two-terminal SVG wires: <line class="wire" x1 y1 x2 y2/> (net from geometry)
+  if (legacy) {
+    const lineRe = /<line\b([^>]*)>/g;
+    let lm;
+    while ((lm = lineRe.exec(svg))) {
+      const a = lm[1];
+      const cls = attr(a, 'class') || '';
+      if (!/\bwire\b/.test(cls)) continue;
+      const x1 = Number(attr(a, 'x1')), y1 = Number(attr(a, 'y1')), x2 = Number(attr(a, 'x2')), y2 = Number(attr(a, 'y2'));
+      if ([x1, y1, x2, y2].every(Number.isFinite)) rawEdges.push({ a: { x: x1, y: y1 }, b: { x: x2, y: y2 }, netId: null });
     }
   }
   // Components
@@ -162,21 +179,33 @@ export function fromCircuitgenSvg(svg, plan, src) {
     if (!part) { ti = tj; continue; }
     // inner symbol transform group (first transform in inner)
     const trM = inner.match(/<g\b[^>]*\btransform="([^"]+)"/);
+    const isSource = part.type === 'battery' || part.type === 'dc_source';
     const M = parseTransforms(trM ? decodeXml(trM[1]) : '');
-    const center = { x: M[4], y: M[5] };
+    let center = { x: M[4], y: M[5] };
+    const unitPx = legacy ? CG_LEGACY_GRID_PX : CG_GRID_PX;
+    if (legacy && isSource && !trM) {
+      // engine.py legacy source art: label is drawn at (x-36, y-6), no inner transform.
+      const labM = inner.match(/<text\b([^>]*\bclass="label"[^>]*)>/);
+      if (labM) {
+        const lx = Number(attr(labM[1], 'x')), ly = Number(attr(labM[1], 'y'));
+        if (Number.isFinite(lx) && Number.isFinite(ly)) center = { x: lx + 36, y: ly + 6 };
+      }
+    }
     const pins = [];
     for (const cgPin of part.cgPins) {
       const local = part.localPins?.[cgPin];
       const netId = part.cgPinNet?.[cgPin] ?? null;
       if (!local) continue;
-      const p = applyM(M, local.x * CG_GRID_PX, local.y * CG_GRID_PX);
+      const p = (legacy && isSource && !trM)
+        ? { x: center.x + local.x * unitPx, y: center.y + local.y * unitPx }
+        : applyM(M, local.x * unitPx, local.y * unitPx);
       const dx = p.x - center.x, dy = p.y - center.y;
       const side = Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : (dy < 0 ? 'top' : 'bottom');
       pins.push({ name: cgPin, x: p.x, y: p.y, netId, side });
     }
     // name text: class="name" (absolute coordinates)
     let labelAt;
-    const nameM = inner.match(/<text\b([^>]*\bclass="name"[^>]*)>/);
+    const nameM = inner.match(/<text\b([^>]*\bclass="(?:name|label)"[^>]*)>/);
     if (nameM) {
       const x = Number(attr(nameM[1], 'x')), y = Number(attr(nameM[1], 'y'));
       if (Number.isFinite(x) && Number.isFinite(y)) labelAt = { dx: x - center.x, dy: y - center.y };
@@ -190,14 +219,25 @@ export function fromCircuitgenSvg(svg, plan, src) {
     symbols.push({
       id: part.partId, kind: part.kind,
       x: center.x, y: center.y, pins: ordered,
-      generic: part.shape === 'ic',
-      ...(part.shape === 'ic' ? { pinsPerSide: Math.max(1, Math.ceil(ordered.length / 2)) } : {}),
+      // Round-1 baseline convention: engine-drawn boxes are not our app's
+      // generic caption box, so score them with the plain body geometry.
+      generic: false,
       label: part.partId,
       ...(labelAt ? { labelAt } : {}),
     });
     ti = tj;
   }
-  const wires = groupWiresByNet(rawEdges);
+  let wires;
+  if (legacy) {
+    const pins = [];
+    for (const s of symbols) for (const p of s.pins) if (p.netId != null) pins.push({ x: p.x, y: p.y, netId: p.netId });
+    const segs = rawEdges.map(e => ({ a: e.a, b: e.b }));
+    const rec = recoverNets({ pins, segments: segs, labels: [] });
+    const edges = rawEdges.map((e, i) => ({ a: e.a, b: e.b, netId: rec.segNet[i] }));
+    wires = groupWiresByNet(edges);
+  } else {
+    wires = groupWiresByNet(rawEdges);
+  }
   return normalizeSheet({ symbols, wires, netLabels: [], junctions: [] }, 20);
 }
 

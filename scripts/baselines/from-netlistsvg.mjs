@@ -141,8 +141,7 @@ export function fromNetlistSvg(svg, plan, src) {
     }
     symbols.push({
       id: pcell.partId, kind,
-      x: cx, y: cy, pins, generic: isBox,
-      ...(isBox ? { pinsPerSide: Math.max(1, ... [0].map(() => Math.ceil(pins.length / 2))) } : {}),
+      x: cx, y: cy, pins, generic: false,
       label: pcell.partId,
       ...(labelAt ? { labelAt } : {}),
     });

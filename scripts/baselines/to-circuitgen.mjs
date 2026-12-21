@@ -89,7 +89,9 @@ export function buildCircuitgenInput(src) {
     components.push({
       id: cid, type,
       value: VALUE_DEFAULT[sym.kind] ?? sym.kind,
-      pins: cgPins,
+      // Built-in types carry their own default pins; omit the optional pins
+      // key so circuitgen's classic two-terminal path accepts the netlist too.
+      ...(!def ? { pins: cgPins } : {}),
     });
     const cgPinNet = {};
     for (const p of ourPins) if (p.netId != null) cgPinNet[ourToCg.get(p.name)] = p.netId;

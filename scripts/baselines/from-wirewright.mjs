@@ -101,8 +101,7 @@ export function fromWirewrightAsc(asc, src) {
       const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
       symbols.push({
         id: pm.partId, kind: orig.kind, x: cx, y: cy, pins,
-        generic: !!geom.generic,
-        ...(geom.generic ? { pinsPerSide: Math.max(1, Math.ceil(pins.length / 2)) } : {}),
+        generic: false,
         label: pm.partId,
       });
     } else if (tok[0] === 'WIRE') {

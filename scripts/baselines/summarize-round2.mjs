@@ -72,8 +72,8 @@ for (const k of orderedKeys) {
   const conv = scored.map(r => r.convention || 0);
   const ms = scored.map(r => r.ms || 0);
   const classes = {};
-  for (const c of [...DEFECT_KEYS, 'bends', 'area']) {
-    const vals = scored.map(r => Number(r[c] || 0));
+  for (const c of ['defects', ...DEFECT_KEYS, 'bends', 'area']) {
+    const vals = scored.map(r => Number((c === 'defects' ? r.defects : r[c]) || 0));
     classes[c] = { sum: vals.reduce((a, b) => a + b, 0), mean: r2(mean(vals)), median: r2(median(vals)) };
   }
   const matchFrac = {};
@@ -138,7 +138,7 @@ writeFileSync(path.join(outDir, 'round2-sample-summary.json'), JSON.stringify(ou
 
 // ── markdown: aggregate table ───────────────────────────────────────────
 const md = [];
-md.push('### Round 2 aggregate sample table (all 53 circuits)');
+md.push(`### Round 2 aggregate sample table (all ${files.length} circuits)`);
 md.push('');
 md.push('Defects are `mean (struct/conv)` per scored circuit; `—` means the engine produced no scored row. O3 is the mean `compareGolden` score on the golden circuits the engine actually drew (`n` of 50); components are mean agreeing fraction.');
 md.push('');
@@ -160,6 +160,16 @@ if (commonPanel.length) {
   for (const g of out.groups) if (g.o3CommonPanel?.n) md.push(`| ${g.engine} | ${g.mode} | ${pct(g.o3CommonPanel.mean)} (n=${g.o3CommonPanel.n}) |`);
   md.push('');
 }
+md.push('### Round 2 defect classes (means per scored circuit; sums in parentheses)');
+md.push('');
+md.push('| engine | mode | defects | islands | lonePower | brokenPairs | railLabels | autoNames | crossings | bends | textOnCopper | leaderEndNear | textOnText | textOnBody | truncated | gndHigh | vccLow | area |');
+md.push('|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
+for (const g of out.groups) {
+  if (!g.scored) { md.push(`| ${g.engine} | ${g.mode} | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |`); continue; }
+  const c = (k) => g.classes[k] ? `${g.classes[k].mean} (${g.classes[k].sum})` : '—';
+  md.push(`| ${g.engine} | ${g.mode} | ${c('defects')} | ${c('islands')} | ${c('lonePower')} | ${c('brokenPairs')} | ${c('railLabels')} | ${c('autoNames')} | ${c('crossings')} | ${c('bends')} | ${c('textOnCopper')} | ${c('leaderEndNear')} | ${c('textOnText')} | ${c('textOnBody')} | ${c('truncated')} | ${c('gndHigh')} | ${c('vccLow')} | ${c('area')} |`);
+}
+md.push('');
 md.push('### Round 2 errors per engine/mode');
 md.push('');
 md.push('| engine | mode | errors | distinct messages | example |');
