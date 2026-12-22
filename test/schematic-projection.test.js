@@ -579,3 +579,54 @@ test('stage 11j: machine sheets route with the maze and seat shunts beside their
   const noMaze = score('pc110-the-machine', { noMaze: true });
   assert.ok(maze.brokenPairs < noMaze.brokenPairs, `the maze on a machine: label pairs ${noMaze.brokenPairs} -> ${maze.brokenPairs}`);
 });
+
+// ── stages 11k-11m: same-package nets, span ends, banks, exact cost ──────
+
+const corpusSheet = async (t, name) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, name);
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return null; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  return (opts) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, opts));
+  };
+};
+
+test('stage 11k: a net inside one package keeps its pins together (selfGroup)', async (t) => {
+  const score = await corpusSheet(t, 'pc93-nand-is-universal/circuit.json');
+  if (!score) return;
+  // 3y drives 4a and 4b of the same 74HC00: as separate groups 4y sat between
+  // them and its wire crossed the comb twice
+  const off = score({ layout: { noFlow: true } }), on = score({ layout: { noFlow: true, selfGroup: true } });
+  assert.ok(off.crossings >= 2, `apart: ${off.crossings} crossings (else this proves nothing)`);
+  assert.equal(on.crossings, 0, 'together: none');
+});
+
+test('stage 11k: gate outputs to gates of the same chip sit on one side (6502 bench)', async (t) => {
+  const score = await corpusSheet(t, 'eater6502-bench/circuit.json');
+  if (!score) return;
+  const off = score({ layout: { noFlow: true } }), on = score({ layout: { noFlow: true, selfGroup: true } });
+  assert.ok(off.brokenPairs > 0, `opposite sides: ${off.brokenPairs} label pairs`);
+  assert.equal(on.brokenPairs + on.islands, 0, 'one side: one short wire each');
+});
+
+test('stage 11k: the gap order sees a pin on the row where another trunk ends', async (t) => {
+  const score = await corpusSheet(t, 'disp-bargraph/circuit.json');
+  if (!score) return;
+  // P2.6 -> k6 and P2.7 -> k7, each one row lower: a bus shifted by one row
+  const off = score({ layout: { noFlow: true, noSpanEnds: true } }), on = score({ layout: { noFlow: true } });
+  assert.ok(off.crossings >= 2, `blind to span ends: ${off.crossings} crossings`);
+  assert.equal(on.crossings, 0, 'trunks staggered the right way');
+});
+
+test('stage 11l: pull-downs step out along their row when the spot beside the pin is taken', async (t) => {
+  const score = await corpusSheet(t, 'pc103-accumulator/circuit.json');
+  if (!score) return;
+  const base = { pendant: true, multiPendant: true, noFlow: true };
+  const off = score({ layout: base }), on = score({ layout: { ...base, stagger: true } });
+  assert.ok(off.islands > 0, `beside the pin only: ${off.islands} islands`);
+  assert.equal(on.islands, 0, 'stepped out: every pull-down on copper');
+});
