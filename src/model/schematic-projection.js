@@ -2909,8 +2909,54 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // A dense sheet labels its nets, but a two-pin net between neighbours is
   // still one short wire, and a wire needs no reading. Route those FIRST,
   // while the sheet is empty, and label only what is left.
+  // Stage 11l: a shunt seated beside a pin of a 3+-pin net joined to its
+  // nearest non-shunt pin by copper; returns the piece root of every pin,
+  // or null when nothing was joined.
+  const joinPendants = (r) => {
+    const isPend = (pin) => symbols.some(sy => sy.pendant && sy.pins.some(q => q.netId === r.netId && q.x === pin.x && q.y === pin.y));
+    const pend = r.pins.map((pin, i) => (isPend(pin) ? i : -1)).filter(i => i >= 0);
+    if (!pend.length || pend.length === r.pins.length) return null;
+    const up = r.pins.map((_, i) => i);
+    const find = (i) => (up[i] === i ? i : (up[i] = find(up[i])));
+    let joined = 0;
+    for (const i of pend) {
+      const a = r.pins[i];
+      const near = r.pins.map((pin, j) => j).filter(j => !pend.includes(j))
+        .sort((u, v) => (Math.abs(r.pins[u].x - a.x) + Math.abs(r.pins[u].y - a.y)) - (Math.abs(r.pins[v].x - a.x) + Math.abs(r.pins[v].y - a.y)) || u - v)[0];
+      const b = r.pins[near];
+      if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > PAIR_REACH) continue;
+      const segments = obstacleRoute(a, b, r.netId);
+      if (!segments || segments.crossings > PAIR_MAX_CROSSINGS) continue;
+      const leg = {netId: r.netId, segments};
+      wires.push(leg);
+      registerRoute(leg);
+      up[find(i)] = find(near);
+      joined++;
+    }
+    return joined ? r.pins.map((_, i) => find(i)) : null;
+  };
   const copperPairs = new Set();
   const pendantPieces = new Map(); // stage 11l: netId -> piece root per pin
+  // Stage 11o: the strip between a seated shunt and the pin it sits beside
+  // belongs to their net. Under strict trunks another net's trunk could run
+  // down it (z80-pd-bench: lr6's trunk between dip1 and pd0..pd3), and the
+  // pull-downs, whose own trunk failed, could no longer be joined by a leg.
+  const pendGaps = [];
+  if (!opts.noPendGap) for (const r of routed) {
+    if (supplyKindOf(r.netId) || r.pins.length <= 2) continue;
+    const isPend = (pin) => symbols.some(sy => sy.pendant && sy.pins.some(q => q.netId === r.netId && q.x === pin.x && q.y === pin.y));
+    for (const a of r.pins.filter(isPend)) {
+      const b = r.pins.filter(q => !isPend(q) && Math.abs(q.y - a.y) < 0.5 && Math.abs(q.x - a.x) <= PAIR_REACH)
+        .sort((u, v) => Math.abs(u.x - a.x) - Math.abs(v.x - a.x))[0];
+      if (!b) continue;
+      const box = {netId: r.netId, left: Math.min(a.x, b.x), right: Math.max(a.x, b.x), top: a.y - 1, bottom: a.y + 1};
+      pendGaps.push(box);
+      reservedSlots.push(box);
+    }
+  }
+  const crossesPendGap = (route, netId) => pendGaps.some(g => g.netId !== netId &&
+    route.trunk.x > g.left && route.trunk.x < g.right &&
+    Math.min(...route.stubs.flat().map(q => q.y)) < g.top && Math.max(...route.stubs.flat().map(q => q.y)) > g.bottom);
   if (labelledRouting) {
     // Copper drawn first must leave room for the labels drawn after it: each
     // pin of a net that will surely be labelled keeps its default slot
@@ -2947,27 +2993,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     // was an island beside its own pin: z80-pd-bench pd1..pd3.
     if (!opts.noPendantLeg) for (const r of routed) {
       if (supplyKindOf(r.netId) || r.pins.length <= 2) continue;
-      const isPend = (pin) => symbols.some(sy => sy.pendant && sy.pins.some(q => q.netId === r.netId && q.x === pin.x && q.y === pin.y));
-      const pend = r.pins.map((pin, i) => (isPend(pin) ? i : -1)).filter(i => i >= 0);
-      if (!pend.length || pend.length === r.pins.length) continue;
-      const up = r.pins.map((_, i) => i);
-      const find = (i) => (up[i] === i ? i : (up[i] = find(up[i])));
-      let joined = 0;
-      for (const i of pend) {
-        const a = r.pins[i];
-        const near = r.pins.map((pin, j) => j).filter(j => !pend.includes(j))
-          .sort((u, v) => (Math.abs(r.pins[u].x - a.x) + Math.abs(r.pins[u].y - a.y)) - (Math.abs(r.pins[v].x - a.x) + Math.abs(r.pins[v].y - a.y)) || u - v)[0];
-        const b = r.pins[near];
-        if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > PAIR_REACH) continue;
-        const segments = obstacleRoute(a, b, r.netId);
-        if (!segments || segments.crossings > PAIR_MAX_CROSSINGS) continue;
-        const leg = {netId: r.netId, segments};
-        wires.push(leg);
-        registerRoute(leg);
-        up[find(i)] = find(near);
-        joined++;
-      }
-      if (joined) pendantPieces.set(r.netId, r.pins.map((_, i) => find(i)));
+      const pieces = joinPendants(r);
+      if (pieces) pendantPieces.set(r.netId, pieces);
     }
   }
   const deferred = [];
@@ -3069,6 +3096,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     });
     const problems = (route) => {
       const collisions = routeCollisions(route);
+      if (pendGaps.length && !collisions.length && crossesPendGap(route, r.netId)) collisions.push('__pendgap__');
       if (strictTrunks && !collisions.length) {
         const segs = [[{x: route.trunk.x, y: minY}, {x: route.trunk.x, y: maxY}], ...route.stubs];
         if (segs.some(([a, b]) => crossCount(a, b, r.netId) > 0)) collisions.push('__crossing__');
@@ -3171,10 +3199,19 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     const text = routeName.get(r.netId);
     for (const pin of pins) labelPin(r, text, pin, null, true);
   }
+  // Stage 11o: a net whose trunk failed falls back to labels; its pull-downs
+  // seated beside one of its pins are still joined by copper first, one
+  // label per piece, as label mode does (z80-pd-bench: dip1 and pd0..pd3,
+  // all islands under strict trunks).
   for (const {netId} of collisionRoutedNets) {
     const r = routed.find(x => x.netId === netId);
     const text = routeName.get(r.netId);
-    for (const pin of r.pins) labelPin(r, text, pin);
+    const pieces = !opts.noPendantLeg && !opts.noLateLegs && r.pins.length > 2 ? joinPendants(r) : null;
+    const done = new Set();
+    for (const [i, pin] of r.pins.entries()) {
+      if (pieces) { if (done.has(pieces[i])) continue; done.add(pieces[i]); }
+      labelPin(r, text, pin);
+    }
   }
 
   // Part names, placed LAST: once every conductor, leader, glyph and net

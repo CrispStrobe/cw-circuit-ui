@@ -655,3 +655,27 @@ test('stage 11n: a switch bank spreads to 36 px and every pull-down sits in its 
   const oneLine = on.proj.symbols.filter(s => s.bankText && s.valueAt && s.labelAt?.dy === s.valueAt.dy);
   assert.ok(oneLine.length >= 4, `${oneLine.length} pull-downs with name and value on one line`);
 });
+
+test('stage 11o: no trunk runs between a pull-down and its pin; a failed net keeps its legs', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'z80-pd-bench/circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const run = (layout) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    const proj = projectSchematic(c.parts, c.resolvedNets, { layout });
+    return { proj, score: scoreSchematic(proj) };
+  };
+  const base = { multiPendant: true, noFlow: true, bank: true };
+  const off = run({ ...base, noPendGap: true }), on = run(base);
+  assert.ok(off.score.islands >= 5, `a trunk through the gap: ${off.score.islands} islands`);
+  assert.equal(on.score.islands, 0, 'dip1 and pd0..pd3 on copper');
+  // each pull-down is joined to its switch by one straight leg
+  for (const id of ['pd0', 'pd1', 'pd2', 'pd3']) {
+    const a = on.proj.symbols.find(s => s.id === id).pins.find(p => p.name === 'a');
+    const leg = on.proj.wires.find(w => w.netId === a.netId && (w.segments || []).some(seg => seg.some(q => q.x === a.x && q.y === a.y)));
+    assert.ok(leg, `${id} has a leg`);
+  }
+});
