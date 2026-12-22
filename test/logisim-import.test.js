@@ -120,6 +120,32 @@ describe('Logisim importer: SR latch from two NOR gates (simulated)', () => {
   });
 });
 
+describe('Logisim importer: flip-flops (simulated)', () => {
+  it('a D flip-flop with Q\' fed back toggles; a T flip-flop toggles only while T=1', () => {
+    const r = imported('flipflops');
+    assert.deepEqual(r.parts.filter(p => p.kind === 'dff' || p.kind === 'jkff').map(p => p.kind).sort(),
+      ['dff', 'jkff'], 'D -> dff, T -> jkff with J=K=T');
+    const b = bench(r);
+    const edge = () => { b.set('CLK', 0); b.settle(); b.set('CLK', 1); b.settle(); return [b.read('Q1'), b.read('Q2')]; };
+    b.set('T', 1); b.set('CLK', 0); b.settle();
+    assert.deepEqual([b.read('Q1'), b.read('Q2')], [0, 0], 'power-on state');
+    assert.deepEqual(edge(), [1, 1], 'first rising edge toggles both');
+    assert.deepEqual(edge(), [0, 0], 'second toggles both back');
+    b.set('T', 0);
+    assert.deepEqual(edge(), [1, 0], 'T=0: only the D toggle moves');
+    assert.deepEqual(edge(), [0, 0]);
+    b.set('CLK', 0); b.settle();
+    assert.deepEqual([b.read('Q1'), b.read('Q2')], [0, 0], 'a falling edge changes nothing');
+  });
+
+  it('a level-triggered flip-flop is a latch: unmapped with the reason', () => {
+    const r = importLogisim(fixture('flipflops').replace('name="D Flip-Flop"/>',
+      'name="D Flip-Flop"><a name="trigger" val="high"/></comp>'));
+    assert.equal(r.unmapped.length, 1);
+    assert.match(r.unmapped[0].reason, /high-level trigger is a latch/);
+  });
+});
+
 describe('Logisim importer: unknown components and reporting', () => {
   it('an Adder (no engine model) becomes a generic chip with its three wired ports', () => {
     const r = importLogisim(fixture('unknown-adder'));
@@ -196,6 +222,37 @@ describe('Logisim importer: unknown components and reporting', () => {
 });
 
 describe('Logisim importer: geometry rules', () => {
+  it('classic sub-circuit box: the shorter side is centred on the longer one', () => {
+    // One input, three outputs: observed in Logisim with the input at
+    // (-30,+10), level with the MIDDLE output. Pins sit on the ports.
+    const text = `<?xml version="1.0" encoding="UTF-8"?>
+<project source="3.8.0" version="1.0">
+  <lib desc="#Wiring" name="0"/>
+  <main name="main"/>
+  <circuit name="main">
+    <comp lib="0" loc="(270,310)" name="Pin"><a name="label" val="X"/></comp>
+    <comp loc="(300,300)" name="fan"/>
+    <comp lib="0" loc="(300,300)" name="Pin"><a name="output" val="true"/><a name="label" val="P"/></comp>
+    <comp lib="0" loc="(300,310)" name="Pin"><a name="output" val="true"/><a name="label" val="Q"/></comp>
+    <comp lib="0" loc="(300,320)" name="Pin"><a name="output" val="true"/><a name="label" val="R"/></comp>
+  </circuit>
+  <circuit name="fan">
+    <comp lib="0" loc="(100,200)" name="Pin"><a name="label" val="a"/></comp>
+    <comp lib="0" loc="(300,100)" name="Pin"><a name="output" val="true"/><a name="facing" val="west"/><a name="label" val="y0"/></comp>
+    <comp lib="0" loc="(300,140)" name="Pin"><a name="output" val="true"/><a name="facing" val="west"/><a name="label" val="y1"/></comp>
+    <comp lib="0" loc="(300,180)" name="Pin"><a name="output" val="true"/><a name="facing" val="west"/><a name="label" val="y2"/></comp>
+  </circuit>
+</project>`;
+    const r = importLogisim(text);
+    const chip = r.parts.find(p => p.kind === 'generic_ic');
+    const peer = (t) => r.wires.filter(w => (w.from === chip.id && w.fromTerminal === t) || (w.to === chip.id && w.toTerminal === t))
+      .map(w => (w.from === chip.id ? w.to : w.from));
+    assert.deepEqual(peer('a'), ['sw_X']);
+    assert.deepEqual(peer('y0'), ['led_P']);
+    assert.deepEqual(peer('y1'), ['led_Q']);
+    assert.deepEqual(peer('y2'), ['led_R']);
+  });
+
   it('input offsets follow the observed table', () => {
     assert.deepEqual(gateInputOffsets(2, 30), [-10, 10]);
     assert.deepEqual(gateInputOffsets(2, 50), [-20, 20]);

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<project source="3.8.0" version="1.0">
+  This file is intended to be loaded by Logisim-evolution (https://github.com/logisim-evolution/).
+  <lib desc="#Wiring" name="0"/>
+  <lib desc="#Gates" name="1"/>
+  <lib desc="#Plexers" name="2"/>
+  <lib desc="#Arithmetic" name="3"/>
+  <lib desc="#Memory" name="4"/>
+  <lib desc="#I/O" name="5"/>
+  <lib desc="#Base" name="6"/>
+  <main name="main"/>
+  <!-- One clock input CLK drives two flip-flops (evolution appearance: data
+       pin at (-10,10) from loc, clock at (-10,50), Q at (50,10), Q' at (50,50)).
+       Top: a D flip-flop with Q' fed back to D, so every rising edge toggles
+       Q1. Bottom: a T flip-flop whose T comes from the input pin T, so Q2
+       toggles on a rising edge only while T=1. The feedback wire at x=260
+       crosses the clock wire at (260,150) without joining it. -->
+  <circuit name="main">
+    <wire from="(200,150)" to="(290,150)"/>
+    <wire from="(350,150)" to="(370,150)"/>
+    <wire from="(370,150)" to="(370,200)"/>
+    <wire from="(370,200)" to="(260,200)"/>
+    <wire from="(260,200)" to="(260,110)"/>
+    <wire from="(260,110)" to="(290,110)"/>
+    <wire from="(350,110)" to="(400,110)"/>
+    <wire from="(230,150)" to="(230,350)"/>
+    <wire from="(230,350)" to="(290,350)"/>
+    <wire from="(200,310)" to="(290,310)"/>
+    <wire from="(350,310)" to="(400,310)"/>
+    <comp lib="0" loc="(200,150)" name="Pin"><a name="label" val="CLK"/></comp>
+    <comp lib="0" loc="(200,310)" name="Pin"><a name="label" val="T"/></comp>
+    <comp lib="4" loc="(300,100)" name="D Flip-Flop"/>
+    <comp lib="4" loc="(300,300)" name="T Flip-Flop"/>
+    <comp lib="0" loc="(400,110)" name="Pin"><a name="facing" val="west"/><a name="output" val="true"/><a name="label" val="Q1"/></comp>
+    <comp lib="0" loc="(400,310)" name="Pin"><a name="facing" val="west"/><a name="output" val="true"/><a name="label" val="Q2"/></comp>
+  </circuit>
+</project>
