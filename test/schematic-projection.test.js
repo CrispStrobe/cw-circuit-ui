@@ -522,3 +522,36 @@ test('a chip fed through a bank of series resistors stands beyond the bank (11f)
   const off = at({ noBehind: true });
   assert.ok(off.rs.some(x => Math.abs(off.gate - x) <= 60), 'without the rule it shares their column');
 });
+
+// ── stage 11i: overflow pins of two-pin nets face their partner ──────────
+
+test('stage 11i: on an overflowing box, two-pin-net pins keep the side facing their partner', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'pc117-microcoded-machine', 'circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  // Every two-pin net between two boxes in different columns: does each pin
+  // sit on the side toward its partner?
+  const away = (pairFirst) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    const p = projectSchematic(c.parts, c.resolvedNets, { layout: { noFlow: true, machineSweep: true, pairFirst } });
+    const byNet = new Map();
+    for (const s of p.symbols) for (const q of s.pins) if (q.netId) {
+      if (!byNet.has(q.netId)) byNet.set(q.netId, []);
+      byNet.get(q.netId).push({ s, q });
+    }
+    let n = 0;
+    for (const ends of byNet.values()) {
+      if (ends.length !== 2 || ends[0].s === ends[1].s || !ends[0].s.generic || !ends[1].s.generic) continue;
+      for (const [a, b] of [[ends[0], ends[1]], [ends[1], ends[0]]]) {
+        if (Math.abs(a.s.x - b.s.x) < 1) continue;
+        if (a.q.side !== (b.s.x > a.s.x ? 'right' : 'left')) n++;
+      }
+    }
+    return n;
+  };
+  const before = away(false), after = away(true);
+  assert.ok(before >= 10, `without pairFirst bus pins push pair pins to the far side (${before}; else this proves nothing)`);
+  assert.ok(after <= before / 3, `with pairFirst they face their partner (${before} -> ${after})`);
+});
