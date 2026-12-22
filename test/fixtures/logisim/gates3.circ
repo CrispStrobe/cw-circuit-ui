@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<project source="3.8.0" version="1.0">
+  This file is intended to be loaded by Logisim-evolution (https://github.com/logisim-evolution/).
+  <lib desc="#Wiring" name="0"/>
+  <lib desc="#Gates" name="1"/>
+  <lib desc="#Plexers" name="2"/>
+  <lib desc="#Arithmetic" name="3"/>
+  <lib desc="#Memory" name="4"/>
+  <lib desc="#I/O" name="5"/>
+  <lib desc="#Base" name="6"/>
+  <main name="main"/>
+  <!-- Y = NAND(A, B, C) on a 3-input NAND (inputs 60 px behind, at -20/0/+20),
+       Z = OR(NOT A, B) on an OR gate facing north whose input 0 is negated:
+       a north-facing gate has its inputs BELOW the output, input 0 leftmost,
+       and a negated input sits 10 px further back. -->
+  <circuit name="main">
+    <wire from="(100,100)" to="(240,100)"/>
+    <wire from="(100,120)" to="(240,120)"/>
+    <wire from="(100,140)" to="(240,140)"/>
+    <wire from="(300,120)" to="(350,120)"/>
+    <wire from="(130,100)" to="(130,320)"/>
+    <wire from="(130,320)" to="(180,320)"/>
+    <wire from="(180,310)" to="(180,320)"/>
+    <wire from="(150,120)" to="(150,340)"/>
+    <wire from="(150,340)" to="(220,340)"/>
+    <wire from="(220,300)" to="(220,340)"/>
+    <wire from="(200,250)" to="(200,230)"/>
+    <wire from="(200,230)" to="(350,230)"/>
+    <comp lib="0" loc="(100,100)" name="Pin"><a name="label" val="A"/></comp>
+    <comp lib="0" loc="(100,120)" name="Pin"><a name="label" val="B"/></comp>
+    <comp lib="0" loc="(100,140)" name="Pin"><a name="label" val="C"/></comp>
+    <comp lib="1" loc="(300,120)" name="NAND Gate"><a name="inputs" val="3"/></comp>
+    <comp lib="1" loc="(200,250)" name="OR Gate"><a name="facing" val="north"/><a name="negate0" val="true"/></comp>
+    <comp lib="0" loc="(350,120)" name="Pin"><a name="facing" val="west"/><a name="output" val="true"/><a name="label" val="Y"/></comp>
+    <comp lib="0" loc="(350,230)" name="Pin"><a name="facing" val="west"/><a name="output" val="true"/><a name="label" val="Z"/></comp>
+  </circuit>
+</project>
