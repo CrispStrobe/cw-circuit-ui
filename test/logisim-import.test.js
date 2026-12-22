@@ -160,16 +160,16 @@ describe('Logisim importer: unknown components and reporting', () => {
   });
 
   it('a sub-circuit instance becomes a generic chip named after it, ports named after its pins', () => {
+    // Input pins sit ON the instance's west ports (no wire), so a port placed
+    // anywhere else touches nothing.
     const text = `<?xml version="1.0" encoding="UTF-8"?>
 <project source="3.8.0" version="1.0">
   <lib desc="#Wiring" name="0"/><lib desc="#Gates" name="1"/>
   <main name="main"/>
   <circuit name="main">
     <wire from="(300,300)" to="(330,300)"/>
-    <wire from="(240,300)" to="(270,300)"/>
-    <wire from="(240,310)" to="(270,310)"/>
-    <comp lib="0" loc="(240,300)" name="Pin"><a name="label" val="X"/></comp>
-    <comp lib="0" loc="(240,310)" name="Pin"><a name="label" val="Z"/></comp>
+    <comp lib="0" loc="(270,300)" name="Pin"><a name="label" val="X"/></comp>
+    <comp lib="0" loc="(270,310)" name="Pin"><a name="label" val="Z"/></comp>
     <comp loc="(300,300)" name="inv"/>
     <comp lib="0" loc="(330,300)" name="Pin"><a name="output" val="true"/><a name="label" val="OUT"/></comp>
   </circuit>
