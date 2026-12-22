@@ -49,8 +49,7 @@ const TREE_MAX_CROSSINGS = 1; // one crossing reads better than a net of labels 
 const FOREST_MAX_PINS = 12;
 const FOREST_NEAR = 3; // candidate partners per pin
 const MAZE_MAX_SYMBOLS = 60; // stage 11b: maze fallback for obstacle routes on sheets up to this size
-const MAZE_BUDGET = 60000;
-const NAME_BAND_COST = 40; // stage 11j: a maze step through the strip a part's name needs // A* node expansions per layout
+const MAZE_BUDGET = 60000; // A* node expansions per layout
 const FOREST_ROUTE_BUDGET = 120; // obstacle routes per layout (pc118: 3 s -> 12 s unbounded)
 const FOREST_DIRECT_SYMBOLS = 60; // above: forests without a plain twin
 const FOREST_TRIES = 3;
@@ -155,7 +154,9 @@ function bestFlatLayout(parts, nets) {
   // 3+-pin nets beside their pin (11d): bus pull-downs were islands (pc117
   // 19 -> 16). Above it (pc118) the placement only reshuffles them.
   const nSym = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length;
-  const baseOpts = machine ? {noFlow: true, machineSweep: true, pairFirst: true, ...(nSym <= SHORT_FIRST_MAX_SYMBOLS ? {multiPendant: true} : {})}
+  // (11l's stepped-out pendants not on machines: pc117 16 -> 18, its links
+  // ran beside other parts' rows; judged per sheet below that size)
+  const baseOpts = machine ? {noFlow: true, machineSweep: true, pairFirst: true, noStagger: true, ...(nSym <= SHORT_FIRST_MAX_SYMBOLS ? {multiPendant: true} : {})}
     : small ? {} : {noFlow: true};
   const base = tryOne(baseOpts);
   if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: plain(baseOpts)};
@@ -2523,8 +2524,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       if (length + Math.max(0, segments.length - 1) * 12 >= bestCost) continue;
       if (!segments.every(clear)) continue;
       const crossings = segments.reduce((n, [a, b]) => n + crossCount(a, b, netId), 0);
-      const banded = opts.noNameBand ? 0 : segments.reduce((n, [a, b]) => n + nameBandHits(a, b), 0);
-      const cost = length + Math.max(0, segments.length - 1) * 12 + crossings * CROSS_COST + banded * NAME_BAND_COST;
+      const cost = length + Math.max(0, segments.length - 1) * 12 + crossings * CROSS_COST;
       if (cost < bestCost) { best = segments; bestCost = cost; best.crossings = crossings; }
     }
     if ((best && !best.crossings) || opts.noMaze || !mazeEnabled || (symbols.length > MAZE_MAX_SYMBOLS && !opts.machineSweep) || mazeBudget <= 0) return best;
@@ -2545,24 +2545,6 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // afford the maze that its size cap kept from it: pc110 18 -> 16. Above
   // the cap a sheet with ten candidates paid it ten times (pc109 10 -> 27 s).
   let mazeBudget = MAZE_BUDGET;
-  // Stage 11j: the strip above a two-lead part where its name goes. A maze
-  // wire along it left the name no clear spot (pc110: rbus3's name on a
-  // wire). Passing it costs, as a crossing does; it is not forbidden.
-  let nameBands = null;
-  const nameBandHits = (a, b) => {
-    if (!nameBands) {
-      nameBands = [];
-      for (const sym of symbols) {
-        if (sym.generic || sym.rot || !placedShape(sym)) continue;
-        const w = TEXT_ADVANCE * 9 * String(sym.label || '').length;
-        nameBands.push({x1: sym.x - w / 2 - 2, x2: sym.x + w / 2 + 2, y1: sym.y - 35, y2: sym.y - 19});
-      }
-    }
-    const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
-    let n = 0;
-    for (const o of nameBands) if (x1 <= o.x2 && o.x1 <= x2 && y1 <= o.y2 && o.y1 <= y2) n++;
-    return n;
-  };
   const mazeRoute = (start, end, netId, xsIn, ysIn, clear) => {
     const xs = [...new Set(xsIn)].sort((u, v) => u - v);
     const ys = [...new Set(ysIn)].sort((u, v) => u - v);
@@ -2608,8 +2590,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         const a = {x: xs[i], y: ys[j]}, b = {x: xs[ni], y: ys[nj]};
         if (!clear([a, b])) continue;
         const step = Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
-          + (d !== 4 && nd !== d ? 12 : 0) + crossCount(a, b, netId) * CROSS_COST
-          + (opts.noNameBand ? 0 : nameBandHits(a, b) * NAME_BAND_COST);
+          + (d !== 4 && nd !== d ? 12 : 0) + crossCount(a, b, netId) * CROSS_COST;
         const nk = key(ni, nj, nd), ng = gk + step;
         if (ng < (g.get(nk) ?? Infinity)) { g.set(nk, ng); prev.set(nk, k); push(ng + h(ni, nj), nk); }
       }
