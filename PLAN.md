@@ -1,34 +1,22 @@
 # bw-circuit-ui — plan
 
-## Current state (2026-12-21)
+## Current state (2026-12-22)
 
 Schematics (`docs/SCHEMATIC-READABILITY-PLAN.md` has every stage):
-corpus readability defects 1,976 (2026-12-19) -> 356 on master after
-stage 11b (#290), of 2,547 sheets; truth audit clean; 50/50 reference
-drawings equivalent; O3 agreement with them 73 %. Interop: every exporter
-round-trips the sample corpus exactly (KiCad sch/net, EAGLE, EasyEDA,
-SPICE, LTspice, Wokwi, Circuit JSON). Method: `AGENTS.md`. Finished lanes:
-`HISTORY.md`.
+corpus readability defects 1,976 (2026-12-19) -> 293 on master after
+stage 11h (#297), of 2,547 sheets (counted with the `textOnLeader` class
+added in #297); truth audit clean; 50/50 reference drawings equivalent; O3
+agreement with them 73 %; on the 50 golden circuits our drawings have 33
+defects, the hand-drawn ones 38. Interop: every exporter round-trips the
+sample corpus exactly (KiCad sch/net, EAGLE, EasyEDA, SPICE, LTspice, Wokwi,
+Circuit JSON). Method: `AGENTS.md`. Finished lanes: `HISTORY.md`.
 
 ## Lane claims — schematic readability and interop session
 
 Other agents: do not start these; message first if you need to touch them.
 
-- **SCHEM-DECAP-BANK (stage 11c)** *(IN PROGRESS, branch
-  `feat/schematic-decap-bank`)* — two or more decoupling capacitors in one
-  column become a row of upright parts, VCC up. External KiCad panel: humans
-  draw 70 of 89 decoupling caps upright; ours 50.6 -> 60 % orientation
-  agreement, O3 62.6 -> 65 on that panel. Lands once its corpus gate is clean.
-- **IO-YOSYS + IO-CIRCUITJS** *(PR #291, merge on green)* — Yosys JSON
-  netlist import (folded from #287) and Falstad/CircuitJS import
-  (clean-room; CircuitJS is GPL-2.0).
-- **IO-GENERIC-IC** *(PR #292, after #291)* — unknown KiCad/EAGLE symbols
-  import as a schematic-only `generic_ic` (drawn, wired, exported, not
-  simulated; Circuit Check says so) instead of being dropped. Tier-1 KiCad
-  sheets: 39/39 import, 0 unmapped. Open: show the symbol name, not
-  `generic_ic`, as the box caption (`kindCaption`).
-- **SCHEM-LAB-TOOLS** *(PR #293)* — the gate, sheet scorer, panel stats and
-  merge-on-green scripts that `AGENTS.md` refers to.
+- **SCHEM-REMAINING** *(IN PROGRESS)* — the 293 remaining corpus defects,
+  one gated stage at a time (11i onward).
 - **SCHEM-EXT-GOLDENS** *(panel v2 done, oracle-only)* — 58 open-hardware
   KiCad sheets converted to reference drawings, kept in the private oracle
   corpus (never here). Owner ruling 2026-12-21: KiCad human sheets plus our
@@ -37,20 +25,19 @@ Other agents: do not start these; message first if you need to touch them.
 
 ### Next, in recommended order
 
-1. Land 11c, then the `generic_ic` caption.
-2. Further textbook rules, each first checked on the KiCad panel with
-   `scripts/golden-panel-stats.mjs` (connector/header orientation, signal
-   resistors with one supply end, op-amp feedback loops above the amp).
-3. Remaining corpus defects (356): mostly small-sheet island/crossing
-   trade-offs (pull-downs on 18 px-pitch DIP-switch lines, pull-ups on bus
-   lines) and the three machines (pc118, pc117, pc110).
-4. Header pin-count bug (needs an owner decision): every `header` has 8
-   terminals because the sidecar shadows `params.pins`; fixing it touches
-   the footprint (17 call sites) and the engine's p1..p8 model.
-5. Importers: the generic fallback for the KiCad netlist and legacy
-   importers; Logisim `.circ`; widen the bare LTspice writer (11 %
-   classed); Verilog.
-
+1. The machine sheets (pc118 40, pc117 33, pc110 22, pc109 19: 114 of the
+   293): mostly label pairs between far chip pins on dense buses, and
+   DIP-pitch pull-down banks (lines 18 px apart).
+2. Mid-size sheets (11-60 symbols, about 160): shunts still placed away
+   from their net, island/crossing trade-offs.
+3. `layoutCost` approximates the scorer's text classes; counting them
+   exactly would let candidate choice see textOnCopper (lab-2bit-adc).
+4. Further textbook rules, each first checked on the KiCad panel with
+   `scripts/golden-panel-stats.mjs` (connector/header orientation, op-amp
+   feedback above the amp).
+5. Importers: Logisim `.circ`; widen the bare LTspice writer (11 %
+   classed); Verilog. A header seated on a breadboard still takes the
+   8-hole footprint.
 
 ## Breadboard computers and experiment controls
 

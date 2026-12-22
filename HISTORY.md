@@ -4,8 +4,27 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
-## Schematic readability and interop lanes (2026-12-19 .. 2026-12-21)
+## Schematic readability and interop lanes (2026-12-19 .. 2026-12-22)
 
+- **SCHEM-LABEL-LANES (stages 11g-11h)** *(DONE 2026-12-22, #297)* — new
+  scorer class `textOnLeader` (33 on master); leaders keep clear of label
+  text and neighbours' label lanes; boxes grow away from a neighbour
+  (candidate): 333 -> 293, none worse.
+- **SCHEM-PENDANTS (stages 11d-11f)** *(DONE 2026-12-22, #296)* — shunts on
+  3+-pin nets beside their pin, dividers stacked VCC over GND, a chip behind
+  a series bank stands beyond it: 356 -> 300, none worse; the gate checks
+  goldens against the app's examples.
+- **SCHEM-DECAP-BANK (stage 11c)** *(DONE 2026-12-21, #294)* — decoupling
+  caps in a row of upright parts; KiCad panel orientation 50.6 -> 60 %.
+- **IO-HEADER-PINS + importer fallback** *(DONE 2026-12-22, #295)* — headers
+  keep params.pins (1..40; the engine models p1..p8); the KiCad netlist and
+  legacy importers fall back to `generic_ic`.
+- **IO-GENERIC-IC** *(DONE 2026-12-21, #292)* — unknown symbols import as a
+  schematic-only `generic_ic`, captioned with the symbol name.
+- **IO-YOSYS + IO-CIRCUITJS** *(DONE 2026-12-21, #291)* — Yosys JSON and
+  Falstad/CircuitJS import.
+- **SCHEM-LAB-TOOLS** *(DONE 2026-12-21, #293)* — gate, sheet scorer, panel
+  stats and merge-on-green scripts.
 - **SCHEM-MAZE (stage 11b)** *(DONE 2026-12-21, #290)* — A* maze fallback
   for obstacle routes: corpus 382 -> 356 defects (islands 147 -> 134,
   brokenPairs 144 -> 131, crossings 86 -> 90).
