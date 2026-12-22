@@ -113,9 +113,17 @@ before it counts.
 
 ### 2.2 Tools for finding a cause
 
-Keep throwaway probes in scratch (`DEV.md` says where they are kept). Each
-imports `test/_setup.js` and `loadCircuit` from `scripts/golden-check.mjs`
-(it returns `{proj}` for a corpus circuit) and prints one thing:
+`scripts/schematic-probe.mjs` prints the scorer's detail records: one score
+line per sheet, then one block per defect class with one line per record
+(island pins, broken-pair pin sides and positions, crossing nets and pins,
+text boxes and what they hit). `--layout '<json opts>'` probes another
+candidate, `--only islands,crossings,...` selects classes, `--json` emits the
+records for scripts. Paths are relative to `EXAMPLES_DIR` (or absolute).
+
+For a question the probe does not yet answer, keep throwaway probes in scratch
+(`DEV.md` says where they are kept). Each imports `test/_setup.js` and
+`loadCircuit` from `scripts/golden-check.mjs` (it returns `{proj}` for a
+corpus circuit) and prints one thing:
 - broken pairs with both pins' side and position;
 - the labels on a sheet, with leader coordinates;
 - leaders whose end lies within 6 px of another net's segment;

@@ -128,10 +128,10 @@ function symbolGeometry(s) {
     : { x1: s.x - 18, x2: s.x + 18, y1: s.y - 14, y2: s.y + 14 };
   const texts = [];
   const nx = s.x + (s.labelAt ? s.labelAt.dx : 0), ny = s.y + (s.labelAt ? s.labelAt.dy : labelY);
-  if (s.label) texts.push({ own: s.id, kind: 'name', box: textBox(nx, ny, s.label, 9, 'middle') });
+  if (s.label) texts.push({ own: s.id, kind: 'name', text: s.label, box: textBox(nx, ny, s.label, 9, 'middle') });
   if (generic) {
     for (const line of kindCaption(s.kind)) {
-      texts.push({ own: s.id, kind: 'kind', inBody: true, box: textBox(s.x, s.y - halfH + line.dy, line.text, line.size, 'middle') });
+      texts.push({ own: s.id, kind: 'kind', text: line.text, inBody: true, box: textBox(s.x, s.y - halfH + line.dy, line.text, line.size, 'middle') });
     }
   }
   // Truncated: the caption lines, joined, are not the whole kind name -- or
@@ -143,7 +143,8 @@ function symbolGeometry(s) {
   return { body, texts, truncated: generic && (cut || overflow) };
 }
 
-export function scoreSchematic(proj) {
+export function scoreSchematic(proj, options = {}) {
+  const details = !!options.details;
   const segs = copperOf(proj);
   const syms = proj.symbols;
   const m = {
@@ -153,6 +154,12 @@ export function scoreSchematic(proj) {
     truncated: 0, gndHigh: 0, vccLow: 0, structCrossings: 0, structPairs: 0,
     area: proj.width * proj.height,
   };
+  if (details) {
+    m.details = {
+      islands: [], brokenPairs: [], crossings: [], textOnCopper: [], leaderEndNear: [],
+      textOnLeader: [], textOnText: [], textOnBody: [], lonePower: [], railLabels: [],
+    };
+  }
 
   // Which pins touch copper, which nets are labelled.
   const pinsByNet = new Map();
@@ -184,8 +191,17 @@ export function scoreSchematic(proj) {
     if (live.length === 0) continue;
     const anyCopper = live.some(pinHasCopper);
     if (anyCopper) continue;
-    if (POWER_KINDS.has(s.kind)) m.lonePower++;
-    else m.islands++;
+    const rec = () => ({
+      symbol: s.id, kind: s.kind,
+      pins: live.map(p => ({ name: p.name, net: p.netId, netSize: (pinsByNet.get(p.netId) || []).length })),
+    });
+    if (POWER_KINDS.has(s.kind)) {
+      m.lonePower++;
+      if (details) m.details.lonePower.push(rec());
+    } else {
+      m.islands++;
+      if (details) m.details.islands.push(rec());
+    }
   }
   // Bus members: label texts "<prefix><index>" whose prefix four or more
   // labelled nets share.
@@ -204,10 +220,22 @@ export function scoreSchematic(proj) {
     if (pins.length === 2 && labelledNets.has(net) && !(segsByNet.get(net) || []).length) {
       m.brokenPairs++;
       if (busNets.has(net)) m.structPairs++;
+      if (details) {
+        const end = ({ sym, pin }) => ({ symbol: sym.id, pin: pin.name, side: pin.side, x: pin.x, y: pin.y });
+        m.details.brokenPairs.push({ net, a: end(pins[0]), b: end(pins[1]) });
+      }
     }
   }
   for (const l of proj.netLabels) {
-    if (powerNets.has(l.netId) && !l.port) m.railLabels++;
+    if (powerNets.has(l.netId) && !l.port) {
+      m.railLabels++;
+      if (details) {
+        m.details.railLabels.push({
+          text: l.text, kind: 'net', owner: null, net: l.netId,
+          box: textBox(l.x, l.y, l.text, 6.5, l.anchor),
+        });
+      }
+    }
     if (/^N\d+$/.test(l.text)) m.autoNames++;
   }
 
@@ -223,11 +251,21 @@ export function scoreSchematic(proj) {
     return shared >= 2;
   };
   // Crossings between nets; bends as shared endpoints within one net.
+  const netPins = (net) => (pinsByNet.get(net) || []).map(q => `${q.sym.id}.${q.pin.name}`);
   for (let i = 0; i < segs.length; i++) {
     for (let j = i + 1; j < segs.length; j++) {
       if (segs[i].net !== segs[j].net && properCross(segs[i], segs[j])) {
         m.crossings++;
         if (bankPair(segs[i].net, segs[j].net)) m.structCrossings++;
+        if (details) {
+          const sh = segs[i].a.y === segs[i].b.y;
+          const h = sh ? segs[i] : segs[j], v = sh ? segs[j] : segs[i];
+          m.details.crossings.push({
+            x: v.a.x, y: h.a.y,
+            h: { net: h.net, pins: netPins(h.net) },
+            v: { net: v.net, pins: netPins(v.net) },
+          });
+        }
       }
     }
   }
@@ -252,25 +290,58 @@ export function scoreSchematic(proj) {
   for (const l of proj.netLabels) {
     if (l.port === 'gnd' && l.text === 'GND') continue; // glyph only, no text drawn
     texts.push({
-      own: null, net: l.netId, kind: 'net', leader: { a: { x: l.x1, y: l.y1 }, b: { x: l.x2, y: l.y2 } },
+      own: null, net: l.netId, kind: 'net', text: l.text, leader: { a: { x: l.x1, y: l.y1 }, b: { x: l.x2, y: l.y2 } },
       box: textBox(l.x, l.y, l.text, 6.5, l.anchor),
     });
   }
   for (const l of proj.netLabels) {
     const near = (s) => l.x2 >= Math.min(s.a.x, s.b.x) - 6 && l.x2 <= Math.max(s.a.x, s.b.x) + 6 &&
       l.y2 >= Math.min(s.a.y, s.b.y) - 6 && l.y2 <= Math.max(s.a.y, s.b.y) + 6;
-    if (segs.some(s => s.net !== l.netId && near(s))) m.leaderEndNear++;
+    const hit = segs.find(s => s.net !== l.netId && near(s));
+    if (hit) {
+      m.leaderEndNear++;
+      if (details) {
+        m.details.leaderEndNear.push({
+          text: l.text, kind: 'net', owner: null, net: l.netId,
+          box: textBox(l.x, l.y, l.text, 6.5, l.anchor),
+          hit: { net: hit.net, a: hit.a, b: hit.b },
+        });
+      }
+    }
   }
+  const textRec = (t, hit) => ({
+    text: t.text, kind: t.kind, owner: t.own ?? null, net: t.net ?? null, box: t.box, hit,
+  });
+  const boxEnds = (b) => ({ a: { x: b.x1, y: b.y1 }, b: { x: b.x2, y: b.y2 } });
   for (const t of texts) {
     if (t.inBody) continue;
-    if (segs.some(s => boxHit(t.box, segBox(s)))) m.textOnCopper++;
-    if (proj.netLabels.some(l => l.netId !== t.net && boxHit(t.box, segBox({ a: { x: l.x1, y: l.y1 }, b: { x: l.x2, y: l.y2 } })))) m.textOnLeader++;
-    if (geo.some(g => g.s.id !== t.own && boxHit(t.box, g.body))) m.textOnBody++;
+    const seg = segs.find(s => boxHit(t.box, segBox(s)));
+    if (seg) {
+      m.textOnCopper++;
+      if (details) m.details.textOnCopper.push(textRec(t, { net: seg.net, a: seg.a, b: seg.b }));
+    }
+    const ldr = proj.netLabels.find(l => l.netId !== t.net && boxHit(t.box, segBox({ a: { x: l.x1, y: l.y1 }, b: { x: l.x2, y: l.y2 } })));
+    if (ldr) {
+      m.textOnLeader++;
+      if (details) m.details.textOnLeader.push(textRec(t, { net: ldr.netId, a: { x: ldr.x1, y: ldr.y1 }, b: { x: ldr.x2, y: ldr.y2 } }));
+    }
+    const g = geo.find(g => g.s.id !== t.own && boxHit(t.box, g.body));
+    if (g) {
+      m.textOnBody++;
+      if (details) m.details.textOnBody.push(textRec(t, { symbol: g.s.id, a: { x: g.body.x1, y: g.body.y1 }, b: { x: g.body.x2, y: g.body.y2 } }));
+    }
   }
   for (let i = 0; i < texts.length; i++) {
     for (let j = i + 1; j < texts.length; j++) {
       if (texts[i].own && texts[i].own === texts[j].own) continue;
-      if (boxHit(texts[i].box, texts[j].box)) m.textOnText++;
+      if (boxHit(texts[i].box, texts[j].box)) {
+        m.textOnText++;
+        if (details) {
+          const other = texts[j];
+          const id = other.own ? { symbol: other.own } : { net: other.net };
+          m.details.textOnText.push(textRec(texts[i], { ...id, ...boxEnds(other.box) }));
+        }
+      }
     }
   }
 
