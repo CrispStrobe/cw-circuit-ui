@@ -8,12 +8,13 @@ start; move it to `HISTORY.md` when it lands.
 
 ## State (2026-12-22)
 
-- **Schematics:** 2,547 corpus sheets, 257 readability defects on master
-  = 241 fixable + 16 structural (1,976 on 2026-12-19), 2,458 sheets
-  defect-free. Truth audit clean,
-  50/50 goldens equivalent, O3 agreement 73 %. On the 50 golden circuits
-  ours have 33 defects, the hand drawings 38. Per-stage ledger:
-  `docs/SCHEMATIC-READABILITY-PLAN.md` (stages 1 to 11i).
+- **Schematics:** 2,547 corpus sheets, about 190 readability defects after
+  stages 11j-11n (192 = 185 fixable + 7 structural at the gate, before the
+  ttl-clock-module fix; 257 after 11i, 1,976 on 2026-12-19), 2,475 sheets
+  defect-free. Truth audit clean, 50/50 goldens equivalent, O3 agreement
+  73 %. On the 50 golden circuits ours have 16 defects, the hand drawings
+  38. Per-stage ledger: `docs/SCHEMATIC-READABILITY-PLAN.md` (stages 1 to
+  11n). Full gates run on a Kaggle CPU kernel (`DEV.md` says how).
 - **Interop:** every exporter round-trips the sample exactly (KiCad sch/net,
   EAGLE, EasyEDA, SPICE, LTspice, Wokwi, Circuit JSON); importers never drop
   an unknown part (`generic_ic`).
@@ -29,22 +30,20 @@ start; move it to `HISTORY.md` when it lands.
 
 Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
 
-1. **Machine sheets after 11i** (pc118 25, pc117 19, pc110 18, pc109 16,
-   pc114 15).
-   - What is left: point-to-point gate wires drawn as labels (`inv2.3Y` →
+1. **Leader ends beside late wires** (`leaderEndNear` 3: pc108 2, pc117 1).
+   - Label placement checks a leader's free end against the copper that
+     exists when labels are placed; the bank's pull-down wires (11n) and
+     pendant legs (11l) are drawn later, so a leader can end beside them.
+   - Either place those wires before labels or re-check leaders after them.
+   - Done when: leaderEndNear is 0 again and no sheet is worse.
+2. **Machine sheets after 11n** (pc118 25, pc117 16, pc110 11, pc109 9,
+   pc114 4).
+   - What is left: point-to-point gate wires drawn as labels (`inv2.3Y` ->
      `or1.1A`), islands of single gates, crossings on pc118 (8).
-   - Start by listing each broken pair's two pins: side, position,
-     distance. Then find which routing step refused it.
+   - Use `scripts/schematic-probe.mjs` to list each defect's pins and nets,
+     then find which routing step refused it.
    - Done when: the gate shows fewer defects and no sheet worse.
-2. **Candidate choice sees only `layoutCost`, an approximation of the
-   scorer.**
-   - Its text classes are approximate; for example pc106's `pairFirst`
-     candidate scores 4 but is not chosen (5).
-   - Make `layoutCost` count `textOnCopper`, `textOnLeader` and
-     `leaderEndNear` exactly as the scorer does.
-   - Done when: the candidates chosen on the corpus equal the scorer-best
-     candidate on at least 95 % of the sheets that have candidates.
-3. **Mid-size sheets (11–60 symbols, about 160 defects).** Shunts still
+3. **Mid-size sheets (11–60 symbols, 120 defects on 65 sheets after 11n).** Shunts still
    placed away from their net (`board-prechin`: two dividers on adjacent ADC
    pins), island/crossing trades. List them by class with
    `scripts/schematic-sheets.mjs --from <rows> --where 'r.symbols > 10 && r.symbols <= 60'`.

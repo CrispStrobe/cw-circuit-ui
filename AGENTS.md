@@ -172,6 +172,11 @@ One stage = one idea, measured, landed or dropped. In order:
 ## 4. Rules learned the hard way
 
 ### 4.1 Gating
+- Full gates run on a Kaggle CPU kernel, not on a shared machine (owner
+  ruling 2026-12-22; inputs go in as private datasets because the worker
+  has no internet; `DEV.md` says which). The kernel must make the unpacked
+  code a git checkout: the gate restores `CORPUS.json` with `git checkout`,
+  and without it the Q2 census tests fail.
 - Run the gate in the checkout that holds the change. A gate script with a
   hard-coded checkout once measured the base twice and reported "no
   effect" for a change worth 26 defects.
@@ -215,6 +220,15 @@ One stage = one idea, measured, landed or dropped. In order:
   cannot stand, hence `!s.generic`.
 - New candidates sharing the old candidates' forest slots: they took them
   (lab-electronic-fuse 0→2). New candidate families get their own slots.
+- A cost for wires through the strip where a part's name goes (11j): it
+  bought crossings (lab-diff-pair, lab-phase-shift, school-intercom) to
+  save names that a second ring of name spots places anyway.
+- Stepping shunts out along their row (`stagger`) on machine sheets: pc117
+  16 -> 18; a corridor check on top made it 22. As a default on small
+  sheets it helped nine and cost four, so it runs as a twin candidate.
+- A post-variant tried only on the chosen layout: candidates often tie,
+  and the variant can win only with another one (ttl-clock-module:
+  `noSelfPair` with `above`). Small sheets try it on every candidate.
 - 11i side effect, fixed in the same stage: snapping only the pins was not
   enough. The machine sweep's fractional heights put a foreign wire 4.7 px
   from a pin row, so heights are snapped to the 9 px half-pitch.

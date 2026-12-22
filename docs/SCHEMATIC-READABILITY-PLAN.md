@@ -1263,7 +1263,24 @@ Cost: variants run only where a layout says they can change something
 net). Layouts per sheet against 11i: pc114 17 -> 24, pc109 11 -> 16, small
 sheets +1 to +7 (milliseconds each).
 
-Gate: see below (filled in from the run on the PR head).
+Gate (2,547 sheets, base = master after 11i; run on a Kaggle CPU worker, the
+first gate run there): defects 257 -> 192 (fixable 241 -> 185, structural
+16 -> 7), islands 103 -> 69, brokenPairs 86 -> 70, crossings 66 -> 50,
+textOnCopper 2 -> 0, leaderEndNear 0 -> 3. 33 sheets better, 2 worse
+(ttl-clock-module, both files 0 -> 1: the same-package pairing; fixed after
+the run by trying the `noSelfPair` variant on every candidate of a small
+sheet, where it wins only together with `above`). Defect-free drawings
+2473 of 2547 (2475 with the fix). Audit Q2 unchanged (71/89),
+goldens 50/50, O3 73. Suite 170/173 on the worker: the two Q2 census tests
+failed only because the worker's code was not a git checkout, so the gate
+could not restore the `CORPUS.json` it rewrites (the kernel now makes one).
+
+The leaderEndNear rise is a trade, accepted with this entry: pc108 drew two
+pull-downs as islands and now draws them on copper, and the bank's own wires,
+added after labels are placed, end beside two `mar.D1` leaders (2 islands ->
+2 leader ends); pc117 gains one while its total falls 19 -> 16. Label
+placement checks leader ends only against the copper that exists when it
+runs; making the late wires visible to it is in PLAN.md.
 
 Tests: `schematic-projection` "stage 11k" (pc93 `selfGroup`, eater6502-bench
 `noSelfPair`, disp-bargraph `noSpanEnds`), "stage 11l" (pc103 `stagger`),

@@ -457,3 +457,15 @@ strip, correctly named. That is why this could land ahead of the re-seat.
 already spell a primary `gnd` plus numbered extras exactly that way. (`l293d`
 uses `gnd1..gnd4` with no bare `gnd`; `pi_pico` uses `gnd_1..gnd_7`. The arduino
 form is the one that fits "one primary, one extra".)
+
+## Moved from PLAN.md on 2026-12-22, after stages 11j-11n
+
+- **Candidate choice sees only `layoutCost`** — done in stage 11m: the cost
+  is the scorer's own defect total (`src/model/schematic-score.js`). On the
+  70 non-machine sheets with defects the exact and the old approximate cost
+  now choose layouts with the same count.
+- **Machine sheets after 11i** — continued as task 2 of PLAN.md with the
+  numbers after 11n (pc117 19 -> 16, pc110 18 -> 11, pc109 16 -> 9, pc114
+  15 -> 4; pc118 25 unchanged).
+- **Heavy runs:** full gates moved to a Kaggle CPU kernel (owner ruling
+  2026-12-22); the first gate there ran stages 11j-11n.
