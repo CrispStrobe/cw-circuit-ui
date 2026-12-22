@@ -122,7 +122,16 @@ export function projectSchematic(parts, nets, options = {}) {
 let mazeEnabled = true;
 
 function projectChosen(parts, nets) {
-  const {layout, opts} = bestFlatLayout(parts, nets);
+  let {layout, opts} = bestFlatLayout(parts, nets);
+  // Stage 11k: nets inside one package grouped on one side (selfGroup),
+  // tried on the chosen layout like the upright variant below, and kept only
+  // if the sheet's cost falls: it wins in combination with whichever
+  // candidate won (eater6502-vdp-hello 2 -> 0), and lost as a default
+  // (ttl-clock-module 0 -> 1).
+  if (CANDIDATE_LAYOUTS && !opts.selfGroup && layoutCost(layout) > 0) {
+    const g = layoutWithWidening(parts, nets, {...opts, selfGroup: true});
+    if (layoutCost(g) < layoutCost(layout)) { layout = g; opts = {...opts, selfGroup: true}; }
+  }
   // Stage 6b: upright two-lead parts, tried LAST on the chosen layout and
   // kept unless the sheet's own cost rises. Folded into every candidate it
   // could not win where a flat variant (noSource, ...) was the clean one.
@@ -158,9 +167,7 @@ function bestFlatLayout(parts, nets) {
   // 3+-pin nets beside their pin (11d): bus pull-downs were islands (pc117
   // 19 -> 16). Above it (pc118) the placement only reshuffles them.
   const nSym = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length;
-  // (11l's stepped-out pendants not on machines: pc117 16 -> 18, its links
-  // ran beside other parts' rows; judged per sheet below that size)
-  const baseOpts = machine ? {noFlow: true, machineSweep: true, pairFirst: true, noStagger: true, ...(nSym <= SHORT_FIRST_MAX_SYMBOLS ? {multiPendant: true} : {})}
+  const baseOpts = machine ? {noFlow: true, machineSweep: true, pairFirst: true, ...(nSym <= SHORT_FIRST_MAX_SYMBOLS ? {multiPendant: true} : {})}
     : small ? {} : {noFlow: true};
   const base = tryOne(baseOpts);
   if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: plain(baseOpts)};
@@ -185,11 +192,14 @@ function bestFlatLayout(parts, nets) {
       {pairFirst: true, noFlow: true}, {shortFirst: true, pairFirst: true, noFlow: true},
       // stage 11j: the machine sweep (stage 9) with shunts beside their pin,
       // judged per sheet (pc114: 15 -> 7)
-      {noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true}]
+      {noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, stagger: true},
+      {selfGroup: true, noFlow: true}]
     : [{noFlow: true}, ...FLOW_CANDIDATES, ...CANDIDATES,
       {pendant: true, multiPendant: true, noFlow: true}, {above: true, pendant: true, multiPendant: true, noFlow: true},
       {pendant: true, multiPendant: true}, {pendant: true, multiPendant: true, noDivider: true, noFlow: true},
-      {growShift: true}];
+      {growShift: true},
+      // stage 11l: pendants stepped out along their row (pull-down banks)
+      {pendant: true, multiPendant: true, stagger: true, noFlow: true}, {pendant: true, multiPendant: true, stagger: true}];
   for (const opts of list) tryOne(opts);
   let best = tried[0];
   for (const t of tried.slice(1)) if (layoutCost(t.layout) < layoutCost(best.layout)) best = t;
@@ -941,11 +951,12 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       if (side.length >= cap) side = side === L ? R : L;
       side.push(t);
     }
-    // Stage 11k: both ends of a net inside one package go to one side, in
-    // neighbouring rows: one short wire beside the box. Each end had no
+    // Stage 11k candidate `selfGroup`: both ends of a net inside one package
+    // go to one side, in neighbouring rows: one short wire beside the box
+    // (a default cost ttl-clock-module a crossing). Each end had no
     // partner to face, so they fell on opposite sides and the wire had to go
     // round the chip (glue2.2y -> glue2.3b in the 6502 benches: labels).
-    if (!opts.noSelfPair) {
+    if (opts.selfGroup) {
       for (const t of info) {
         if (!t.self) continue;
         const mates = info.filter(u => u !== t && u.self === t.self);
@@ -1485,10 +1496,12 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       }
       targets.sort((a, b) => (Math.abs(a.x - s.x) + Math.abs(a.y - s.y)) - (Math.abs(b.x - s.x) + Math.abs(b.y - s.y)));
       let moved = null, want = null, nx = 0, ny = 0;
-      // Stage 11l: in a bank (pull-downs on neighbouring switch lines, 18 px
-      // apart) the spot beside the pin is the neighbour's; step out along
-      // the pin's own row, one part length at a time.
-      const steps = onNet.length > 2 && !opts.noStagger ? [0, 1, 2] : [0];
+      // Stage 11l candidate `stagger`: in a bank (pull-downs on neighbouring
+      // switch lines, 18 px apart) the spot beside the pin is the
+      // neighbour's; step out along the pin's own row, one part length at a
+      // time. As a default it cost four small sheets a defect each
+      // (lab-metal-detector, pc105), so it is judged per sheet.
+      const steps = onNet.length > 2 && opts.stagger ? [0, 1, 2] : [0];
       for (const q of targets.flatMap(q => steps.map(k => [q, k]))) {
         const [qq, k] = q;
         want = qq.side === 'left' ? 'right' : 'left';
