@@ -1097,3 +1097,45 @@ examples (`GOLDEN_DIR` overrides).
 budget (217 -> 216 on the mid sheets); strict trunks on all dense sheets
 (217 -> 217). What is left on the machines is broken pairs between far chip
 pins (58 of the 131) and DIP-pitch pull-down banks (lines 18 px apart).
+
+### Stages 11g-11h: boxes grow away from a neighbour; leaders clear of text (2026-12-22)
+
+**Scorer first.** A label's text lying on another net's label LEADER reads
+as that leader joining the text's net (z80-bench: "A12" drawn across A11's
+leader, "A1" across WEB's). Leaders are not copper, so `textOnCopper` never
+saw it. New class `textOnLeader` (scorer and ratchet): 33 on the corpus at
+master, unseen until now. Base rows were re-scored with the new scorer
+before comparing.
+
+- **11h, leaders clear of text.** Leaders are registered as conductors, so
+  text placed later avoids them; a leader placed later was checked against
+  copper only and ran through text already there. Now a leader may not
+  cross another net's label text, and a side pin whose text turns up or
+  down keeps clear of its neighbours' label lanes (they have no label yet
+  when it is placed, and theirs then had nowhere to go). Both give way in
+  the same fallback tier as text-on-text. `noLeaderText` switches them off.
+- **11g, grow away from a neighbour** (candidate `growShift`, sheets up to
+  30 symbols). A generic box that faces its partners may grow to hold all
+  its pins on one side only if its column has room about its centre; a
+  PS/2 port under an OLED, left of the VIA, could not, and d5..d7 and da
+  went to the far side (aurora65: two labels and three loops). It now grows
+  down (else up) when that side is free. As a default it made 15 sheets
+  worse (60-retro-console 0 -> 4, pc110 22 -> 26): a candidate only.
+
+| | master (11f, new scorer) | 11g-11h |
+|---|---|---|
+| corpus defects | 333 | 293, 30 better, none worse |
+| textOnLeader | 33 | 0 |
+| brokenPairs / crossings | 121 / 75 | 116 / 73 |
+| truth audit | Q2 71 / 89 | same |
+| goldens / O3 | 50/50, 73 | 50/50, 73 |
+| defects on the golden circuits (hand 38) | 34 | 33 |
+
+**Measured and dropped:** keeping a vertical leader's text over the leader's
+end (no sideways nudge past half its width). It looked tidier on z80-bench
+but pushed labels onto worse spots elsewhere (lab-break-loop-alarm: q2.B on
+the GND port's leader, 0 -> 1; pc114 15 -> 16).
+
+Tests: the scorer class (`schematic-readability-ratchet`); aurora65 and
+z80-bench join the pinned baselines (`LABEL_PLACEMENT_EXEMPLAR`), so a
+change to either rule moves a pinned drawing.

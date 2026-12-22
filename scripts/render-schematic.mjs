@@ -104,8 +104,16 @@ export const MISSING_PIN_EXEMPLAR = [
     ['01-blink/circuit.attiny88.json', '01-blink.attiny88.svg'],
 ];
 
+// Stage 11g/11h exemplars: a box grown down past the part above it
+// (aurora65: the PS/2 port under the OLED), and labels whose leaders keep
+// clear of other labels' text (z80-bench: A11/A12, A1/WEB).
+export const LABEL_PLACEMENT_EXEMPLAR = [
+    ['aurora65-workstation/circuit.json', 'aurora65-workstation.svg'],
+    ['z80-bench/circuit.json', 'z80-bench.svg'],
+];
+
 export const BASELINE_CASES = [...CLASS_I_WORST, ...CONTACT_WORST, ...ART_FIT_WORST,
-    ...SYMBOL_CONTACT_EXEMPLAR, ...MISSING_PIN_EXEMPLAR];
+    ...SYMBOL_CONTACT_EXEMPLAR, ...MISSING_PIN_EXEMPLAR, ...LABEL_PLACEMENT_EXEMPLAR];
 
 export const BASELINE_DIR = path.join(ROOT, 'docs', 'schematic-baselines');
 

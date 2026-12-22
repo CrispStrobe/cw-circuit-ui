@@ -173,7 +173,8 @@ function bestFlatLayout(parts, nets) {
       {multiPendant: true, noDivider: true, noFlow: true}]
     : [{noFlow: true}, ...FLOW_CANDIDATES, ...CANDIDATES,
       {pendant: true, multiPendant: true, noFlow: true}, {above: true, pendant: true, multiPendant: true, noFlow: true},
-      {pendant: true, multiPendant: true}, {pendant: true, multiPendant: true, noDivider: true, noFlow: true}];
+      {pendant: true, multiPendant: true}, {pendant: true, multiPendant: true, noDivider: true, noFlow: true},
+      {growShift: true}];
   for (const opts of list) tryOne(opts);
   let best = tried[0];
   for (const t of tried.slice(1)) if (layoutCost(t.layout) < layoutCost(best.layout)) best = t;
@@ -850,15 +851,24 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     if (shape && (shape.anchors || opts.shapeNoFace)) continue;
     const terms = connectedTerms(p);
     if (terms.length < 3) continue;
-    const col = layoutCol.get(p.id), y0 = yOf.get(p.id) ?? 0;
+    const col = layoutCol.get(p.id);
+    let y0 = yOf.get(p.id) ?? 0;
     // A side holds half the pins, unless the column has room for the box
     // to grow to all of them: an 8x8 matrix left of its MCU, every pin
     // wired to it, put its rows on the far side as six labels
     // (blinkenrocket-pendant).
     const halfFor = (perSide) => Math.max(20, ((perSide - 1) * PIN_PITCH) / 2 + 16);
-    const roomFor = (perSide) => !electrical.some(o => o.id !== p.id && layoutCol.get(o.id) === col &&
-      yOf.has(o.id) && Math.abs(yOf.get(o.id) - y0) < halfHeight(o) + halfFor(perSide) + SYMBOL_GAP_Y);
-    const cap = roomFor(terms.length) ? terms.length : Math.ceil(terms.length / 2);
+    const roomFor = (perSide, y = y0) => !electrical.some(o => o.id !== p.id &&
+      layoutCol.get(o.id) === col && yOf.has(o.id) && Math.abs(yOf.get(o.id) - y) < halfHeight(o) + halfFor(perSide) + SYMBOL_GAP_Y);
+    let cap = roomFor(terms.length) ? terms.length : Math.ceil(terms.length / 2);
+    // Stage 11g: grown about its centre the box may hit a neighbour that
+    // growing away from it would miss (a PS/2 port under an OLED, left of
+    // the VIA it talks to: d5..d7 and da went to the far side, two labels
+    // and three loops). Grow down, else up, keeping the old top (bottom).
+    if (cap < terms.length && opts.growShift) {
+      const d = halfFor(terms.length) - halfHeight(p);
+      for (const y of [y0 + d, y0 - d]) if (d > 0 && y - halfFor(terms.length) >= MARGIN_Y && roomFor(terms.length, y)) { y0 = y; yOf.set(p.id, y); cap = terms.length; break; }
+    }
     const info = terms.map((name, i) => {
       const netId = findPinNet(nets, p.id, name);
       const supply = netId && isSupplyLike(netId);
@@ -1906,6 +1916,23 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     // 122 overlaps across 33 circuits appeared the moment names grew.
     const boxHitsLabel = (bx) => labelBoxes.some(o =>
       bx.x1 < o.right && o.left < bx.x2 && bx.y1 < o.bottom && o.top < bx.y2);
+    // Stage 11h: a leader through another label's text. Leaders join the
+    // conductors, so text placed LATER clears them; a leader placed later
+    // was checked against copper only and ran through text already there
+    // (z80-bench: A11's leader under A12, WEB's under A1).
+    // ...and, for a side pin whose text turns up or down, the label lanes
+    // of its neighbours on the same side: they have no label yet when this
+    // one is placed, and theirs then has nowhere to go (z80-bench: A12
+    // went up into A11's lane).
+    const lanes = (pin.side === 'left' || pin.side === 'right') && !opts.noLeaderText
+      ? symbols.flatMap(sym => sym.pins.filter(q => q !== pin && q.side === pin.side && q.x === pin.x && q.netId &&
+        q.netId !== r.netId && Math.abs(q.y - pin.y) <= 2 * PIN_PITCH).map(q => {
+        const out = q.side === 'left' ? -1 : 1;
+        return {left: Math.min(q.x, q.x + out * 40), right: Math.max(q.x, q.x + out * 40), top: q.y - 5, bottom: q.y + 3};
+      })) : [];
+    const boxHitsLane = (dir, bx) => dir[1] !== 0 && lanes.some(o => bx.x1 < o.right && o.left < bx.x2 && bx.y1 < o.bottom && o.top < bx.y2);
+    const leaderHitsLabel = (a, b) => !opts.noLeaderText && labelBoxes.some(o => o.netId !== r.netId &&
+      Math.min(a.x, b.x) < o.right && o.left < Math.max(a.x, b.x) && Math.min(a.y, b.y) < o.bottom && o.top < Math.max(a.y, b.y));
     const crossesAnyBody = (a, b) => symbols.some(sym => segmentCrossesBody(a, b, bodyBounds(sym)));
     const boxCrossesAnyBody = (bx) => symbols.some(sym => {
       const box = bodyBounds(sym);
@@ -1951,7 +1978,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           // leader or a nudge usually fits, and only when nothing does is the
           // fallback below allowed to land it there.
           if (boxCrossesAnyBody(b)) continue;
-          if (boxHitsLabel(b)) continue;
+          if (boxHitsLabel(b) || leaderHitsLabel(a, b2) || boxHitsLane(dir, b)) continue;
           chosen = {len: l, box: b, dir};
           break;
         }
@@ -1994,7 +2021,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
             const b = textBox(l, nudge, dir);
             if (boxTouchesForeignConductor(b.x1, b.y1, b.x2, b.y2, textNet)) continue;
             if (!bodyOk && boxCrossesAnyBody(b)) continue;
-            if (!labelOk && boxHitsLabel(b)) continue;
+            if (!labelOk && (boxHitsLabel(b) || boxHitsLane(dir, b) || leaderHitsLabel({x: pin.x, y: pin.y}, {x: pin.x + dir[0] * l, y: pin.y + dir[1] * l}))) continue;
             chosen = {len: l, box: b, dir};
             break;
           }
