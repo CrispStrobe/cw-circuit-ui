@@ -608,7 +608,7 @@ test('stage 11k: a net inside one package keeps its pins together (selfGroup)', 
 test('stage 11k: gate outputs to gates of the same chip sit on one side (6502 bench)', async (t) => {
   const score = await corpusSheet(t, 'eater6502-bench/circuit.json');
   if (!score) return;
-  const off = score({ layout: { noFlow: true } }), on = score({ layout: { noFlow: true, selfGroup: true } });
+  const off = score({ layout: { noFlow: true, noSelfPair: true } }), on = score({ layout: { noFlow: true } });
   assert.ok(off.brokenPairs > 0, `opposite sides: ${off.brokenPairs} label pairs`);
   assert.equal(on.brokenPairs + on.islands, 0, 'one side: one short wire each');
 });
@@ -629,4 +629,29 @@ test('stage 11l: pull-downs step out along their row when the spot beside the pi
   const off = score({ layout: base }), on = score({ layout: { ...base, stagger: true } });
   assert.ok(off.islands > 0, `beside the pin only: ${off.islands} islands`);
   assert.equal(on.islands, 0, 'stepped out: every pull-down on copper');
+});
+
+test('stage 11n: a switch bank spreads to 36 px and every pull-down sits in its line', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'pc114-alu-flags/circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const run = (layout) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    const proj = projectSchematic(c.parts, c.resolvedNets, { layout });
+    return { proj, score: scoreSchematic(proj) };
+  };
+  const off = run({ multiPendant: true, noFlow: true }), on = run({ multiPendant: true, noFlow: true, bank: true });
+  assert.ok(off.score.islands >= 5, `18 px banks: ${off.score.islands} pull-downs adrift`);
+  assert.equal(on.score.islands, 0, 'every pull-down on copper');
+  const bLo = on.proj.symbols.find(s => s.id === 'b_lo');
+  assert.ok(bLo.bank, 'b_lo is a bank');
+  const ys = bLo.pins.filter(p => p.side === 'right').map(p => p.y).sort((a, b) => a - b);
+  for (let i = 1; i < ys.length; i++) assert.equal(ys[i] - ys[i - 1], 36, 'bank pins 36 px apart');
+  // where the line above is clear the name and value share it; elsewhere
+  // they fall back to the usual spots
+  const oneLine = on.proj.symbols.filter(s => s.bankText && s.valueAt && s.labelAt?.dy === s.valueAt.dy);
+  assert.ok(oneLine.length >= 4, `${oneLine.length} pull-downs with name and value on one line`);
 });

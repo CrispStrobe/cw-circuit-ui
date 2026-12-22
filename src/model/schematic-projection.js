@@ -27,6 +27,20 @@ const MARGIN_X = 70;
 const MARGIN_Y = 55;
 const PIN_HALF = 30; // horizontal reach of a symbol's pins
 const PIN_PITCH = 18;
+// stage 11n: how far above its row a bank shunt's one-line text reaches
+const BANK_TEXT_UP = 20;
+const BANK_TEXT_DY = -11;
+// name (9 px) then value (8 px) on one line above a flat part, centred
+function bankTextAt(sym) {
+  const w = 0.6 * 9 * String(sym.label || '').length, vw = 0.6 * 8 * 6;
+  const x0 = -(w + 4 + vw) / 2, dy = BANK_TEXT_DY;
+  return {
+    labelAt: {dx: x0 + w / 2, dy},
+    valueAt: {dx: x0 + w + 4, dy, anchor: 'start'},
+    boxes: [{x1: sym.x + x0, x2: sym.x + x0 + w, y1: sym.y + dy - 7, y2: sym.y + dy + 2},
+      {x1: sym.x + x0 + w + 4, x2: sym.x + x0 + w + 4 + vw, y1: sym.y + dy - 6, y2: sym.y + dy + 2}],
+  };
+}
 const SYMBOL_GAP_Y = 30;
 const BAND_MAX = 2 * ROW_H; // 8c: a blank strip taller than this is closed
 const BAND_KEEP = ROW_H / 2; // ...down to this
@@ -132,9 +146,10 @@ function projectChosen(parts, nets) {
   // they helped nine small sheets inside whichever candidate won
   // (school-intercom 1 -> 0) and cost four others (lab-metal-detector).
   if (CANDIDATE_LAYOUTS) {
-    for (const v of [{selfGroup: true}, {stagger: true}, {noSelfPair: true}]) {
+    const f = layout._flags ?? {};
+    for (const [v, can] of [[{selfGroup: true}, f.selfHub], [{stagger: true}, f.staggerable], [{noSelfPair: true}, f.selfPaired]]) {
       if (layoutCost(layout) === 0) break;
-      if (Object.keys(v).every(k => opts[k])) continue;
+      if (!can || Object.keys(v).every(k => opts[k])) continue;
       const o = {...opts, ...v}, g = layoutWithWidening(parts, nets, o);
       if (layoutCost(g) < layoutCost(layout)) { layout = g; opts = o; }
     }
@@ -200,19 +215,29 @@ function bestFlatLayout(parts, nets) {
       // stage 11j: the machine sweep (stage 9) with shunts beside their pin,
       // judged per sheet (pc114: 15 -> 7)
       {noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, stagger: true},
-      {selfGroup: true, noFlow: true}]
+      {selfGroup: true, noFlow: true},
+      // stage 11n: switch banks at 36 px, a pull-down in every line's row
+      {multiPendant: true, noFlow: true, bank: true},
+      {noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, bank: true}]
     : [{noFlow: true}, ...FLOW_CANDIDATES, ...CANDIDATES,
       {pendant: true, multiPendant: true, noFlow: true}, {above: true, pendant: true, multiPendant: true, noFlow: true},
       {pendant: true, multiPendant: true}, {pendant: true, multiPendant: true, noDivider: true, noFlow: true},
       {growShift: true},
       // stage 11l: pendants stepped out along their row (pull-down banks)
-      {pendant: true, multiPendant: true, stagger: true, noFlow: true}, {pendant: true, multiPendant: true, stagger: true}];
+      {pendant: true, multiPendant: true, stagger: true, noFlow: true}, {pendant: true, multiPendant: true, stagger: true},
+      // stage 11n: switch banks
+      {pendant: true, multiPendant: true, bank: true, noFlow: true}, {pendant: true, multiPendant: true, bank: true}];
   // Stage 11l: every candidate that seats shunts on 3+-pin nets also runs
   // with them stepped out along their row (`stagger`). As a default it
   // helped nine small sheets and cost four; as twins neither set is lost.
-  const twins = list.filter(o => o.multiPendant && !o.stagger && !list.some(p => p.stagger && sameOpts(p, {...o, stagger: true})))
-    .map(o => ({...o, stagger: true}));
-  for (const opts of [...list, ...twins]) tryOne(opts);
+  // Only where a shunt found its row taken: elsewhere the twin is the same
+  // layout. Stage 11n's bank candidates only on sheets that have a bank.
+  for (const o of list) {
+    if (o.bank && !base._flags?.bank) continue;
+    const l = tryOne(o);
+    const twin = {...o, stagger: true};
+    if (o.multiPendant && !o.stagger && l._flags?.staggerable && !list.some(p => sameOpts(p, twin))) tryOne(twin);
+  }
   let best = tried[0];
   for (const t of tried.slice(1)) if (layoutCost(t.layout) < layoutCost(best.layout)) best = t;
   // small sheets are cheap to lay out: every candidate gets its forest there
@@ -361,6 +386,9 @@ function layoutWithWidening(parts, nets, opts) {
 }
 
 function projectOnce(parts, nets, gapExtra, opts = {}) {
+  // What a variant could change on this sheet, so bestFlatLayout tries only
+  // those (stage 11n: each extra layout costs a second on a 50-part sheet).
+  const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false};
   // x of column c on the grid, plus every widening at or before it.
   const colX = (c) => {
     let x = MARGIN_X + c * COL_W;
@@ -473,8 +501,40 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     if (own?.has(name)) { const {side, index} = own.get(name); return {side, offset: index - (perSide - 1) / 2}; }
     return {side: i < perSide ? 'left' : 'right', offset: (i % perSide) - (perSide - 1) / 2};
   };
+  const isSupplyLike = (netId) => (netPins.get(netId) ?? []).some(t =>
+    ['gnd', 'vcc'].includes(partById.get(t.part)?.kind) || /^(gnd|vcc|5v|3v3|vdd|vss)$/i.test(t.terminal));
+  // nets that carry a shunt: a two-lead part with its other lead on a supply
+  // (built on first use: isSupplyLike is defined further down)
+  let shuntSet = null, bankSet = null;
+  const shuntNets = {has: (n) => (shuntSet ??= (() => {
+    const out = new Set();
+    for (const p of electrical) {
+      if (PORT_KINDS.has(p.kind)) continue;
+      const ts = connectedTerms(p);
+      if (ts.length !== 2) continue;
+      const ns = ts.map(t => findPinNet(nets, p.id, t));
+      const sup = ns.filter(x => x && isSupplyLike(x));
+      if (sup.length === 1) { const sig = ns.find(x => x && !isSupplyLike(x)); if (sig) out.add(sig); }
+    }
+    return out;
+  })()).has(n)};
+  // Stage 11n: a bank (every signal pin of the part carries a shunt: a DIP
+  // switch whose other side is all VCC) is planned at twice its height, so
+  // the column leaves it room to put its pins 36 px apart.
+  const bankParts = () => (bankSet ??= (() => {
+    const out = new Set();
+    for (const p of electrical) {
+      if (PORT_KINDS.has(p.kind) || shapeFor(p.kind, p.params ?? {})?.anchors) continue;
+      const ts = connectedTerms(p);
+      if (ts.length < 3) continue;
+      const sig = ts.map(t => findPinNet(nets, p.id, t)).filter(x => x && !isSupplyLike(x));
+      if (sig.length >= 2 && sig.every(x => shuntNets.has(x))) out.add(p.id);
+    }
+    return out;
+  })());
+  const bankPre = {has: (id) => !!opts.bank && bankParts().has(id)};
   const halfHeight = p => {
-    const perSide = Math.max(1, boxPerSide(p));
+    const perSide = Math.max(1, bankPre.has(p.id) && !pinSides.has(p.id) ? 2 * boxPerSide(p) - 1 : boxPerSide(p));
     return Math.max(20, ((perSide - 1) * PIN_PITCH) / 2 + 16);
   };
   const rowOf = new Map();
@@ -599,8 +659,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       // short comb beside the box instead of a wire across the gate between
       // them (pc93 2 -> 0). As a default it cost lab-nand-code-lock 2
       // crossings, so it is judged per sheet.
-      const own = !other && opts.selfGroup && (netPins.get(netId) ?? []).length >= 2
+      const ownNet = !other && (netPins.get(netId) ?? []).length >= 2
         && (netPins.get(netId) ?? []).every(t => t.part === h.id);
+      if (ownNet) flags.selfHub = true;
+      const own = ownNet && opts.selfGroup;
       const key = other ? comp.get(other.part) : own ? `self:${netId}` : `pin:${name}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(name);
@@ -667,8 +729,6 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // connects to, at that pin's height, and a branch's deeper parts continue
   // outward in line with their parent, so a chain reads straight.
   // Supply nets do not join a branch (they are drawn as ports).
-  const isSupplyLike = (netId) => (netPins.get(netId) ?? []).some(t =>
-    ['gnd', 'vcc'].includes(partById.get(t.part)?.kind) || /^(gnd|vcc|5v|3v3|vdd|vss)$/i.test(t.terminal));
   {
     const placeable = electrical.filter(p => !PORT_KINDS.has(p.kind));
     const neighbours = (id) => {
@@ -974,6 +1034,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     // ttl-clock-module its crossing back). Each end had no
     // partner to face, so they fell on opposite sides and the wire had to go
     // round the chip (glue2.2y -> glue2.3b in the 6502 benches: labels).
+    if (info.some(t => t.self)) flags.selfPaired = true;
     if (!opts.noSelfPair) {
       for (const t of info) {
         if (!t.self) continue;
@@ -999,10 +1060,20 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     const supplyRank = (t) => !t.supply ? 1 : /^(gnd\d*|vss|neg|minus|-)$/i.test(t.name) ? 2 : 0;
     const sortSide = (side) => side.sort((a, b) => supplyRank(a) - supplyRank(b) || a.y - b.y || (a.gi ?? a.i) - (b.gi ?? b.i) || (a.gk ?? 0) - (b.gk ?? 0));
     sortSide(L); sortSide(R);
+    // Stage 11n candidate `bank`: a switch bank whose lines each carry a
+    // pull-down (a DIP switch feeding an adder) puts its pins on every other
+    // row, 36 px apart, so each pull-down sits in its line's row as the
+    // goldens draw it (pc114: every switch line, resistor, then a ground
+    // comb). At 18 px only the first of them found room; the rest became
+    // islands with labels.
+    const per = Math.max(1, L.length, R.length);
+    const bankSide = (side) => side.filter(t => !t.supply && shuntNets.has(findPinNet(nets, p.id, t.name))).length >= 2;
+    const bank = bankPre.has(p.id) && per >= 2 && (bankSide(L) || bankSide(R)) && roomFor(2 * per - 1);
     const m = new Map();
-    L.forEach((t, index) => m.set(t.name, {side: 'left', index}));
-    R.forEach((t, index) => m.set(t.name, {side: 'right', index}));
-    m.perSide = Math.max(1, L.length, R.length);
+    L.forEach((t, index) => m.set(t.name, {side: 'left', index: bank ? 2 * index : index}));
+    R.forEach((t, index) => m.set(t.name, {side: 'right', index: bank ? 2 * index : index}));
+    m.perSide = bank ? 2 * per - 1 : per;
+    if (bank) m.bank = true;
     pinSides.set(p.id, m);
   }
 
@@ -1346,7 +1417,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     symbols.push({
       id: p.id, kind: p.kind, label: p.declName || p.id,
       params: p.params ?? {}, col, row, x, y, pins,
-      pinsPerSide: perSide, generic, ...(pinSides.has(p.id) ? {pinLayout: true} : {}), ...(flipped.has(p.id) ? {flipped: true} : {}),
+      pinsPerSide: perSide, generic, ...(pinSides.has(p.id) ? {pinLayout: true} : {}), ...(pinSides.get(p.id)?.bank ? {bank: true} : {}), ...(flipped.has(p.id) ? {flipped: true} : {}),
       pinNameSize: generic ? pinNameSize(pins) : PIN_NAME_SIZE,
     });
   }
@@ -1417,6 +1488,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     const boxOf = (s) => {
       const xs = [s.x - PIN_HALF, s.x + PIN_HALF, ...s.pins.map(p => p.x)];
       const ys = s.pins.map(p => p.y);
+      // stage 11n: a bank shunt writes name and value on one line above it
+      if (s.bankText) return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4, t: s.y - BANK_TEXT_UP, b: s.y + 8};
       const half = s.pins.length > 2 ? Math.max(20, ((s.pinsPerSide || 1) - 1) * PIN_PITCH / 2 + 16) : 14;
       return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4,
         t: Math.min(s.y - half, ...ys) - 16, b: Math.max(s.y + half, ...ys) + 12};
@@ -1513,6 +1586,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         if (q && (q.side === 'left' || q.side === 'right') && !targets.includes(q)) targets.push(q);
       }
       targets.sort((a, b) => (Math.abs(a.x - s.x) + Math.abs(a.y - s.y)) - (Math.abs(b.x - s.x) + Math.abs(b.y - s.y)));
+      // stage 11n: a bank's row is made for its shunt; take it first
+      const onBank = (q) => symbols.some(o => o.bank && o.pins.includes(q));
+      if (targets.some(onBank)) targets.sort((a, b) => onBank(b) - onBank(a));
       let moved = null, want = null, nx = 0, ny = 0;
       // Stage 11l candidate `stagger`: in a bank (pull-downs on neighbouring
       // switch lines, 18 px apart) the spot beside the pin is the
@@ -1530,15 +1606,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           const side = p === sig ? want : (want === 'left' ? 'right' : 'left');
           return {...p, side, x: nx + (side === 'left' ? -PIN_HALF : PIN_HALF), y: ny};
         })};
+        const tgt = symbols.find(o => o.pins.includes(qq));
+        if (tgt?.bank && k === 0) m.bankText = true;
         const mb = boxOf(m);
         if (symbols.some(o => o !== s && hit(mb, boxOf(o)))) continue;
         moved = m; break;
       }
-      if (!moved) continue;
+      if (!moved) { if (onNet.length > 2 && !opts.stagger) flags.staggerable = true; continue; }
       const flip = sig.side !== want;
       s.x = nx; s.y = ny; s.pins = moved.pins;
       if (flip) { if (s.flipped) delete s.flipped; else s.flipped = true; }
       s.pendant = true;
+      if (moved.bankText) s.bankText = true;
     }
   }
 
@@ -1845,6 +1924,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         labelBoxes.push({netId: null, symText: true, left: sym.x + UPRIGHT_TEXT_DX, right: sym.x + UPRIGHT_TEXT_DX + TEXT_ADVANCE * 8 * 6,
           top: sym.y + 3, bottom: sym.y + 11});
       }
+      continue;
+    }
+    if (sym.bankText && art?.value) {
+      // Stage 11n: a bank shunt's name and value share one line above it,
+      // so the next line's shunt fits 36 px below (the goldens' bank).
+      const b = bankTextAt(sym);
+      sym.labelAt = b.labelAt; sym.valueAt = b.valueAt;
+      labelBoxes.push(...b.boxes.map(x => ({netId: null, symText: true, left: x.x1, right: x.x2, top: x.y1, bottom: x.y2})));
       continue;
     }
     labelBoxes.push({netId: null, symText: true, left: sym.x - nameW / 2, right: sym.x + nameW / 2,
@@ -3139,6 +3226,35 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         const b = bodyBounds(o); return {x1: b.left, x2: b.right, y1: b.top, y2: b.bottom};
       });
       const clear = (c) => { const bx = boxAt(c); return !hit(bx, ink) && !hit(bx, others) && !hit(bx, placed) && !hit(bx, bodies); };
+      if (sym.bankText && !sym.rot && art?.value) {
+        // stage 11n: the one-line block above, else the usual spots with the
+        // value back at its default place below
+        const b = bankTextAt(sym);
+        // bodies as the scorer models them (flat art +-18 x +-14): the
+        // placement bounds (+-22) of the shunt one row up reach into the line
+        // between them that the bank exists to use
+        const tight = symbols.filter(o => o !== sym).map(o => {
+          if (o.generic || o.rot || !placedShape(o)) { const q = bodyBounds(o); return {x1: q.left, x2: q.right, y1: q.top, y2: q.bottom}; }
+          return {x1: o.x - 18, x2: o.x + 18, y1: o.y - 14, y2: o.y + 14};
+        });
+        if (b.boxes.every(bx => !hit(bx, ink) && !hit(bx, others) && !hit(bx, placed) && !hit(bx, tight))) {
+          sym.labelAt = b.labelAt; sym.valueAt = b.valueAt;
+          placed.push(...b.boxes);
+          continue;
+        }
+        delete sym.labelAt; delete sym.valueAt;
+        // elsewhere the value still follows the name on its line: at its
+        // default place below it lands on the next line's name
+        const vw = 0.6 * 8 * 6;
+        const vbox = ([dx, dy]) => ({x1: sym.x + dx + w / 2 + 4, x2: sym.x + dx + w / 2 + 4 + vw, y1: sym.y + dy - 6, y2: sym.y + dy + 2});
+        const spot = candidates.find(c => clear(c) && !hit(vbox(c), ink) && !hit(vbox(c), others) && !hit(vbox(c), placed) && !hit(vbox(c), bodies));
+        if (spot) {
+          sym.labelAt = {dx: spot[0], dy: spot[1]};
+          sym.valueAt = {dx: spot[0] + w / 2 + 4, dy: spot[1], anchor: 'start'};
+          placed.push(boxAt(spot), vbox(spot));
+          continue;
+        }
+      }
       if (sym.rot && art?.value) {
         // Stage 10: an upright part's name AND value move as one block --
         // right of the leads, else left, else higher on either side. The
@@ -3223,8 +3339,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   const width = (maxX - minX) + MARGIN_X * 2;
   const height = (maxY - minY) + MARGIN_Y * 2;
 
-  return { starvedGaps, symbols, wires, junctions, netLabels, labelledRouting, collisionRoutedNets,
+  flags.bank = bankParts().size > 0;
+  const out = { starvedGaps, symbols, wires, junctions, netLabels, labelledRouting, collisionRoutedNets,
     detouredRoutingNets, forestNets, width, height };
+  Object.defineProperty(out, '_flags', {value: flags, enumerable: false});
+  return out;
 }
 
 function findPinNet(nets, partId, terminal) {

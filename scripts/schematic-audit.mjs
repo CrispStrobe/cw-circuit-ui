@@ -755,8 +755,9 @@ function textRuns (projection) {
         if (INFRA_KINDS.has(sym.kind)) continue;
         const art = sym.generic ? null : shapeFor(sym.kind, sym.params || {});
         // An upright part's name and value sit where the projection put them
-        // (labelAt, valueAt); a flat part's are modelled at their defaults.
-        if (sym.rot && sym.labelAt) push(sym.x + sym.labelAt.dx, sym.y + sym.labelAt.dy, sym.label, 9, 'middle', 'symlabel');
+        // (labelAt, valueAt), and so do a bank shunt's (stage 11n: one line
+        // above, valueAt set); other flat parts are modelled at their defaults.
+        if ((sym.rot || sym.valueAt) && sym.labelAt) push(sym.x + sym.labelAt.dx, sym.y + sym.labelAt.dy, sym.label, 9, 'middle', 'symlabel');
         else push(sym.x, sym.y - 24, sym.label, 9, 'middle', 'symlabel');
         if (art) {
             for (const t of art.texts || []) { const q = artToPage(sym, t.x, t.y); push(q.x, q.y, t.s, t.size || 8, 'middle', 'glyph'); }
@@ -764,7 +765,7 @@ function textRuns (projection) {
             const v = art.value === 'ohms' && p.ohms != null ? 'ohm'
                 : art.value === 'farads' && p.farads != null ? 'farad'
                     : art.value === 'volts' ? `${p.volts ?? 5}V` : '';
-            if (v && sym.rot && sym.valueAt) push(sym.x + sym.valueAt.dx, sym.y + sym.valueAt.dy, v, 8, sym.valueAt.anchor || 'middle', 'value');
+            if (v && sym.valueAt) push(sym.x + sym.valueAt.dx, sym.y + sym.valueAt.dy, v, 8, sym.valueAt.anchor || 'middle', 'value');
             else if (v) push(sym.x, sym.y + 19, v, 8, 'middle', 'value');
         } else {
             const pins = sym.pins || [];
