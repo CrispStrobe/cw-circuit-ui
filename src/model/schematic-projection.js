@@ -150,7 +150,12 @@ function bestFlatLayout(parts, nets) {
   // flow (7b) only up to CANDIDATE_MAX_SYMBOLS for now: bigger sheets keep
   // their 7a layout; where flow ties the plain layout, flow is kept
   const small = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length <= CANDIDATE_MAX_SYMBOLS;
-  const baseOpts = machine ? {noFlow: true, machineSweep: true, pairFirst: true} : small ? {} : {noFlow: true};
+  // Stage 11j: a machine up to SHORT_FIRST_MAX_SYMBOLS also puts shunts on
+  // 3+-pin nets beside their pin (11d): bus pull-downs were islands (pc117
+  // 19 -> 16). Above it (pc118) the placement only reshuffles them.
+  const nSym = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length;
+  const baseOpts = machine ? {noFlow: true, machineSweep: true, pairFirst: true, ...(nSym <= SHORT_FIRST_MAX_SYMBOLS ? {multiPendant: true} : {})}
+    : small ? {} : {noFlow: true};
   const base = tryOne(baseOpts);
   if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: plain(baseOpts)};
   // Each candidate is a full layout. Every drawing the candidates made clean
@@ -171,7 +176,10 @@ function bestFlatLayout(parts, nets) {
       // stage 11d: shunts beside a pin of their 3+-pin net, judged per sheet
       {multiPendant: true, noFlow: true}, {shortFirst: true, multiPendant: true, noFlow: true},
       {multiPendant: true, noDivider: true, noFlow: true},
-      {pairFirst: true, noFlow: true}, {shortFirst: true, pairFirst: true, noFlow: true}]
+      {pairFirst: true, noFlow: true}, {shortFirst: true, pairFirst: true, noFlow: true},
+      // stage 11j: the machine sweep (stage 9) judged per sheet; about 1.4 s
+      // here against 10-20 s for the rest (pc114: 15 -> 9)
+      {noFlow: true, machineSweep: true, pairFirst: true}]
     : [{noFlow: true}, ...FLOW_CANDIDATES, ...CANDIDATES,
       {pendant: true, multiPendant: true, noFlow: true}, {above: true, pendant: true, multiPendant: true, noFlow: true},
       {pendant: true, multiPendant: true}, {pendant: true, multiPendant: true, noDivider: true, noFlow: true},
@@ -2470,7 +2478,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const cost = length + Math.max(0, segments.length - 1) * 12 + crossings * CROSS_COST;
       if (cost < bestCost) { best = segments; bestCost = cost; best.crossings = crossings; }
     }
-    if ((best && !best.crossings) || opts.noMaze || !mazeEnabled || symbols.length > MAZE_MAX_SYMBOLS || mazeBudget <= 0) return best;
+    if ((best && !best.crossings) || opts.noMaze || !mazeEnabled || (symbols.length > MAZE_MAX_SYMBOLS && !opts.machineSweep) || mazeBudget <= 0) return best;
     // no clear shape, or only one that crosses: a maze path may do without
     const maze = mazeRoute(start, end, netId, [...xs], [...ys], clear);
     if (!maze) return best;
@@ -2484,6 +2492,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // each bend 12 and each crossing CROSS_COST, every step under the same
   // clearance rules. What fell back to labels was often a wire around two
   // parts, not none at all (islands: a part with every lead a label).
+  // Stage 11j: a machine sheet (stage-9 sweep) lays out once, so it can
+  // afford the maze that its size cap kept from it: pc110 18 -> 16. Above
+  // the cap a sheet with ten candidates paid it ten times (pc109 10 -> 27 s).
   let mazeBudget = MAZE_BUDGET;
   const mazeRoute = (start, end, netId, xsIn, ysIn, clear) => {
     const xs = [...new Set(xsIn)].sort((u, v) => u - v);
