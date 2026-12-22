@@ -109,7 +109,11 @@ export function projectSchematic(parts, nets, options = {}) {
   // options.noMaze: the stage 11b maze fallback off (tests compare both)
   const mazeWas = mazeEnabled;
   mazeEnabled = !options.noMaze;
-  try { return projectChosen(parts, nets); } finally { mazeEnabled = mazeWas; }
+  // options.layout: lay out exactly these candidate options, no choosing
+  // (experiments and tests that need one candidate's drawing)
+  try {
+    return options.layout ? layoutWithWidening(parts, nets, options.layout) : projectChosen(parts, nets);
+  } finally { mazeEnabled = mazeWas; }
 }
 let mazeEnabled = true;
 
@@ -163,14 +167,24 @@ function bestFlatLayout(parts, nets) {
   // cost clean drawings (ledger, stage 4g); judged per sheet it cannot.
   const n = base.symbols.length;
   const list = machine || n > SHORT_FIRST_MAX_SYMBOLS ? [] : n > CANDIDATE_MAX_SYMBOLS
-    ? [{shortFirst: true, noFlow: true}, {shortFirst: true, baryPins: true, noFlow: true}]
-    : [{noFlow: true}, ...FLOW_CANDIDATES, ...CANDIDATES];
+    ? [{shortFirst: true, noFlow: true}, {shortFirst: true, baryPins: true, noFlow: true},
+      // stage 11d: shunts beside a pin of their 3+-pin net, judged per sheet
+      {multiPendant: true, noFlow: true}, {shortFirst: true, multiPendant: true, noFlow: true},
+      {multiPendant: true, noDivider: true, noFlow: true}]
+    : [{noFlow: true}, ...FLOW_CANDIDATES, ...CANDIDATES,
+      {pendant: true, multiPendant: true, noFlow: true}, {above: true, pendant: true, multiPendant: true, noFlow: true},
+      {pendant: true, multiPendant: true}, {pendant: true, multiPendant: true, noDivider: true, noFlow: true}];
   for (const opts of list) tryOne(opts);
   let best = tried[0];
   for (const t of tried.slice(1)) if (layoutCost(t.layout) < layoutCost(best.layout)) best = t;
   // small sheets are cheap to lay out: every candidate gets its forest there
   const tries = n <= FOREST_ALL_SYMBOLS ? tried.length : FOREST_TRIES;
-  const ranked = [...tried].sort((a, b) => layoutCost(a.layout) - layoutCost(b.layout)).slice(0, tries);
+  // Stage 11d candidates (multiPendant) get forest slots of their own, so
+  // they never push an older candidate out of the forest tries: the layouts
+  // tried are then a superset of before, and no sheet can get worse.
+  const byCost = [...tried].sort((a, b) => layoutCost(a.layout) - layoutCost(b.layout));
+  const ranked = n <= FOREST_ALL_SYMBOLS ? byCost
+    : [...byCost.filter(t => !t.opts.multiPendant).slice(0, tries), ...byCost.filter(t => t.opts.multiPendant).slice(0, 2)];
   for (const t of ranked) {
     if (big || !forestCould(t.layout)) continue;
     const f = layoutWithWidening(parts, nets, t.opts);
@@ -646,11 +660,36 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const attach = new Map();
       const parent = new Map();
       const queue = [];
+      // Stage 11f: a part fed through a bank of series parts (a display
+      // behind its segment resistors) stands BEYOND the bank, even when a
+      // few of its pins (the digit commons) run to the hub directly. Seeded
+      // at depth 1 it shared the resistors' column, stacked under them, and
+      // every segment net became a pair of labels (76-multimeter: 6).
+      const behind = new Set();
+      if (!opts.noBehind) {
+        const hubNets = new Set([...pinOf.keys()].filter(n => !isSupplyLike(n)));
+        const fed = new Map();
+        for (const r of placeable) {
+          if (r.id === h.id || connectedTerms(r).length !== 2) continue;
+          const rn = [...(partNets.get(r.id) ?? [])];
+          if (rn.length !== 2 || rn.some(isSupplyLike)) continue;
+          const [a, b] = rn;
+          const far = hubNets.has(a) && !hubNets.has(b) ? b : hubNets.has(b) && !hubNets.has(a) ? a : null;
+          if (!far) continue;
+          for (const t of netPins.get(far) ?? []) {
+            const q = partById.get(t.part);
+            if (!q || q.id === r.id || PORT_KINDS.has(q.kind) || connectedTerms(q).length <= 2) continue;
+            if (!fed.has(q.id)) fed.set(q.id, new Set());
+            fed.get(q.id).add(r.id);
+          }
+        }
+        for (const [q, rs] of fed) if (rs.size >= 3) behind.add(q);
+      }
       for (const [netId, pin] of [...pinOf.entries()].sort((a, b) => a[1].y - b[1].y)) {
         if (isSupplyLike(netId)) continue;
         for (const t of netPins.get(netId) ?? []) {
           const q = partById.get(t.part);
-          if (!q || q.id === h.id || PORT_KINDS.has(q.kind) || depth.has(q.id)) continue;
+          if (!q || q.id === h.id || PORT_KINDS.has(q.kind) || depth.has(q.id) || behind.has(q.id)) continue;
           depth.set(q.id, 1); attach.set(q.id, pin); queue.push(q.id);
         }
       }
@@ -1267,6 +1306,71 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         t: Math.min(s.y - half, ...ys) - 16, b: Math.max(s.y + half, ...ys) + 12};
     };
     const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    // Stage 11e, dividers: a net carrying two shunts, one to VCC and one to
+    // GND (an NTC and its resistor into an ADC pin), is a voltage divider.
+    // Both stand beside the pin they feed, stacked VCC over GND, their
+    // shared node level with the pin: one straight wire. As single
+    // pendants the first took the spot and the second found no room.
+    if (opts.multiPendant && !opts.noDivider) {
+      // a generic box cannot stand: its leads leave the sides (voltmeter,
+      // phototransistor: audit Q2)
+      const plainFlat = (s) => !s.generic && s.pins.length === 2 && !PORT_KINDS.has(s.kind) && !s.rot &&
+        s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
+          Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9);
+      const shuntOf = (s) => {
+        if (!plainFlat(s)) return null;
+        const sup = s.pins.filter(p => p.netId && isSupplyNet(p.netId));
+        if (sup.length !== 1) return null;
+        const sig = s.pins.find(p => p !== sup[0]);
+        return sig.netId ? {s, sig, kind: supplyKindOf(sup[0].netId)} : null;
+      };
+      const byNet = new Map();
+      for (const s of symbols) {
+        const sh = shuntOf(s);
+        if (!sh) continue;
+        if (!byNet.has(sh.sig.netId)) byNet.set(sh.sig.netId, []);
+        byNet.get(sh.sig.netId).push(sh);
+      }
+      for (const [netId, shs] of byNet) {
+        if (shs.length !== 2) continue;
+        const up = shs.find(h => h.kind === 'vcc'), down = shs.find(h => h.kind === 'gnd');
+        if (!up || !down) continue;
+        const own = new Set([up.s, down.s]);
+        const targets = [];
+        for (const o of symbols) {
+          if (own.has(o)) continue;
+          for (const q of o.pins) if (q.netId === netId && (q.side === 'left' || q.side === 'right')) targets.push(q);
+        }
+        targets.sort((a, b) => (Math.abs(a.x - up.s.x) + Math.abs(a.y - up.s.y)) - (Math.abs(b.x - up.s.x) + Math.abs(b.y - up.s.y)));
+        const stand = (h, cx, cy) => {
+          const lead = h.s.pins.find(p => p !== h.sig);
+          // the supply lead goes outward: VCC up, GND down
+          const supTop = h.kind === 'vcc';
+          const rot = (lead.side === 'left') === supTop ? 90 : 270;
+          return {...h.s, x: cx, y: cy, rot, pins: h.s.pins.map(p => {
+            const ly = rot === 90 ? (p.x - h.s.x) : -(p.x - h.s.x);
+            return {...p, side: ly < 0 ? 'top' : 'bottom', x: cx, y: cy + ly};
+          })};
+        };
+        const boxUp = (m) => ({l: m.x - 16, r: m.x + 40, t: Math.min(...m.pins.map(p => p.y)) - 4, b: Math.max(...m.pins.map(p => p.y)) + 4});
+        // level with the pin first; else further out, or stacked above or
+        // below with the forest drawing the leg (two divider inputs on
+        // adjacent chip pins, 18 px apart, cannot both be level)
+        const spots = [];
+        for (const q of targets) for (const k of [0, 1, 2]) for (const dy of [0, -1, 1, -2, 2]) {
+          const out = PENDANT_LINK + 30 + k * 50;
+          spots.push({nx: q.side === 'left' ? q.x - out : q.x + out, ny: q.y + dy * (4 * PIN_HALF + 12)});
+        }
+        for (const {nx, ny} of spots) {
+          const a = stand(up, nx, ny - PIN_HALF), b = stand(down, nx, ny + PIN_HALF);
+          if ([a, b].some(m => symbols.some(o => !own.has(o) && hit(boxUp(m), boxOf(o))))) continue;
+          for (const [h, m] of [[up, a], [down, b]]) {
+            h.s.x = m.x; h.s.y = m.y; h.s.rot = m.rot; h.s.pins = m.pins; h.s.pendant = true;
+          }
+          break;
+        }
+      }
+    }
     for (const s of symbols) {
       if (s.pins.length !== 2 || PORT_KINDS.has(s.kind)) continue;
       // only the plain two-lead layout (leads at +-PIN_HALF on the centre
@@ -1276,20 +1380,37 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const sup = s.pins.filter(p => p.netId && isSupplyNet(p.netId));
       if (sup.length !== 1) continue;
       const sig = s.pins.find(p => p !== sup[0]);
-      if (!sig.netId || (netPins.get(sig.netId) ?? []).length !== 2) continue;
-      const t = (netPins.get(sig.netId) ?? []).find(t => t.part !== s.id);
-      const target = t && symById.get(t.part);
-      const q = target?.pins.find(p => p.netId === sig.netId);
-      if (!q || (q.side !== 'left' && q.side !== 'right')) continue;
-      const want = q.side === 'left' ? 'right' : 'left';
-      const nx = q.side === 'left' ? q.x - PENDANT_LINK - PIN_HALF : q.x + PENDANT_LINK + PIN_HALF;
-      const ny = q.y;
-      const moved = {...s, x: nx, y: ny, pins: s.pins.map(p => {
-        const side = p === sig ? want : (want === 'left' ? 'right' : 'left');
-        return {...p, side, x: nx + (side === 'left' ? -PIN_HALF : PIN_HALF), y: ny};
-      })};
-      const mb = boxOf(moved);
-      if (symbols.some(o => o !== s && hit(mb, boxOf(o)))) continue;
+      const onNet = sig.netId ? (netPins.get(sig.netId) ?? []) : [];
+      if (onNet.length < 2) continue;
+      // Stage 11d: on a net of 3+ pins too (a pull-down on a switch line
+      // that also feeds a chip, a sensor divider into an ADC): the shunt
+      // goes beside the nearest pin of its net where it fits. Those were
+      // 94% of the islands left after 11c -- placed a column away, no clean
+      // leg reached them and every pin became a label.
+      if (onNet.length > 2 && !opts.multiPendant) continue;
+      const targets = [];
+      for (const t of onNet) {
+        if (t.part === s.id) continue;
+        const target = symById.get(t.part);
+        const q = target?.pins.find(p => p.netId === sig.netId && (t.terminal === undefined || p.name === t.terminal || p.id === t.terminal))
+          ?? target?.pins.find(p => p.netId === sig.netId);
+        if (q && (q.side === 'left' || q.side === 'right') && !targets.includes(q)) targets.push(q);
+      }
+      targets.sort((a, b) => (Math.abs(a.x - s.x) + Math.abs(a.y - s.y)) - (Math.abs(b.x - s.x) + Math.abs(b.y - s.y)));
+      let moved = null, want = null, nx = 0, ny = 0;
+      for (const q of targets) {
+        want = q.side === 'left' ? 'right' : 'left';
+        nx = q.side === 'left' ? q.x - PENDANT_LINK - PIN_HALF : q.x + PENDANT_LINK + PIN_HALF;
+        ny = q.y;
+        const m = {...s, x: nx, y: ny, pins: s.pins.map(p => {
+          const side = p === sig ? want : (want === 'left' ? 'right' : 'left');
+          return {...p, side, x: nx + (side === 'left' ? -PIN_HALF : PIN_HALF), y: ny};
+        })};
+        const mb = boxOf(m);
+        if (symbols.some(o => o !== s && hit(mb, boxOf(o)))) continue;
+        moved = m; break;
+      }
+      if (!moved) continue;
       const flip = sig.side !== want;
       s.x = nx; s.y = ny; s.pins = moved.pins;
       if (flip) { if (s.flipped) delete s.flipped; else s.flipped = true; }

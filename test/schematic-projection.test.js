@@ -441,3 +441,84 @@ test('decoupling caps across the rails stand upright in a row, VCC up', () => {
   assert.equal(new Set(caps.map(c => c.y)).size, 1, 'one row');
   assert.equal(new Set(caps.map(c => c.x)).size, 3, 'side by side');
 });
+
+// ── stages 11d/11e: shunts on 3+-pin nets, dividers (docs/SCHEMATIC-READABILITY-PLAN.md) ──
+const shuntSheet = (withDivider) => {
+  const parts = [
+    { id: 'v1', kind: 'vcc', params: { volts: 5 } }, { id: 'g1', kind: 'gnd', params: {} },
+    { id: 'u1', kind: '74hc00', params: {} },
+    { id: 'u2', kind: '74hc00', params: {} },
+    { id: 'rpd', kind: 'resistor', params: { ohms: 10000 } },
+    ...(withDivider ? [{ id: 'ntc', kind: 'ntc', params: {} }, { id: 'rdiv', kind: 'resistor', params: { ohms: 10000 } }] : []),
+  ].map(p => ({ ...p, x: 0, y: 0, terminals: terminalsForKind(p.kind, p.params) }));
+  const nets = [
+    { id: 'vcc', terminals: [{ part: 'v1', terminal: 'vcc' }, { part: 'u1', terminal: 'vcc' }, { part: 'u2', terminal: 'vcc' },
+      ...(withDivider ? [{ part: 'ntc', terminal: 'a' }] : [])] },
+    { id: 'gnd', terminals: [{ part: 'g1', terminal: 'gnd' }, { part: 'u1', terminal: 'gnd' }, { part: 'u2', terminal: 'gnd' }, { part: 'rpd', terminal: 'b' },
+      ...(withDivider ? [{ part: 'rdiv', terminal: 'b' }] : [])] },
+    // one gate's output into another's input, with a pull-down (3 pins)
+    { id: 'line', terminals: [{ part: 'u2', terminal: '1y' }, { part: 'rpd', terminal: 'a' }, { part: 'u1', terminal: '1a' }] },
+    ...(withDivider ? [{ id: 'node', terminals: [{ part: 'ntc', terminal: 'b' }, { part: 'rdiv', terminal: 'a' }, { part: 'u1', terminal: '2a' }] }] : []),
+  ];
+  return { parts, nets };
+};
+// a pin touches its net's copper (both wire forms: segments, or trunk + stubs)
+const touches = (p, pin) => p.wires.some(w => w.netId === pin.netId &&
+  (w.segments || [[{x: w.trunk.x, y: w.trunk.y1}, {x: w.trunk.x, y: w.trunk.y2}], ...(w.stubs || [])])
+    .some(seg => seg.slice(1).some((b, i) => { const a = seg[i];
+      return Math.min(a.x, b.x) - 0.5 <= pin.x && pin.x <= Math.max(a.x, b.x) + 0.5 && Math.min(a.y, b.y) - 0.5 <= pin.y && pin.y <= Math.max(a.y, b.y) + 0.5; })));
+
+test('a pull-down on a 3-pin line sits beside a pin of its net, joined by copper (11d)', () => {
+  const { parts, nets } = shuntSheet(false);
+  const p = projectSchematic(parts, nets, { layout: { pendant: true, multiPendant: true, noFlow: true } });
+  const r = p.symbols.find(s => s.id === 'rpd');
+  const sig = r.pins.find(q => q.netId === 'line');
+  assert.ok(r.pendant, 'the pull-down is placed as a pendant');
+  assert.ok(touches(p, sig), 'and its line pin touches copper (not an island)');
+  const off = projectSchematic(parts, nets, { layout: { pendant: true, noFlow: true } }).symbols.find(s => s.id === 'rpd');
+  assert.ok(!off.pendant, 'without multiPendant a 3-pin net keeps the old placement');
+});
+
+test('a divider stands beside its pin: VCC part over GND part, node level with the pin (11e)', () => {
+  const { parts, nets } = shuntSheet(true);
+  const p = projectSchematic(parts, nets, { layout: { pendant: true, multiPendant: true, noFlow: true } });
+  const up = p.symbols.find(s => s.id === 'ntc'), down = p.symbols.find(s => s.id === 'rdiv');
+  const pin = p.symbols.find(s => s.id === 'u1').pins.find(q => q.netId === 'node');
+  assert.equal(up.x, down.x, 'one vertical stack');
+  for (const s of [up, down]) assert.equal(s.pins[0].x, s.pins[1].x, `${s.id} stands upright`);
+  const nodeUp = up.pins.find(q => q.netId === 'node'), nodeDown = down.pins.find(q => q.netId === 'node');
+  assert.ok(up.pins.find(q => q.netId === 'vcc').y < nodeUp.y, 'VCC on top');
+  assert.ok(down.pins.find(q => q.netId === 'gnd').y > nodeDown.y, 'GND at the bottom');
+  assert.equal(nodeUp.y, pin.y, 'the node is level with the chip pin');
+  assert.ok(touches(p, nodeUp) && touches(p, pin), 'one wire joins node and pin');
+});
+
+test('a chip fed through a bank of series resistors stands beyond the bank (11f)', () => {
+  const parts = [
+    { id: 'v1', kind: 'vcc', params: { volts: 5 } }, { id: 'g1', kind: 'gnd', params: {} },
+    { id: 'sr', kind: '74hc595', params: {} }, { id: 'gate', kind: '74hc00', params: {} },
+    ...['ra', 'rb', 'rc'].map(id => ({ id, kind: 'resistor', params: { ohms: 220 } })),
+  ].map(p => ({ ...p, x: 0, y: 0, terminals: terminalsForKind(p.kind, p.params) }));
+  const nets = [
+    { id: 'vcc', terminals: [{ part: 'v1', terminal: 'vcc' }, { part: 'sr', terminal: 'vcc' }, { part: 'gate', terminal: 'vcc' }] },
+    { id: 'gnd', terminals: [{ part: 'g1', terminal: 'gnd' }, { part: 'sr', terminal: 'gnd' }, { part: 'gate', terminal: 'gnd' }] },
+    ...[['qa', 'ra', '1a'], ['qb', 'rb', '1b'], ['qc', 'rc', '2a']].flatMap(([q, r, g]) => [
+      { id: `o_${q}`, terminals: [{ part: 'sr', terminal: q }, { part: r, terminal: 'a' }] },
+      { id: `i_${g}`, terminals: [{ part: r, terminal: 'b' }, { part: 'gate', terminal: g }] },
+    ]),
+    // and one line straight back to the hub (a digit common, a feedback)
+    { id: 'back', terminals: [{ part: 'gate', terminal: '1y' }, { part: 'sr', terminal: 'ser' }] },
+  ];
+  const at = (opts) => {
+    const p = projectSchematic(parts, nets, { layout: opts });
+    const x = id => p.symbols.find(s => s.id === id).x;
+    return { gate: x('gate'), rs: ['ra', 'rb', 'rc'].map(x) };
+  };
+  const on = at({});
+  assert.ok(on.rs.every(x => Math.abs(on.gate - x) > 60), 'the chip is not stacked in the resistors\' column');
+  const hub = projectSchematic(parts, nets, { layout: {} }).symbols.find(s => s.id === 'sr').x;
+  assert.ok(on.rs.every(x => Math.sign(x - hub) === Math.sign(on.gate - hub) && Math.abs(on.gate - hub) > Math.abs(x - hub)),
+    'hub, then the resistors, then the chip');
+  const off = at({ noBehind: true });
+  assert.ok(off.rs.some(x => Math.abs(off.gate - x) <= 60), 'without the rule it shares their column');
+});
