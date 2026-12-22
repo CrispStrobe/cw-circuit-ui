@@ -18,6 +18,7 @@
  */
 
 import { shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShape } from './schematic-symbols.js';
+import { scoreSchematic, DEFECT_KEYS } from './schematic-score.js';
 import { dist } from './exact-hypot.js';
 
 const COL_W = 150;
@@ -109,11 +110,14 @@ export function projectSchematic(parts, nets, options = {}) {
   // options.noMaze: the stage 11b maze fallback off (tests compare both)
   const mazeWas = mazeEnabled;
   mazeEnabled = !options.noMaze;
+  // options.approxCost: candidates judged by the pre-11m restatement
+  const costWas = exactCost;
+  exactCost = !options.approxCost;
   // options.layout: lay out exactly these candidate options, no choosing
   // (experiments and tests that need one candidate's drawing)
   try {
     return options.layout ? layoutWithWidening(parts, nets, options.layout) : projectChosen(parts, nets);
-  } finally { mazeEnabled = mazeWas; }
+  } finally { mazeEnabled = mazeWas; exactCost = costWas; }
 }
 let mazeEnabled = true;
 
@@ -223,8 +227,21 @@ const CANDIDATES = [{above: true}, {noSource: true}, {noFace: true}, {noFlip: tr
   // flow is a variant of the plain and `above` layouts, preferred on a tie.
   .map(o => ({...o, noFlow: true}));
 const FLOW_CANDIDATES = [{above: true}];
+// Stage 11m: the cost IS the scorer's defect total (src/model/schematic-score.js),
+// every class the corpus ratchet counts, text included. The hand-kept
+// restatement below (layoutCostApprox) missed label text on copper, text on
+// text, on bodies and on leaders, so a candidate the scorer rated better
+// could lose (pc106: 4 against the chosen 5).
+let exactCost = true;
 function layoutCost(r) {
   if (r._cost != null) return r._cost;
+  if (!exactCost) return layoutCostApprox(r);
+  const m = scoreSchematic(r);
+  const n = DEFECT_KEYS.reduce((a, k) => a + (m[k] || 0), 0);
+  Object.defineProperty(r, '_cost', {value: n, enumerable: false});
+  return n;
+}
+function layoutCostApprox(r) {
   const wireSegs = [];
   for (const w of r.wires) {
     const segs = w.segments || [[{x: w.trunk.x, y: w.trunk.y1}, {x: w.trunk.x, y: w.trunk.y2}], ...(w.stubs || [])];
