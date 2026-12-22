@@ -35,7 +35,7 @@ import { partArtUrl, loadPartArt, onPartArtLoaded } from './part-art-loader.js';
 import { clashingTerminalLabels } from '../model/terminal-labels.js';
 import { KIND_ALIASES } from '../model/terminal-aliases.js';
 import { distToSegment as distToSeg } from '../interaction/hittest.js';
-import { FOOTPRINTS as BB_FOOTPRINTS, computeLeadMap } from '../model/footprints.js';
+import { FOOTPRINTS as BB_FOOTPRINTS, computeLeadMap, footprintFor } from '../model/footprints.js';
 import { breadboardFootprintForPart, carrierOptionsForPart } from '../model/carriers.js';
 import { keypadCarrierGeometry, KEYPAD_BODY_SIZE } from '../model/keypad-carrier-geometry.js';
 import { physicalPackageBindingsForPart } from '../model/physical-package-bindings.js';
@@ -4657,7 +4657,7 @@ export function BoardCanvas({
         let result = ghostWithLegs(sg);
         // Loose fallback for palette drags too
         if (!result.snapped) {
-          const fp = BB_FOOTPRINTS[g.kind];
+          const fp = footprintFor(g.kind, g.params);
           if (fp) {
             for (const bb of partsRef.current) {
               if (bb.kind !== 'breadboard') continue;
@@ -4671,7 +4671,7 @@ export function BoardCanvas({
         setPlaceGhost(result);
       },
       placePart: (kind, params, x, y) => {
-        const s = ghostWithLegs(snapGhost({ kind, x, y }, partsRef.current));
+        const s = ghostWithLegs(snapGhost({ kind, params, x, y }, partsRef.current));
         if (s.snapped && s.legs && !s.ok) {
           // Occupied holes: refuse the commit, keep the ghost armed. The red
           // legs already say why — never place a part the board cannot take.
@@ -4729,7 +4729,7 @@ export function BoardCanvas({
   }, [placing]);
 
   // Decorate a snapped ghost with per-leg hole positions and availability.
-  const ghostWithLegs = (s, part = {kind: s.kind}) => {
+  const ghostWithLegs = (s, part = {kind: s.kind, params: s.params}) => {
     const footprint = breadboardFootprintForPart(part, BB_FOOTPRINTS);
     if (!s.snapped || !footprint) return s;
     const bb = partsRef.current.find(q => q.id === s.boardId);

@@ -104,7 +104,7 @@ import { kim1DemoCircuit } from '../model/kim1-demo.js';
 import { MICROTRONIC_KIND, microtronicControl, saveMicrotronicExecutionMode, saveMicrotronicProgram } from '../model/microtronic-controls.js';
 import { microtronicDemoCircuit } from '../model/microtronic-demo.js';
 import { getEngine } from '../engine.js';
-import { FOOTPRINTS as BB_FOOTPRINTS, computeLeadMap } from '../model/footprints.js';
+import { FOOTPRINTS as BB_FOOTPRINTS, computeLeadMap, footprintFor } from '../model/footprints.js';
 import { breadboardFootprintForPart } from '../model/carriers.js';
 import { freeSeatHole } from '../model/auto-seat.js';
 import { buildSeatedFromDeclarations, makeCodeBoardFor } from '../model/infer-seated.js';
@@ -2141,11 +2141,14 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
             // A snapped drop keeps the exact hole-lattice position; free
             // drops take the 20 px grid.
             const p = addPart(kind, params, seat ? x : snapToGrid(x), seat ? y : snapToGrid(y), declName);
-            if (p && seat && BB_FOOTPRINTS[kind]) {
-              try {
-                const leadMap = computeLeadMap(BB_FOOTPRINTS[kind], seat.hole);
-                circuit.seatPart(p.id, seat.boardId, leadMap);
-              } catch { /* rail or edge reference: part stays free, honestly */ }
+            if (p && seat) {
+              const fp = footprintFor(kind, params);
+              if (fp) {
+                try {
+                  const leadMap = computeLeadMap(fp, seat.hole);
+                  circuit.seatPart(p.id, seat.boardId, leadMap);
+                } catch { /* rail or edge reference: part stays free, honestly */ }
+              }
             }
             if (p) handleSelectPart(p.id);
           }}

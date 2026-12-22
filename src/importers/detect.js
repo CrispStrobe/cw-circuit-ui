@@ -27,6 +27,7 @@ import { looksLikeCircuitJs } from './circuitjs.js';
 import { looksLikeLtspiceAsc } from './ltspice-asc.js';
 import { looksLikeCircuitJson } from './circuit-json.js';
 import { looksLikeYosysJson } from './yosys-json.js';
+import { looksLikeLogisim } from './logisim.js';
 
 /**
  * @param {string} text      Raw file content
@@ -41,6 +42,9 @@ export function detectFormat(text, filename = '') {
   // with numeric coordinates. Content first, before SPICE's shape heuristic.
   if (looksLikeCircuitJs(text)) return 'circuitjs';
   if (/<eagle\b/i.test(text)) return 'eagle';
+  // Logisim .circ: XML whose root is <project> with <circuit name=...>
+  // layouts and Logisim library declarations.
+  if (looksLikeLogisim(text)) return 'logisim';
   // Fritzing. XML like EAGLE, so it is checked in the same breath and
   // separated by its own root/instance markers rather than by extension.
   if (looksLikeFritzing(text)) return 'fritzing';
@@ -89,5 +93,6 @@ export function detectFormat(text, filename = '') {
   if (/\.(cir|sp|spi|ckt)$/i.test(filename)) return 'spice';
   if (/\.circuitjs$/i.test(filename)) return 'circuitjs';
   if (/\.asc$/i.test(filename)) return 'ltspice-asc';
+  if (/\.circ$/i.test(filename)) return 'logisim';
   return null;
 }

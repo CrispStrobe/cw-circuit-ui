@@ -13,6 +13,7 @@
  *   'wokwi'          - Wokwi diagram.json
  *   'spice'          - SPICE netlist (.cir/.sp), any dialect's export
  *   'ltspice-asc'    - LTspice Version 4 ASCII schematic (.asc), bounded subset
+ *   'logisim'        - Logisim / Logisim-evolution circuit (.circ, XML)
  *
  * The SCHEMATIC importers differ from the netlist one in kind, not in degree:
  * a netlist states its connections, a schematic states GEOMETRY and the
@@ -46,6 +47,7 @@ import { importLtspiceAsc, parseLtspiceAscDocument } from './ltspice-asc.js';
 import { parseLtspiceAsy } from './ltspice-asy.js';
 import { importCircuitJson } from './circuit-json.js';
 import { importYosysJson } from './yosys-json.js';
+import { importLogisim } from './logisim.js';
 
 const IMPORTERS = {
   'eagle':         importEagle,
@@ -72,6 +74,8 @@ const IMPORTERS = {
   'ltspice-asc':   importLtspiceAsc,
   'circuit-json':  importCircuitJson,
   'yosys-json':    importYosysJson,
+  // Logisim / Logisim-evolution .circ: gate-level logic, clean-room reader.
+  'logisim':       importLogisim,
 };
 
 /**
@@ -92,7 +96,7 @@ const IMPORTERS = {
  */
 export const IMPORT_FORMATS = [
   { id: null, label: 'File (auto-detect)', labelDe: 'Datei (automatisch)',
-    accept: '.sch,.net,.xml,.json,.kicad_sch,.fz,.fzz,.lib,.asc,.txt,.circuitjs' },
+    accept: '.sch,.net,.xml,.json,.kicad_sch,.fz,.fzz,.lib,.asc,.txt,.circuitjs,.circ' },
   { id: 'eagle', label: 'EAGLE schematic (.sch)', labelDe: 'EAGLE-Schaltplan (.sch)',
     accept: '.sch,.xml' },
   { id: 'kicad-sch', label: 'KiCad 6+ schematic (.kicad_sch)',
@@ -123,6 +127,8 @@ export const IMPORT_FORMATS = [
     hintDe: 'Einen .asc-Schaltplan und die benötigten .asy-Symboldateien auswählen.' },
   { id: 'yosys-json', label: 'Yosys JSON netlist (.json)',
     labelDe: 'Yosys-JSON-Netzliste (.json)', accept: '.json' },
+  { id: 'logisim', label: 'Logisim circuit (.circ)',
+    labelDe: 'Logisim-Schaltung (.circ)', accept: '.circ' },
 ];
 
 /**

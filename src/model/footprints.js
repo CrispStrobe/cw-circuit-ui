@@ -407,10 +407,10 @@ export function computeLeadMap(footprint, refHole) {
 // Sidecar fallback: a part whose sidecar declares its own `footprint`
 // (the matrix8x8 was the first) is seatable WITHOUT an entry above —
 // bw-parts owns that geometry the same way it owns terminals. A Proxy
-// keeps all 17 existing `FOOTPRINTS[kind]` call sites working
-// untouched; Object.keys/entries still see only the built-ins, which
-// is what the contract tests iterate (sidecar footprints are validated
-// by bw-parts' own checks).
+// keeps the `FOOTPRINTS[kind]` call sites working untouched;
+// Object.keys/entries still see only the built-ins, which is what the
+// contract tests iterate (sidecar footprints are validated by bw-parts'
+// own checks).
 import { getSidecar } from './parts-registry.js';
 
 export const FOOTPRINTS = new Proxy(BUILTIN_FOOTPRINTS, {
@@ -427,3 +427,27 @@ export const FOOTPRINTS = new Proxy(BUILTIN_FOOTPRINTS, {
     return !!(sc && sc.footprint);
   },
 });
+
+const _headerFootprints = new Map([[8, BUILTIN_FOOTPRINTS.header]]);
+
+/**
+ * The footprint for a PART, not just its kind: every kind is static except
+ * `header`, whose params.pins (1..40) sets its length. A header with no
+ * pins parameter (or pins 8) is the same object as FOOTPRINTS.header, so
+ * default circuits stay byte-identical.
+ * @param {string} kind
+ * @param {object} [params]
+ * @returns {Footprint | undefined}
+ */
+export function footprintFor(kind, params) {
+  if (kind !== 'header') return FOOTPRINTS[kind];
+  const raw = Number(params?.pins);
+  // 1..40, the range the header's schematic, importers and exporters accept
+  const pins = Number.isFinite(raw) && raw >= 1 ? Math.min(40, Math.floor(raw)) : 8;
+  if (_headerFootprints.has(pins)) return _headerFootprints.get(pins);
+  const leads = {};
+  for (let i = 1; i <= pins; i++) leads[`p${i}`] = { dRow: 0, dCol: i - 1 };
+  const footprint = { refTerminal: 'p1', leads };
+  _headerFootprints.set(pins, footprint);
+  return footprint;
+}
