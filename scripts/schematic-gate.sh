@@ -29,7 +29,7 @@ node - "$GATE_OUT/$BASE.jsonl" "$GATE_OUT/$NEW.jsonl" <<'JS'
 const fs = require('fs');
 const rows = f => new Map(fs.readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l)).map(r => [r.file, r]));
 const [a, b] = process.argv.slice(2).map(rows);
-const K = ['islands', 'brokenPairs', 'crossings', 'railLabels', 'leaderEndNear', 'lonePower', 'textOnCopper', 'textOnText', 'textOnBody'];
+const K = ['islands', 'brokenPairs', 'crossings', 'railLabels', 'leaderEndNear', 'lonePower', 'textOnCopper', 'textOnLeader', 'textOnText', 'textOnBody'];
 const sum = (m, k) => [...m.values()].reduce((s, r) => s + (r[k] || 0), 0);
 console.log('total', sum(a, 'defects'), '->', sum(b, 'defects'), K.map(k => `${k} ${sum(a, k)}->${sum(b, k)}`).join(', '));
 const worse = [...b.entries()].filter(([f, r]) => a.has(f) && r.defects > a.get(f).defects).map(([f, r]) => `${f} ${a.get(f).defects}->${r.defects}`);

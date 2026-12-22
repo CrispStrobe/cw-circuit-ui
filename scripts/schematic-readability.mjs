@@ -24,6 +24,9 @@
  *   textOnCopper   text box overlapping copper that is not its own leader
  *   leaderEndNear  foreign copper within 6px of a label leader's free end,
  *                  which reads as the leader continuing into that wire
+ *   textOnLeader   text box over another net's label leader: reads as the
+ *                  leader joining that text's net (stage 11h; the leader is
+ *                  not copper, so textOnCopper never saw it)
  *   textOnText     two text boxes overlapping
  *   textOnBody     text box overlapping another symbol's body
  *   truncated      generic box whose kind name was cut to 9 characters
@@ -134,7 +137,7 @@ export function scoreSchematic(proj) {
   const m = {
     symbols: syms.length, nets: 0, labels: proj.netLabels.length,
     islands: 0, lonePower: 0, brokenPairs: 0, railLabels: 0, autoNames: 0,
-    crossings: 0, bends: 0, textOnCopper: 0, leaderEndNear: 0, textOnText: 0, textOnBody: 0,
+    crossings: 0, bends: 0, textOnCopper: 0, leaderEndNear: 0, textOnLeader: 0, textOnText: 0, textOnBody: 0,
     truncated: 0, gndHigh: 0, vccLow: 0,
     area: proj.width * proj.height,
   };
@@ -220,6 +223,7 @@ export function scoreSchematic(proj) {
   for (const t of texts) {
     if (t.inBody) continue;
     if (segs.some(s => boxHit(t.box, segBox(s)))) m.textOnCopper++;
+    if (proj.netLabels.some(l => l.netId !== t.net && boxHit(t.box, segBox({ a: { x: l.x1, y: l.y1 }, b: { x: l.x2, y: l.y2 } })))) m.textOnLeader++;
     if (geo.some(g => g.s.id !== t.own && boxHit(t.box, g.body))) m.textOnBody++;
   }
   for (let i = 0; i < texts.length; i++) {
@@ -243,7 +247,7 @@ export function scoreSchematic(proj) {
 
 /** The defect total a ranking uses; area and raw counts are context, not defects. */
 export const DEFECT_KEYS = ['islands', 'lonePower', 'brokenPairs', 'railLabels', 'autoNames',
-  'crossings', 'textOnCopper', 'leaderEndNear', 'textOnText', 'textOnBody', 'truncated', 'gndHigh', 'vccLow'];
+  'crossings', 'textOnCopper', 'leaderEndNear', 'textOnLeader', 'textOnText', 'textOnBody', 'truncated', 'gndHigh', 'vccLow'];
 
 function* circuitFiles(dir) {
   for (const name of readdirSync(dir)) {

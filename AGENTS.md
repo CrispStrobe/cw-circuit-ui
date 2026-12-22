@@ -117,8 +117,19 @@ One stage = one idea, measured, landed or dropped. In order:
 - Run the gate in the checkout that holds the change. A gate script with a
   hard-coded checkout once measured the base twice and reported "no
   effect" for a change worth 26 defects.
-- Do not edit the checkout while a gate runs; the suite step then tests a
-  mixture. Use a second worktree for the next idea.
+- Do not edit the checkout while a gate runs: every step starts a new
+  process that loads whatever the files hold at that moment, so the steps
+  test a mixture. Gate from a frozen worktree at a commit (`git worktree add
+  --detach <dir> <sha>`, link node_modules) and keep editing elsewhere.
+  Before reusing a gate worktree, `git checkout -- .` (the gate writes the
+  ratchet and baselines) and chain the gate after the checkout with `&&`:
+  a failed checkout followed by `;` gated the old commit once.
+- Compare like with like after a scorer change: re-score the base code with
+  the new scorer (a frozen worktree at the base, the new scorer file copied
+  in) before reading per-class differences.
+- A switch tried through an env var that spreads a key into `opts` can
+  change which candidate wins on its own; measure switches through
+  candidate options, and remove such hooks before committing.
 - Rebaseline when master moves: write BASE from the merge base you compare
   against, not from an old run.
 - Before blaming nondeterminism, test it: re-score the whole corpus with and
@@ -126,6 +137,8 @@ One stage = one idea, measured, landed or dropped. In order:
   suspected once, measured, and was zero.)
 - Local-only failures are not regressions, but say which: the dialect check
   needs a sibling `sb3-creator` checkout, corpus tests need `EXAMPLES_DIR`.
+- Goldens are checked against the app's own examples (each golden records
+  its source's sha256), never the corpus copy; the gate does this itself.
   CI has both.
 
 ### 4.2 Performance

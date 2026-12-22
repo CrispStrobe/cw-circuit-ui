@@ -3,18 +3,19 @@
   "totals": {
     "islands": 102,
     "lonePower": 0,
-    "brokenPairs": 121,
+    "brokenPairs": 116,
     "railLabels": 0,
     "autoNames": 0,
-    "crossings": 75,
+    "crossings": 73,
     "textOnCopper": 2,
     "leaderEndNear": 0,
+    "textOnLeader": 0,
     "textOnText": 0,
     "textOnBody": 0,
     "truncated": 0,
     "gndHigh": 0,
     "vccLow": 0,
-    "defectFree": 2454,
+    "defectFree": 2458,
     "circuits": 2547
   }
 }

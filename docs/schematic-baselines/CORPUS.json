@@ -32,6 +32,8 @@
     "disp-sevenseg/circuit.json": "e7fd95cefb9f5f06",
     "disp-sevenseg/circuit.pico.json": "db1d8378b1367010",
     "74-ammeter/circuit.json": "6d08fed1b68d4de0",
-    "01-blink/circuit.attiny88.json": "ce83dfcc80f89c12"
+    "01-blink/circuit.attiny88.json": "ce83dfcc80f89c12",
+    "aurora65-workstation/circuit.json": "744abc7a4d7b6931",
+    "z80-bench/circuit.json": "784e87b8ee8c3b62"
   }
 }

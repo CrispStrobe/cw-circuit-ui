@@ -53,3 +53,16 @@ test('readability defects never rise above the ratchet', { skip }, async () => {
     console.log(`# readability improved (${fallen.join(', ')}): lower the ratchet in this change`);
   }
 });
+
+test('textOnLeader: label text over another net\'s leader counts, over its own does not', async () => {
+  const { scoreSchematic } = await import('../scripts/schematic-readability.mjs');
+  // A11 leads left from (100,79); A12's text centred at (95,82) sits on it.
+  const sheet = (textX) => ({ symbols: [], wires: [], junctions: [], netLabels: [
+    { netId: 'a11', text: 'A11', x1: 100, y1: 79, x2: 82, y2: 79, x: 79, y: 81.5, anchor: 'end' },
+    { netId: 'a12', text: 'A12', x1: 100, y1: 97, x2: 100, y2: 87, x: textX, y: 82, anchor: 'middle' },
+  ] });
+  assert.equal(scoreSchematic(sheet(95)).textOnLeader, 1, 'A12 over A11\'s leader');
+  assert.equal(scoreSchematic(sheet(140)).textOnLeader, 0, 'clear of it');
+  const own = sheet(95); own.netLabels[1].netId = 'a11';
+  assert.equal(scoreSchematic(own).textOnLeader, 0, 'a label of the same net is no false join');
+});
