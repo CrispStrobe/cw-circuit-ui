@@ -1202,3 +1202,67 @@ between boxes that face away from their partner: 15 -> 2.
 
 Test: `schematic-projection` ("stage 11i"), on pc117 with `pairFirst` on
 and off; it fails (15 -> 15) with the sort switched off.
+
+### Stages 11j-11n: machine shunts, same-package nets, pull-down banks, exact cost (2026-12-22)
+
+One PR, five ideas, each tried as a default first and moved to a per-sheet
+candidate where the gate showed a sheet it hurt.
+
+- **11j, machines.** Machine sheets (70-100 symbols) seat shunts on 3+-pin
+  nets beside their pin (`multiPendant`) and use the maze fallback (11b);
+  the machine sweep with shunts is a candidate for 31-100 symbols
+  (pc117 19 -> 16, pc110 18 -> 13). Label boxes get a 0.6 px pad in the
+  detour clearance (`noTextPad`), and names of flat parts get a second ring
+  of spots (`noNameRing`: pc110's `rbus3`).
+- **11k, same-package nets.** A net whose every pin is on one chip (a gate
+  driving the next gate of the same 74HC00) keeps both ends on one side, in
+  neighbouring rows (`assignGenericPins`, default; `noSelfPair` is tried on
+  the chosen layout and gives ttl-clock-module its crossing back). On the
+  hub the same grouping is the candidate `selfGroup` (pc93 2 -> 0; as a
+  default it cost lab-nand-code-lock 2 crossings). The gap order counts a
+  pin on the row where another trunk ends (`noSpanEnds`): a bus shifted by
+  one row no longer crosses itself (disp-bargraph 2 -> 0, pc104 2 -> 0).
+- **11l, banks first try.** Shunts step out along their row when the spot
+  beside the pin is a neighbour's (`stagger`); pendant legs are copper in
+  label mode (`noPendantLeg`); forests route pendant nets first. As a
+  default `stagger` helped nine small sheets and cost four
+  (lab-metal-detector 0 -> 2, pc105 0 -> 1); every `multiPendant`
+  candidate now runs with and without it, but only where a shunt found its
+  row taken (the twin is otherwise the same layout).
+- **11m, exact cost.** The scorer moved to `src/model/schematic-score.js`
+  (the script re-exports it) and `layoutCost` is its defect total, every
+  ratcheted class. The old restatement missed text on copper, text on text,
+  on bodies and on leaders, so a candidate the scorer rated better could
+  lose (pc106: 4 against the chosen 5). `options.approxCost` keeps the old
+  cost for comparison; on the sheets checked the choice did not change.
+- **11n, switch banks (candidate `bank`).** A box whose every signal pin
+  carries a pull-down (a DIP switch with VCC on its other side) is planned
+  at twice its height and puts its pins on every other slot, 36 px apart;
+  each pull-down takes its line's row (bank pins before nearer pins of the
+  same net), with name and value on one line above it, as the golden draws
+  pc114. At 18 px the pendant box (name above, value below: 56 px) let only
+  the first of a bank seat. The audit reads `labelAt`/`valueAt` for flat
+  parts that set them (only bank shunts do), so it models the text where
+  it is drawn. pc114 7 -> 4, pc109 16 -> 9.
+
+Dropped, with the number that killed it:
+- A cost for wires through the strip above a part where its name goes
+  ("name band"): it bought crossings (lab-diff-pair, lab-phase-shift,
+  school-intercom +1 each) to save names that the second name ring places
+  anyway.
+- `stagger` on machines: pc117 16 -> 18 (links ran beside other parts'
+  rows); a corridor check on top made it 22.
+- The hub `selfGroup` as a default: lab-nand-code-lock 2 -> 3.
+- A larger maze budget: no sheet changed.
+
+Cost: variants run only where a layout says they can change something
+(`_flags`: a bank on the sheet, a shunt whose row was taken, a same-package
+net). Layouts per sheet against 11i: pc114 17 -> 24, pc109 11 -> 16, small
+sheets +1 to +7 (milliseconds each).
+
+Gate: see below (filled in from the run on the PR head).
+
+Tests: `schematic-projection` "stage 11k" (pc93 `selfGroup`, eater6502-bench
+`noSelfPair`, disp-bargraph `noSpanEnds`), "stage 11l" (pc103 `stagger`),
+"stage 11n" (pc114 `bank`: islands 7 -> 0, pins 36 px apart, names and
+values on one line); each fails with its switch off.
