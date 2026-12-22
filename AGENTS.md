@@ -60,8 +60,22 @@ Readability defect classes (`DEFECT_KEYS`): `islands` (a non-power part
 whose every connection is a label), `brokenPairs` (a two-pin net drawn only
 as labels), `crossings`, `railLabels` (a supply drawn as a text label, not a
 port), `lonePower`, `textOnCopper`, `textOnText`, `textOnBody`,
-`leaderEndNear`, `autoNames`. Their definitions are in the scorer's header;
-read them before arguing with a number.
+`leaderEndNear`, `textOnLeader` (a leader crossing another net's label
+text), `autoNames`. Their definitions are in the scorer's header; read them
+before arguing with a number.
+
+**Fixable vs structural** (owner ruling 2026-12-22, #298). Two kinds of
+defect have been shown to be unavoidable:
+- `structCrossings`: crossings between two non-power nets that share at
+  least two multi-pin symbols where one of them is a shunt. A pull-down
+  bank on DIP-pitch bus lines costs 0+1+…+(n−1) crossings in ANY
+  arrangement.
+- `structPairs`: label pairs on a bus (at least 4 labelled nets with a
+  common prefix). Labels are the textbook way to draw a bus.
+
+Both stay counted and ratcheted, but each row and the summary report
+`fixable` and `structural` apart ("defects X = fixable Y + structural Z").
+Work on `fixable`. Never shrink either number by editing the scorer.
 
 **The corpus** is the example gallery (2,547 circuit files at the time of
 writing), found through `EXAMPLES_DIR` or the walk-up in
@@ -73,6 +87,42 @@ them, in a stratified sample (small analog, digital, MCU benches, machines).
 They are drafted by a subagent and refereed by the main agent: the owner
 does not review them (standing ruling). A golden must pass `golden-check`
 before it counts.
+
+### 2.1 Where the defects are (2026-12-22, master 293 = 277 fixable + 16 structural)
+
+- **Machine sheets** (70+ symbols: pc118 40, pc117 33, pc110 22, pc109 19,
+  pc114 15). Their two-pin nets drawn as labels are point-to-point gate
+  wires, NOT bus practice; that claim was made once and was wrong when
+  measured. Causes, in order of size:
+  1. The pin faces away from its partner. On an overflowing generic box,
+     bus pins (many partners, large pull) won the side over single inputs.
+     Fixed by `pairFirst`, stage 11i, in progress.
+  2. The two pins are about 330–390 px apart with a small dy, and every
+     route crosses something. Dense sheets keep a two-pin net as copper only
+     within `PAIR_REACH` (2·COL_W) and with 0 crossings
+     (`PAIR_MAX_CROSSINGS`). Sweeping the reach from 300 to 900 changed
+     NOTHING (134 on six sheets each time), so the reach is not the limit.
+     The crossing rule and the pin sides are.
+  3. Single gates as islands.
+- **Mid-size sheets** (11–60 symbols): about 160 defects on 73 sheets
+  (islands 68, brokenPairs 39, crossings 50). Many are island/crossing
+  trades, the way the goldens themselves draw them.
+- **Candidate choice uses `layoutCost`**, which approximates the scorer's
+  text classes. A candidate the scorer rates better can lose: pc106's
+  `pairFirst` scores 4, but the chosen layout has 5.
+
+### 2.2 Tools for finding a cause
+
+Keep throwaway probes in scratch (`DEV.md` says where they are kept). Each
+imports `test/_setup.js` and `loadCircuit` from `scripts/golden-check.mjs`
+(it returns `{proj}` for a corpus circuit) and prints one thing:
+- broken pairs with both pins' side and position;
+- the labels on a sheet, with leader coordinates;
+- leaders whose end lies within 6 px of another net's segment;
+- per-symbol pin sides;
+- one candidate's layout (`projectSchematic(parts, nets, {layout: opts})`).
+
+That has always been quicker than reading a render.
 
 ## 3. The loop
 
@@ -130,6 +180,12 @@ One stage = one idea, measured, landed or dropped. In order:
 - A switch tried through an env var that spreads a key into `opts` can
   change which candidate wins on its own; measure switches through
   candidate options, and remove such hooks before committing.
+- A WIP commit is the unit you gate: commit, then gate that sha from the
+  frozen worktree. Edits to the working checkout do not touch the run.
+- A machine sheet (70+ symbols) runs no candidates: an option enabled
+  there is a plain default for those sheets, and only the gate shows which
+  of them it hurts. For 31–100 symbols, add it to the short candidate list
+  instead.
 - Rebaseline when master moves: write BASE from the merge base you compare
   against, not from an old run.
 - Before blaming nondeterminism, test it: re-score the whole corpus with and
@@ -140,6 +196,20 @@ One stage = one idea, measured, landed or dropped. In order:
 - Goldens are checked against the app's own examples (each golden records
   its source's sha256), never the corpus copy; the gate does this itself.
   CI has both.
+
+### 4.1a Ideas measured and dropped (do not retry without a new reason)
+- Growing a box away from its neighbour (`growShift`) for all sheets:
+  15 sheets worse (retro-console 0→4, pc110 22→26). It is a candidate only.
+- A cap on how far a vertical leader may be nudged: lab-break-loop-alarm
+  and pc114 got worse.
+- A longer `PAIR_REACH` on dense sheets: no effect at all (2.1).
+- Standing generic boxes upright (divider pass): Q2 77/101. Generic boxes
+  cannot stand, hence `!s.generic`.
+- New candidates sharing the old candidates' forest slots: they took them
+  (lab-electronic-fuse 0→2). New candidate families get their own slots.
+- 11i side effect, fixed in the same stage: snapping only the pins was not
+  enough. The machine sweep's fractional heights put a foreign wire 4.7 px
+  from a pin row, so heights are snapped to the 9 px half-pitch.
 
 ### 4.2 Performance
 - Every search gets a budget (`FOREST_ROUTE_BUDGET`, `MAZE_BUDGET`) and a size
