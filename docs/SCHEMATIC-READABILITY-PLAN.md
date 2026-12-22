@@ -1139,3 +1139,33 @@ the GND port's leader, 0 -> 1; pc114 15 -> 16).
 Tests: the scorer class (`schematic-readability-ratchet`); aurora65 and
 z80-bench join the pinned baselines (`LABEL_PLACEMENT_EXEMPLAR`), so a
 change to either rule moves a pinned drawing.
+
+### Structural defects reported apart (2026-12-22, owner ruling)
+
+Some defects no placement can remove. A DIP-switch pull-down bank (switch
+on one side, chip on the other, a pull-down on every line) costs
+0+1+...+(n-1) crossings in every arrangement: lines straight to the chip
+with the resistors hanging below cross the lines beneath; resistors below
+the bank make every line entering from the switch cross the trunks left
+of it; a nested staircase is crossing-free only until the resistors join
+it. People draw these banks with plain crossings. Owner ruling: such
+defects stay counted and ratcheted, but are reported as `structural`,
+apart from `fixable` (= defects - structural), so further work aims at
+what layout can still change.
+
+- `structCrossings`: a crossing between two non-supply nets that both join
+  the same two multi-pin parts, one of them carrying a shunt to a supply.
+- `structPairs`: a labelled two-pin net whose name is a bus member (four
+  or more labelled nets share its prefix plus an index).
+
+On master (2,547 sheets): defects 293 = fixable 277 + structural 16 (bank
+crossings 11: pc96 6 of its 8, one each on four calculator sheets; bus
+label pairs 5: pc109 4, 60-retro-console 1).
+
+The measurement also corrected an earlier assumption:
+the machine sheets' label pairs are mostly NOT bus labels but
+point-to-point gate wires drawn as labels (pc110: `inv2.3Y` to `or1.1A`,
+`and1.2Y`, the clock lines). They stay fixable.
+
+Test: `schematic-readability-ratchet` ("structural defects"), with the
+boundary of each rule (no shunt, three nets) asserted as well.

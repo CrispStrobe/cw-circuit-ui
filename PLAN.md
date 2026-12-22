@@ -5,7 +5,8 @@
 Schematics (`docs/SCHEMATIC-READABILITY-PLAN.md` has every stage):
 corpus readability defects 1,976 (2026-12-19) -> 293 on master after
 stage 11h (#297), of 2,547 sheets (counted with the `textOnLeader` class
-added in #297); truth audit clean; 50/50 reference drawings equivalent; O3
+added in #297): fixable 277, structural 16 (pull-down bank crossings, bus
+label pairs; owner ruling 2026-12-22, reported apart); truth audit clean; 50/50 reference drawings equivalent; O3
 agreement with them 73 %; on the 50 golden circuits our drawings have 33
 defects, the hand-drawn ones 38. Interop: every exporter round-trips the
 sample corpus exactly (KiCad sch/net, EAGLE, EasyEDA, SPICE, LTspice, Wokwi,
@@ -26,8 +27,8 @@ Other agents: do not start these; message first if you need to touch them.
 ### Next, in recommended order
 
 1. The machine sheets (pc118 40, pc117 33, pc110 22, pc109 19: 114 of the
-   293): mostly label pairs between far chip pins on dense buses, and
-   DIP-pitch pull-down banks (lines 18 px apart).
+   293): mostly point-to-point gate wires drawn as labels (fixable, not
+   bus practice).
 2. Mid-size sheets (11-60 symbols, about 160): shunts still placed away
    from their net, island/crossing trade-offs.
 3. `layoutCost` approximates the scorer's text classes; counting them
