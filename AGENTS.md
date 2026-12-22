@@ -88,15 +88,15 @@ They are drafted by a subagent and refereed by the main agent: the owner
 does not review them (standing ruling). A golden must pass `golden-check`
 before it counts.
 
-### 2.1 Where the defects are (2026-12-22, master 293 = 277 fixable + 16 structural)
+### 2.1 Where the defects are (2026-12-22, after 11i: 257 = 241 fixable + 16 structural)
 
-- **Machine sheets** (70+ symbols: pc118 40, pc117 33, pc110 22, pc109 19,
-  pc114 15). Their two-pin nets drawn as labels are point-to-point gate
+- **Machine sheets** (70+ symbols; before 11i pc118 40, pc117 33, pc110 22,
+  pc109 19; after it 25, 19, 18, 16; pc114 15). Their two-pin nets drawn as labels are point-to-point gate
   wires, NOT bus practice; that claim was made once and was wrong when
   measured. Causes, in order of size:
   1. The pin faces away from its partner. On an overflowing generic box,
      bus pins (many partners, large pull) won the side over single inputs.
-     Fixed by `pairFirst`, stage 11i, in progress.
+     Fixed by `pairFirst` (stage 11i): pins facing away on pc117 15 -> 2.
   2. The two pins are about 330–390 px apart with a small dy, and every
      route crosses something. Dense sheets keep a two-pin net as copper only
      within `PAIR_REACH` (2·COL_W) and with 0 crossings

@@ -6,6 +6,13 @@ keeps the full per-stage schematic ledger.
 
 ## Schematic readability and interop lanes (2026-12-19 .. 2026-12-22)
 
+- **SCHEM-MACHINE-PAIRS (stage 11i) + SCHEM-STRUCTURAL** *(DONE 2026-12-22,
+  #298, one PR)* — on an overflowing box, pins of two-pin nets keep the side
+  facing their partner; machine rows on the half-pitch grid; the scorer
+  reports structural defects (pull-down bank crossings, bus label pairs)
+  apart from fixable ones (owner ruling): 293 -> 257 = 241 fixable + 16
+  structural, 4 machine sheets better, none worse (islands +1: a trade
+  on pc109 against 8 crossings).
 - **SCHEM-LABEL-LANES (stages 11g-11h)** *(DONE 2026-12-22, #297)* — new
   scorer class `textOnLeader` (33 on master); leaders keep clear of label
   text and neighbours' label lanes; boxes grow away from a neighbour

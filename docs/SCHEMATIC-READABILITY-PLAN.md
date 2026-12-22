@@ -1169,3 +1169,36 @@ point-to-point gate wires drawn as labels (pc110: `inv2.3Y` to `or1.1A`,
 
 Test: `schematic-readability-ratchet` ("structural defects"), with the
 boundary of each rule (no shunt, three nets) asserted as well.
+
+### Stage 11i: pair pins face their partner; machine rows on the grid (2026-12-22)
+
+The machine sheets' remaining label pairs were point-to-point wires whose
+pin sat on the far side of its box. `assignGenericPins` sorts a box's pins
+by how strongly they pull to one side and pushes the weakest across when a
+side is full; a bus output with many partners outranked a single input, so
+`buf_sum.1a1..1a3` faced away from the adder driving them, and every route
+round the box crossed something (pc117: 20 label pairs).
+
+- `pairFirst`: on overflow the pins of two-pin nets keep their side first.
+  Default on machine sheets (70+ symbols, which run no candidates), and a
+  candidate (with and without `shortFirst`) for 31-100 symbols.
+- The stage-9 sweep snaps box heights to the half pitch (9 px, `noGridY`).
+  With fractional heights a foreign wire ran 4.7 px from `areg.D2`'s pin
+  row on pc110 and its leader ended beside it (`leaderEndNear` 0 -> 2
+  without the snap).
+
+Measured and not the cause: a longer `PAIR_REACH` (300/450/600/900 px) on
+the six densest sheets left them at 134 every time.
+
+Gate (2,547 sheets, base = master with the structural scorer): defects
+293 -> 257 (fixable 277 -> 241, structural 16 unchanged), brokenPairs
+116 -> 86, crossings 73 -> 66, islands 102 -> 103. 4 sheets better, none
+worse: pc118 40 -> 25, pc117 33 -> 19, pc110 22 -> 18, pc109 19 -> 16.
+The island is a trade on pc109 (islands 3 -> 6 against crossings 9 -> 1);
+undoing it there would need a second full layout of every machine sheet
+(pc109 alone takes 11 s). The ratchet records islands 103. Audit Q2
+unchanged (71/89), goldens 50/50, O3 73. On pc117, pins of two-pin nets
+between boxes that face away from their partner: 15 -> 2.
+
+Test: `schematic-projection` ("stage 11i"), on pc117 with `pairFirst` on
+and off; it fails (15 -> 15) with the sort switched off.
