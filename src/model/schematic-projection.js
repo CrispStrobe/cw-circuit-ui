@@ -136,7 +136,7 @@ export function projectSchematic(parts, nets, options = {}) {
 let mazeEnabled = true;
 
 function projectChosen(parts, nets) {
-  let {layout, opts} = bestFlatLayout(parts, nets);
+  let {layout, opts, runnersUp = []} = bestFlatLayout(parts, nets);
   // Stage 11k: nets inside one package grouped on one side (selfGroup),
   // tried on the chosen layout like the upright variant below, and kept only
   // if the sheet's cost falls: it wins in combination with whichever
@@ -149,9 +149,13 @@ function projectChosen(parts, nets) {
     const f = layout._flags ?? {};
     for (const [v, can] of [[{selfGroup: true}, f.selfHub], [{stagger: true}, f.staggerable], [{noSelfPair: true}, f.selfPaired]]) {
       if (layoutCost(layout) === 0) break;
-      if (!can || Object.keys(v).every(k => opts[k])) continue;
-      const o = {...opts, ...v}, g = layoutWithWidening(parts, nets, o);
-      if (layoutCost(g) < layoutCost(layout)) { layout = g; opts = o; }
+      if (!can) continue;
+      for (const base of [opts, ...runnersUp]) {
+        if (Object.keys(v).every(k => base[k])) continue;
+        const o = {...base, ...v}, g = layoutWithWidening(parts, nets, o);
+        if (layoutCost(g) < layoutCost(layout)) { layout = g; opts = o; }
+        if (layoutCost(layout) === 0) break;
+      }
     }
   }
   // Stage 6b: upright two-lead parts, tried LAST on the chosen layout and
@@ -255,7 +259,12 @@ function bestFlatLayout(parts, nets) {
     const fc = layoutCost(f), bc = layoutCost(best.layout);
     if (fc < bc || (fc === bc && best === t)) best = {layout: f, opts: t.opts, forest: true};
   }
-  return {layout: best.layout, opts: best.forest ? best.opts : plain(best.opts)};
+  // the runners-up too: a variant tried on the chosen layout can lose there
+  // and win on the next one (ttl-clock-module: noSelfPair only with `above`)
+  // (small sheets: all of them, a layout there costs milliseconds; candidates
+  // often tie, so the "next" one is arbitrary)
+  const runnersUp = byCost.filter(t => t !== best && t.opts !== best.opts).slice(0, small ? Infinity : 2).map(t => t.opts);
+  return {layout: best.layout, opts: best.forest ? best.opts : plain(best.opts), runnersUp};
 }
 
 // A layout's cost is the readability scorer's own defect count
