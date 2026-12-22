@@ -555,3 +555,27 @@ test('stage 11i: on an overflowing box, two-pin-net pins keep the side facing th
   assert.ok(before >= 10, `without pairFirst bus pins push pair pins to the far side (${before}; else this proves nothing)`);
   assert.ok(after <= before / 3, `with pairFirst they face their partner (${before} -> ${after})`);
 });
+
+// ── stage 11j: machine sheets get the maze and shunts beside their pin ────
+
+test('stage 11j: machine sheets route with the maze and seat shunts beside their pin', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const at = (name) => root && path.join(root, name, 'circuit.json');
+  if (!root || !existsSync(at('pc117-microcoded-machine')) || !existsSync(at('pc110-the-machine'))) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../scripts/schematic-readability.mjs');
+  const score = (name, opts) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(at(name), 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, opts));
+  };
+  // pc117 (81 symbols): bus pull-downs were islands until 11d's shunt
+  // placement ran on machines too
+  const pendants = score('pc117-microcoded-machine', {});
+  const plain = score('pc117-microcoded-machine', { layout: { noFlow: true, machineSweep: true, pairFirst: true } });
+  assert.ok(pendants.islands < plain.islands, `shunts beside their pin: islands ${plain.islands} -> ${pendants.islands}`);
+  // pc110 (89 symbols): the maze wires pairs the shape search left as labels
+  const maze = score('pc110-the-machine', {});
+  const noMaze = score('pc110-the-machine', { noMaze: true });
+  assert.ok(maze.brokenPairs < noMaze.brokenPairs, `the maze on a machine: label pairs ${noMaze.brokenPairs} -> ${maze.brokenPairs}`);
+});

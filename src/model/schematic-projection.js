@@ -49,7 +49,8 @@ const TREE_MAX_CROSSINGS = 1; // one crossing reads better than a net of labels 
 const FOREST_MAX_PINS = 12;
 const FOREST_NEAR = 3; // candidate partners per pin
 const MAZE_MAX_SYMBOLS = 60; // stage 11b: maze fallback for obstacle routes on sheets up to this size
-const MAZE_BUDGET = 60000; // A* node expansions per layout
+const MAZE_BUDGET = 60000;
+const NAME_BAND_COST = 40; // stage 11j: a maze step through the strip a part's name needs // A* node expansions per layout
 const FOREST_ROUTE_BUDGET = 120; // obstacle routes per layout (pc118: 3 s -> 12 s unbounded)
 const FOREST_DIRECT_SYMBOLS = 60; // above: forests without a plain twin
 const FOREST_TRIES = 3;
@@ -894,8 +895,12 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         ys.push(hp && hp.hub === t.part ? hp.y : (yOf.get(t.part) ?? y0));
       }
       const y = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : y0;
-      const pair = !supply && (netPins.get(netId) ?? []).length === 2;
-      return {name, i, supply, pull, y, pair};
+      const np = netPins.get(netId) ?? [];
+      const pair = !supply && np.length === 2;
+      // stage 11k: a two-pin net inside one package (a gate driving the next
+      // gate of the same chip)
+      const self = pair && np.every(t => t.part === p.id) ? netId : null;
+      return {name, i, supply, pull, y, pair, self};
     });
     if (info.every(t => t.pull === 0)) continue; // nothing to face: keep terminal order
     const L = [], R = [];
@@ -909,6 +914,29 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       let side = t.pull < 0 ? L : t.pull > 0 ? R : (L.length <= R.length ? L : R);
       if (side.length >= cap) side = side === L ? R : L;
       side.push(t);
+    }
+    // Stage 11k: both ends of a net inside one package go to one side, in
+    // neighbouring rows: one short wire beside the box. Each end had no
+    // partner to face, so they fell on opposite sides and the wire had to go
+    // round the chip (glue2.2y -> glue2.3b in the 6502 benches: labels).
+    if (!opts.noSelfPair) {
+      for (const t of info) {
+        if (!t.self) continue;
+        const mate = info.find(u => u !== t && u.self === t.self);
+        if (!mate || t.i > mate.i) continue;
+        const sideOf = (u) => L.includes(u) ? L : R;
+        const a = sideOf(t), b = sideOf(mate);
+        if (a !== b) {
+          // move the mate across, swapping out the weakest plain pin if full
+          const room = a.length < cap ? -1 : a.findIndex(u => !u.self && !u.supply && u.pull === 0);
+          if (a.length < cap || room >= 0) {
+            if (room >= 0) b.push(...a.splice(room, 1));
+            b.splice(b.indexOf(mate), 1);
+            a.push(mate);
+          }
+        }
+        mate.y = t.y + 1e-6; // neighbouring rows
+      }
     }
     const supplyRank = (t) => !t.supply ? 1 : /^(gnd\d*|vss|neg|minus|-)$/i.test(t.name) ? 2 : 0;
     const sortSide = (side) => side.sort((a, b) => supplyRank(a) - supplyRank(b) || a.y - b.y || a.i - b.i);
@@ -2366,6 +2394,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
     return n;
   };
+  // Stage 11j: label text keeps the scorer's 0.6 px wire clearance (a
+  // detour 0.2 px under a label's text counted as text on copper, pc110).
+  const padBox = (bx) => ({left: bx.left - 0.6, right: bx.right + 0.6, top: bx.top - 0.6, bottom: bx.bottom + 0.6});
   const segmentCrossesBody = (a, b, box) => {
     if (a.y === b.y) {
       return a.y > box.top && a.y < box.bottom &&
@@ -2427,7 +2458,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       !boxes.some(box => segmentCrossesBody(a, b, box)) &&
       !segmentHitsForeignPin(a, b, netId) &&
       !segmentTouchesForeignConductor(a, b, netId) &&
-      !labelBoxes.some(bx => !bx.symText && bx.netId !== netId && segmentCrossesBody(a, b, bx)) &&
+      !labelBoxes.some(bx => !bx.symText && bx.netId !== netId && segmentCrossesBody(a, b, opts.noTextPad ? bx : padBox(bx))) &&
       !netLabels.some(l => l.netId !== netId && nearSegment(l.x2, l.y2, a, b, LEADER_END_CLEARANCE)) &&
       !reservedSlots.some(bx => bx.netId !== netId && segmentCrossesBody(a, b, bx));
     const xs = new Set([start.x, end.x]);
@@ -2475,7 +2506,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       if (length + Math.max(0, segments.length - 1) * 12 >= bestCost) continue;
       if (!segments.every(clear)) continue;
       const crossings = segments.reduce((n, [a, b]) => n + crossCount(a, b, netId), 0);
-      const cost = length + Math.max(0, segments.length - 1) * 12 + crossings * CROSS_COST;
+      const banded = opts.noNameBand ? 0 : segments.reduce((n, [a, b]) => n + nameBandHits(a, b), 0);
+      const cost = length + Math.max(0, segments.length - 1) * 12 + crossings * CROSS_COST + banded * NAME_BAND_COST;
       if (cost < bestCost) { best = segments; bestCost = cost; best.crossings = crossings; }
     }
     if ((best && !best.crossings) || opts.noMaze || !mazeEnabled || (symbols.length > MAZE_MAX_SYMBOLS && !opts.machineSweep) || mazeBudget <= 0) return best;
@@ -2496,6 +2528,24 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // afford the maze that its size cap kept from it: pc110 18 -> 16. Above
   // the cap a sheet with ten candidates paid it ten times (pc109 10 -> 27 s).
   let mazeBudget = MAZE_BUDGET;
+  // Stage 11j: the strip above a two-lead part where its name goes. A maze
+  // wire along it left the name no clear spot (pc110: rbus3's name on a
+  // wire). Passing it costs, as a crossing does; it is not forbidden.
+  let nameBands = null;
+  const nameBandHits = (a, b) => {
+    if (!nameBands) {
+      nameBands = [];
+      for (const sym of symbols) {
+        if (sym.generic || sym.rot || !placedShape(sym)) continue;
+        const w = TEXT_ADVANCE * 9 * String(sym.label || '').length;
+        nameBands.push({x1: sym.x - w / 2 - 2, x2: sym.x + w / 2 + 2, y1: sym.y - 35, y2: sym.y - 19});
+      }
+    }
+    const x1 = Math.min(a.x, b.x), x2 = Math.max(a.x, b.x), y1 = Math.min(a.y, b.y), y2 = Math.max(a.y, b.y);
+    let n = 0;
+    for (const o of nameBands) if (x1 <= o.x2 && o.x1 <= x2 && y1 <= o.y2 && o.y1 <= y2) n++;
+    return n;
+  };
   const mazeRoute = (start, end, netId, xsIn, ysIn, clear) => {
     const xs = [...new Set(xsIn)].sort((u, v) => u - v);
     const ys = [...new Set(ysIn)].sort((u, v) => u - v);
@@ -2541,7 +2591,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         const a = {x: xs[i], y: ys[j]}, b = {x: xs[ni], y: ys[nj]};
         if (!clear([a, b])) continue;
         const step = Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
-          + (d !== 4 && nd !== d ? 12 : 0) + crossCount(a, b, netId) * CROSS_COST;
+          + (d !== 4 && nd !== d ? 12 : 0) + crossCount(a, b, netId) * CROSS_COST
+          + (opts.noNameBand ? 0 : nameBandHits(a, b) * NAME_BAND_COST);
         const nk = key(ni, nj, nd), ng = gk + step;
         if (ng < (g.get(nk) ?? Infinity)) { g.set(nk, ng); prev.set(nk, k); push(ng + h(ni, nj), nk); }
       }
@@ -2987,6 +3038,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         [0, defaultY], [-(w / 2 + 8), defaultY], [w / 2 + 8, defaultY],
         [0, defaultY - 9], [0, below], [0, below + 9],
         [PIN_HALF + 6 + w / 2, -halfH - 2], [-(PIN_HALF + 6 + w / 2), -halfH - 2],
+        // Stage 11j: a pendant seated under another net's pin row met that
+        // row's stub at every spot above (pc110: rbus3). One more ring:
+        // higher, lower, further aside.
+        ...(opts.noNameRing ? [] : [[0, defaultY - 18], [0, below + 18],
+          [-(w + 16), defaultY], [w + 16, defaultY], [-(w + 16), defaultY - 9], [w + 16, defaultY - 9]]),
       ];
       const boxAt = ([dx, dy]) => ({x1: sym.x + dx - w / 2, x2: sym.x + dx + w / 2,
         y1: sym.y + dy - 7, y2: sym.y + dy + 2});
