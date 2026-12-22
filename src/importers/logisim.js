@@ -283,6 +283,14 @@ export function importLogisim(text, opts = {}) {
     counters.set(prefix, n);
     return uniqueId(`${prefix}${n}`);
   };
+  // A fallback NAME for an unlabelled part: not reserved, so the uniqueId()
+  // that takes it keeps it as it is (ff1, not ff1_2).
+  const freshName = (prefix) => {
+    let n = (counters.get(prefix) || 0) + 1;
+    while (used.has(`${prefix}${n}`)) n++;
+    counters.set(prefix, n);
+    return `${prefix}${n}`;
+  };
   const addPart = (id, kind, params = {}) => { parts.push({ id, kind, params, x: 0, y: 0 }); return id; };
 
   // ── terminals on keys (grid points, tunnel names, synthetic nets) ──
@@ -447,7 +455,7 @@ export function importLogisim(text, opts = {}) {
       if (trigger === 'high' || trigger === 'low') { reject(c, `${trigger}-level trigger is a latch; no engine part`); continue; }
       const p = ffGeom(c);
       const k = (t) => pointKey(p[t].x, p[t].y);
-      const id = uniqueId(labelOf(c, autoId('ff')));
+      const id = uniqueId(labelOf(c, freshName('ff')));
       const kind = c.name === 'D Flip-Flop' ? 'dff' : 'jkff';
       addPart(id, kind);
       let clk = k('clk');
@@ -467,7 +475,7 @@ export function importLogisim(text, opts = {}) {
     if (c.name === 'Pin') {
       if (!width1(c.a)) { reject(c, `${c.a.width}-bit pin (only 1-bit logic is imported)`); continue; }
       const isOut = c.a.output === 'true' || c.a.type === 'output';
-      const label = labelOf(c, isOut ? autoId('out') : autoId('in'));
+      const label = labelOf(c, isOut ? freshName('out') : freshName('in'));
       if (isOut) {
         const led = uniqueId(`led_${label}`); const rs = uniqueId(`rs_${label}`);
         addPart(led, 'led', { vf: 2, color: 'red' }); addPart(rs, 'resistor', { ohms: 330 });
@@ -483,7 +491,7 @@ export function importLogisim(text, opts = {}) {
     }
 
     if (c.name === 'Button') {
-      const label = labelOf(c, autoId('btn'));
+      const label = labelOf(c, freshName('btn'));
       const b = uniqueId(`btn_${label}`); const rp = uniqueId(`rp_${label}`);
       addPart(b, 'button'); addPart(rp, 'resistor', { ohms: 10000 });
       term(vcc(), b, 'a'); term(at, b, 'b'); term(at, rp, 'a'); term(gnd(), rp, 'b');
@@ -492,7 +500,7 @@ export function importLogisim(text, opts = {}) {
     }
 
     if (c.name === 'LED') {
-      const label = labelOf(c, autoId('led'));
+      const label = labelOf(c, freshName('led'));
       const led = uniqueId(`led_${label}`); const rs = uniqueId(`rs_${label}`);
       addPart(led, 'led', { vf: 2, color: 'red' }); addPart(rs, 'resistor', { ohms: 330 });
       const mid = synthKey();
@@ -506,7 +514,7 @@ export function importLogisim(text, opts = {}) {
     }
 
     if (c.name === 'Probe') {
-      const id = uniqueId(labelOf(c, autoId('probe')));
+      const id = uniqueId(labelOf(c, freshName('probe')));
       addPart(id, 'logic_probe');
       term(vcc(), id, 'vcc'); term(gnd(), id, 'gnd'); term(at, id, 'tip');
       continue;
@@ -526,7 +534,7 @@ export function importLogisim(text, opts = {}) {
     if (c.name === 'Pull Resistor') {
       const dir = String(c.a.pull ?? '0');
       if (dir !== '0' && dir !== '1') { reject(c, `pull direction "${dir}"`); continue; }
-      const id = uniqueId(labelOf(c, autoId('rpull')));
+      const id = uniqueId(labelOf(c, freshName('rpull')));
       addPart(id, 'resistor', { ohms: 10000 });
       term(at, id, 'a'); term(dir === '1' ? vcc() : gnd(), id, 'b');
       continue;
@@ -535,7 +543,7 @@ export function importLogisim(text, opts = {}) {
     if (c.name === 'Clock') {
       const hi = Number(c.a.highDuration) || 1; const lo = Number(c.a.lowDuration) || 1;
       const TICK = 0.5;
-      const id = uniqueId(labelOf(c, autoId('clk')));
+      const id = uniqueId(labelOf(c, freshName('clk')));
       addPart(id, 'vsource', { volts: 0, wave: 'spice-pulse', v1: 0, v2: 5, td: 0,
         tr: 1e-6, tf: 1e-6, pw: hi * TICK, per: (hi + lo) * TICK });
       term(at, id, 'pos'); term(gnd(), id, 'neg');
@@ -596,7 +604,7 @@ export function importLogisim(text, opts = {}) {
       return;
     }
     const chip = genericChipFor(ports.map((p, n) => ({ num: String(n + 1), name: p.name })));
-    const id = uniqueId(labelOf(c, g.sub ? c.name : autoId('U')));
+    const id = uniqueId(labelOf(c, g.sub ? c.name : freshName('U')));
     addPart(id, chip.kind, { ...chip.params, symbol: `logisim:${c.lib ?? 'circuit'}/${c.name}`, _value: c.name });
     ports.forEach((p, n) => term(pointKey(p.p.x, p.p.y), id, chip.terminalOf.get(String(n + 1))));
     generic.push({ ref: id, value: c.name, libsource: `logisim:${c.lib ?? 'circuit'}/${c.name}` });

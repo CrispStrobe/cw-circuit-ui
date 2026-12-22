@@ -125,6 +125,8 @@ describe('Logisim importer: flip-flops (simulated)', () => {
     const r = imported('flipflops');
     assert.deepEqual(r.parts.filter(p => p.kind === 'dff' || p.kind === 'jkff').map(p => p.kind).sort(),
       ['dff', 'jkff'], 'D -> dff, T -> jkff with J=K=T');
+    assert.deepEqual(r.parts.filter(p => p.kind === 'dff' || p.kind === 'jkff').map(p => p.id), ['ff1', 'ff2'],
+      'unlabelled parts get plain fallback ids');
     const b = bench(r);
     const edge = () => { b.set('CLK', 0); b.settle(); b.set('CLK', 1); b.settle(); return [b.read('Q1'), b.read('Q2')]; };
     b.set('T', 1); b.set('CLK', 0); b.settle();
@@ -154,6 +156,7 @@ describe('Logisim importer: unknown components and reporting', () => {
     assert.deepEqual(r.unmapped, []);
     assert.deepEqual(r.generic.map(g => g.value), ['Adder']);
     const chip = chips[0];
+    assert.equal(chip.id, 'U1');
     assert.equal(chip.params.pins.length, 3);
     assert.ok(r.warnings.some(w => /Adder.*generic chip/.test(w)), 'says it is not simulated');
     // Each port lands on its own net: A, B and SUM each meet the chip.
