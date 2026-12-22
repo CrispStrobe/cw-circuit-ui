@@ -150,7 +150,7 @@ function bestFlatLayout(parts, nets) {
   // flow (7b) only up to CANDIDATE_MAX_SYMBOLS for now: bigger sheets keep
   // their 7a layout; where flow ties the plain layout, flow is kept
   const small = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length <= CANDIDATE_MAX_SYMBOLS;
-  const baseOpts = machine ? {noFlow: true, machineSweep: true} : small ? {} : {noFlow: true};
+  const baseOpts = machine ? {noFlow: true, machineSweep: true, pairFirst: true} : small ? {} : {noFlow: true};
   const base = tryOne(baseOpts);
   if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: plain(baseOpts)};
   // Each candidate is a full layout. Every drawing the candidates made clean
@@ -170,7 +170,8 @@ function bestFlatLayout(parts, nets) {
     ? [{shortFirst: true, noFlow: true}, {shortFirst: true, baryPins: true, noFlow: true},
       // stage 11d: shunts beside a pin of their 3+-pin net, judged per sheet
       {multiPendant: true, noFlow: true}, {shortFirst: true, multiPendant: true, noFlow: true},
-      {multiPendant: true, noDivider: true, noFlow: true}]
+      {multiPendant: true, noDivider: true, noFlow: true},
+      {pairFirst: true, noFlow: true}, {shortFirst: true, pairFirst: true, noFlow: true}]
     : [{noFlow: true}, ...FLOW_CANDIDATES, ...CANDIDATES,
       {pendant: true, multiPendant: true, noFlow: true}, {above: true, pendant: true, multiPendant: true, noFlow: true},
       {pendant: true, multiPendant: true}, {pendant: true, multiPendant: true, noDivider: true, noFlow: true},
@@ -885,12 +886,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         ys.push(hp && hp.hub === t.part ? hp.y : (yOf.get(t.part) ?? y0));
       }
       const y = ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : y0;
-      return {name, i, supply, pull, y};
+      const pair = !supply && (netPins.get(netId) ?? []).length === 2;
+      return {name, i, supply, pull, y, pair};
     });
     if (info.every(t => t.pull === 0)) continue; // nothing to face: keep terminal order
     const L = [], R = [];
     // strongest preferences first, so overflow pushes the weakest across
-    for (const t of [...info].sort((a, b) => a.supply - b.supply || Math.abs(b.pull) - Math.abs(a.pull) || a.i - b.i)) {
+    // Stage 11i: on overflow the pins of two-pin nets keep the side facing
+    // their partner first. By pull alone a bus output (many partners) beat
+    // a single input, and the input went to the far side: buf_sum's a1..a3
+    // faced away from the adder driving them (pc117: 20 label pairs).
+    const pairFirst = !!opts.pairFirst;
+    for (const t of [...info].sort((a, b) => a.supply - b.supply || (pairFirst ? b.pair - a.pair : 0) || Math.abs(b.pull) - Math.abs(a.pull) || a.i - b.i)) {
       let side = t.pull < 0 ? L : t.pull > 0 ? R : (L.length <= R.length ? L : R);
       if (side.length >= cap) side = side === L ? R : L;
       side.push(t);
@@ -1048,6 +1055,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     // neighbours and fixes the order within every column.
     pack(idealOf, 8, true);
     const updateY = () => {
+      // Stage 11i: heights on the half-pitch grid, so two parts' pin rows
+      // are aligned or 9 px apart, never 4.7 (pc110: a wire 4.7 px from
+      // areg.D2's pin row, its leader ending beside it). A box moves by at
+      // most 4.5 px, inside MACHINE_GAP_Y.
+      if (!opts.noGridY) for (const [id, y] of ys) ys.set(id, Math.round(y / (PIN_PITCH / 2)) * (PIN_PITCH / 2));
       const hubIds = new Map();
       for (const v of hubPinY.values()) hubIds.set(v.hub, true);
       const hubId = [...hubIds.keys()][0] ?? null;
