@@ -105,7 +105,7 @@
     }
   ],
   "variants": null,
-  "_note": "74LS173 4-bit D register with 3-state outputs. Pin table from TI SN74LS173A datasheet (SDLS121). DIP-16. Rising-edge clock, active-low /G1 /G2 (data enable), active-low /OE1 /OE2 (output enable), active-high MR (master reset). Terminal names match engine kind in bw-board src/devices/sap1-chips.js.",
+  "_note": "74LS173 4-bit D register with 3-state outputs. Pin table from TI SN74LS173A datasheet (SDLS121). DIP-16. Rising-edge clock, active-low /G1 /G2 (data enable), active-low /OE1 /OE2 (output enable), active-high MR (master reset). Terminal names match engine kind in cw-board src/devices/sap1-chips.js.",
   "footprint": {
     "refTerminal": "vcc",
     "leads": {

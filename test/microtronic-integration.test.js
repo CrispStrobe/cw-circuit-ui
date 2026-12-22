@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Circuit} from '../src/model/circuit.js';
-import {MICROTRONIC_TERMINALS} from 'bw-board/devices/microtronic.js';
+import {MICROTRONIC_TERMINALS} from 'cw-board/devices/microtronic.js';
 import {createMicrotronicConnectorAssets} from '../scripts/generate-microtronic-connector.mjs';
 import {getSidecar} from '../src/model/parts-registry.js';
 import {ART_FACE_KINDS, artPinOffsets} from '../src/model/part-art.js';

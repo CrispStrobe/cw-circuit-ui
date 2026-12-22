@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { verifyBoardProvenance } from '../scripts/board-provenance.mjs';
-import { BoardImpl } from 'bw-board';
+import { BoardImpl } from 'cw-board';
 import { armBoardForRun } from '../src/model/simulation.js';
 
 describe('loaded Board package provenance', () => {

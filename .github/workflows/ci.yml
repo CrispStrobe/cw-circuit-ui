@@ -22,7 +22,7 @@ jobs:
         with:
           node-version: 22
 
-      # Tests import the engine from a sibling bw-board checkout
+      # Tests import the engine from a sibling cw-board checkout
       # The terminal cross-check reads part sidecars from a sibling bw-parts.
       # Without this clone loadSidecars() returns null and the whole
       # cross-check SKIPS — which is how its ratchet sat at a stale 162 while
@@ -58,7 +58,7 @@ jobs:
         run: npm run verify:board-provenance
       - name: Admit the installed producer's literal-PULSE oracle
         run: |
-          node node_modules/bw-board/scripts/install-ngspice-oracle.mjs --prefix "$RUNNER_TEMP/bw-ngspice47"
+          node node_modules/cw-board/scripts/install-ngspice-oracle.mjs --prefix "$RUNNER_TEMP/bw-ngspice47"
           printf 'NGSPICE_LITERAL_ORACLE=%s/bin/ngspice\n' "$RUNNER_TEMP/bw-ngspice47" >> "$GITHUB_ENV"
       - run: npm test
       - run: npm run test:source-precision
@@ -115,7 +115,7 @@ jobs:
           node-version: 22
 
       # src/main.jsx (the dev harness this gate drives) imports the engine by
-      # name: `bw-board`, the git-sha devDependency in package.json, exactly
+      # name: `cw-board`, the git-sha devDependency in package.json, exactly
       # as the unit tests do. The install below is what lets Vite resolve it;
       # without it the page never mounts, which would read as "every scenario
       # failed" rather than "the engine is missing".
@@ -201,7 +201,7 @@ jobs:
           fi
           sudo apt-get install -y --no-install-recommends kicad
           kicad-cli version
-      # The engine is the `bw-board` devDependency (a git sha in package.json);
+      # The engine is the `cw-board` devDependency (a git sha in package.json);
       # test/_setup.js imports it by name, so the install IS the checkout.
       - run: npm install --no-audit --no-fund
       - name: Run the oracle

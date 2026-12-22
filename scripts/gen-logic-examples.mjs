@@ -585,7 +585,7 @@ const indexEntries = [];
 /**
  * Rungs whose PART is newer than sb3-creator's pinned siblings.
  *
- * sb3-creator's CI checks bw-board and bw-circuit-ui out at exact SHAs, on
+ * sb3-creator's CI checks cw-board and bw-circuit-ui out at exact SHAs, on
  * purpose — its verdict must not float with another repo's HEAD. Publishing an
  * example that places a part those pins do not know turns its corpus gate red
  * ("Unknown part kind 74ls193"), which is what pc115 and pc116 did.

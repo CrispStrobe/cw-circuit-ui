@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import React, {useEffect, useRef, useState} from 'react';
-import {AceKimMachine} from 'bw-board/ace-kim-machine.js';
+import {AceKimMachine} from 'cw-board/ace-kim-machine.js';
 
 const KEYS = ['←', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '→',
   'F', 'E', 'D', 'C', 'ESC', 'INS', 'PgUp', 'A', '↑', 'DEL', 'PgDn', 'B'];

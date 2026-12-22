@@ -19,7 +19,7 @@
 
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import { t } from '../i18n/strings.js';
-import { SignalCapture } from 'bw-board/signal-capture.js';
+import { SignalCapture } from 'cw-board/signal-capture.js';
 import { createVideoBinding } from '../model/signal-instruments.js';
 
 // Key → button bit mapping for setButtons (4-direction pad)

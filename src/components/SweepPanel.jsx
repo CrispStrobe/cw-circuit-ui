@@ -1,6 +1,6 @@
 /**
  * SweepPanel — the sweep instrument's face. Two modes over one engine core
- * (bw-board sweep.js, injected via setEngine):
+ * (cw-board sweep.js, injected via setEngine):
  *
  *   Kennlinie — step a vsource, plot the delivered current against the
  *   voltage: the V/I characteristic of whatever load hangs on the source.

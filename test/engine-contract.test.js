@@ -23,9 +23,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BoardImpl } from 'bw-board/board.js';
-import { registeredKinds } from 'bw-board/devices.js';
-import { registerAllDevices } from 'bw-board/register-all.js';
+import { BoardImpl } from 'cw-board/board.js';
+import { registeredKinds } from 'cw-board/devices.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
 import { terminalsForKind } from '../src/model/circuit.js';
 import { RULES } from '../src/importers/eagle.js';
 import { EASYEDA_RULES, mapEasyEdaPart } from '../src/importers/easyeda.js';
@@ -138,7 +138,7 @@ const SPICE_PRE_PROBES = [
  * hatch: a part here imports for the schematic and is inert on the board, so
  * it should either gain an engine model or stop being imported.
  */
-// 2026-08-20: EMPTIED. `crystal` was the only entry and bw-board db2c5e2
+// 2026-08-20: EMPTIED. `crystal` was the only entry and cw-board db2c5e2
 // gave it a real device (terminals a/b), so the excuse went with it. The
 // map stays as the place a future gap declares itself — it may only grow
 // with a stated reason, and every entry has to be gone the moment the

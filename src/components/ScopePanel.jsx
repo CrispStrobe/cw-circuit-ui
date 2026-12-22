@@ -49,7 +49,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState, useCallback, useMemo } from 'react';
 import {playScopeCapture, scopeAudioWav} from '../audio/scope-audio.js';
 import {createScopeAudioStream} from '../audio/scope-audio-stream.js';
-import {SignalCapture} from 'bw-board/signal-capture.js';
+import {SignalCapture} from 'cw-board/signal-capture.js';
 import {createScopeAudioBinding} from '../model/signal-instruments.js';
 import {seriesFromApertureData} from '../model/scope-aperture-series.js';
 import { t } from '../i18n/strings.js';
@@ -149,7 +149,7 @@ export function ScopePanel({ board, nets = [], lang = 'en', audioEnabled = true,
   }, [adcEnabled, adcBits, adcLow, adcHigh]);
   // A real two-channel bench scope normally shares one reference/earth lead.
   // Ideal keeps the historical zero-load debugger tap; 10x and 1x stamp their
-  // finite resistance and capacitance into the circuit through bw-board.
+  // finite resistance and capacitance into the circuit through cw-board.
   const [probePreset, setProbePreset] = useState('ideal');
   const [referenceNetId, setReferenceNetId] = useState('');
   // Vertical scale is PER CHANNEL (D31) and lives on the channel record, so a

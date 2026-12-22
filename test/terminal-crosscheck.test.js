@@ -2,7 +2,7 @@
  * Terminal cross-check: bw-parts sidecars vs bw-circuit-ui terminals.
  *
  * EVIDENCE CLASS: 2b — same-source agreement.
- * (Numbering per stc/docs/ canonical taxonomy; see bw-board VERIFICATION.md)
+ * (Numbering per stc/docs/ canonical taxonomy; see cw-board VERIFICATION.md)
  *
  * Both bw-parts and bw-circuit-ui were written by agents in the same
  * campaign reading the same datasheets. This catches transcription slips,
@@ -206,13 +206,13 @@ describe('terminal cross-check: bw-parts sidecars vs circuit model', () => {
    * Naming diffs PER KIND, against a fresh clone of bw-parts main.
    *
    * This replaced a single total (162), which could not do the job for two
-   * reasons. It never ran: ci.yml cloned bw-board and sb3-creator but not
+   * reasons. It never ran: ci.yml cloned cw-board and sb3-creator but not
    * bw-parts, so loadSidecars() returned null and the whole cross-check
    * skipped on CI — 162 had never gated a push, which is why nobody noticed
    * the real count was 163. And it could not be trusted when it did run: the
    * total is taken across TWO sibling checkouts nobody pins, so a stale one
    * moves it with nothing in this repo or bw-parts having changed. Measured:
-   * against an older bw-board the count reads 165 rather than 163, and the
+   * against an older cw-board the count reads 165 rather than 163, and the
    * total alone cannot say whether that is real drift, a stale engine, or a
    * colleague mid-edit.
    *
@@ -262,13 +262,13 @@ describe('terminal cross-check: bw-parts sidecars vs circuit model', () => {
    * modelled. That is why it is the last one.
    *
    * Closing one costs:
-   * bw-board 57da9b0 taught the device BOTH wirings behind params.wiring, the
+   * cw-board 57da9b0 taught the device BOTH wirings behind params.wiring, the
    * sidecar declares them as variants, and this file now tries a declared
    * variant before reporting a mismatch. Three changes in three repos for four
    * pins — which is why each was a decision and not a chore.
    *
    * The DS1302 was the last, and it closed the way this comment predicted:
-   * not by declaring a variant but by someone writing the behaviour. bw-board
+   * not by declaring a variant but by someone writing the behaviour. cw-board
    * d85b08b gave the part X1/X2 and VCC1 — the oscillator decided by WIRING
    * via ctx.netFor, because quartz has no DC signature, and a supply that
    * runs from whichever rail is higher and LOSES the registers below 2.0 V.
@@ -321,7 +321,7 @@ describe('terminal cross-check: bw-parts sidecars vs circuit model', () => {
   // `int` is not an extra spelling for a pin the sidecar already names, it is
   // the threshold-interrupt pin, and the sidecar simply had no pad for it.
   // Adding the pad alone would have drawn a pin that does nothing, so
-  // bw-board learned the interrupt first — thresholds, a latching AINT, and
+  // cw-board learned the interrupt first — thresholds, a latching AINT, and
   // an open-drain INT actually driven. Two silent bugs surfaced on the way:
   // STATUS returned AINT hardcoded SET whenever the part was on, and the
   // command byte's TYPE field was discarded so the "clear interrupt" special

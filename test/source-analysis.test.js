@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { spawnSync } from 'node:child_process';
 import './_setup.js';
-import { BoardImpl } from 'bw-board/board.js';
+import { BoardImpl } from 'cw-board/board.js';
 import { importCircuit } from '../src/importers/index.js';
 import { runSourceAnalyses, sourceAnalysisDescriptors } from '../src/model/source-analysis.js';
 import { Circuit } from '../src/model/circuit.js';

@@ -1,7 +1,7 @@
 /**
  * Pin functions — the three-state distinction must survive to the UI.
  *
- * bw-board tested that null vs [] survives the API boundary.
+ * cw-board tested that null vs [] survives the API boundary.
  * This tests that the same distinction survives from sidecar → registry
  * → getPinFunctionsForPart → the data the PinChooser renders.
  */

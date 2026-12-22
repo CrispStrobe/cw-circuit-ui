@@ -7,7 +7,7 @@
  * it was written: the engine had one shift register, board.js's built-in, and
  * a saved file naming the chip by its part number had to reach it somehow.
  *
- * bw-board later registered a REAL 74HC595 (src/devices/tier3-parts.js). The
+ * cw-board later registered a REAL 74HC595 (src/devices/tier3-parts.js). The
  * two are not interchangeable, and that file's own header says why:
  *
  *   - the built-in `shift_register` speaks an ABSTRACT twelve-terminal
@@ -113,7 +113,7 @@ describe('74hc595 keeps its identity, and therefore its power pins', () => {
     const eng = getEngine();
     assert.equal(typeof eng.getDevice, 'function');
     const model = eng.getDevice('74hc595');
-    assert.ok(model, 'bw-board has no registered 74hc595 — the premise is gone');
+    assert.ok(model, 'cw-board has no registered 74hc595 — the premise is gone');
     assert.ok(model.terminals.includes('vcc'), '74hc595 model must declare vcc');
     assert.ok(model.terminals.includes('gnd'), '74hc595 model must declare gnd');
     // And the kind it was aliased to genuinely lacks them, which is the point.

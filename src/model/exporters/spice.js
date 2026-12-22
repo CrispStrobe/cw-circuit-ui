@@ -28,7 +28,7 @@
  * therefore carries a per-part `.model` derived from the part's OWN Vf
  * using the engine's Shockley calibration — same ideality, same bulk
  * resistance, same "Is chosen so junction + Rs drop exactly Vf at the
- * rated 20 mA" rule (bw-board src/mna.js, shockleyParams). A deck built
+ * rated 20 mA" rule (cw-board src/mna.js, shockleyParams). A deck built
  * this way is not merely plausible: it is the same device equations the
  * engine solves, which is what makes scripts/spice-oracle.mjs a real
  * differential oracle rather than a plausibility check.
@@ -37,8 +37,8 @@
  */
 
 import { PART_SYMBOLS } from '../../data/easyeda-symbols.js';
-import { optionsCard } from 'bw-board/ngspice.js';
-// THE CARD IS THE ONLY HOME OF AN ELECTRICAL NUMBER (bw-board parts-library):
+import { optionsCard } from 'cw-board/ngspice.js';
+// THE CARD IS THE ONLY HOME OF AN ELECTRICAL NUMBER (cw-board parts-library):
 // a part that names `params.part` takes its junction numbers from the card, and
 // every named `.model` body is DERIVED from the same numbers the solver uses.
 // Until 2026-09-13 this file kept its own `.model LED ... Rs=5` beside the
@@ -49,14 +49,14 @@ import { optionsCard } from 'bw-board/ngspice.js';
 // JUNCTION_RD/SILICON_RD on 2026-09-13: those were the PIECEWISE constants, and
 // a deck is the exponential model — importing the wrong one of the two is how
 // the spice-oracle job reddened.)
-import { spiceModelFor, resolveParams, cardFor, classDefaults, allCards } from 'bw-board/parts-library.js';
-import { ledVf } from 'bw-board/led-color.js';
+import { spiceModelFor, resolveParams, cardFor, classDefaults, allCards } from 'cw-board/parts-library.js';
+import { ledVf } from 'cw-board/led-color.js';
 import { formatSpiceValue } from '../si.js';
 import {
   validateStrictSpiceExpParams, validateStrictSpicePulseParams,
   validateStrictSpicePwlParams, validateStrictSpiceSineParams,
 } from '../spice-source.js';
-import { controlledResistance } from 'bw-board/mna.js';
+import { controlledResistance } from 'cw-board/mna.js';
 import { isExplicitShockleyPart } from '../spice-diode.js';
 
 /** SPICE element types that take a simple two-terminal card */
@@ -77,7 +77,7 @@ const DC_LOAD_KINDS = new Set(['buzzer']);
 
 /**
  * Engine defaults for parts whose value param was never set. These are
- * bw-board's own `params.X ?? default` fallbacks (src/mna.js). The old
+ * cw-board's own `params.X ?? default` fallbacks (src/mna.js). The old
  * serializer wrote `1` for anything valueless, which turned a default
  * 1 kOhm resistor into 1 Ohm — a deck that runs and lies.
  */
@@ -86,7 +86,7 @@ const DC_LOAD_KINDS = new Set(['buzzer']);
 // and a fallback here is a second opinion about the device: this said 1000
 // where the engine's own function says 1,000,000 at the default dark control.
 // A thousandfold, and it made all 45 LDR circuits in the corpus disagree with
-// ngspice. They come from `controlledResistance` in bw-board now — see below.
+// ngspice. They come from `controlledResistance` in cw-board now — see below.
 const ENGINE_DEFAULTS = {
   resistor: 1000, fuse: 1000,
   potentiometer: 10000,
@@ -94,7 +94,7 @@ const ENGINE_DEFAULTS = {
   inductor: 1e-3,
 };
 
-/** Thermal voltage at 25 C, and the ideality/bulk defaults — bw-board mna.js. */
+/** Thermal voltage at 25 C, and the ideality/bulk defaults — cw-board mna.js. */
 const VT_25C = 0.02585;
 
 /**
@@ -110,7 +110,7 @@ export function junctionModel(part) {
   const cls = classDefaults(part.kind);
   const n = Number(params.n ?? cls.n ?? 1.0);
   const rs = Number(params.rs ?? cls.rs ?? 0);
-  // An LED's default drop is its COLOUR's (bw-board led-color.js, the same
+  // An LED's default drop is its COLOUR's (cw-board led-color.js, the same
   // ledVf mna.js calibrates the junction at), not the vf of the led class defaults.
   const vf = Number(part.kind === 'led' ? ledVf({ params }) : (params.vf ?? cls.vf ?? 0.7));
   const nVt = n * VT_25C;
@@ -177,7 +177,7 @@ function lowestSourceFrequency(netlist) {
  * THE INTERNAL RESISTANCE THE ENGINE SOLVES WITH IS NOT ALWAYS ON THE CARD.
  *
  * A `battery_aa` in the gallery declares `{volts: 1.45}` and nothing else, and
- * `bw-board/src/devices/named-parts.js` then stamps it with
+ * `cw-board/src/devices/named-parts.js` then stamps it with
  * `part.params?.rInternal ?? 0.3` -- so 0.3 Ohm is the value that SOLVED, and it
  * is invisible to anything reading `part.params`. The first version of the
  * EMF/series-R export read only the card, so `75-battery-tester` kept
@@ -436,7 +436,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
       // the engine's 4.0 (5 x 100/125, the buzzer being a 100 Ohm load).
       // 42 kinds are in this state, in 1,250 of 2,163 corpus circuits.
       //
-      // `companionsFor` hands back the very companions bw-board's final Newton
+      // `companionsFor` hands back the very companions cw-board's final Newton
       // iteration STAMPED for this part — the same records its own terminal
       // currents are derived from. So the deck carries the engine's DC
       // linearisation of the device verbatim, and every OTHER element in the
@@ -591,7 +591,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
     // INSTANTANEOUS SOLVE. THOSE ARE DIFFERENT QUESTIONS.
     //
     // ngspice's `.op` is the DC steady state: the capacitor is fully charged
-    // and carries no current, so it is an open. bw-board's non-transient solve
+    // and carries no current, so it is an open. cw-board's non-transient solve
     // holds the capacitor at its STORED voltage as a source row — the circuit
     // at THIS instant, which at t = 0 is an uncharged cap, i.e. a short.
     //
@@ -700,7 +700,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
 
     if (TWO_TERMINAL.has(card)) {
       let value = part.valueNumber;
-      // A CONTROLLED PASSIVE'S VALUE IS THE ENGINE'S TO STATE. Asking bw-board
+      // A CONTROLLED PASSIVE'S VALUE IS THE ENGINE'S TO STATE. Asking cw-board
       // rather than keeping a default here is what stops the deck describing a
       // different resistor than the solve.
       if (value == null) {
@@ -749,7 +749,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
       // A DARLINGTON DRIVER IS A SWITCH, AND SPICE HAS ONE.
       //
       // This kind used to be exported as `.model <X> NPN (Bf=1000 Is=1e-12)`
-      // and DECLARED an approximation, because bw-board's stamp is not an
+      // and DECLARED an approximation, because cw-board's stamp is not an
       // Ebers-Moll device: it is a base resistance plus a threshold switch that
       // conducts when Vbe exceeds `vbe` and clamps Vce through `rceSat`, and it
       // draws no base current at all. Measured on `33-inductive-no-flyback`,
@@ -765,7 +765,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
       // 5*2/102 = 0.098039 V, which is the stamp's own arithmetic.
       //
       // Every number is READ, none typed: `vbe`, `rceSat` and `rBase` come from
-      // the part or from `classDefaults('tip120')`, which is where bw-board's
+      // the part or from `classDefaults('tip120')`, which is where cw-board's
       // stamp reads them too. `rBase` was a literal inside the stamp
       // (`R_INPUT / 10`) that no exporter could see, and declaring it is what
       // made this emission possible at all.
@@ -795,7 +795,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
       //
       // The symbol table used to be the whole answer, and it named part
       // numbers: `2N2222` for npn, `2N2907` for pnp. Both carry Bf = 200, while
-      // bw-board's default for a transistor with no params is 100 — so an
+      // cw-board's default for a transistor with no params is 100 — so an
       // unconfigured transistor was exported as a device the engine does not
       // solve. Measured on `10-motor-speed`: engine collector 0.912 V (still
       // active at Bf = 100), ngspice 0.147 V (saturated at Bf = 200), 15.8 % on
@@ -806,7 +806,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
       // entry, because that name would then have to exist at every pin this
       // repo can be built against. `genericCardOf` finds nothing for a kind
       // with no generic card and the symbol table still answers — which is what
-      // happens for `pnp` before bw-board e175bf4, where `Q_DEFAULT_PNP` does
+      // happens for `pnp` before cw-board e175bf4, where `Q_DEFAULT_PNP` does
       // not yet exist.
       const named = cardFor(part.params?.part) || genericCardOf(part.kind);
       const model = (named && named.id) || (sym && sym.spiceModel);
@@ -820,7 +820,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
       //
       // The card is resolved by NAME -- `params.part`, else the kind's generic
       // card -- and its Bf is written. A part carrying `beta` in its own params
-      // and no `params.part` therefore got the GENERIC Bf while bw-board's stamp
+      // and no `params.part` therefore got the GENERIC Bf while cw-board's stamp
       // solved the authored number. Measured on `44-darlington-motor`: the part
       // says beta 1000, the deck said `Bf=100`, and the comparison was between
       // two different transistors.
@@ -839,7 +839,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
       const base = modelFor(model);
       // AND THE SAME RULE FOR THE EARLY VOLTAGE, for the same reason.
       //
-      // bw-board's Ebers-Moll stamp reads `params.vaf` and raises the transport
+      // cw-board's Ebers-Moll stamp reads `params.vaf` and raises the transport
       // current by (1 - Vbc/VAF). A part carrying `vaf` whose deck does not
       // declare it is the authored-beta defect again with a different field:
       // the engine solves one transistor and ngspice solves another. Measured:
@@ -990,7 +990,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
       // A SPICE M CARD TAKES FOUR NODES: drain gate source BULK. With three,
       // ngspice refuses the deck outright — "not enough nodes" — which is how
       // both `pc39-nmos-switch` circuits failed. A discrete MOSFET has its bulk
-      // tied to its source internally, and bw-board's model has no separate
+      // tied to its source internally, and cw-board's model has no separate
       // bulk terminal, so the source node is the truthful fourth: writing
       // anything else would be a body diode the engine does not solve.
       const bulk = nodes[2] || `UNCONNECTED_${part.refdes}_source`;
@@ -1009,10 +1009,10 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
       // and `relay` is a coil PLUS contacts stamped as switches, so emitting
       // either as one resistor would agree with ngspice about a simpler device
       // than the solver runs. They stay skipped until their multi-element emit
-      // exists (bw-board parts-library says so in the cards' own comment).
+      // exists (cw-board parts-library says so in the cards' own comment).
       //
       // The number comes from the card, never from here. It was three homes in
-      // bw-board alone — the stamp, the extraction, and both walkers — before
+      // cw-board alone — the stamp, the extraction, and both walkers — before
       // parts-library took it, and a copy in this file would be the fourth.
       const ohms = Number(part.params?.ohms ?? classDefaults(part.kind).ohms);
       if (!Number.isFinite(ohms) || ohms <= 0) {
@@ -1049,7 +1049,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
   // drives and the deck leaves floating.
   //
   // At a DC operating point such a pin IS a Thevenin source, which is what the
-  // engine itself solves (`bw-board/src/pin-model.js`, `pinThevenin`). The
+  // engine itself solves (`cw-board/src/pin-model.js`, `pinThevenin`). The
   // caller supplies `pinSource(refdes, pin)` because the STATE is the engine's,
   // not the netlist's; the exporter only knows which refdes it already emitted
   // and must not drive twice.
@@ -1103,7 +1103,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
   // BOTH `temp` AND `tnom` ARE REQUIRED. `temp` alone leaves a flat +0.686 mV
   // at every current, because Is is rescaled from the TNOM = 27 default through
   // the bandgap law — a measured offset, not a rounding. `optionsCard` in
-  // bw-board writes both from one constant, so the deck and the solve cannot
+  // cw-board writes both from one constant, so the deck and the solve cannot
   // name different temperatures.
   lines.push('* The temperature the models above were calibrated at. Both keys:');
   lines.push('* temp alone rescales Is from the TNOM default and shifts every junction.');
@@ -1129,7 +1129,7 @@ export function toSpice(netlist, title = 'BrickWright Circuit',
 /**
  * Turn one part's stamped companions into SPICE cards.
  *
- * The record shapes are bw-board's (`src/mna.js`, `stampDevice`'s `rec`), and
+ * The record shapes are cw-board's (`src/mna.js`, `stampDevice`'s `rec`), and
  * each one has exactly one faithful spelling:
  *
  *   cond    {tA, tB, g}        internal current tA -> tB through g
@@ -1249,7 +1249,7 @@ function getSpicePins(kind, part = null) {
       return ['pos', 'neg'];
     case 'isource':
       // SPICE positive I-card current flows first node -> second node, while
-      // bw-board positive isource current flows neg -> pos.
+      // cw-board positive isource current flows neg -> pos.
       return ['neg', 'pos'];
     case 'opamp':
       // The E card's own order: output pair first, then the controlling pair.

@@ -1745,7 +1745,7 @@ for (const line of done) console.log(line);
   // on RELEASE, not on press. Wired the obvious way round, with pull-
   // downs, both clocks sit low and the pointer never moves at all: the
   // stack silently rewrites one cell forever. (Measured here first, then
-  // recognised as the case bw-board's own 74LS193 test already names.)
+  // recognised as the case cw-board's own 74LS193 test already names.)
   const push = switchInputActiveLow('swc', 2, 'r_push');
   const pop = switchInputActiveLow('swc', 3, 'r_pop');
   const clr = switchInput('swc', 4, 'r_clr');

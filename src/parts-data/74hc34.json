@@ -93,7 +93,7 @@
     }
   ],
   "variants": null,
-  "_note": "Clean-room from the TI/Nexperia datasheet pinout, cross-checked against bw-board src/devices/tier3-parts.js, whose terminal array is the DIP package order and whose header comment spells the same pinout out. 74HC34 hex non-inverting buffer, no enable pin, DIP-14: 1A 1Y 2A 2Y 3A 3Y GND | 4Y 4A 5Y 5A 6Y 6A VCC.",
+  "_note": "Clean-room from the TI/Nexperia datasheet pinout, cross-checked against cw-board src/devices/tier3-parts.js, whose terminal array is the DIP package order and whose header comment spells the same pinout out. 74HC34 hex non-inverting buffer, no enable pin, DIP-14: 1A 1Y 2A 2Y 3A 3Y GND | 4Y 4A 5Y 5A 6Y 6A VCC.",
   "footprint": {
     "refTerminal": "vcc",
     "leads": {

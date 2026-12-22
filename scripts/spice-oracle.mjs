@@ -40,9 +40,9 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import '../test/_setup.js';
 import { Circuit } from '../src/model/circuit.js';
-import { pinThevenin } from 'bw-board/pin-model.js';
-import { getDevice } from 'bw-board';
-import { JUNCTION_ROUTING } from 'bw-board/mna.js';
+import { pinThevenin } from 'cw-board/pin-model.js';
+import { getDevice } from 'cw-board';
+import { JUNCTION_ROUTING } from 'cw-board/mna.js';
 import { extractNetlist } from '../src/model/netlist.js';
 import { toSpice } from '../src/model/exporters/spice.js';
 import { importSpice } from '../src/importers/spice.js';
@@ -508,7 +508,7 @@ function withSynthesizedParts(circuit, netlist) {
         // A SYNTHESIZED CHAIN NEEDS ITS GROUND END TIED, OR THE DECK HAS AN
         // OPEN CIRCUIT WHERE THE ENGINE HAS A CONDUCTING ONE.
         //
-        // bw-board invents `<part>__onboard_gnd` for a dev board whose ground
+        // cw-board invents `<part>__onboard_gnd` for a dev board whose ground
         // pins have no external net, holding a single terminal: the board's own
         // `gnd_1`. The device model ties that to the reference, so the engine's
         // onboard LED conducts 1.43 mA. The deck copied the net and the parts
@@ -566,7 +566,7 @@ export function judgeCase(name, json, dir, {drivePins = false, driveHigh = true}
   // onboard LED -- and those are created after the JSON is read, so they kept
   // their piecewise routing and left 0.116 V on `pico1__onboard_mid` after
   // everything else was fixed. Re-running setNetlist to re-stamp them is not
-  // available either; that duplicates the composite (fixed in bw-board, but not
+  // available either; that duplicates the composite (fixed in cw-board, but not
   // something to lean on from here).
   //
   // Restored in a finally, because it is module-global: leaking 'shockley' into
@@ -692,7 +692,7 @@ export function judgeCase(name, json, dir, {drivePins = false, driveHigh = true}
   // (5 x 100/125). The deck was a different circuit and ngspice answered about
   // it with total confidence.
   //
-  // `deviceCompanions` hands back the companions bw-board's final Newton
+  // `deviceCompanions` hands back the companions cw-board's final Newton
   // iteration STAMPED — the same records its own terminal currents are derived
   // from — so the deck carries the engine's DC linearisation of that device
   // verbatim while every OTHER element stays independently judged. That makes
@@ -1150,7 +1150,7 @@ export function judgeForeignDeck(name, deckText, dir, { libraries = [] } = {}) {
   // A BIAS POINT AND AN INSTANT ARE DIFFERENT QUESTIONS, AND THIS ASKED THE
   // WRONG ONE. NOW IT ASKS THE RIGHT ONE, THROUGH A KNOB THAT DID NOT EXIST.
   //
-  // `circuit.nodeVoltage` reads the board's LIVE solve, and bw-board says what
+  // `circuit.nodeVoltage` reads the board's LIVE solve, and cw-board says what
   // that is: at t = 0 every capacitor is uncharged, and an uncharged capacitor
   // is stamped as a 0 V source -- so it PINS ITS TWO NETS TOGETHER. Right for
   // an instrument at an instant; not `.op`, where a capacitor is an open.
@@ -1180,7 +1180,7 @@ export function judgeForeignDeck(name, deckText, dir, { libraries = [] } = {}) {
   // admit transistors, and widening someone else's contract to serve this
   // harness would be the wrong repair.
   //
-  // Inductors need nothing: outside a transient bw-board already stamps one as
+  // Inductors need nothing: outside a transient cw-board already stamps one as
   // a 1 mOhm short, which is what `.op` does.
 
   // The ENGINE's answer, on the imported circuit.

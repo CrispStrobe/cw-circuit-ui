@@ -1,5 +1,5 @@
 /**
- * Simulation driver — connects the UI to a real BoardImpl from bw-board.
+ * Simulation driver — connects the UI to a real BoardImpl from cw-board.
  *
  * Every value returned by this module comes from the engine.
  * Nothing is fabricated.
@@ -56,7 +56,7 @@ export function snapshot(board, label, tMs) {
 /**
  * Run the active-low LED demo trace.
  *
- * Same scenario as bw-board's led-active-low test:
+ * Same scenario as cw-board's led-active-low test:
  * quasi-bidir pin driving low → LED bright, driving high → LED dark.
  *
  * @param {BoardImpl} board

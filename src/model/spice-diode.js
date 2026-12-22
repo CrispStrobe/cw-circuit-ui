@@ -104,7 +104,7 @@ const DIODE_NON_DC_FIELDS = new Set([
   // the coefficients that move it with temperature do not apply.
   'eg', 'xti', 'tnom', 'trs1', 'trs2', 'tbv1', 'tbv2', 'tikf',
   // Recombination and high-injection corrections. Real at a bias point in
-  // principle and second-order here: bw-board's diode is the ideal Shockley
+  // principle and second-order here: cw-board's diode is the ideal Shockley
   // curve with a series RS and has nowhere to put them, so they are set aside
   // WITH THE RAW MODEL KEPT rather than being pretended into the solve.
   'isr', 'nr', 'ikf',

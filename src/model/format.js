@@ -50,7 +50,7 @@ export function partLabel(part) {
 /**
  * What a VCC symbol actually delivers: its own authored rail, else the board's.
  *
- * bw-board resolves this as knob > `params.volts` > board default, and the cap
+ * cw-board resolves this as knob > `params.volts` > board default, and the cap
  * printed `params.volts ?? 5` — so on a 3.3 V board every supply read "+5V",
  * and the label disagreed with the solver that fed the very nodes beside it.
  *

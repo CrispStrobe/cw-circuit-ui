@@ -21,7 +21,7 @@
     { "name": "led", "x": 128, "y": 58, "functions": [] }
   ],
   "variants": null,
-  "_note": "ILI9341 2.4-inch 240x320 TFT LCD module — 8080-style 8-bit parallel interface (red PCB breakout). 16-pin header: VCC, GND, CS (chip select, active low), RST (reset, active low), RS (register select / data-command), WR (write strobe, active low), RD (read strobe, active low), D0-D7 (8-bit parallel data bus), LED (backlight anode). Terminal names match engine kind 'ili9341_par' in bw-board src/devices/ili9341.js.",
+  "_note": "ILI9341 2.4-inch 240x320 TFT LCD module — 8080-style 8-bit parallel interface (red PCB breakout). 16-pin header: VCC, GND, CS (chip select, active low), RST (reset, active low), RS (register select / data-command), WR (write strobe, active low), RD (read strobe, active low), D0-D7 (8-bit parallel data bus), LED (backlight anode). Terminal names match engine kind 'ili9341_par' in cw-board src/devices/ili9341.js.",
   "footprint": {
     "refTerminal": "vcc",
     "leads": {

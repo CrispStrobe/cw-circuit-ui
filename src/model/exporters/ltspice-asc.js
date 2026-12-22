@@ -105,7 +105,7 @@ function encodedPart(part, spec) {
   // The body-effect pair and the bulk-junction saturation current, each emitted
   // INDEPENDENTLY of the others. That is safe -- and omitting one is not a loss
   // -- only because both sides default them identically: SPICE's GAMMA=0,
-  // PHI=0.6 and IS=1e-14 are also what bw-board's `mosVth`/`mosBulkJunction`
+  // PHI=0.6 and IS=1e-14 are also what cw-board's `mosVth`/`mosBulkJunction`
   // fall back to (`params.phi ?? 0.6`, `params.bulkIs || 1e-14`). If either
   // default ever diverges, these become a set that must travel together.
   if (Number.isFinite(params.gamma)) fields.push(`GAMMA=${params.gamma}`);

@@ -7,7 +7,7 @@ import { Circuit } from '../src/model/circuit.js';
 import { extractNetlist } from '../src/model/netlist.js';
 import { toSpice } from '../src/model/exporters/spice.js';
 import { blockersFromImport } from '../src/model/operating-point-view.js';
-import { optionsCard, ORACLE_TEMP_C } from 'bw-board/ngspice.js';
+import { optionsCard, ORACLE_TEMP_C } from 'cw-board/ngspice.js';
 
 const TEMP = '26.826793442075882';
 const deck = (model = 'D(IS=2e-12 N=1.3 RS=4)', thermal = `.temp ${TEMP}\n.options tnom=${TEMP}`) => `self-authored diode\nV1 in 0 5\nR1 in out 1k\nD1 out 0 SELF\n.model SELF ${model}\n${thermal}\n.op\n.end\n`;

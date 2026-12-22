@@ -2,7 +2,7 @@
  * The bench-temperature control (src/components/BenchTemperature.jsx) and where
  * the designer puts it.
  *
- * bw-board solves the chips' on-die sensors and every temperature-dependent part
+ * cw-board solves the chips' on-die sensors and every temperature-dependent part
  * against board.temperatureC. A host (Brickwright Lite) owns that value and
  * applies it to its boards; the designer only shows it and reports edits. It
  * lives in the "More circuit controls" menu: added to the toolbar row it

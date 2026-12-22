@@ -49,7 +49,7 @@ function deriveValue(kind, params) {
   if (params.voltage != null) return formatSi(params.voltage);
   if (params.vz != null) return formatSi(params.vz) + 'V';
   // `volts` is what the ENGINE reads (mna.js sourceVoltage); `v` was the only
-  // spelling checked here, so a source authored the way bw-board expects
+  // spelling checked here, so a source authored the way cw-board expects
   // exported with an empty value and the deck fell back to a guess.
   if (params.volts != null) return formatSi(params.volts);
   if (params.amps != null) return formatSi(params.amps);

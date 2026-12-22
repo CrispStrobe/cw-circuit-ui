@@ -177,7 +177,7 @@
     }
   ],
   "variants": null,
-  "_note": "GI AY-3-8912 programmable sound generator, DIP-28. 1 ANALOG C, 2 TEST1, 3 VCC, 4 ANALOG B, 5 ANALOG A, 6 VSS, 7-14 IOA7-IOA0, 15-22 DA7-DA0, 23 A8 (active-high select, tied high when unwired), 24 /RESET, 25 CLOCK, 26 BDIR, 27 BC2 (tie high), 28 BC1. BDIR/BC1 are the GI bus-control pair \u2014 the extractor classifies them over (address, RWB) per bw-board's two-phase select spec; wire BDIR from select AND ~RWB.",
+  "_note": "GI AY-3-8912 programmable sound generator, DIP-28. 1 ANALOG C, 2 TEST1, 3 VCC, 4 ANALOG B, 5 ANALOG A, 6 VSS, 7-14 IOA7-IOA0, 15-22 DA7-DA0, 23 A8 (active-high select, tied high when unwired), 24 /RESET, 25 CLOCK, 26 BDIR, 27 BC2 (tie high), 28 BC1. BDIR/BC1 are the GI bus-control pair \u2014 the extractor classifies them over (address, RWB) per cw-board's two-phase select spec; wire BDIR from select AND ~RWB.",
   "footprint": {
     "refTerminal": "da7",
     "leads": {

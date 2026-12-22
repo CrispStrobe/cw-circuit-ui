@@ -1,17 +1,17 @@
 /**
  * The silicon PTC sensor, the 4046 PLL, the ruler scale and the spark gap,
- * and the surroundings-temperature slider (bw-board thermal.js surroundC):
+ * and the surroundings-temperature slider (cw-board thermal.js surroundC):
  * placeable, seatable, wireable and learner-controllable on the same
  * surfaces as the sensing transducers.
  *
  * Like sensing-transducer-parts.test.js this file does NOT import ./_setup.js.
  */
 import { setEngine } from '../src/engine.js';
-import { BoardImpl } from 'bw-board/board.js';
-import { inferNetlist, checkWiring } from 'bw-board/infer-netlist.js';
-import { getDevice } from 'bw-board/devices.js';
-import { registerAllDevices } from 'bw-board/register-all.js';
-import { getMaxCurrent, PORT_LIMITS } from 'bw-board/current-ratings.js';
+import { BoardImpl } from 'cw-board/board.js';
+import { inferNetlist, checkWiring } from 'cw-board/infer-netlist.js';
+import { getDevice } from 'cw-board/devices.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
+import { getMaxCurrent, PORT_LIMITS } from 'cw-board/current-ratings.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -47,7 +47,7 @@ test('every new lead kind: built-in footprint equal to its sidecar, engine termi
     assert.equal(FOOTPRINTS[kind].refTerminal, sc.footprint.refTerminal, `${kind} refTerminal`);
     assert.deepEqual(terminalsForKind(kind, {}), terms, kind);
     assert.deepEqual(sc.terminals.map((x) => x.name), terms, `${kind} sidecar`);
-    assert.ok(getDevice(kind), `${kind}: bw-board models it`);
+    assert.ok(getDevice(kind), `${kind}: cw-board models it`);
     assert.ok(ART_FACE_KINDS.includes(kind), `${kind}: drawn with its art`);
   }
   const body = CANVAS.slice(CANVAS.indexOf('function terminalOffsetsForPart'), CANVAS.indexOf('function terminalPos'));

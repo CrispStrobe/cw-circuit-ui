@@ -12,8 +12,8 @@
  *      (read from the resolved nets, not from the builder's own bookkeeping);
  *   2. the electrical proof — the pad drives an LED whose current returns
  *      through the board's own GND pad, a button reaches the pad, a pot's wiper
- *      reads on it. Needs a bw-board that registers the kind; against one that
- *      does not it SKIPS by name (the micro:bit model is bw-board #137).
+ *      reads on it. Needs a cw-board that registers the kind; against one that
+ *      does not it SKIPS by name (the micro:bit model is cw-board #137).
  */
 
 import './_setup.js';
@@ -108,7 +108,7 @@ describe('the seated MakeCode board drives its circuit', () => {
   for (const [device, kind, out, inp, ana, , spell] of BOARDS) {
     it(`${device}: ${out} lights the LED through the board's GND pad; ${inp} reads the button; ${ana} the pot`, (t) => {
       if (!getEngine().getDevice(kind)) {
-        t.skip(`the pinned bw-board has no '${kind}' model, so its pads run as the generic 'mcu' surface (bw-board #137 adds the micro:bit)`);
+        t.skip(`the pinned cw-board has no '${kind}' model, so its pads run as the generic 'mcu' surface (cw-board #137 adds the micro:bit)`);
         return;
       }
       const { c } = build(device, out, inp, ana, spell);

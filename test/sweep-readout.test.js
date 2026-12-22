@@ -20,7 +20,7 @@ import {
 } from '../src/model/sweep-readout.js';
 import { downloadText } from '../src/model/exporters/download.js';
 
-// The pc50-two-stage-rc response, measured through bw-board and quoted by
+// The pc50-two-stage-rc response, measured through cw-board and quoted by
 // signals-bode-sweep. Used as the fixture because it is what a learner reads.
 const PC50 = [
   { f: 15.915, magDb: -0.456, phaseDeg: -16.60 },

@@ -1,8 +1,8 @@
 /**
  * Catalog ↔ engine terminal-name contract.
  *
- * bw-board is the authority; a divergence is a bug in the catalog, never
- * in the engine. For EVERY kind bw-board has a device model for, the
+ * cw-board is the authority; a divergence is a bug in the catalog, never
+ * in the engine. For EVERY kind cw-board has a device model for, the
  * catalog's terminal list must be identical — same names, same order.
  *
  * ── why this file was rewritten (2026-08-20) ──────────────────────────
@@ -34,15 +34,15 @@ import { terminalsForKind } from '../src/model/circuit.js';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { registerAllDevices } from 'bw-board/register-all.js';
-import { BWB } from './_bw-board-dir.js';
-import { getDevice, registeredKinds, BUILTIN_KINDS } from 'bw-board/devices.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
+import { BWB } from './_cw-board-dir.js';
+import { getDevice, registeredKinds, BUILTIN_KINDS } from 'cw-board/devices.js';
 
 registerAllDevices();
 
 /**
  * The registry had 179 device models when this test was written. A floor,
- * not an equality: bw-board gains devices (stc15_mcu and friends were
+ * not an equality: cw-board gains devices (stc15_mcu and friends were
  * landing the same week) and a new one must be COVERED, not tolerated.
  * The floor's whole job is to make "the registry was empty" fail loudly
  * instead of passing as "nothing diverged".
@@ -65,7 +65,7 @@ const PARAM_DEPENDENT = new Set(['header']);
  * means DELETING its entry in the same commit (the 'no stale entries' test
  * enforces that), and adding one requires a reason beside it, not silence.
  *
- * It is empty, and that is the point: making bw-board's device model the
+ * It is empty, and that is the point: making cw-board's device model the
  * source of terminal names in terminalsForKind() took all 179 to exact
  * agreement — names and order — in one move. An entry here means somebody
  * put a name back into the catalog that the engine does not have, and that
@@ -96,7 +96,7 @@ describe('catalog ↔ engine terminal-name contract', () => {
     assert.ok(kinds.length >= REGISTRY_FLOOR,
       `only ${kinds.length} devices with terminals in the registry, floor is ` +
       `${REGISTRY_FLOOR}. Either registerAllDevices() did not run — in which ` +
-      `case every assertion below is vacuous — or bw-board lost device models.`);
+      `case every assertion below is vacuous — or cw-board lost device models.`);
   });
 
   it('every registered device is covered — nothing silently skipped', () => {
@@ -147,7 +147,7 @@ describe('catalog ↔ engine terminal-name contract', () => {
       }
     }
     assert.deepEqual(bad, [],
-      `bw-board is authoritative — fix the catalog, never the engine.\n${bad.join('\n')}`);
+      `cw-board is authoritative — fix the catalog, never the engine.\n${bad.join('\n')}`);
   });
 
   it('no kind falls through to the ["a","b"] default the engine disagrees with', () => {
@@ -264,7 +264,7 @@ describe('catalog ↔ engine terminal-name contract', () => {
  * a user does — drop ONE part on an empty canvas — and asserts the board
  * does not go dark.
  *
- * It also covers the kinds the list comparison cannot reach: bw-board's
+ * It also covers the kinds the list comparison cannot reach: cw-board's
  * BUILT-IN kinds have no device model, so getDevice() says nothing about
  * them, and their expected terminals live in a private table inside
  * validate.js. checkWiring is the only honest way to ask.
@@ -275,7 +275,7 @@ describe('catalog ↔ engine terminal-name contract', () => {
  */
 /**
  * The FOURTH table. src/model/dip-chips.js maps DIP pin number → terminal
- * name for 22 logic chips, and nine of them name pins bw-board does not
+ * name for 22 logic chips, and nine of them name pins cw-board does not
  * have — the same spellings the sidecars carried until this branch (qn for
  * q_bar, 1-based bit slices, bare segment names, NC pins).
  *
@@ -316,7 +316,7 @@ describe('dip-chips.js pin maps vs the engine — the fourth table', () => {
       if (!extra.length && DIP_PINMAP_LEDGER.has(kind)) healed.push(kind);
     }
     assert.deepEqual(drifted, [],
-      `a new stale pin map — bw-board is the authority here too.\n${drifted.join('\n')}`);
+      `a new stale pin map — cw-board is the authority here too.\n${drifted.join('\n')}`);
     assert.deepEqual(healed, [],
       `healed — delete from DIP_PINMAP_LEDGER: ${healed.join(', ')}`);
     for (const [kind, reason] of DIP_PINMAP_LEDGER) {
@@ -330,7 +330,7 @@ describe('placing one part never empties the board', () => {
 
   /**
    * `vcc` alone is a legitimate refusal and nothing to do with terminals:
-   * bw-board wants a ground reference before it will solve anything.
+   * cw-board wants a ground reference before it will solve anything.
    * @type {Map<string, string>}
    */
   const EXPECTED_REFUSALS = new Map([
@@ -376,7 +376,7 @@ describe('placing one part never empties the board', () => {
 describe('setEngine stays backwards compatible', () => {
   it('a host that injects only the three required keys still works', async () => {
     const { setEngine } = await import('../src/engine.js');
-    const eng = await import('bw-board/index.js');
+    const eng = await import('cw-board/index.js');
     // No getDevice — the pre-2026-08-20 shape that brickwright-lite ships.
     setEngine({ BoardImpl: eng.BoardImpl, inferNetlist: eng.inferNetlist,
       checkWiring: eng.checkWiring });

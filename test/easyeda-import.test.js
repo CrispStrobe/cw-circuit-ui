@@ -45,7 +45,7 @@ import {
 
 const HERE = import.meta.dirname;
 const CUI = join(HERE, '..');
-import { BWB } from './_bw-board-dir.js';
+import { BWB } from './_cw-board-dir.js';
 const FIX = join(HERE, 'fixtures');
 
 const RC = readFileSync(join(FIX, 'easyeda-rc-divider.json'), 'utf8');
@@ -435,7 +435,7 @@ describe('kinds: spicePre first, part number ahead of it', () => {
   test('74-series numbers are only emitted when the engine HAS them', () => {
     // eagle.js emits 74hc${n} for any n. Here a number with no engine model
     // stays unmapped. The '373 sat on the refusal side of this rule until
-    // the engine grew a real transparent latch (bw-board ea81407) — mapping
+    // the engine grew a real transparent latch (cw-board ea81407) — mapping
     // it to the '374 D flip-flop was never an option, and now no longer a
     // temptation: both families map to their own kinds.
     assert.equal(logicKind('138'), '74hc138');
@@ -550,7 +550,7 @@ describe('the 8085 devkit board (read in place, never copied here)',
 // ── the engine as oracle ───────────────────────────────────────────
 
 describe('the imported bench solves, and a misparse changes the answer',
-  { skip: existsSync(join(BWB, 'src', 'index.js')) ? false : 'needs a bw-board checkout beside this repo' },
+  { skip: existsSync(join(BWB, 'src', 'index.js')) ? false : 'needs a cw-board checkout beside this repo' },
   () => {
     let solve;
     before(async () => {

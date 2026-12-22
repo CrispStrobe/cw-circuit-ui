@@ -20,13 +20,13 @@
  *   level x VCC and DO = level >= threshold), plus a Clap button: a short loud
  *   burst that falls back to the slider's level, the way a clap does.
  *
- * - Sensing transducers (bw-board acoustics.js / sensing-transducers.js):
+ * - Sensing transducers (cw-board acoustics.js / sensing-transducers.js):
  *   the sound level (dB SPL) at a speaker or earphone that listens, and its
  *   distance to the transducer it hears; a thermocouple's hot-junction
  *   temperature with match and lighter presets; a magnet to drop through a
  *   hand-wound coil (bumps params.drops) and the distance of metal from it.
  *
- * - Temperature of a part's own surroundings (bw-board thermal.js
+ * - Temperature of a part's own surroundings (cw-board thermal.js
  *   params.surroundC): a sensor transistor, diode or PTC held in the fingers,
  *   in ice water or in hot water while the rest of the bench stays put.
  *

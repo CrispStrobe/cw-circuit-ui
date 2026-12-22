@@ -6,7 +6,7 @@
  *   []       — audited, no alternates (GPIO only)
  *   null     — not yet audited (unknown)
  *
- * SECOND IMPLEMENTATION: bw-board has its own accessor at
+ * SECOND IMPLEMENTATION: cw-board has its own accessor at
  * src/pin-functions.js (getPinFunctions), reading the same sidecars
  * via a sibling path. Both interpret the same schema. If the schema
  * gains a fifth state or "analog_only" changes meaning, BOTH files

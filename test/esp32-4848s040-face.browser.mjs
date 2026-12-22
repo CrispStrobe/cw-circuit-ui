@@ -31,8 +31,8 @@ try {
             let Designer;
             if (mode && !legacyLifetime) {
               const [{setEngine}, {BoardImpl}, {inferNetlist, checkWiring}, {getDevice}, {registerAllDevices}] = await Promise.all([
-                import('/src/engine.js'), import('bw-board/board.js'), import('bw-board/infer-netlist.js'),
-                import('bw-board/devices.js'), import('bw-board/register-all.js')]);
+                import('/src/engine.js'), import('cw-board/board.js'), import('cw-board/infer-netlist.js'),
+                import('cw-board/devices.js'), import('cw-board/register-all.js')]);
               registerAllDevices(); setEngine({BoardImpl, inferNetlist, checkWiring, getDevice});
               await import('/src/model/sidecar-loader.js');
               Designer = (await import('/src/components/CircuitDesigner.jsx')).CircuitDesigner;

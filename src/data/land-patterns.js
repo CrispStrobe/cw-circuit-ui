@@ -302,7 +302,7 @@ export const LAND_PATTERNS = {
     'tssop-20': (() => {
       // TSSOP-20: 0.65 mm pitch, 6.4 mm lead span (IPC-7351 nominal lands
       // 0.45 x 1.35 at x = ±2.85). Terminal names in physical pin order
-      // from the engine's STM32F030_TERMINALS (bw-board 7de7f8a; ST DS9773
+      // from the engine's STM32F030_TERMINALS (cw-board 7de7f8a; ST DS9773
       // Table 11): vss/vdd spelled gnd/vcc per the bare-chip convention,
       // vcc2 = VDDA. Pins 1-10 down the left, 20-11 down the right.
       const T = ['boot0', 'pf0', 'pf1', 'nrst', 'vcc2', 'pa0', 'pa1', 'pa2', 'pa3', 'pa4',

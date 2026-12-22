@@ -1,5 +1,5 @@
 /**
- * Named standard parts: the card in bw-board's parts library is the ONLY home
+ * Named standard parts: the card in cw-board's parts library is the ONLY home
  * of an electrical number, and this repo's job is the face and the route to it.
  *
  * Four properties, each driven at a planted counter-example:
@@ -25,9 +25,9 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { ELECTRICAL_FIELDS, cardFor, cardIds, allCards } from 'bw-board/parts-library.js';
-import { registerAllDevices } from 'bw-board/register-all.js';
-import { getDevice } from 'bw-board/devices.js';
+import { ELECTRICAL_FIELDS, cardFor, cardIds, allCards } from 'cw-board/parts-library.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
+import { getDevice } from 'cw-board/devices.js';
 
 registerAllDevices();
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -41,7 +41,7 @@ const PALETTE = readFileSync(path.join(here, '..', 'src', 'components', 'PartPal
  */
 const KNOWN_KIND_CARD_CONFLICTS = new Map([
   // Emptied 2026-09-13: TIP120 was here while its card said `kind: npn` beside
-  // bw-board's own `tip120` Darlington stamp. Ruled the card's way — the stamp
+  // cw-board's own `tip120` Darlington stamp. Ruled the card's way — the stamp
   // differs, so it is a kind — and the row was deleted in the commit that took
   // the fix, which is what shrink-only means.
 ]);

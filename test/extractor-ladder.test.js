@@ -17,19 +17,19 @@ import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const galleryDir = path.join(here, '..', 'gallery');
 
-// Import extractors and machine presets from bw-board (read-only sibling).
+// Import extractors and machine presets from cw-board (read-only sibling).
 //
-// These four were ABSOLUTE paths into /mnt/volume1/code/bw-board -- a VPS
+// These four were ABSOLUTE paths into /mnt/volume1/code/cw-board -- a VPS
 // checkout. Off that one machine the imports throw ERR_MODULE_NOT_FOUND and
 // the whole file dies before a single test registers, which is invisible
 // because the file is not in `npm test` either. The same defect was found the
-// same day in bw-board's stc15-bench-load, where a hardcoded VPS path made it
+// same day in cw-board's stc15-bench-load, where a hardcoded VPS path made it
 // report "found 0 benches" everywhere else. Sibling-relative is how every
 // other test in this directory reaches the engine.
-const { extract6502Machine } = await import('bw-board/m6502-extract.js');
-const { EATER6502 } = await import('bw-board/m6502-machine.js');
-const { extractZ80Machine } = await import('bw-board/z80-extract.js');
-const { SEARLE } = await import('bw-board/z80-machine.js');
+const { extract6502Machine } = await import('cw-board/m6502-extract.js');
+const { EATER6502 } = await import('cw-board/m6502-machine.js');
+const { extractZ80Machine } = await import('cw-board/z80-extract.js');
+const { SEARLE } = await import('cw-board/z80-machine.js');
 
 function loadStage(prefix) {
   const files = readdirSync(galleryDir).filter(f => f.startsWith(prefix) && f.endsWith('.json'));
@@ -112,7 +112,7 @@ describe('6502 pedagogy ladder — extractor verification', () => {
   });
 
   /**
-   * OPEN DEFECT (bw-board): the extractor and the preset disagree about how
+   * OPEN DEFECT (cw-board): the extractor and the preset disagree about how
    * wide a chip's decode window is, and they are the same repo's two answers
    * to one question.
    *
@@ -127,8 +127,8 @@ describe('6502 pedagogy ladder — extractor verification', () => {
    * $6010 finds the VIA on real hardware and on the extracted config, and
    * finds nothing on the preset config. The extractor is the faithful one.
    *
-   * Recorded rather than reconciled: bw-board owns both sides and this repo
-   * may not edit a sibling. WHEN THIS TEST GOES RED, bw-board has settled it
+   * Recorded rather than reconciled: cw-board owns both sides and this repo
+   * may not edit a sibling. WHEN THIS TEST GOES RED, cw-board has settled it
    * -- delete this sentinel and fold `span` back into the deepEqual above.
    */
   it('OPEN DEFECT: extractor reports a decode span the preset does not carry', () => {
@@ -138,7 +138,7 @@ describe('6502 pedagogy ladder — extractor verification', () => {
     assert.deepEqual(spans, { via1: 8192, acia1: 4096 },
       'the extractor still reads these decode windows off the board');
     assert.ok(EATER6502.chips.every(c => c.span === undefined),
-      'the EATER6502 preset still omits span, so bw-board still has two answers');
+      'the EATER6502 preset still omits span, so cw-board still has two answers');
   });
 });
 
@@ -191,7 +191,7 @@ describe('Z80 pedagogy ladder — extractor verification', () => {
     // Compare the fields the preset actually DEFINES. `selectMask` is checked
     // separately by the sentinel below, mirroring the EATER6502 `span` split
     // above: extractZ80Machine reads the real A7=1 mirror mask off the board,
-    // while the SEARLE preset in bw-board omits `selectMask`.
+    // while the SEARLE preset in cw-board omits `selectMask`.
     const contractual = (p) => ({ kind: p.kind, name: p.name, at: p.at });
     assert.deepEqual(extractedPorts.map(contractual), presetPorts.map(contractual),
       'extracted port map equals SEARLE preset');
@@ -205,6 +205,6 @@ describe('Z80 pedagogy ladder — extractor verification', () => {
       acia1: 'ffffffffffffffffffffffffffffffff00000000000000000000000000000000',
     }, 'the extractor still reads the A7=1 port decode mask ($80-$FF) off the board');
     assert.ok(SEARLE.ports.every(p => p.selectMask === undefined),
-      'the SEARLE preset still omits selectMask, so bw-board still has two answers');
+      'the SEARLE preset still omits selectMask, so cw-board still has two answers');
   });
 });

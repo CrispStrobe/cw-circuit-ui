@@ -119,7 +119,7 @@ export function validatePrecisionVoltageTopology(parts, nets) {
 }
 
 // Opt-in nominal typical 25 C LM741 bias/supply domain (TI SNOSC25D typical
-// values, owned by the pinned bw-board model). Absent keys = unchanged default.
+// values, owned by the pinned cw-board model). Absent keys = unchanged default.
 export const LM741_BIAS_SUPPLY_DOMAIN='ti-snosc25d-typical-25c';
 export function lm741BiasSupplyRequested(parts) {
   return parts.some(part => part.kind==='lm741' && part.params

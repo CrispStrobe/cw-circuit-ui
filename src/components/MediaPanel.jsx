@@ -11,7 +11,7 @@
  *
  * Part of the same pane family as AsmDebugPanel.
  *
- * bw-board contract (cc479b7):
+ * cw-board contract (cc479b7):
  *   describeMedia(kind) → [{id, label, accept, at, hint}]
  *   applyMedia(target, {slotId: Uint8Array}) → {applied, errors}
  *

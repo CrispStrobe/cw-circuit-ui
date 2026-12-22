@@ -2,7 +2,7 @@
  * Boundary C integration — infer a circuit from pin declarations
  * and check for wiring issues.
  *
- * Imports inferNetlist and checkWiring from bw-board.
+ * Imports inferNetlist and checkWiring from cw-board.
  * Adds layout positions so the inferred parts can be rendered.
  */
 

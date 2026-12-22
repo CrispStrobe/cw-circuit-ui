@@ -124,7 +124,7 @@ export function parseStrictSpiceExp(raw) {
 
 /**
  * Parse the lossless seven-argument voltage-source PULSE subset implemented
- * by bw-board. Zero rise/fall values remain outside this contract because
+ * by cw-board. Zero rise/fall values remain outside this contract because
  * SPICE dialects may replace them with the transient step size.
  *
  * @param {string} raw

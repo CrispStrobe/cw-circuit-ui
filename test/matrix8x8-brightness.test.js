@@ -1,5 +1,5 @@
 /**
- * MATRIX8X8 face: per-pixel 4-level brightness rendering from bw-board's
+ * MATRIX8X8 face: per-pixel 4-level brightness rendering from cw-board's
  * quantized levels surface. The face must read ds.levels (0..MATRIX_LEVELS)
  * and render graded brightness per dot, with on/off as the 0/MAX cases.
  */
