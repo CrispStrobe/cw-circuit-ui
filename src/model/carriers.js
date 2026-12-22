@@ -10,6 +10,7 @@
 
 import { getSidecar } from './parts-registry.js';
 import { atmega328pFootprint, atmegaDip28 } from './atmega328p-dip.js';
+import { footprintFor } from './footprints.js';
 
 export const CARRIERS = Object.freeze({
   'soic8-dip8': Object.freeze({
@@ -124,8 +125,13 @@ export function breadboardFootprintForPart(part, bareFootprints) {
   // `footprintKind` is the kind a seated part's package was taken from when a
   // load aliased the part to a kind without one (battery -> vsource): the
   // alias names the physics, the package is still the battery's. See
-  // Circuit.fromJSON.
-  return bareFootprints?.[part.kind]
-    || (part.footprintKind ? bareFootprints?.[part.footprintKind] : null)
+  // Circuit.fromJSON. Only a header's footprint depends on params (params.pins);
+  // every other kind stays the bare table entry, unless the caller supplied
+  // a different table.
+  const ofKind = (kind) => kind === 'header'
+    ? footprintFor(kind, part.params)
+    : bareFootprints?.[kind];
+  return ofKind(part.kind)
+    || (part.footprintKind ? ofKind(part.footprintKind) : null)
     || carrierFootprintForPart(part);
 }
