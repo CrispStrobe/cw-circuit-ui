@@ -61,7 +61,7 @@
     }
   ],
   "variants": null,
-  "_note": "AT24C64 64-Kbit (8192 x 8) serial I2C EEPROM. Pin table from Microchip AT24C64 datasheet (DS20006128). DIP-8 package, pin-compatible with AT24C02. A0/A1/A2 (pins 1-3, address straps), GND (pin 4), SDA (pin 5), SCL (pin 6), WP (pin 7, write protect), VCC (pin 8). Engine model in bw-board board-ics.js: 8 KB, 32-byte page writes, I2C address 0b1010|A2A1A0.",
+  "_note": "AT24C64 64-Kbit (8192 x 8) serial I2C EEPROM. Pin table from Microchip AT24C64 datasheet (DS20006128). DIP-8 package, pin-compatible with AT24C02. A0/A1/A2 (pins 1-3, address straps), GND (pin 4), SDA (pin 5), SCL (pin 6), WP (pin 7, write protect), VCC (pin 8). Engine model in cw-board board-ics.js: 8 KB, 32-byte page writes, I2C address 0b1010|A2A1A0.",
   "footprint": {
     "refTerminal": "vcc",
     "leads": {

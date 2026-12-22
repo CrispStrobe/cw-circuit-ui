@@ -4,7 +4,7 @@
 // The ATmega168P is the same family in the same package: the 48/88/168/328
 // family shares one PDIP-28 pinout, and only the memory differs (16 KB flash,
 // 1 KB SRAM, 512 B EEPROM against the 328P's 32 KB, 2 KB and 1 KB; the same
-// sizes as bw-board's avr-chips ATMEGA168P). Both parts share the pin list and
+// sizes as cw-board's avr-chips ATMEGA168P). Both parts share the pin list and
 // the breadboard footprint; each carries its own label and sizes.
 const pins = [
   'reset', 'd0', 'd1', 'd2', 'd3', 'd4', 'vcc', 'gnd', 'xtal1', 'xtal2', 'd5', 'd6', 'd7', 'd8',

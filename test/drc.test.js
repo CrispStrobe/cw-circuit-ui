@@ -26,7 +26,7 @@ function findRule(warnings, rule) {
 // ── Rule 1: Source-current violation ─────────────────────────────
 
 describe('DRC: source-current', () => {
-  it('warns: relay driven directly from quasi-bidir pin', { skip: 'bw-board device registry does not register relay coil current' }, () => {
+  it('warns: relay driven directly from quasi-bidir pin', { skip: 'cw-board device registry does not register relay coil current' }, () => {
     const c = setup();
     const vcc = c.addPart('vcc', {}, 0, 0);
     const gnd = c.addPart('gnd', {}, 0, 0);
@@ -248,7 +248,7 @@ describe('DRC: missing-flyback', () => {
 // ── Rule 4: Floating input ──────────────────────────────────────
 
 describe('DRC: floating-input', () => {
-  it('warns: input pin with nothing connected', { skip: 'bw-board device registry does not expose pin direction for relay' }, () => {
+  it('warns: input pin with nothing connected', { skip: 'cw-board device registry does not expose pin direction for relay' }, () => {
     const c = setup();
     c.addPart('vcc', {}, 0, 0);
     c.addPart('gnd', {}, 0, 0);
@@ -565,7 +565,7 @@ describe('DRC: aggregate-current', () => {
     //     5 = (10 + 25 + 10)·I + n·Vt·ln(I/Is + 1),
     //     Is = 0.020 / (exp((2.0 − 0.020·10) / (n·Vt)) − 1),  n = 1.8, Vt = 0.02585 V
     // with 10 the resistor, 25 the push-pull pin and 10 the LED's bulk rs: the
-    // Shockley junction bw-board solves LEDs with by default since 74d4233
+    // Shockley junction cw-board solves LEDs with by default since 74d4233
     // (2026-11-23), calibrated to drop vf = 2.0 at the rated 20 mA. It read
     // 71.111 mA (= 3.2/45, the piecewise knee vf − 0.020·rd = 1.8) until then,
     // and 66.7 mA (the knee at a flat 2.0) until 2026-09-13. RE-DERIVED to the

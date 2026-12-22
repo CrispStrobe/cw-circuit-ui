@@ -17,7 +17,7 @@
     }
   ],
   "variants": null,
-  "_note": "Spark gap: two pointed electrodes gapMm apart in air on an insulating block. 2-terminal: a, b. Engine (bw-board spark_gap): open until |V| reaches 3 kV/mm x gap + 1.35 kV, then an arc (30 V, 2 Ohm) until its current falls under 1 mA. Reports sparks, burning, lastCoulombs.",
+  "_note": "Spark gap: two pointed electrodes gapMm apart in air on an insulating block. 2-terminal: a, b. Engine (cw-board spark_gap): open until |V| reaches 3 kV/mm x gap + 1.35 kV, then an arc (30 V, 2 Ohm) until its current falls under 1 mA. Reports sparks, burning, lastCoulombs.",
   "footprint": {
     "refTerminal": "a",
     "leads": {

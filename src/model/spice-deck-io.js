@@ -521,7 +521,7 @@ export function importSpiceDeckToCircuit(deckText, opts = {}) {
       }
       const id = uniqueId(refdes);
       const kind = letter === 'V' ? 'vsource' : 'isource';
-      // SPICE I-card current flows from node1 to node2; bw-board isource
+      // SPICE I-card current flows from node1 to node2; cw-board isource
       // current flows from neg to pos, so map node1->neg, node2->pos.
       const connections = letter === 'V'
         ? [
@@ -711,8 +711,8 @@ export function importSpiceDeckToCircuit(deckText, opts = {}) {
       const id = uniqueId(refdes);
       const kind = letter === 'E' ? 'vcvs' : 'vccs';
       const params = letter === 'E' ? { gain } : { gm: gain };
-      // Match bw-board sign convention: G-card current flows from node1 to node2,
-      // while bw-board vccs positive gm injects into outp from outn.
+      // Match cw-board sign convention: G-card current flows from node1 to node2,
+      // while cw-board vccs positive gm injects into outp from outn.
       const connections = letter === 'E'
         ? [
           { terminal: 'outp', node: canonNode(tokens[1]) },

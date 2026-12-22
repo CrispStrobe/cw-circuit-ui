@@ -4,7 +4,7 @@
  *
  * 1. On a PWM net the instantaneous solve is on or off, so a meter that reads
  *    `nodeVoltage` / `branchCurrent` showed 0 V or 5 V depending on the frame.
- *    A real DMM shows the mean. bw-board's meterVoltage / meterCurrent average
+ *    A real DMM shows the mean. cw-board's meterVoltage / meterCurrent average
  *    over 100 ms; Circuit.meterVoltage / meterCurrent reach them, and BOTH
  *    readers — the Instruments multimeter (readMeter) and the placed meter
  *    part (getMeterReading) — go through them. An engine without them keeps
@@ -12,7 +12,7 @@
  * 2. servoHasSignal: a servo whose angle was set by setDeviceControl (no pulse)
  *    or whose first pulse rose at t = 0 used to read "no signal".
  *
- * The engine's averaging itself is held in bw-board
+ * The engine's averaging itself is held in cw-board
  * (test/actuator-intent-and-meter-mean.test.mjs) against the real solve; here
  * the engine is replaced at the one seam this tree owns, so the test says
  * which number each reader shows, not how the engine computes it.

@@ -105,7 +105,7 @@
     }
   ],
   "variants": null,
-  "_note": "74LS157 quad 2:1 data selector/multiplexer. Pin table from TI SN74LS157 datasheet (SDLS116). DIP-16. S (select): low=A, high=B. /G (enable): low=active, high=all outputs LOW. Four channels: 1A/1B->1Y through 4A/4B->4Y. Terminal names match engine kind in bw-board src/devices/sap1-chips.js.",
+  "_note": "74LS157 quad 2:1 data selector/multiplexer. Pin table from TI SN74LS157 datasheet (SDLS116). DIP-16. S (select): low=A, high=B. /G (enable): low=active, high=all outputs LOW. Four channels: 1A/1B->1Y through 4A/4B->4Y. Terminal names match engine kind in cw-board src/devices/sap1-chips.js.",
   "footprint": {
     "refTerminal": "vcc",
     "leads": {

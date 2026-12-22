@@ -130,7 +130,7 @@ describe('battery internal resistance reaches the deck', () => {
  * THE RESISTANCE THE ENGINE SOLVES WITH IS NOT ALWAYS ON THE CARD.
  *
  * A gallery `battery_aa` declares `{volts: 1.45}` and nothing else, and
- * `bw-board/src/devices/named-parts.js` stamps it with
+ * `cw-board/src/devices/named-parts.js` stamps it with
  * `part.params?.rInternal ?? 0.3`. So 0.3 Ohm is the value that SOLVED and it is
  * invisible to anything reading `part.params` — which is why the first version
  * of this export left `75-battery-tester` still disagreeing at

@@ -19,7 +19,7 @@
  *
  * Every read inside the engine already uses `ch.intervalNs` and `ch.depth`
  * rather than a constant, so this is a bw-circuit-ui repair alone — which
- * corrects D4's recorded owner ("bw-board + bw-circuit-ui").
+ * corrects D4's recorded owner ("cw-board + bw-circuit-ui").
  *
  * Why record LENGTH is the label rather than sample rate: the question a
  * learner actually has is "does the thing I want to see fit on the screen".

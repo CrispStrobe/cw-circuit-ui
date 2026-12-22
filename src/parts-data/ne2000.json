@@ -109,5 +109,5 @@
     }
   ],
   "variants": null,
-  "_note": "NE2000-compatible ISA Ethernet card, address/data register side: csb, a0-a4, d0-d7, irq, vcc and gnd. DIP-20 carrier art; the three trailing nc pins are package fill and not terminals of the engine model. Pinout matches bw-board retro-dips NE2000_CARD."
+  "_note": "NE2000-compatible ISA Ethernet card, address/data register side: csb, a0-a4, d0-d7, irq, vcc and gnd. DIP-20 carrier art; the three trailing nc pins are package fill and not terminals of the engine model. Pinout matches cw-board retro-dips NE2000_CARD."
 }

@@ -1,6 +1,6 @@
 /**
  * German for the design-rule check (model/drc.js) and for the engine warnings the
- * designer shows beside it (bw-board getWarnings, which only speaks English).
+ * designer shows beside it (cw-board getWarnings, which only speaks English).
  *
  * drc.js keeps its English `explanation` / `fix` exactly as they were and adds a
  * message id (`msg`) and the values it interpolated (`args`). This module words
@@ -157,7 +157,7 @@ export const DRC_DE = {
 };
 
 /**
- * Engine (bw-board) and host warnings, matched by their English wording. The
+ * Engine (cw-board) and host warnings, matched by their English wording. The
  * captured values are reused as they are; a value that is itself English prose
  * (an engine refusal's reason, an error message) stays English.
  */

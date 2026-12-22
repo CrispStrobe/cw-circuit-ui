@@ -3,8 +3,8 @@
  *
  * SPICE's diode model states the breakdown voltage AND the current it is
  * measured at, and ngspice places the junction so the current is exactly IBV
- * when |Vj| = BV. bw-board's zener now stamps that exponential when the card
- * gives both numbers (CrispStrobe/bw-board), so `IBV` moves a bias point and
+ * when |Vj| = BV. cw-board's zener now stamps that exponential when the card
+ * gives both numbers (CrispStrobe/cw-board), so `IBV` moves a bias point and
  * this reader has to carry it.
  *
  * WHAT IT IS WORTH: the ADI2005 v2 zener regulator read 3.302498 V where

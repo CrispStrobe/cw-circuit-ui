@@ -1,7 +1,7 @@
 /**
  * The imported CORPUS against lcapy.
  *
- * The synthetic oracle in bw-board checks fourteen circuits somebody wrote on
+ * The synthetic oracle in cw-board checks fourteen circuits somebody wrote on
  * purpose. This one checks circuits nobody wrote for us: real published
  * schematics, imported through our own EAGLE and KiCad readers, solved by our
  * MNA and by an independent symbolic solver.
@@ -10,7 +10,7 @@
  * several VCC symbols — a schematic draws one per connection point — and each
  * used to get its own constraint row, which made the matrix singular and
  * returned 0 V for every node including the rail. 25 of 26 boards failed. See
- * bw-board's rail-duplicate-symbols.test.mjs.
+ * cw-board's rail-duplicate-symbols.test.mjs.
  *
  * SKIPS, LOUDLY, when the corpus or lcapy is absent. Both are local research
  * material and neither is vendored: the corpus is third-party hardware under
@@ -25,7 +25,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { collectLinearCircuits } from './lcapy/collect.mjs';
-import { solveMNA } from 'bw-board/mna.js';
+import { solveMNA } from 'cw-board/mna.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CORPUS = process.env.EAGLE_CORPUS

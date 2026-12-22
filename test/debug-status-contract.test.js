@@ -2,7 +2,7 @@
  * DebugStatus must bind the fields the debug targets actually emit.
  *
  * Both targets build their task entries identically —
- * bw-board's emu8051-debug.js and avr8js-debug.js each do
+ * cw-board's emu8051-debug.js and avr8js-debug.js each do
  * `const entry = { task: name, state }` and add `until` while a task is
  * waiting. The panel bound `task.name` and `task.label` instead: `name` is
  * emitted by nobody, so the task-name column rendered EMPTY on every target,
@@ -13,7 +13,7 @@
  * Nothing caught it because both sides are individually correct: the producers
  * emit a consistent shape and the consumer renders a consistent shape, and no
  * test compared the two. This one does, by deriving the producer's keys from
- * bw-board's source rather than restating them here — a hand-listed set would
+ * cw-board's source rather than restating them here — a hand-listed set would
  * stop covering the contract the moment a target emits a new field.
  *
  * Found by bw-lessons, confirmed by bw-bundle, verified here before fixing.
@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-import { BWB } from './_bw-board-dir.js';
+import { BWB } from './_cw-board-dir.js';
 const PANEL = path.join(here, '../src/components/DebugStatus.jsx');
 
 /** Keys a producer puts on a task entry, read from its source. */

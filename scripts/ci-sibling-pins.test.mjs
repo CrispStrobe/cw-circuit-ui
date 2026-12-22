@@ -68,7 +68,7 @@ test('CI sibling pin gate fails by dependency name when workflow and record disa
   );
 });
 
-// The engine is not a CI sibling any more: it is the `bw-board` package,
+// The engine is not a CI sibling any more: it is the `cw-board` package,
 // pinned to a git sha in package.json, and every import names it. A sibling
 // path (two dots up, then the engine dir) resolves only in a clone-beside-clone layout
 // and was the reason CI had to clone the engine four times over.
@@ -83,10 +83,10 @@ function sourceFiles(dir, out = []) {
   }
   return out;
 }
-test('the engine is the pinned bw-board package, imported by name, never by sibling path', () => {
-  assert.match(pkg.devDependencies['bw-board'] ?? '', /^github:CrispStrobe\/cw-board#[0-9a-f]{40}$/,
-    'devDependencies.bw-board must be an exact 40-hex github sha');
-  assert.equal(pkg.peerDependencies['bw-board'], '*',
+test('the engine is the pinned cw-board package, imported by name, never by sibling path', () => {
+  assert.match(pkg.devDependencies['cw-board'] ?? '', /^github:CrispStrobe\/cw-board#[0-9a-f]{40}$/,
+    'devDependencies.cw-board must be an exact 40-hex github sha');
+  assert.equal(pkg.peerDependencies['cw-board'], '*',
     'the host supplies ONE engine copy; a git spec here would install a second');
   const root = fileURLToPath(new URL('..', import.meta.url));
   // dev/ holds the Vite harness's sweep worker, which is a SEPARATE module graph
@@ -99,7 +99,7 @@ test('the engine is the pinned bw-board package, imported by name, never by sibl
   assert.deepEqual(offenders, []);
   // The scanner fires at the shape it guards against, and sees the by-name form.
   assert.ok(siblingReach.test("import { BoardImpl } from '../../bw" + "-board/src/board.js';"));
-  assert.ok(readFileSync(join(root, 'test/_setup.js'), 'utf8').includes("from 'bw-board/board.js'"));
+  assert.ok(readFileSync(join(root, 'test/_setup.js'), 'utf8').includes("from 'cw-board/board.js'"));
 });
 
 const workflows = workflowSources(new URL('..', import.meta.url).pathname);
@@ -375,9 +375,9 @@ test('a step-output ref is only a pin when the step anchors 40 hex characters', 
   ].join('\n');
   // Anchored, exact: the pin comes from the recorded manifest, so it is reviewed.
   assert.equal(assertCheckoutPins(new Map([['pinned.yml', workflow(
-    'echo "sha=$(node -p \"/#([a-f0-9]{40})$/.exec(require(\'./package.json\').devDependencies[\'bw-board\'])[1]\")" >> "$GITHUB_OUTPUT"')]])).length, 1);
+    'echo "sha=$(node -p \"/#([a-f0-9]{40})$/.exec(require(\'./package.json\').devDependencies[\'cw-board\'])[1]\")" >> "$GITHUB_OUTPUT"')]])).length, 1);
   // Unanchored: the step could hand back anything, so the checkout floats.
   assert.throws(() => assertCheckoutPins(new Map([['floating.yml', workflow(
-    'echo "sha=$(node -p \"require(\'./package.json\').devDependencies[\'bw-board\']\")" >> "$GITHUB_OUTPUT"')]])),
+    'echo "sha=$(node -p \"require(\'./package.json\').devDependencies[\'cw-board\']\")" >> "$GITHUB_OUTPUT"')]])),
     /expected a full 40-character reviewed SHA/);
 });

@@ -5,7 +5,7 @@
  *    part the catalogue does not know looked like a two-lead part and its real
  *    pins dropped their wires. Now `terminalsForKind` answers null, warns, and
  *    `addPart` refuses the kind;
- *  - `function_gen` and `oscilloscope` are engine devices in bw-board; a saved
+ *  - `function_gen` and `oscilloscope` are engine devices in cw-board; a saved
  *    file naming them keeps its kind (and its out/gnd, ch1/ch2/gnd leads)
  *    when the injected engine models them, and still collapses onto the old
  *    alias target against an engine that does not;

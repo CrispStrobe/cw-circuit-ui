@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { BoardImpl } from 'bw-board';
+import { BoardImpl } from 'cw-board';
 import {
   SCOPE_PROBE_PRESETS, scopeProbeLabel, scopeProbeOptions,
 } from '../src/model/scope-probes.js';

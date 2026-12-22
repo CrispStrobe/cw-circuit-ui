@@ -75,7 +75,7 @@ export function resolveSeatedParts(parts) {
     if (!bb) return p;
     const geo = seatGeometry(bb, p.seat.leadMap);
     if (!geo) return p;
-    // A terminal bw-board knows by two names has ONE leg and therefore one
+    // A terminal cw-board knows by two names has ONE leg and therefore one
     // hole. Only the physical spelling is in the leadMap (occupy() refuses
     // a hole claimed twice), so the alias would miss _seatTerminals, fall
     // through to the free-part offset table, and draw on the opposite row

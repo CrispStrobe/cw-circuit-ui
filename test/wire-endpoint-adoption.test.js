@@ -7,7 +7,7 @@
  * is the one reader that handles both. Every place that hand-rolled the split
  * instead has produced a real, silent defect:
  *
- *   - bw-board's examples-gate union-found on "[object Object] undefined"
+ *   - cw-board's examples-gate union-found on "[object Object] undefined"
  *     and failed 26 healthy examples;
  *   - a corpus rail-short scan reported 802 phantom shorts in 2,040 files;
  *   - the EAGLE and KiCad serializers keyed nets on `w.from` raw, so

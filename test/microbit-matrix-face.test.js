@@ -4,7 +4,7 @@
  * A micro:bit reaches the canvas as an `mcu` part (the canonical loader
  * rewrites controller kinds) whose device string names it, so the matrix is
  * drawn inside the mcu face when mcuChipInfo says micro:bit. The picture comes
- * from its emulator (bw-board Board.setPartMatrix, fed by the labwired tier)
+ * from its emulator (cw-board Board.setPartMatrix, fed by the labwired tier)
  * as deviceStates[id].matrix = {width, height, brightness 0..1, levels 0..9}.
  * Before this, a micro:bit's matrix was never drawn on the circuit at all.
  */

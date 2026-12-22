@@ -2,7 +2,7 @@
 // 6502 board's CPU subsystem and drops in an 8086/8255, preserving the LED
 // nets' identity. This tests the transform on its OWN terms (structure + net
 // identity); that the reseated board RUNS the same program is the gate's job,
-// in bw-board (it consumes the artifacts this transform emits).
+// in cw-board (it consumes the artifacts this transform emits).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

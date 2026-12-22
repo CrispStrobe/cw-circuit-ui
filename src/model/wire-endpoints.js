@@ -7,7 +7,7 @@
  *
  * Both dialects appear MIXED WITHIN ONE FILE in the wild. Every consumer
  * that hand-rolled this split has produced at least one real defect:
- * bw-board's examples-gate union-found on "[object Object] undefined"
+ * cw-board's examples-gate union-found on "[object Object] undefined"
  * and failed 26 healthy examples; a corpus rail-short scan reported 802
  * phantom shorts in 2,040 files; and this repo carried four separate
  * shape-adapters (circuit.js, drc.js, machine-extract.js, plus the

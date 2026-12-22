@@ -127,7 +127,7 @@ function sourceInfo() {
   let bwBoard = null;
   try {
     const lock = JSON.parse(readFileSync(path.join(ROOT, 'package-lock.json'), 'utf8'));
-    bwBoard = lock.packages?.['node_modules/bw-board']?.resolved ?? null;
+    bwBoard = lock.packages?.['node_modules/cw-board']?.resolved ?? null;
   } catch { /* no lock */ }
   return { bwCircuitUi: git('rev-parse', 'HEAD'), branch: git('rev-parse', '--abbrev-ref', 'HEAD'), bwBoard, node: process.version };
 }

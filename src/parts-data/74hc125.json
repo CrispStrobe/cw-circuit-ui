@@ -93,7 +93,7 @@
     }
   ],
   "variants": null,
-  "_note": "Clean-room from the TI/Nexperia datasheet pinout, cross-checked against bw-board src/devices/tier3-parts.js, whose terminal array is the DIP package order and whose header comment spells the same pinout out. 74HC125 quad bus buffer with per-gate active-LOW output enable, DIP-14: 1OE 1A 1Y 2OE 2A 2Y GND | 3Y 3A 3OE 4Y 4A 4OE VCC.",
+  "_note": "Clean-room from the TI/Nexperia datasheet pinout, cross-checked against cw-board src/devices/tier3-parts.js, whose terminal array is the DIP package order and whose header comment spells the same pinout out. 74HC125 quad bus buffer with per-gate active-LOW output enable, DIP-14: 1OE 1A 1Y 2OE 2A 2Y GND | 3Y 3A 3OE 4Y 4A 4OE VCC.",
   "footprint": {
     "refTerminal": "vcc",
     "leads": {

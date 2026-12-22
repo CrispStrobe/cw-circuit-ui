@@ -71,12 +71,12 @@ export function verifyBoardProvenance({ root = ROOT, throwOnFailure = false } = 
   const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'));
   const expected = JSON.parse(readFileSync(join(root, 'scripts', 'board-provenance.json'), 'utf8'));
-  const declaredSpec = pkg.devDependencies?.['bw-board'];
-  const lockRecord = lock.packages?.['node_modules/bw-board'] || {};
+  const declaredSpec = pkg.devDependencies?.['cw-board'];
+  const lockRecord = lock.packages?.['node_modules/cw-board'] || {};
   const declaredCommit = commitFrom(declaredSpec);
   const lockCommit = commitFrom(lockRecord.resolved);
-  const logicalRoot = join(root, 'node_modules', 'bw-board');
-  const loadedPackageJson = fileURLToPath(import.meta.resolve('bw-board/package.json'));
+  const logicalRoot = join(root, 'node_modules', 'cw-board');
+  const loadedPackageJson = fileURLToPath(import.meta.resolve('cw-board/package.json'));
   const loadedRoot = realpathSync(dirname(loadedPackageJson));
   const logicalIsSymlink = (() => {
     try { return lstatSync(logicalRoot).isSymbolicLink(); } catch { return false; }
@@ -84,8 +84,8 @@ export function verifyBoardProvenance({ root = ROOT, throwOnFailure = false } = 
   const runtimeTreeSha256 = boardRuntimeTreeSha256(loadedRoot);
   const checkout = checkoutIdentity(loadedRoot);
   const failures = [];
-  if (!declaredCommit) failures.push('package.json bw-board devDependency is not pinned to a full commit');
-  if (!lockCommit) failures.push('package-lock.json bw-board resolution is not pinned to a full commit');
+  if (!declaredCommit) failures.push('package.json cw-board devDependency is not pinned to a full commit');
+  if (!lockCommit) failures.push('package-lock.json cw-board resolution is not pinned to a full commit');
   if (declaredCommit !== lockCommit) failures.push('package.json and package-lock.json Board commits differ');
   if (expected.commit !== declaredCommit) failures.push('board-provenance.json commit differs from the declared package pin');
   if (runtimeTreeSha256 !== expected.runtimeTreeSha256) failures.push('loaded Board runtime content differs from the reviewed package artifact');

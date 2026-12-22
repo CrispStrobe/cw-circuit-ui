@@ -1,12 +1,12 @@
 /**
  * A `spiceCard: 'X'` part the engine models as a plain DC resistance is now
- * EMITTED, with its number from bw-board's parts library.
+ * EMITTED, with its number from cw-board's parts library.
  *
  * Why this exists: the exporter skipped every 'X' kind, so a buzzer bench went
  * to ngspice with its only load missing — the deck was a different circuit from
  * the one the solver ran, and it "agreed" because neither had anything to
  * disagree about. The engine's own buzzer resistance was in three homes inside
- * bw-board (the stamp, the extraction, and both node walkers) before
+ * cw-board (the stamp, the extraction, and both node walkers) before
  * parts-library took it; a copy here would have been the fourth.
  *
  * What is deliberately NOT emitted matters as much. `dc_motor` and `relay` also
@@ -21,7 +21,7 @@ import './_setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toSpice } from '../src/model/exporters/spice.js';
-import { classDefaults } from 'bw-board/parts-library.js';
+import { classDefaults } from 'cw-board/parts-library.js';
 
 /** VCC → part → GND, so the part is the only load in the loop. */
 const loadNetlist = (kind, params = {}) => ({

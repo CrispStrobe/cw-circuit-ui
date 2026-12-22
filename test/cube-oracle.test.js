@@ -1,5 +1,5 @@
 /**
- * Cube-trace oracle — verify our scan accumulator against bw-board's
+ * Cube-trace oracle — verify our scan accumulator against cw-board's
  * property-based oracle.
  *
  * CATEGORY: 3 (single implementation) — the voxel map is empty, polarity
@@ -7,14 +7,14 @@
  * emulators agree; category 1 only from the bench. Do not let a passing
  * oracle read as a working cube.
  *
- * Uses bw-board's verifyTrace (invariant checker) and generateTrace
+ * Uses cw-board's verifyTrace (invariant checker) and generateTrace
  * (reference scan pattern). Import, do not reimplement.
  */
 
 import './_setup.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { generateTrace, verifyTrace } from 'bw-board/test/golden/cube-oracle.js';
+import { generateTrace, verifyTrace } from 'cw-board/test/golden/cube-oracle.js';
 import { computeCubeVoxels, BW_CUBE_ACTIVE_HIGH, VOXEL_MAP } from '../src/model/ledcube.js';
 
 describe('cube-trace oracle (category 3)', () => {

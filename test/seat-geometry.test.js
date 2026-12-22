@@ -61,7 +61,7 @@ test('the 8255 occupies forty distinct holes across a 0.6-inch package', async (
 /**
  * A seated chip's aliases must land in their twin's HOLE.
  *
- * bw-board answers to two names for some legs (74hc595 ser/data,
+ * cw-board answers to two names for some legs (74hc595 ser/data,
  * stc15_mcu P3.0/p3.0). Only the physical spelling can be in the leadMap —
  * BreadboardModel.occupy() throws on "hole used twice by this part", so a
  * footprint that listed both would make the chip refuse to seat. That left

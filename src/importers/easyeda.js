@@ -392,7 +392,7 @@ export const EASYEDA_RULES = [
   [/^BW-([A-Z0-9_.-]+)$/i, (v, d) => ({ kind: /^BW-([A-Z0-9_.-]+)$/i.exec(d)[1].toLowerCase(), rawNames: true })],
 ];
 
-/** 74-series numbers with a real engine device, from bw-board's registry. */
+/** 74-series numbers with a real engine device, from cw-board's registry. */
 const LOGIC_74HC = new Set(['00', '02', '04', '08', '10', '11', '125', '132', '138', '14',
   '165', '20', '21', '244', '245', '27', '283', '32', '34', '373', '374', '4050', '595', '688',
   '73', '74', '75', '86', '93', '95']);

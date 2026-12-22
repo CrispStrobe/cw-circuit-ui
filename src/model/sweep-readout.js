@@ -137,7 +137,7 @@ export function regionSummary(row) {
 }
 
 /**
- * What each of bw-board's operating regions MEANS, in a sentence.
+ * What each of cw-board's operating regions MEANS, in a sentence.
  *
  * The engine's vocabulary is `linear | high | low | ilim+ | ilim-`, settled by
  * the NR loop at the DC bias (mna.js). A reader shown `U1:ilim+` beside a Bode

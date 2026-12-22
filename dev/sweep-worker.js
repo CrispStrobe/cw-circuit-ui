@@ -8,7 +8,7 @@
  * surface the host wires up. The library itself receives the engine through
  * `setEngine`, and a live `BoardImpl` class cannot be cloned into a worker —
  * so the worker has to import an engine of its own. Since 2026-09-12 that
- * engine is the `bw-board` package (a git-sha devDependency here, a peer
+ * engine is the `cw-board` package (a git-sha devDependency here, a peer
  * dependency for hosts), imported BY NAME; the gate in
  * scripts/ci-sibling-pins.test.mjs refuses any sibling-path reach in this
  * file, because a worker is its own module graph and a stale path here
@@ -29,9 +29,9 @@
  * survives one slow POINT rather than one slow sweep.
  */
 
-import { BoardImpl } from 'bw-board/board.js';
-import { runDcSweep, runAcSweep, logSpace } from 'bw-board/sweep.js';
-import { registerAllDevices } from 'bw-board/register-all.js';
+import { BoardImpl } from 'cw-board/board.js';
+import { runDcSweep, runAcSweep, logSpace } from 'cw-board/sweep.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
 import { sweepWorkerHandler } from '../src/model/sweep-protocol.js';
 
 // The same registration main.jsx does: without it every registered kind

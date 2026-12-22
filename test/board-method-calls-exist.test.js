@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { BoardImpl } from 'bw-board/board.js';
+import { BoardImpl } from 'cw-board/board.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIRS = ['src/components', 'src/hooks', 'src/model'];
@@ -39,7 +39,7 @@ const EXTERNAL_ONLY = new Map([]);
 
 // A method is a function-valued data property somewhere on the prototype
 // chain. Reading `BoardImpl.prototype[name]` instead would INVOKE an accessor
-// (bw-board's `temperatureC` getter reads this._world) on the bare prototype
+// (cw-board's `temperatureC` getter reads this._world) on the bare prototype
 // and throw; an accessor is not a callable method either way.
 function isBoardMethod(name) {
   for (let p = BoardImpl.prototype; p && p !== Object.prototype; p = Object.getPrototypeOf(p)) {

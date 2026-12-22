@@ -95,7 +95,7 @@ const GATE_ANCHORS = {
 
 /**
  * Controlled-source connections: the sensed pair on the left, the driven
- * pair on the right. Both bw-board stamps name their terminals this way and
+ * pair on the right. Both cw-board stamps name their terminals this way and
  * the SPICE E/G importer produces exactly these four, so the symbol can be
  * anchored by name with no per-kind mapping.
  */

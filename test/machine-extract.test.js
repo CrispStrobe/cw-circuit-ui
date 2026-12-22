@@ -1,9 +1,9 @@
 /**
  * Machine extraction — verifies that hand-wired circuits produce
- * bootable machine configs via the bw-board extractors.
+ * bootable machine configs via the cw-board extractors.
  *
  * Uses the canonical Eater6502 decode as fixture (same as
- * bw-board/test/m6502-extract.test.mjs eaterCircuit()).
+ * cw-board/test/m6502-extract.test.mjs eaterCircuit()).
  */
 
 import './_setup.js';
@@ -11,9 +11,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { canBootZ80SwitchMirror, extractMachine } from '../src/model/machine-extract.js';
 
-// Import extractors from sibling bw-board checkout
-const { extract6502Machine } = await import('bw-board/m6502-extract.js');
-const { extractZ80Machine } = await import('bw-board/z80-extract.js');
+// Import extractors from sibling cw-board checkout
+const { extract6502Machine } = await import('cw-board/m6502-extract.js');
+const { extractZ80Machine } = await import('cw-board/z80-extract.js');
 
 const extractors = { extract6502Machine, extractZ80Machine };
 
@@ -37,7 +37,7 @@ for (const [label, patch, expected] of [
   });
 }
 
-/** The canonical Eater6502 decode (from bw-board test fixture). */
+/** The canonical Eater6502 decode (from cw-board test fixture). */
 function eaterCircuit() {
   const parts = [
     { id: 'cpu1', kind: 'w65c02' },
@@ -144,7 +144,7 @@ describe('extractMachine', () => {
 it('the four-bit LCD preset writes its message through the actual wired VIA', async () => {
   const {Circuit} = await import('../src/model/circuit.js');
   const {find6502LcdWiring, make6502LcdHelloRom} = await import('../src/model/m6502-lcd-preset.js');
-  const {createM6502Adapter} = await import('bw-board/m6502-adapter.js');
+  const {createM6502Adapter} = await import('cw-board/m6502-adapter.js');
   const parts = [
     {id: 'via', kind: 'w65c22'},
     {id: 'lcd', kind: 'hd44780'},

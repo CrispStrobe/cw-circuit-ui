@@ -6,7 +6,7 @@
  *   thumbnail (.svg in parts-data/)
  *   face (SvgParts case or DIP_CHIP_LABELS in BoardCanvas)
  *   footprint (FOOTPRINTS entry in hittest.js)
- *   engine (registered device model in bw-board)
+ *   engine (registered device model in cw-board)
  *   bom (KIND_LABELS entry in bom.js)
  *
  * Exits 0 if all gaps are in the KNOWN_GAPS ledger, 1 otherwise.
@@ -18,7 +18,7 @@ import { fileURLToPath } from 'url';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
-const BOARD = process.env.BW_BOARD_DIR || dirname(fileURLToPath(import.meta.resolve('bw-board/package.json')));
+const BOARD = process.env.BW_BOARD_DIR || dirname(fileURLToPath(import.meta.resolve('cw-board/package.json')));
 
 // ── 1. Palette kinds ──────────────────────────────────────────────────
 const paletteSrc = readFileSync(join(ROOT, 'src/components/PartPalette.jsx'), 'utf8');

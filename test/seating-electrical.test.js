@@ -9,7 +9,7 @@ import { FOOTPRINTS, computeLeadMap } from '../src/model/footprints.js';
 
 // Hand oracles, 5 V through 1 kOhm into one LED, brightness = I / 20 mA.
 //
-// bw-board 74d4233 (2026-11-23) made LEDs exponential by default: Shockley,
+// cw-board 74d4233 (2026-11-23) made LEDs exponential by default: Shockley,
 // n = 1.8, bulk rs = 10 ohm, with Is calibrated so the junction plus rs drop
 // the LED's vf at the rated 20 mA. Since ed9bd4d that vf follows the colour
 // (led-color.js: red 1.9 V; no colour keeps 2.0 V). The current is the root of

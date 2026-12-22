@@ -105,7 +105,7 @@
     }
   ],
   "variants": null,
-  "_note": "74LS189 16x4-bit static RAM with INVERTED outputs. Pin table from TI SN74LS189 datasheet (SDLS135). DIP-16. Address A0-A3, data D0-D3, inverted outputs O0-O3. Active-low /CS and /WE. THE CLASSIC TRAP: outputs are active-low (inverted). Terminal names match engine kind in bw-board src/devices/sap1-chips.js.",
+  "_note": "74LS189 16x4-bit static RAM with INVERTED outputs. Pin table from TI SN74LS189 datasheet (SDLS135). DIP-16. Address A0-A3, data D0-D3, inverted outputs O0-O3. Active-low /CS and /WE. THE CLASSIC TRAP: outputs are active-low (inverted). Terminal names match engine kind in cw-board src/devices/sap1-chips.js.",
   "footprint": {
     "refTerminal": "vcc",
     "leads": {

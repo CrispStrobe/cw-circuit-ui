@@ -8,7 +8,7 @@
 // 81.92 ms — on every bench, against an RC step with tau = 1 s, a 555 reaching
 // 127 ms, and a tone a decade below a 15.9 Hz cutoff.
 //
-// D4 is recorded as owned by "bw-board + bw-circuit-ui". It is not: every read
+// D4 is recorded as owned by "cw-board + bw-circuit-ui". It is not: every read
 // inside the engine already uses ch.intervalNs and ch.depth rather than a
 // constant, and passing a rate through changes the record length. Measured on
 // 43-rc-timing through the real engine:

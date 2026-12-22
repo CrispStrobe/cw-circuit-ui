@@ -209,5 +209,5 @@
     }
   ],
   "variants": null,
-  "_note": "Intel 8086 CPU. DIP-40. SIMPLIFIED TEACHING PART presenting de-multiplexed address a0-a19 and M/IO# (mio) — the extractor reads exactly these. The real 8086 multiplexes AD0-AD15/A16-A19 behind ALE and needs a 74LS373 latch; that realism is a bw-board E6 roadmap lesson, not this part. d0-d7 shown as the wiring data stub."
+  "_note": "Intel 8086 CPU. DIP-40. SIMPLIFIED TEACHING PART presenting de-multiplexed address a0-a19 and M/IO# (mio) — the extractor reads exactly these. The real 8086 multiplexes AD0-AD15/A16-A19 behind ALE and needs a 74LS373 latch; that realism is a cw-board E6 roadmap lesson, not this part. d0-d7 shown as the wiring data stub."
 }

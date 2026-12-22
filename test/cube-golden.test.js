@@ -1,14 +1,14 @@
 // Cross-check: golden cube trace through the scan accumulator.
-// The same trace runs through bw-board's cubeBrightness and our
+// The same trace runs through cw-board's cubeBrightness and our
 // computeCubeVoxels — if they disagree, one of the models is wrong.
 
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { computeCubeVoxels, BW_CUBE_ACTIVE_HIGH } from '../src/model/ledcube.js';
-import { cubeTrace, expectedBrightness } from 'bw-board/test/golden/cube-trace.js';
+import { cubeTrace, expectedBrightness } from 'cw-board/test/golden/cube-trace.js';
 
 describe('golden cube trace cross-check', () => {
-  it('accumulator agrees with bw-board expected brightness', () => {
+  it('accumulator agrees with cw-board expected brightness', () => {
     // Build scan history from the golden trace
     const { scanLines, lineTimeNs, scans, dataPerLine } = cubeTrace;
     const history = [];
@@ -49,7 +49,7 @@ describe('golden cube trace cross-check', () => {
 
     assert.equal(compared, 64, `must compare all 64 voxels, compared ${compared}`);
     assert.equal(mismatches, 0,
-      `${mismatches} voxels disagree with bw-board golden trace`);
+      `${mismatches} voxels disagree with cw-board golden trace`);
   });
 
   it('32 voxels lit at 12.5%, 32 dark', () => {

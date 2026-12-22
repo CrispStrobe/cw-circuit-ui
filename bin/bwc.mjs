@@ -38,12 +38,12 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, '..', 'src');
 /**
- * The engine's tree: the installed `bw-board` package (the same one the UI
+ * The engine's tree: the installed `cw-board` package (the same one the UI
  * imports by name), or `BW_BOARD=/path/to/checkout` for live work against a
  * sibling checkout.
  */
 const engineDir = () => process.env.BW_BOARD
-  || dirname(fileURLToPath(import.meta.resolve('bw-board/package.json')));
+  || dirname(fileURLToPath(import.meta.resolve('cw-board/package.json')));
 
 const { importCircuit } = await import(join(SRC, 'importers/index.js'));
 const { detectFormat } = await import(join(SRC, 'importers/detect.js'));
@@ -75,7 +75,7 @@ async function loadEngine() {
     const { setEngine } = await import(join(SRC, 'engine.js'));
     const eng = await import(join(BWB, 'src/index.js'));
     (await import(join(BWB, 'src/register-all.js'))).registerAllDevices();
-    // getDevice makes bw-board authoritative for terminal names. Without it
+    // getDevice makes cw-board authoritative for terminal names. Without it
     // this CLI reproduces the browser bug it is meant to check for: parts
     // placed by kind get terminals the engine rejects, and checkWiring
     // rejects the whole netlist rather than the pin.
@@ -393,7 +393,7 @@ switch (cmd) {
         csv:opts.csv?fileReceipt(opts.csv):null,
         importedCircuitSha256:importedCircuitSha256(c),
         engine:{selection:process.env.BW_BOARD?'BW_BOARD override':'installed package',
-          declaredPackageSpec:pkg.devDependencies?.['bw-board'] ?? pkg.dependencies?.['bw-board'] ?? null,
+          declaredPackageSpec:pkg.devDependencies?.['cw-board'] ?? pkg.dependencies?.['cw-board'] ?? null,
           observed:runtimeReceipt(engineDir())},
         cli:runtimeReceipt(join(HERE,'..'),['bin/bwc.mjs']),nodeVersion:process.version,
         ...(adcModel ? {scopeDigitizer:adcModel.descriptor} : {}),
@@ -451,7 +451,7 @@ switch (cmd) {
     if (!c.parts.length) die('op needs at least one imported circuit part');
 
     const { Circuit, error } = await loadEngine();
-    if (error) die('op needs a bw-board engine with operatingPoint support (' + error + ')');
+    if (error) die('op needs a cw-board engine with operatingPoint support (' + error + ')');
     const circ = Circuit.fromJSON({ vcc: Number.isFinite(c.vcc) ? c.vcc : 5,
       parts: c.parts, wires: c.wires });
     if (circ.netlistError) die('op could not build an engine netlist (' + circ.netlistError + ')');
@@ -459,7 +459,7 @@ switch (cmd) {
 
     let result;
     // --derive-junctions: a diode/LED declaring only vf is solved with the
-    // card the transient stamps (bw-board operatingPoint junctions:'engine');
+    // card the transient stamps (cw-board operatingPoint junctions:'engine');
     // every such card is printed, so the opt-in is never silent.
     const opOptions = opts['derive-junctions'] ? {junctions: 'engine'} : {};
     try { result = circ.operatingPoint(opOptions); } catch (e) { die(e && e.message ? e.message : String(e)); }
@@ -542,7 +542,7 @@ switch (cmd) {
             meters: meterReferenceBytes ? fileReceipt(opts['expect-meters'],meterReferenceBytes) : null,
           },
           engine: { selection: process.env.BW_BOARD ? 'BW_BOARD override' : 'installed package',
-            declaredPackageSpec: pkg.devDependencies?.['bw-board'] ?? pkg.dependencies?.['bw-board'] ?? null,
+            declaredPackageSpec: pkg.devDependencies?.['cw-board'] ?? pkg.dependencies?.['cw-board'] ?? null,
             observed: runtimeReceipt(engineDir()) },
           cli: runtimeReceipt(join(HERE,'..'),['bin/bwc.mjs']),
           invocation: { executable: process.execPath, nodeVersion: process.version,
@@ -634,7 +634,7 @@ switch (cmd) {
       catch (policyError) { die(policyError.message); }
     }
     const { Circuit, error } = await loadEngine();
-    if (error) die('measure needs a bw-board engine (' + error + ')');
+    if (error) die('measure needs a cw-board engine (' + error + ')');
     let circ;
     try {
       circ = Circuit.fromJSON({ vcc: Number.isFinite(c.vcc) ? c.vcc : 5,
@@ -985,7 +985,7 @@ switch (cmd) {
         ? `; found ${retainedCount} preserved output request(s), which are not analyses` : ''}`);
     }
     const { error } = await loadEngine();
-    if (error) die('analyze needs a bw-board engine with transient profile support (' + error + ')');
+    if (error) die('analyze needs a cw-board engine with transient profile support (' + error + ')');
     const { runSourceAnalyses } = await import(join(SRC, 'model/source-analysis.js'));
     const results = runSourceAnalyses({
       ...c, analyses: source.analyses, netNames: source.netNames || [],
@@ -1063,7 +1063,7 @@ switch (cmd) {
       // first. Loud if the engine is not beside us — a half-written netlist
       // would be worse than none.
       const { Circuit, error } = await loadEngine();
-      if (error) die('--to ' + to + ' needs a bw-board checkout beside this repo (' + error + ')');
+      if (error) die('--to ' + to + ' needs a cw-board checkout beside this repo (' + error + ')');
       const circ = Circuit.fromJSON({ vcc: 5, parts: c.parts, wires: c.wires });
       if (!circ.board || circ.board.parts.length === 0) {
         die('the engine rejected this circuit, so its netlist would be empty — run `bwc info` and check for unmapped parts');
