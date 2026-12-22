@@ -2781,13 +2781,24 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       return !(at(from) || at(to));
     }));
     while (rest.length) {
-      let best = null;
-      for (const q of rest) for (const t of inTree) {
-        const dist = Math.abs(q.x - t.x) + Math.abs(q.y - t.y);
-        if (!best || dist < best.dist) best = {q, t, dist};
-      }
-      const segs = obstacleRoute(best.t, best.q, r.netId);
+      const pairs = [];
+      for (const q of rest) for (const t of inTree) pairs.push({q, t, dist: Math.abs(q.x - t.x) + Math.abs(q.y - t.y)});
+      pairs.sort((u, v) => u.dist - v.dist);
+      let best = pairs[0];
+      let segs = obstacleRoute(best.t, best.q, r.netId);
       if (!segs || meetsOwn(segs, best.t, best.q)) return null;
+      // Stage 11o: the nearest leg crosses another net; a leg from another
+      // pin of the tree may not (lab-delay-off-timer: the LED's cathode
+      // joined at npn_7's collector crossed its emitter wire, at npn_8's
+      // collector it crosses nothing)
+      if (segs.crossings > 0 && !opts.noTreeRetry) {
+        for (const alt of pairs.slice(1, 5)) {
+          const s2 = obstacleRoute(alt.t, alt.q, r.netId);
+          if (!s2 || meetsOwn(s2, alt.t, alt.q) || s2.crossings >= segs.crossings) continue;
+          best = alt; segs = s2;
+          if (!segs.crossings) break;
+        }
+      }
       crossed += segs.crossings;
       if (crossed > TREE_MAX_CROSSINGS) return null;
       legs.push(segs);

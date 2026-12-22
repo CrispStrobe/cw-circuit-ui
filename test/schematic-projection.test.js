@@ -679,3 +679,20 @@ test('stage 11o: no trunk runs between a pull-down and its pin; a failed net kee
     assert.ok(leg, `${id} has a leg`);
   }
 });
+
+test('stage 11o: a tree leg that crosses tries the other pins first', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'lab-delay-off-timer/circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const run = (layout) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { layout }));
+  };
+  // the LED cathode joins the Darlington's collectors: from npn_7 its leg
+  // crosses the emitter wire, from npn_8 it crosses nothing
+  assert.equal(run({ upright: true, noTreeRetry: true }).crossings, 1);
+  assert.equal(run({ upright: true }).crossings, 0);
+});
