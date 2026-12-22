@@ -66,3 +66,37 @@ test('textOnLeader: label text over another net\'s leader counts, over its own d
   const own = sheet(95); own.netLabels[1].netId = 'a11';
   assert.equal(scoreSchematic(own).textOnLeader, 0, 'a label of the same net is no false join');
 });
+
+test('structural defects: a pull-down bank crossing and bus label pairs are reported apart', async () => {
+  const { scoreSchematic } = await import('../scripts/schematic-readability.mjs');
+  const pin = (netId, x, y) => ({ netId, x, y, side: 'left' });
+  // switch bank sw and chip u share lines l1, l2; r1 pulls l1 to ground.
+  const bank = (shunt) => ({
+    width: 400, height: 300, junctions: [],
+    symbols: [
+      { id: 'sw', kind: 'dip_switch', x: 0, y: 0, pins: [pin('l1', 10, 10), pin('l2', 10, 30), pin('vcc', 0, 0)] },
+      { id: 'u', kind: '74hc00', x: 300, y: 0, pins: [pin('l1', 300, 10), pin('l2', 300, 30), pin('gnd', 300, 50)] },
+      { id: 'r1', kind: 'resistor', x: 50, y: 100, pins: [pin('l1', 50, 90), pin(shunt ? 'gnd' : 'l3', 50, 110)] },
+    ],
+    wires: [
+      { netId: 'l1', segments: [[{ x: 100, y: 10 }, { x: 100, y: 90 }]] },
+      { netId: 'l2', segments: [[{ x: 50, y: 40 }, { x: 150, y: 40 }]] },
+    ],
+    netLabels: [{ netId: 'gnd', text: 'GND', port: 'gnd', x1: 0, y1: 0, x2: 0, y2: 0, x: 0, y: 0 }],
+  });
+  const on = scoreSchematic(bank(true));
+  assert.equal(on.crossings, 1);
+  assert.equal(on.structCrossings, 1, 'a crossing inside a pull-down bank is structural');
+  assert.equal(scoreSchematic(bank(false)).structCrossings, 0, 'without the shunt it is an ordinary crossing');
+  // four labelled two-pin nets A0..A3 form a bus; a lone pair does not.
+  const pairs = (names) => ({
+    width: 400, height: 300, junctions: [], wires: [],
+    symbols: [{ id: 'a', kind: 'x', x: 0, y: 0, pins: names.map((n, i) => pin(n, 0, i * 20)) },
+      { id: 'b', kind: 'x', x: 300, y: 0, pins: names.map((n, i) => pin(n, 300, i * 20)) }],
+    netLabels: names.flatMap((n, i) => [0, 300].map(x => ({ netId: n, text: n.toUpperCase(), x1: x, y1: i * 20, x2: x - 10, y2: i * 20, x: x - 12, y: i * 20, anchor: 'end' }))),
+  });
+  const bus = scoreSchematic(pairs(['a0', 'a1', 'a2', 'a3']));
+  assert.equal(bus.brokenPairs, 4);
+  assert.equal(bus.structPairs, 4, 'labels on a named bus are how people draw a bus');
+  assert.equal(scoreSchematic(pairs(['a0', 'a1', 'a2', 'clk'])).structPairs, 0, 'three are not a bus');
+});

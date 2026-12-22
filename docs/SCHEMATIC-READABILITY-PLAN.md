@@ -1139,3 +1139,66 @@ the GND port's leader, 0 -> 1; pc114 15 -> 16).
 Tests: the scorer class (`schematic-readability-ratchet`); aurora65 and
 z80-bench join the pinned baselines (`LABEL_PLACEMENT_EXEMPLAR`), so a
 change to either rule moves a pinned drawing.
+
+### Structural defects reported apart (2026-12-22, owner ruling)
+
+Some defects no placement can remove. A DIP-switch pull-down bank (switch
+on one side, chip on the other, a pull-down on every line) costs
+0+1+...+(n-1) crossings in every arrangement: lines straight to the chip
+with the resistors hanging below cross the lines beneath; resistors below
+the bank make every line entering from the switch cross the trunks left
+of it; a nested staircase is crossing-free only until the resistors join
+it. People draw these banks with plain crossings. Owner ruling: such
+defects stay counted and ratcheted, but are reported as `structural`,
+apart from `fixable` (= defects - structural), so further work aims at
+what layout can still change.
+
+- `structCrossings`: a crossing between two non-supply nets that both join
+  the same two multi-pin parts, one of them carrying a shunt to a supply.
+- `structPairs`: a labelled two-pin net whose name is a bus member (four
+  or more labelled nets share its prefix plus an index).
+
+On master (2,547 sheets): defects 293 = fixable 277 + structural 16 (bank
+crossings 11: pc96 6 of its 8, one each on four calculator sheets; bus
+label pairs 5: pc109 4, 60-retro-console 1).
+
+The measurement also corrected an earlier assumption:
+the machine sheets' label pairs are mostly NOT bus labels but
+point-to-point gate wires drawn as labels (pc110: `inv2.3Y` to `or1.1A`,
+`and1.2Y`, the clock lines). They stay fixable.
+
+Test: `schematic-readability-ratchet` ("structural defects"), with the
+boundary of each rule (no shunt, three nets) asserted as well.
+
+### Stage 11i: pair pins face their partner; machine rows on the grid (2026-12-22)
+
+The machine sheets' remaining label pairs were point-to-point wires whose
+pin sat on the far side of its box. `assignGenericPins` sorts a box's pins
+by how strongly they pull to one side and pushes the weakest across when a
+side is full; a bus output with many partners outranked a single input, so
+`buf_sum.1a1..1a3` faced away from the adder driving them, and every route
+round the box crossed something (pc117: 20 label pairs).
+
+- `pairFirst`: on overflow the pins of two-pin nets keep their side first.
+  Default on machine sheets (70+ symbols, which run no candidates), and a
+  candidate (with and without `shortFirst`) for 31-100 symbols.
+- The stage-9 sweep snaps box heights to the half pitch (9 px, `noGridY`).
+  With fractional heights a foreign wire ran 4.7 px from `areg.D2`'s pin
+  row on pc110 and its leader ended beside it (`leaderEndNear` 0 -> 2
+  without the snap).
+
+Measured and not the cause: a longer `PAIR_REACH` (300/450/600/900 px) on
+the six densest sheets left them at 134 every time.
+
+Gate (2,547 sheets, base = master with the structural scorer): defects
+293 -> 257 (fixable 277 -> 241, structural 16 unchanged), brokenPairs
+116 -> 86, crossings 73 -> 66, islands 102 -> 103. 4 sheets better, none
+worse: pc118 40 -> 25, pc117 33 -> 19, pc110 22 -> 18, pc109 19 -> 16.
+The island is a trade on pc109 (islands 3 -> 6 against crossings 9 -> 1);
+undoing it there would need a second full layout of every machine sheet
+(pc109 alone takes 11 s). The ratchet records islands 103. Audit Q2
+unchanged (71/89), goldens 50/50, O3 73. On pc117, pins of two-pin nets
+between boxes that face away from their partner: 15 -> 2.
+
+Test: `schematic-projection` ("stage 11i"), on pc117 with `pairFirst` on
+and off; it fails (15 -> 15) with the sort switched off.

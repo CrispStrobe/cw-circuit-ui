@@ -28,6 +28,18 @@
  *                  leader joining that text's net (stage 11h; the leader is
  *                  not copper, so textOnCopper never saw it)
  *   textOnText     two text boxes overlapping
+ *
+ * Structural defects (owner ruling 2026-12-22): counted above and kept in
+ * the ratchet, but also reported as `structural`, apart from `fixable`
+ * (= defects - structural), because no placement removes them:
+ *   structCrossings  a crossing between two nets that run in parallel
+ *                    between the same two multi-pin parts, one of them
+ *                    carrying a shunt to a supply (a DIP-switch pull-down
+ *                    bank: any placement costs 0+1+...+(n-1) crossings)
+ *   structPairs      a two-pin net drawn as labels whose name is a bus
+ *                    member (four or more labelled nets share its prefix
+ *                    plus an index: A0..A15, acia.D0..D7), as people draw
+ *                    a bus
  *   textOnBody     text box overlapping another symbol's body
  *   truncated      generic box whose kind name was cut to 9 characters
  *   gndHigh        ground symbol drawn in the upper half of the sheet
@@ -138,7 +150,7 @@ export function scoreSchematic(proj) {
     symbols: syms.length, nets: 0, labels: proj.netLabels.length,
     islands: 0, lonePower: 0, brokenPairs: 0, railLabels: 0, autoNames: 0,
     crossings: 0, bends: 0, textOnCopper: 0, leaderEndNear: 0, textOnLeader: 0, textOnText: 0, textOnBody: 0,
-    truncated: 0, gndHigh: 0, vccLow: 0,
+    truncated: 0, gndHigh: 0, vccLow: 0, structCrossings: 0, structPairs: 0,
     area: proj.width * proj.height,
   };
 
@@ -175,19 +187,48 @@ export function scoreSchematic(proj) {
     if (POWER_KINDS.has(s.kind)) m.lonePower++;
     else m.islands++;
   }
+  // Bus members: label texts "<prefix><index>" whose prefix four or more
+  // labelled nets share.
+  const busOf = (t) => { const mm = /^(.*?[A-Za-z_.])(\d+)$/.exec(String(t)); return mm ? mm[1].toLowerCase() : null; };
+  const busNetsBy = new Map();
+  for (const l of proj.netLabels) {
+    const b = l.port ? null : busOf(l.text);
+    if (!b) continue;
+    if (!busNetsBy.has(b)) busNetsBy.set(b, new Set());
+    busNetsBy.get(b).add(l.netId);
+  }
+  const busNets = new Set();
+  for (const nets of busNetsBy.values()) if (nets.size >= 4) for (const n of nets) busNets.add(n);
   for (const [net, pins] of pinsByNet) {
     if (powerNets.has(net)) continue; // supply nets are ports by convention, not broken pairs
-    if (pins.length === 2 && labelledNets.has(net) && !(segsByNet.get(net) || []).length) m.brokenPairs++;
+    if (pins.length === 2 && labelledNets.has(net) && !(segsByNet.get(net) || []).length) {
+      m.brokenPairs++;
+      if (busNets.has(net)) m.structPairs++;
+    }
   }
   for (const l of proj.netLabels) {
     if (powerNets.has(l.netId) && !l.port) m.railLabels++;
     if (/^N\d+$/.test(l.text)) m.autoNames++;
   }
 
+  // A pull-down bank: two non-supply nets that both join the same two
+  // multi-pin parts (the switch bank and the chip), one with a shunt.
+  const multiOn = (net) => new Set((pinsByNet.get(net) || []).filter(q => (q.sym.pins || []).length >= 3).map(q => q.sym.id));
+  const shunted = (net) => (pinsByNet.get(net) || []).some(q => (q.sym.pins || []).length === 2 &&
+    q.sym.pins.some(o => o !== q.pin && o.netId && powerNets.has(o.netId)));
+  const bankPair = (a, b) => {
+    if (powerNets.has(a) || powerNets.has(b) || !(shunted(a) || shunted(b))) return false;
+    const ma = multiOn(a); let shared = 0;
+    for (const id of multiOn(b)) if (ma.has(id)) shared++;
+    return shared >= 2;
+  };
   // Crossings between nets; bends as shared endpoints within one net.
   for (let i = 0; i < segs.length; i++) {
     for (let j = i + 1; j < segs.length; j++) {
-      if (segs[i].net !== segs[j].net && properCross(segs[i], segs[j])) m.crossings++;
+      if (segs[i].net !== segs[j].net && properCross(segs[i], segs[j])) {
+        m.crossings++;
+        if (bankPair(segs[i].net, segs[j].net)) m.structCrossings++;
+      }
     }
   }
   for (const [, list] of segsByNet) {
@@ -273,6 +314,8 @@ export async function scoreCorpus(dir) {
       if (!proj.symbols.length) continue;
       const m = scoreSchematic(proj);
       m.defects = DEFECT_KEYS.reduce((a, k) => a + m[k], 0);
+      m.structural = m.structCrossings + m.structPairs;
+      m.fixable = m.defects - m.structural;
       rows.push({ file: path.relative(dir, file), ...m });
     } catch (e) {
       failed.push({ file: path.relative(dir, file), error: String(e && e.message || e) });
@@ -285,6 +328,8 @@ export async function scoreCorpus(dir) {
 export function totalsOf(rows) {
   const out = {};
   for (const k of DEFECT_KEYS) out[k] = rows.reduce((a, r) => a + r[k], 0);
+  out.structural = rows.reduce((a, r) => a + (r.structural || 0), 0);
+  out.fixable = rows.reduce((a, r) => a + (r.fixable ?? r.defects), 0);
   out.defectFree = rows.filter(r => r.defects === 0).length;
   out.circuits = rows.length;
   return out;
@@ -316,6 +361,8 @@ async function main() {
   }
   const clean = rows.filter(r => r.defects === 0).length;
   console.log(`defect-free drawings: ${clean} / ${rows.length}`);
+  console.log(`defects ${sum('defects')} = fixable ${sum('fixable')} + structural ${sum('structural')}` +
+    ` (bank crossings ${sum('structCrossings')}, bus label pairs ${sum('structPairs')})`);
   console.log(`\nworst ${top} per symbol (defects / symbols):`);
   for (const r of [...rows].sort((a, b) => b.defects / b.symbols - a.defects / a.symbols).slice(0, top)) {
     console.log(`  ${(r.defects / r.symbols).toFixed(1).padStart(5)}  ${r.file}`);

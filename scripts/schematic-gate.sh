@@ -24,13 +24,15 @@ mkdir -p "$GATE_OUT"
 {
 echo "== ratchet"
 nice -n 5 node scripts/schematic-readability.mjs --top 0 --out "$GATE_OUT/$NEW.jsonl" \
-  --write-ratchet docs/schematic-readability-ratchet.json 2>&1 | grep defect-free
+  --write-ratchet docs/schematic-readability-ratchet.json 2>&1 | grep -E "defect-free|^defects "
 node - "$GATE_OUT/$BASE.jsonl" "$GATE_OUT/$NEW.jsonl" <<'JS'
 const fs = require('fs');
 const rows = f => new Map(fs.readFileSync(f, 'utf8').trim().split('\n').map(l => JSON.parse(l)).map(r => [r.file, r]));
 const [a, b] = process.argv.slice(2).map(rows);
 const K = ['islands', 'brokenPairs', 'crossings', 'railLabels', 'leaderEndNear', 'lonePower', 'textOnCopper', 'textOnLeader', 'textOnText', 'textOnBody'];
 const sum = (m, k) => [...m.values()].reduce((s, r) => s + (r[k] || 0), 0);
+if ([...b.values()].some(r => 'fixable' in r)) console.log('fixable', [...a.values()].some(r => 'fixable' in r) ? sum(a, 'fixable') : '?', '->', sum(b, 'fixable'),
+  'structural', sum(b, 'structural'), `(bank crossings ${sum(b, 'structCrossings')}, bus label pairs ${sum(b, 'structPairs')})`);
 console.log('total', sum(a, 'defects'), '->', sum(b, 'defects'), K.map(k => `${k} ${sum(a, k)}->${sum(b, k)}`).join(', '));
 const worse = [...b.entries()].filter(([f, r]) => a.has(f) && r.defects > a.get(f).defects).map(([f, r]) => `${f} ${a.get(f).defects}->${r.defects}`);
 const better = [...b.entries()].filter(([f, r]) => a.has(f) && r.defects < a.get(f).defects).length;

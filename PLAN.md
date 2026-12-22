@@ -8,40 +8,18 @@ start; move it to `HISTORY.md` when it lands.
 
 ## State (2026-12-22)
 
-- **Schematics:** 2,547 corpus sheets, 293 readability defects on master
-  (1,976 on 2026-12-19), 2,458 sheets defect-free. Truth audit clean,
+- **Schematics:** 2,547 corpus sheets, 257 readability defects on master
+  = 241 fixable + 16 structural (1,976 on 2026-12-19), 2,458 sheets
+  defect-free. Truth audit clean,
   50/50 goldens equivalent, O3 agreement 73 %. On the 50 golden circuits
   ours have 33 defects, the hand drawings 38. Per-stage ledger:
-  `docs/SCHEMATIC-READABILITY-PLAN.md` (stages 1 to 11h).
+  `docs/SCHEMATIC-READABILITY-PLAN.md` (stages 1 to 11i).
 - **Interop:** every exporter round-trips the sample exactly (KiCad sch/net,
   EAGLE, EasyEDA, SPICE, LTspice, Wokwi, Circuit JSON); importers never drop
   an unknown part (`generic_ic`).
 
 ## Lanes in progress
 
-- **SCHEM-MACHINE-PAIRS (stage 11i)** — branch `feat/schematic-machine-pairs`
-  (WIP commit, not yet a PR). Two changes:
-  - `opts.pairFirst`: when a generic box overflows a side, pins of two-pin
-    nets keep the side facing their partner before bus pins. On by default
-    for machine sheets (70+ symbols), a candidate for 31–100.
-  - The stage-9 machine sweep places boxes on the half-pitch grid (9 px,
-    `opts.noGridY` switches it off). Fractional heights put a wire 4.7 px
-    from a pin row (`leaderEndNear` on pc110).
-
-  Measured so far: pc110 22→18, pc117 33→19, pc118 40→25, pc109 19→16. The
-  full gate (against master's rows scored with the structural scorer) was
-  running at handoff.
-
-  **Remaining:**
-  1. Read the gate (worse sheets, audit, goldens, suite).
-  2. Write a test that fails with `pairFirst` off: a generic box whose
-     overflow pins face away.
-  3. Ledger entry "Stage 11i".
-  4. PR, then merge on green.
-- **SCHEM-STRUCTURAL** — PR #298 (merge-on-green watcher). The scorer
-  reports `structural` (pull-down bank crossings, bus label pairs) apart from
-  `fixable`. Master: 293 = 277 fixable + 16 structural. When it has landed,
-  move it to `HISTORY.md`.
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
   repo). Use them as evidence for conventions, via
@@ -51,8 +29,8 @@ start; move it to `HISTORY.md` when it lands.
 
 Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
 
-1. **Machine sheets after 11i** (pc118, pc117, pc110, pc109: still about
-   80 defects).
+1. **Machine sheets after 11i** (pc118 25, pc117 19, pc110 18, pc109 16,
+   pc114 15).
    - What is left: point-to-point gate wires drawn as labels (`inv2.3Y` →
      `or1.1A`), islands of single gates, crossings on pc118 (8).
    - Start by listing each broken pair's two pins: side, position,
