@@ -128,9 +128,16 @@ function projectChosen(parts, nets) {
   // if the sheet's cost falls: it wins in combination with whichever
   // candidate won (eater6502-vdp-hello 2 -> 0), and lost as a default
   // (ttl-clock-module 0 -> 1).
-  if (CANDIDATE_LAYOUTS && !opts.selfGroup && layoutCost(layout) > 0) {
-    const g = layoutWithWidening(parts, nets, {...opts, selfGroup: true});
-    if (layoutCost(g) < layoutCost(layout)) { layout = g; opts = {...opts, selfGroup: true}; }
+  // Stage 11l's stepped-out pendants (`stagger`) the same way: as a default
+  // they helped nine small sheets inside whichever candidate won
+  // (school-intercom 1 -> 0) and cost four others (lab-metal-detector).
+  if (CANDIDATE_LAYOUTS) {
+    for (const v of [{selfGroup: true}, {stagger: true}, {noSelfPair: true}]) {
+      if (layoutCost(layout) === 0) break;
+      if (Object.keys(v).every(k => opts[k])) continue;
+      const o = {...opts, ...v}, g = layoutWithWidening(parts, nets, o);
+      if (layoutCost(g) < layoutCost(layout)) { layout = g; opts = o; }
+    }
   }
   // Stage 6b: upright two-lead parts, tried LAST on the chosen layout and
   // kept unless the sheet's own cost rises. Folded into every candidate it
@@ -200,7 +207,12 @@ function bestFlatLayout(parts, nets) {
       {growShift: true},
       // stage 11l: pendants stepped out along their row (pull-down banks)
       {pendant: true, multiPendant: true, stagger: true, noFlow: true}, {pendant: true, multiPendant: true, stagger: true}];
-  for (const opts of list) tryOne(opts);
+  // Stage 11l: every candidate that seats shunts on 3+-pin nets also runs
+  // with them stepped out along their row (`stagger`). As a default it
+  // helped nine small sheets and cost four; as twins neither set is lost.
+  const twins = list.filter(o => o.multiPendant && !o.stagger && !list.some(p => p.stagger && sameOpts(p, {...o, stagger: true})))
+    .map(o => ({...o, stagger: true}));
+  for (const opts of [...list, ...twins]) tryOne(opts);
   let best = tried[0];
   for (const t of tried.slice(1)) if (layoutCost(t.layout) < layoutCost(best.layout)) best = t;
   // small sheets are cheap to lay out: every candidate gets its forest there
@@ -210,7 +222,8 @@ function bestFlatLayout(parts, nets) {
   // tried are then a superset of before, and no sheet can get worse.
   const byCost = [...tried].sort((a, b) => layoutCost(a.layout) - layoutCost(b.layout));
   const ranked = n <= FOREST_ALL_SYMBOLS ? byCost
-    : [...byCost.filter(t => !t.opts.multiPendant).slice(0, tries), ...byCost.filter(t => t.opts.multiPendant).slice(0, 2)];
+    : [...byCost.filter(t => !t.opts.multiPendant).slice(0, tries), ...byCost.filter(t => t.opts.multiPendant && !t.opts.stagger).slice(0, 2),
+      ...byCost.filter(t => t.opts.stagger).slice(0, 2)];
   for (const t of ranked) {
     if (big || !forestCould(t.layout)) continue;
     const f = layoutWithWidening(parts, nets, t.opts);
@@ -243,6 +256,10 @@ const FLOW_CANDIDATES = [{above: true}];
 // text, on bodies and on leaders, so a candidate the scorer rated better
 // could lose (pc106: 4 against the chosen 5).
 let exactCost = true;
+function sameOpts(a, b) {
+  const ka = Object.keys(a).filter(k => a[k]), kb = Object.keys(b).filter(k => b[k]);
+  return ka.length === kb.length && ka.every(k => b[k] === a[k]);
+}
 function layoutCost(r) {
   if (r._cost != null) return r._cost;
   if (!exactCost) return layoutCostApprox(r);
@@ -951,12 +968,13 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       if (side.length >= cap) side = side === L ? R : L;
       side.push(t);
     }
-    // Stage 11k candidate `selfGroup`: both ends of a net inside one package
-    // go to one side, in neighbouring rows: one short wire beside the box
-    // (a default cost ttl-clock-module a crossing). Each end had no
+    // Stage 11k: both ends of a net inside one package go to one side, in
+    // neighbouring rows: one short wire beside the box. On by default (nine
+    // sheets need it); `noSelfPair` is tried on the chosen layout (it gives
+    // ttl-clock-module its crossing back). Each end had no
     // partner to face, so they fell on opposite sides and the wire had to go
     // round the chip (glue2.2y -> glue2.3b in the 6502 benches: labels).
-    if (opts.selfGroup) {
+    if (!opts.noSelfPair) {
       for (const t of info) {
         if (!t.self) continue;
         const mates = info.filter(u => u !== t && u.self === t.self);
