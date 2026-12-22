@@ -1233,8 +1233,11 @@ candidate where the gate showed a sheet it hurt.
   (the script re-exports it) and `layoutCost` is its defect total, every
   ratcheted class. The old restatement missed text on copper, text on text,
   on bodies and on leaders, so a candidate the scorer rated better could
-  lose (pc106: 4 against the chosen 5). `options.approxCost` keeps the old
-  cost for comparison; on the sheets checked the choice did not change.
+  lose (pc106: 4 against the chosen 5, before 11k/11l changed its
+  candidates). `options.approxCost` keeps the old cost for comparison. On
+  the 70 non-machine sheets that still have defects the two costs now
+  choose layouts with the same count, so 11m has no test: it is kept
+  because the cost is the scorer by definition, not a copy that drifts.
 - **11n, switch banks (candidate `bank`).** A box whose every signal pin
   carries a pull-down (a DIP switch with VCC on its other side) is planned
   at twice its height and puts its pins on every other slot, 36 px apart;
