@@ -3,7 +3,7 @@
  *
  * This kind was omitted from the deck entirely, so `pc54-opamp-follower`
  * refused as `unrepresented-part: U1` -- honest, and a comparison we were
- * simply not having. bw-board's stamp is
+ * simply not having. cw-board's stamp is
  * `clamp(gain * (inp - inn), railLow, railHigh)`, and ngspice can say that.
  *
  * WHICH FORM, AND WHY NOT THE OBVIOUS ONE. An `E ... TABLE` looks right and is

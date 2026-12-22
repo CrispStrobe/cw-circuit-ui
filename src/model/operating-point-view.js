@@ -1,4 +1,4 @@
-/** UI adapter for bw-board's operatingPoint result. This module never solves. */
+/** UI adapter for cw-board's operatingPoint result. This module never solves. */
 
 export function blockersFromImport(result, format, sourceName) {
   const context = { format: format || null, sourceName: sourceName || null };
@@ -30,7 +30,7 @@ export function runOperatingPointAnalysis(board, blockers = []) {
     };
   }
   if (!board || typeof board.operatingPoint !== 'function') {
-    return { ok: false, reason: 'The injected bw-board engine does not provide DC operating-point analysis.' };
+    return { ok: false, reason: 'The injected cw-board engine does not provide DC operating-point analysis.' };
   }
   let result;
   try {

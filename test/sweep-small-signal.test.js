@@ -1,12 +1,12 @@
 /**
  * X2.1 — the true small-signal AC path, in the UI, with its honesty attached.
  *
- * bw-board's `runAc` linearises the circuit at its DC operating point and
+ * cw-board's `runAc` linearises the circuit at its DC operating point and
  * solves the complex network once per frequency. That is a different
  * measurement from `runAcSweep`, which drives a real sine in and correlates
  * the response the way a scope would, and the difference is not speed: the
  * linearised answer is exact for a circuit that IS linear at that bias, and
- * meaningless for one that is not. bw-board says which case it is per point
+ * meaningless for one that is not. cw-board says which case it is per point
  * (`outOfLinear`, spec-updates/ac-operating-region.md) — until this landed,
  * nothing in the UI consumed that, so a railed stage's ideal gain was drawn as
  * a smooth curve with nothing to distinguish it from a measurement.

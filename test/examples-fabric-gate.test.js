@@ -1,7 +1,7 @@
 /**
  * Designer-side examples gate: breadboard-fabric circuits.
  *
- * The engine-side gate (bw-board test/examples-gate.test.mjs) validates
+ * The engine-side gate (cw-board test/examples-gate.test.mjs) validates
  * all non-breadboard gallery circuits. This is the COMPLEMENT: it walks
  * the same examples directory and validates the ones containing breadboard
  * parts — which only the designer's loader can expand (holes → strips → nets).

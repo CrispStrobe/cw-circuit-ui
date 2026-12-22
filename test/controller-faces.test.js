@@ -209,7 +209,7 @@ test('joystick value contract: x/y range -1..1', () => {
   const cs = boardSrc.indexOf('JOYSTICK: 2-axis');
   const block = boardSrc.slice(cs, cs + 500);
   assert.ok(block.includes('-1..1'), 'documents -1..1 range');
-  assert.ok(block.includes('bw-board joystick'), 'references bw-board device');
+  assert.ok(block.includes('cw-board joystick'), 'references cw-board device');
 });
 
 test('slider value contract: value range 0..1', () => {

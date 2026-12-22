@@ -7,8 +7,8 @@ import {readFileSync, mkdtempSync, mkdirSync, writeFileSync, copyFileSync, rmSyn
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {CP1_TERMINALS} from 'bw-board/devices/cp1.js';
-import {extractCp1Machine} from 'bw-board/cp1-extract.js';
+import {CP1_TERMINALS} from 'cw-board/devices/cp1.js';
+import {extractCp1Machine} from 'cw-board/cp1-extract.js';
 import {createCp1ConnectorAssets} from '../scripts/generate-cp1-connector.mjs';
 import {ART_FACE_KINDS, artPinOffsets, artFaceLayout} from '../src/model/part-art.js';
 import {getSidecar} from '../src/model/parts-registry.js';

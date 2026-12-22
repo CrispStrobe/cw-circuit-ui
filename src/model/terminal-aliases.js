@@ -54,7 +54,7 @@ export const KIND_ALIASES = {
  * Params an alias must carry so the target kind means the same thing. A
  * potato cell collapsed onto a bare `vsource` had no `volts`, so it solved as
  * the board's 5 V through zero ohms. Only fills params the part did not set;
- * the numbers mirror bw-board's potato_battery / lemon_battery devices, which
+ * the numbers mirror cw-board's potato_battery / lemon_battery devices, which
  * are used instead whenever the engine has them (ENGINE_MODEL_WINS).
  * @type {Record<string, Record<string, number|string>>}
  */
@@ -69,9 +69,9 @@ export const ALIAS_PARAM_DEFAULTS = {
 export const TERMINAL_ALIASES = {
   // attiny88 pin 22: the PDIP-28 does not bond out port A (PA0-PA3 reach a pad
   // only on the 32-pin QFN), so pin 22 is a SECOND GND that somebody needed a
-  // name for. Renamed `pa0` -> `gnd2` in bw-board e1bda3f, which owns terminal
+  // name for. Renamed `pa0` -> `gnd2` in cw-board e1bda3f, which owns terminal
   // names. 135 shipped circuits carry `pa0` in seat.leadMap and migrate here.
-  // PA0-PA3 still exist in bw-board's ATTINY88_PINS — those are the DIE's
+  // PA0-PA3 still exist in cw-board's ATTINY88_PINS — those are the DIE's
   // registers, which the package simply cannot reach.
   attiny88: { pa0: 'gnd2' },
   // A single-digit display's common pin is `common` in the engine, and `com`
@@ -161,7 +161,7 @@ export const TERMINAL_ALIASES = {
  * for the same reason: a registered model is strictly more truthful than the
  * generic surface it would collapse to.
  *
- * `74hc595` is the case that motivated this. bw-board registers a full 74HC595
+ * `74hc595` is the case that motivated this. cw-board registers a full 74HC595
  * (src/devices/tier3-parts.js) declaring `vcc`, `gnd`, `srclr`, the `qh_s`
  * cascade output and BOTH q-namespaces; the built-in `shift_register` it was
  * aliased to declares twelve abstract terminals and NO POWER PINS AT ALL. Nine
@@ -171,14 +171,14 @@ export const TERMINAL_ALIASES = {
  * gap rather than an error. TERMINAL_ALIASES could not rescue them either:
  * there is nothing on the target to map `vcc` and `gnd` TO.
  *
- * The alias itself is NOT removed. A file saved before bw-board registered the
+ * The alias itself is NOT removed. A file saved before cw-board registered the
  * 74hc595 model, loaded against an engine that still lacks it, must keep
  * collapsing exactly as it did — that is what an alias map is for. This set
  * only says "ask the engine first".
  *
  * @type {Set<string>}
  */
-// function_gen, oscilloscope, potato_battery and lemon_battery are bw-board
+// function_gen, oscilloscope, potato_battery and lemon_battery are cw-board
 // devices since fix/engine-gaps-4 (2026-11-23): out/gnd, ch1/ch2/gnd leads,
 // and the cells' own EMF and internal resistance instead of a 5 V vsource.
 export const ENGINE_MODEL_WINS = new Set(['74hc595', 'function_gen', 'oscilloscope',

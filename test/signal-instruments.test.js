@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Circuit, resetIds } from '../src/model/circuit.js';
-import { SignalCapture } from 'bw-board/signal-capture.js';
+import { SignalCapture } from 'cw-board/signal-capture.js';
 import {
   createInstrumentSignalCapture, createScopeAudioBinding, createVideoBinding,
 } from '../src/model/signal-instruments.js';
@@ -169,7 +169,7 @@ describe('video instrument capture', () => {
 describe('live instrument UIs use the capture contract', () => {
   it('ScopePanel records scope audio with source/rendering and clears on input removal', () => {
     const src = read('src/components/ScopePanel.jsx');
-    assert.match(src, /from 'bw-board\/signal-capture\.js'/);
+    assert.match(src, /from 'cw-board\/signal-capture\.js'/);
     assert.match(src, /from '\.\.\/model\/signal-instruments\.js'/);
     assert.match(src, /createScopeAudioBinding\(instrumentCapture/);
     assert.match(src, /name: 'scope-audio', rendering: 'analog'/);
@@ -185,7 +185,7 @@ describe('live instrument UIs use the capture contract', () => {
 
   it('VdpScreen records frames (and sync loss) with source/rendering and disconnects on unmount', () => {
     const src = read('src/components/VdpScreen.jsx');
-    assert.match(src, /from 'bw-board\/signal-capture\.js'/);
+    assert.match(src, /from 'cw-board\/signal-capture\.js'/);
     assert.match(src, /from '\.\.\/model\/signal-instruments\.js'/);
     assert.match(src, /createVideoBinding\(instrumentCapture/);
     assert.match(src, /videoBindingRef\.current\.record\(v, \{ tMs: captureNow\(\) \}\)/);

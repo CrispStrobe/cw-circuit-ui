@@ -1,7 +1,7 @@
 /**
  * VAF CROSSES BOTH BOUNDARIES OR IT IS WORSE THAN ABSENT.
  *
- * bw-board's Ebers-Moll stamp now carries a forward Early voltage, and that
+ * cw-board's Ebers-Moll stamp now carries a forward Early voltage, and that
  * makes VAF a value with two crossings to get right:
  *
  *   IMPORT   a foreign deck's `.MODEL Q NPN (... VAF=100 ...)` must land on the

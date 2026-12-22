@@ -1,7 +1,7 @@
 /** Electrical contracts for the oscilloscope leads.
  *
  * `ideal` is the historical debugger tap: it does not load the circuit and an
- * omitted reference keeps bw-board's implicit ground behaviour.  The passive
+ * omitted reference keeps cw-board's implicit ground behaviour.  The passive
  * presets are deliberately ordinary bench-probe approximations, not claims
  * about a particular manufacturer's compensated probe or scope front end.
  */

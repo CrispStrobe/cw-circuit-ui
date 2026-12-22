@@ -12,7 +12,7 @@
  *
  * Authoring rules, each one load-bearing:
  *
- *   - TERMINAL NAMES ARE THE ENGINE'S. `terminalsForKind` asks bw-board
+ *   - TERMINAL NAMES ARE THE ENGINE'S. `terminalsForKind` asks cw-board
  *     first, so a wire naming the datasheet's `S1` on a 74HC283 lands on
  *     nothing — the engine spells the bit slices `s0..s3`. Same for the
  *     CD4511, whose segment outputs are `qa..qg` and whose blanking pin

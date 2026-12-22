@@ -1,5 +1,5 @@
 /**
- * The field probe (bw-board src/fields.js) is placeable, seatable, wireable
+ * The field probe (cw-board src/fields.js) is placeable, seatable, wireable
  * and turnable on the same surfaces as its nearest relatives: the antenna (a
  * one-lead part drawn from its art) and the tuning capacitor (a knob). The
  * junction-noise transistor is an npn preset with bvEbo. A noisy coil current
@@ -9,11 +9,11 @@
  * loads the way a headless gate does, with no sidecars registered.
  */
 import { setEngine } from '../src/engine.js';
-import { BoardImpl } from 'bw-board/board.js';
-import { inferNetlist, checkWiring } from 'bw-board/infer-netlist.js';
-import { getDevice } from 'bw-board/devices.js';
-import { registerAllDevices } from 'bw-board/register-all.js';
-import { getMaxCurrent, PORT_LIMITS } from 'bw-board/current-ratings.js';
+import { BoardImpl } from 'cw-board/board.js';
+import { inferNetlist, checkWiring } from 'cw-board/infer-netlist.js';
+import { getDevice } from 'cw-board/devices.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
+import { getMaxCurrent, PORT_LIMITS } from 'cw-board/current-ratings.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

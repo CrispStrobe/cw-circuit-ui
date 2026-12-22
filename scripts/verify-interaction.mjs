@@ -1824,7 +1824,7 @@ try {
 
   // 12. D21 — a placed multimeter must not destroy the board it measures.
   //     Until 2026-08-29 the meter was filtered out of the netlist while its
-  //     probe terminals stayed in the nets, so bw-board's validator rejected
+  //     probe terminals stayed in the nets, so cw-board's validator rejected
   //     the WHOLE netlist and the engine went to zero parts. Measured before
   //     the fix on a five-part bench: 5 engine parts before the probes were
   //     wired, 0 after, and the meter then read a fabricated 0 V.

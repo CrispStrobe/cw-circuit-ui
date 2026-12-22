@@ -12,11 +12,11 @@
  *   2. the pads are where the face draws them — every terminal offset finite
  *      and on a pad ring of the copied art (PyBadge's were NaN until now);
  *   3. the kind reaches the engine: a passthrough, so it is never rejected,
- *      keeping its identity when bw-board registers it;
+ *      keeping its identity when cw-board registers it;
  *   4. through the whole designer model, setPin on the board's pad lights an
  *      LED at 3.3 V logic and readPin sees a button — measured, not mocked.
  *
- * Section 4 needs a bw-board that registers these kinds (bw-board PR #44).
+ * Section 4 needs a cw-board that registers these kinds (cw-board PR #44).
  * Against an older pin it SKIPS by name, saying so; it never passes vacuously.
  */
 
@@ -70,7 +70,7 @@ describe('pad names are MakeCode pin names, lowercased', () => {
       assert.deepEqual([...model.terminals], pads(kind), kind);
       compared++;
     }
-    if (compared === 0) t.skip('the pinned bw-board registers none of these kinds yet (bw-board PR #44)');
+    if (compared === 0) t.skip('the pinned cw-board registers none of these kinds yet (cw-board PR #44)');
   });
 });
 
@@ -199,7 +199,7 @@ describe('a seated MakeCode board reaches the engine', () => {
   for (const [kind, out, inp, v3, gnd] of BENCHES) {
     it(`${kind}: setPin('${out}') lights an LED at 3.3 V; readPin('${inp}') sees a button`, (t) => {
       if (!getEngine().getDevice(kind)) {
-        t.skip(`the pinned bw-board has no '${kind}' model, so it runs as the generic 'mcu' surface (bw-board PR #44)`);
+        t.skip(`the pinned cw-board has no '${kind}' model, so it runs as the generic 'mcu' surface (cw-board PR #44)`);
         return;
       }
       const { c, r, d } = ledBench(kind, out, gnd);

@@ -1,6 +1,6 @@
 /**
  * Supply-current warning — the USB 500 mA rail budget, separate from
- * the 120 mA chip budget. bw-board 24a506d added this; these tests
+ * the 120 mA chip budget. cw-board 24a506d added this; these tests
  * verify it reaches the DRC overlay.
  */
 
@@ -42,7 +42,7 @@ describe('supply-current warning path', () => {
   });
 
   it('engine supply-current warning has type and partIds', () => {
-    // Verify the warning shape from bw-board — it must have the fields
+    // Verify the warning shape from cw-board — it must have the fields
     // our merge code expects (type, partIds, message).
     const c = setup();
     c.addPart('vcc', {}, 0, 0);

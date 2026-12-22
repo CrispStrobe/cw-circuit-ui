@@ -4,7 +4,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Circuit} from '../src/model/circuit.js';
-import {CARDIAC_TERMINALS} from 'bw-board/devices/cardiac.js';
+import {CARDIAC_TERMINALS} from 'cw-board/devices/cardiac.js';
 import {createCardiacConnectorAssets} from '../scripts/generate-cardiac-connector.mjs';
 import {getSidecar} from '../src/model/parts-registry.js';
 import {ART_FACE_KINDS, artPinOffsets} from '../src/model/part-art.js';

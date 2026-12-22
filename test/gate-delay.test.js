@@ -16,9 +16,9 @@
  * ships as dedicated silicon (the 74182 uses 5-input gates) instead of
  * being something you assemble from a bag of quad-gate chips.
  *
- * Widening a gate needs params.inputs, which bw-board honoured everywhere
+ * Widening a gate needs params.inputs, which cw-board honoured everywhere
  * except netlist validation until f727c02 — so this file requires a
- * bw-board at or after that commit.
+ * cw-board at or after that commit.
  */
 
 import './_setup.js';

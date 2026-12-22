@@ -19,7 +19,7 @@
  * @property {Array<{name: string, x: number, y: number}>} terminals
  *   ORDER IS LOAD-BEARING. A sidecar is consulted before circuit.js's own
  *   terminalsForKind case, so this array's order becomes the order of
- *   `part.terminals`, and downstream contracts assert it — bw-board's E/G
+ *   `part.terminals`, and downstream contracts assert it — cw-board's E/G
  *   cards are specified as outp/outn/inp/inn and a test holds that through
  *   Circuit.fromJSON. Authoring a sidecar in reading order instead broke it
  *   on 2026-09-14, correctly by the author's lights, because nothing here
@@ -68,7 +68,7 @@ export function resolveArtSlug(kind) {
 
 /**
  * A 74HCT chip has its 74HC twin's package and pinout (TTL input thresholds
- * are the only difference), and bw-board registers e.g. 74hct245 as the
+ * are the only difference), and cw-board registers e.g. 74hct245 as the
  * 74hc245 device. Without its own sidecar the HCT kind borrows the twin's,
  * relabelled, so it is drawn and seated instead of floating as a box.
  * @param {string} kind
@@ -156,7 +156,7 @@ export function sidecarTerminalPositions(kind) {
   const pos = {};
   for (const t of sc.terminals) {
     pos[t.name] = { x: t.x, y: t.y };
-    // An alias is a second name bw-board accepts for the SAME metal, not a
+    // An alias is a second name cw-board accepts for the SAME metal, not a
     // second pin: it shares its twin's coordinates exactly.
     if (Array.isArray(t.aliases)) {
       for (const a of t.aliases) pos[a] = { x: t.x, y: t.y };
@@ -194,7 +194,7 @@ export function sidecarCenterOffsets(kind) {
 /**
  * Alias → physical-twin pairs declared by a kind's sidecar.
  *
- * bw-board registers some devices under two namespaces over one set of
+ * cw-board registers some devices under two namespaces over one set of
  * legs (74hc595's ser/data, stc15_mcu's P3.0/p3.0). The sidecar marks the
  * second spelling on the pin it belongs to; this is the flat view of that,
  * for callers that hold a name→position map and need the extra keys.

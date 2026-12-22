@@ -6,7 +6,7 @@
  * the GND column routed (on the empty bottom layer) onto the pad that
  * shares the key's internal terminal with the LED side. The copper never
  * touches the LED route; the DRC names it terminal-short; and when the
- * lifted circuits are handed to bw-board's real engine:
+ * lifted circuits are handed to cw-board's real engine:
  *
  *   healthy board:  key unpressed → LED dark        (brightness ≈ 0)
  *   faulty board:   key soldered pressed → LED LIT  (brightness ≈ 0.5+)

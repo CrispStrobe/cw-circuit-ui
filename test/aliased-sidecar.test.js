@@ -11,8 +11,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { KIND_ALIASES } from '../src/model/terminal-aliases.js';
 import { moduleTerminalLayout } from '../src/model/module-layout.js';
-import { registerAllDevices } from 'bw-board/register-all.js';
-import { getDevice } from 'bw-board/devices.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
+import { getDevice } from 'cw-board/devices.js';
 
 registerAllDevices();
 
@@ -26,7 +26,7 @@ const names = sc => (sc?.terminals || []).map(t => t.name);
 test('light_sensor: no longer aliased to ldr, the engine models the module on vcc/gnd/out', () => {
   assert.equal(KIND_ALIASES.light_sensor, undefined, 'light_sensor must resolve to itself');
   const model = getDevice('light_sensor');
-  assert.ok(model, 'bw-board registers a light_sensor device');
+  assert.ok(model, 'cw-board registers a light_sensor device');
   assert.deepEqual([...model.terminals].sort(), ['gnd', 'out', 'vcc']);
 });
 

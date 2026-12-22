@@ -30,5 +30,5 @@
       }
     }
   },
-  "_note": "Handheld IR remote. The engine (bw-board ir_remote) models its emitter: an IR LED, anode and cathode, transmitting while forward-biased. Its two leads are drawn out of the bottom of the remote so it can be wired and seated like the LED it is."
+  "_note": "Handheld IR remote. The engine (cw-board ir_remote) models its emitter: an IR LED, anode and cathode, transmitting while forward-biased. Its two leads are drawn out of the bottom of the remote so it can be wired and seated like the LED it is."
 }

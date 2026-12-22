@@ -1,5 +1,5 @@
 /**
- * The SPICE exporter's `.model` bodies are DERIVED from bw-board's parts
+ * The SPICE exporter's `.model` bodies are DERIVED from cw-board's parts
  * library, not kept here. A golden deck cannot prove that: a copied number
  * equals the library's number until the day the library moves, which is
  * exactly how `.model LED Rs=5` lived beside the solver's rd = 10 for weeks.
@@ -10,8 +10,8 @@ import './_setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { toSpice, junctionModel } from '../src/model/exporters/spice.js';
-import { spiceModelFor, cardFor, resolveParams, allCards, cardAliases, classDefaults } from 'bw-board/parts-library.js';
-import { ledVf } from 'bw-board/led-color.js';
+import { spiceModelFor, cardFor, resolveParams, allCards, cardAliases, classDefaults } from 'cw-board/parts-library.js';
+import { ledVf } from 'cw-board/led-color.js';
 
 const netlistWith = (parts) => ({
   parts,
@@ -113,7 +113,7 @@ test('a named diode takes its junction numbers from the card; a bare one takes t
 });
 
 test('an LED without vf exports the forward voltage the engine solves it at: its colour\'s', () => {
-  // bw-board ed9bd4d (2026-11-23): an LED with no `vf` takes its colour's
+  // cw-board ed9bd4d (2026-11-23): an LED with no `vf` takes its colour's
   // typical drop (led-color.js, red 1.9 V), which is what mna.js calibrates
   // the junction at. The exporter kept classDefaults('led').vf = 2.0, so the
   // canonical red-LED bench solved 1.650 V in the engine and 1.748 V in
@@ -134,7 +134,7 @@ test('an LED without vf exports the forward voltage the engine solves it at: its
 
 test('a bare transistor exports the GENERIC card, with the beta the solver uses', () => {
   // The symbol table names a PART NUMBER — `2N2222` for npn, `2N2907` for pnp —
-  // and both carry Bf = 200 while bw-board's default for a transistor with no
+  // and both carry Bf = 200 while cw-board's default for a transistor with no
   // params is 100. So an unconfigured transistor was exported as a device the
   // engine does not solve. Measured on `10-motor-speed`: engine collector
   // 0.912 V (still active at Bf = 100), ngspice 0.147 V (saturated at
@@ -160,7 +160,7 @@ test('a bare transistor exports the GENERIC card, with the beta the solver uses'
       + 'transistor is not a 2N2222; it is the generic card, whose numbers are the ones the '
       + 'solver uses for a part with no params.');
     // THE LOAD-BEARING ASSERTION. The generic card's beta must be the beta
-    // bw-board solves a bare transistor with, or the deck and the solve are two
+    // cw-board solves a bare transistor with, or the deck and the solve are two
     // devices again under a different name.
     assert.equal(card.params.beta, classDefaults(kind).beta,
       `the generic ${kind} card says beta ${card.params.beta} and the solver's class default `
@@ -178,13 +178,13 @@ test('a kind with no generic card falls back to the symbol table, and says which
   // returned something for every kind would satisfy the loop and quietly stop
   // the symbol table ever being consulted.
   //
-  // At a bw-board pin before e175bf4 that kind was `pnp`, which had no generic
+  // At a cw-board pin before e175bf4 that kind was `pnp`, which had no generic
   // card; after it, `pnp` has one.
   //
   // THE SUBJECT MOVED AGAIN, and this is why it is not `tip120` any more.
   // `tip120` still has no generic card, but it no longer travels the card path
   // AT ALL: the exporter now writes it as a resistor plus an `S` switch,
-  // because that is what bw-board's stamp is, and the symbol table is never
+  // because that is what cw-board's stamp is, and the symbol table is never
   // consulted for it. Asserting a `Q1` element line for a tip120 would be a
   // claim about a subject that has left. See
   // test/spice-export-tip120-switch.test.js for what it does instead.
@@ -211,7 +211,7 @@ test('a kind with no generic card falls back to the symbol table, and says which
 });
 
 test('an IRRELEVANT part in the netlist does not change another part\'s emitted model', () => {
-  // The shape, generalised from a bw-board defect found on 2026-09-13 (see
+  // The shape, generalised from a cw-board defect found on 2026-09-13 (see
   // BLOCKED.md): `_junctionHeadroomV` summed vf over EVERY junction in the
   // netlist and fed one number to the per-part model chooser, so an unrelated
   // LED flipped another LED's model and moved its current 13 %. Nothing caught

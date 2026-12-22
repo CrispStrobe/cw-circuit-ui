@@ -16,7 +16,7 @@ import './_setup.js';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { importSpice } from '../src/importers/spice.js';
-import { mosVth } from 'bw-board/mna.js';
+import { mosVth } from 'cw-board/mna.js';
 
 const deck = (mLine, model = '.model NM NMOS(VTO=1 KP=100u GAMMA=0.5 PHI=0.6)') =>
   ['* bulk wiring', 'Vdd vdd 0 DC 10', 'Vg g 0 DC 4',

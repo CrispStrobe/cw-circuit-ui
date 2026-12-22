@@ -149,7 +149,7 @@ export function artTerminalOffsets(sidecar) {
 
 /**
  * The canvas pins of an art face: every terminal at its art leg, and every
- * alias (a second name bw-board accepts for the same leg) at its twin's.
+ * alias (a second name cw-board accepts for the same leg) at its twin's.
  */
 export function artPinOffsets(sidecar) {
   const out = artTerminalOffsets(sidecar);
@@ -164,7 +164,7 @@ export function artPinOffsets(sidecar) {
 
 /**
  * The geometry a part's art face is drawn with: the sidecar itself, or the
- * `variantArt` entry its params select. bw-board models some parts in two
+ * `variantArt` entry its params select. cw-board models some parts in two
  * forms behind a param (the MQ gas sensor as a bare element or a module, the
  * stepper unipolar or bipolar); each form has its own legs and its own art.
  * An entry marked `default` is the engine's form when the param is unset.

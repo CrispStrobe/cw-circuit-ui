@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AyPattern } from 'bw-board/ay-pattern.js';
+import { AyPattern } from 'cw-board/ay-pattern.js';
 
 /**
  * AyFace — circuits-editor face for the W65C02 music workstation.

@@ -16,7 +16,7 @@
  *                      examples to this harness displaced that panel, and the
  *                      tests had no way back to it.
  *   ?lesson=386dx    — editable Intel386 DX memory and POST lesson
- *   ?lesson=386dx-com1 — wired COM1 echo lesson when supplied by bw-board
+ *   ?lesson=386dx-com1 — wired COM1 echo lesson when supplied by cw-board
  *   ?lang=de         — the German designer
  *   (default)        — standalone demo mode
  */
@@ -26,13 +26,13 @@ import { createRoot } from 'react-dom/client';
 import './model/sidecar-loader.js';
 
 import { setEngine } from './engine.js';
-import { BoardImpl } from 'bw-board/board.js';
-import { inferNetlist, checkWiring } from 'bw-board/infer-netlist.js';
-import { registerAllDevices } from 'bw-board/register-all.js';
-import { getDevice } from 'bw-board/devices.js';
-import { runDcSweep, runAcSweep, logSpace } from 'bw-board/sweep.js';
-import { extractCp1Machine } from 'bw-board/cp1-extract.js';
-import * as wired386DXBoard from 'bw-board/experimental/i80386dx-memory-board.js';
+import { BoardImpl } from 'cw-board/board.js';
+import { inferNetlist, checkWiring } from 'cw-board/infer-netlist.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
+import { getDevice } from 'cw-board/devices.js';
+import { runDcSweep, runAcSweep, logSpace } from 'cw-board/sweep.js';
+import { extractCp1Machine } from 'cw-board/cp1-extract.js';
+import * as wired386DXBoard from 'cw-board/experimental/i80386dx-memory-board.js';
 import { createI80386DXLesson, WIRED_386DX_COM1 } from './model/i80386dx-wired-lesson.js';
 
 // The dev app must register devices like production (lite) does, or every
@@ -40,7 +40,7 @@ import { createI80386DXLesson, WIRED_386DX_COM1 } from './model/i80386dx-wired-l
 // board sits empty — found by the A2 Playwright acceptance, 2026-08-18.
 registerAllDevices();
 // getDevice makes the engine's device model the AUTHORITY for terminal
-// names. Without it the catalog invents terminals bw-board does not have
+// names. Without it the catalog invents terminals cw-board does not have
 // (addPart('vreg') minted a/b against in/out/gnd) and checkWiring rejects
 // the netlist WHOLE — one part, no wires, and the board renders empty.
 // The sweep instrument was UNREACHABLE in this harness until 2026-08-29: the

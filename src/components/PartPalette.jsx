@@ -118,7 +118,7 @@ const CATEGORIES = [
     name: 'Passive',
     parts: [
       { kind: 'resistor', label: 'Resistor 1kΩ', params: { ohms: 1000 }, color: '#e67e22' },
-      // The thermal model is OPT-IN per part (bw-board src/thermal.js): rth
+      // The thermal model is OPT-IN per part (cw-board src/thermal.js): rth
       // (K/W to the air) and thermalTau (s) make a part warm up from what it
       // dissipates; a part whose heatedBy names this one feels a share
       // (thermalCoupling 0..1) of its rise. The params ride here so the
@@ -129,27 +129,27 @@ const CATEGORIES = [
       { kind: 'polarized_cap', label: 'Electrolytic 100µF', params: { farads: 0.0001 }, color: '#2c3e50',
         tooltip: 'Polarized capacitor — + lead to the more positive side; reverse bias is flagged' },
       { kind: 'inductor', label: 'Inductor 10mH', params: { henrys: 0.01 }, color: '#9b59b6', tooltip: 'Coil' },
-      // A coil you wind yourself (bw-board air_coil): R and L from turns, size
+      // A coil you wind yourself (cw-board air_coil): R and L from turns, size
       // and wire; its current's field turns a compass; a magnet dropped
       // through it makes a pulse; metal nearby shifts its inductance.
       { kind: 'air_coil', label: 'Hand-wound coil', params: { turns: 200, radiusM: 0.015, lengthM: 0.03, wireMm: 0.25 }, color: '#b5651d',
         tooltip: 'Air coil wound from copper wire: its current makes a magnetic field (a compass on its axis turns), a magnet dropped through it induces a pulse, metal nearby changes its inductance' },
       // A conductor carrying the circuit's audio current whose magnetic field
-      // a hand-wound pickup coil overhears (bw-board induction_loop; `pickup`
+      // a hand-wound pickup coil overhears (cw-board induction_loop; `pickup`
       // names the coil, the knob is the distance).
       { kind: 'induction_loop', label: 'Magnetic field source (loop)', params: { shape: 'loop', turns: 50, radiusM: 0.02, position: 0.5 }, color: '#b5651d',
         tooltip: 'A loop of wire carrying an audio current: its magnetic field reaches a hand-wound pickup coil (set its pickup), falling off with distance — the knob moves it' },
       { kind: 'induction_loop', label: 'Mains cable (two cores)', params: { shape: 'cable', spacingMm: 6, position: 0.5 }, color: '#7f8c8d',
         tooltip: 'A two-core cable: only the current it carries makes a field, and go and return nearly cancel — a pickup coil hears it only close by and only while a load is on' },
-      // An electromagnet kicking a paper-clip pendulum (bw-board coil_pendulum).
+      // An electromagnet kicking a paper-clip pendulum (cw-board coil_pendulum).
       { kind: 'coil_pendulum', label: 'Coil pendulum', params: { bob: 'iron', lengthM: 0.15 }, color: '#3c3c3c',
         tooltip: 'A wound rod with a paper clip hanging beside its pole: each current pulse pulls the clip; pulses in step with its swing (about 1.3 Hz) make it swing wide' },
-      // Two electrodes in air (bw-board spark_gap): breaks down at about
+      // Two electrodes in air (cw-board spark_gap): breaks down at about
       // 3 kV per mm of gap, then an arc until the current dies.
       { kind: 'spark_gap', label: 'Spark gap', params: { gapMm: 1 }, color: '#9a8f74',
         tooltip: 'Two electrodes in air: nothing flows until the voltage reaches about 3 kV per millimetre of gap (plus 1.35 kV), then a spark empties whatever was charged' },
       { kind: 'diode', label: 'Diode', params: { vf: 0.7 }, color: '#95a5a6' },
-      // NAMED PARTS: `params.part` names a card in bw-board's parts library, which is
+      // NAMED PARTS: `params.part` names a card in cw-board's parts library, which is
       // the only home of the electrical numbers (test/parts-cards.test.js keeps every
       // card reachable from here and every sidecar free of electrical values).
       { kind: 'diode', label: '1N4148', params: { part: '1N4148' }, color: '#95a5a6', tooltip: 'Small-signal silicon diode — numbers from the parts library' },
@@ -171,7 +171,7 @@ const CATEGORIES = [
     parts: [
       { kind: 'led', label: 'LED', params: { vf: 2.0, color: 'red' }, color: '#2ecc71', hasColorPicker: true },
       { kind: 'led', label: 'Red LED (LED_RED)', params: { part: 'LED_RED', color: 'red' }, color: '#2ecc71', tooltip: 'Standard red LED — numbers from the parts library' },
-      // An LED used backwards as a light sensor (bw-board led_photocurrent):
+      // An LED used backwards as a light sensor (cw-board led_photocurrent):
       // photoSensitivity is the photocurrent in amps at full light, and the
       // part takes the LDR's light control (0..1). An LED answers light at or
       // shorter than its own colour's wavelength.
@@ -181,14 +181,14 @@ const CATEGORIES = [
       { kind: 'neopixel', label: 'NeoPixel', params: {}, color: '#2ecc71', tooltip: 'WS2812B addressable LED' },
       { kind: 'buzzer', label: 'Buzzer', params: {}, color: '#1abc9c' },
       // Sound modules (docs/STUDGRID.md "Sound modules"): behavioural models
-      // written from public datasheets (bw-board devices/audio-parts.js), our
+      // written from public datasheets (cw-board devices/audio-parts.js), our
       // own names, and a press-stud piece each on the Plate view. They drive a
       // speaker or piezo from OUT; nothing of any chip's ROM is copied.
       { kind: 'um66t', label: 'Melody module', params: {}, color: '#8a4fb8',
         tooltip: 'Plays a tune while it has more than 2 V: + to the supply, − to ground, OUT to a speaker or piezo (through a transistor for a speaker). The tune is a public-domain melody, written out note by note' },
       { kind: 'kd9561', label: 'Siren module', params: {}, color: '#8a4fb8',
         tooltip: 'Sound-effect module: with S1 and S2 open it wails like a siren. Tie S1 and/or S2 to + for the other three effects (fire engine, ambulance, machine gun). OUT drives a speaker or piezo' },
-      // Sound from the coil CURRENT (bw-board transducers): pitch and loudness
+      // Sound from the coil CURRENT (cw-board transducers): pitch and loudness
       // come from buzzerTone() — {hz, on, level, amps}. ohms + henrys are the
       // voice coil, ratedWatts sets level 1. The speaker's optional motional
       // impedance (resonanceHz, motionalOhms, qm) is off until resonanceHz is set.
@@ -198,7 +198,7 @@ const CATEGORIES = [
         tooltip: 'High-impedance magnetic earphone (2 kΩ): hears microwatts — the crystal-set earpiece' },
       { kind: 'earphone', label: 'Crystal earphone', params: { type: 'crystal', capacitance: 10e-9, leakOhms: 10e6, ratedWatts: 0.001 }, color: '#1abc9c',
         tooltip: 'Crystal (piezo) earphone: a capacitor with no DC path — put a resistor across it in a crystal set' },
-      // A speaker or earphone that LISTENS (bw-board acoustics.js): sound at
+      // A speaker or earphone that LISTENS (cw-board acoustics.js): sound at
       // soundDb (dB SPL; a slider in the stimulus panel) makes an EMF in its
       // coil, 0.5 mV/Pa for the speaker, 3 mV/Pa for the magnetic earphone.
       // `hears` + distanceCm couple it to another speaker or earphone.
@@ -229,11 +229,11 @@ const CATEGORIES = [
         tooltip: 'Tuning diode: reverse-biased, its capacitance falls as the voltage rises — tune a circuit with a pot instead of a tuning capacitor' },
       { kind: 'npn', label: 'VHF transistor BF199', params: { part: 'BF199' }, color: '#8e44ad',
         tooltip: 'NPN transistor fast enough for VHF (about 550 MHz transition frequency) — numbers from the parts library' },
-      // A short coupling winding that slides along the rod (bw-board
+      // A short coupling winding that slides along the rod (cw-board
       // slideWinding): the rod's dial moves it instead of turning the rod.
       { kind: 'ferrite_coil', label: 'Ferrite rod, sliding winding', params: { henrys: 250e-6, tap: 0.25, couplingRatio: 0.3, k: 0.98, couplingK: 0.9, q: 120, slideWinding: true, slide: 0 }, color: '#b87333',
         tooltip: 'Ferrite rod whose small winding c1–c2 slides along it: in the middle it has the most inductance, towards the end less. Wire the two windings in series one way or the other to add or subtract them' },
-      // Double-balanced mixer with its own oscillator transistor (bw-board sa612).
+      // Double-balanced mixer with its own oscillator transistor (cw-board sa612).
       { kind: 'sa612', label: 'Mixer IC SA612', params: {}, color: '#2c3e50',
         tooltip: 'Double-balanced mixer — DIP-8: the outputs carry the product of the two inputs (RF on pins 1–2, the oscillator on pin 6); pins 6–7 are a transistor for its own oscillator' },
       // The VHF receiver's IF: 10.7 MHz ceramic filter and the FM IF IC.
@@ -248,7 +248,7 @@ const CATEGORIES = [
     ],
   },
   {
-    // The room's electric fields and junction noise (bw-board src/fields.js):
+    // The room's electric fields and junction noise (cw-board src/fields.js):
     // a bare wire whose knob is how close the field source is, and a
     // transistor whose base-emitter junction is driven into breakdown.
     name: 'Fields & noise',
@@ -266,7 +266,7 @@ const CATEGORIES = [
       ],
     },
     {
-    // Optical links (bw-board optics.js): any LED, the IR LED or the laser
+    // Optical links (cw-board optics.js): any LED, the IR LED or the laser
     // shines on a phototransistor / photodiode / solar cell / photo-LED
     // through a light path. A path names its emitter and receiver (from, to;
     // with neither set it links the bench's only pair) and its knob moves the
@@ -305,7 +305,7 @@ const CATEGORIES = [
       { kind: 'pnp', label: 'PNP', params: { beta: 100, vbe: 0.7 }, color: '#8e44ad', tooltip: '2N2907 type' },
       { kind: 'pnp', label: '2N2907', params: { part: '2N2907' }, color: '#8e44ad', tooltip: 'Named PNP — numbers from the parts library' },
       { kind: 'nmos', label: 'N-MOSFET', params: { vth: 2.0 }, color: '#27ae60' },
-      // Depletion-mode dual-gate MOSFET (bw-board dual_gate_mosfet): two
+      // Depletion-mode dual-gate MOSFET (cw-board dual_gate_mosfet): two
       // channel halves in series, either gate pinches it off.
       { kind: 'dual_gate_mosfet', label: 'Dual-gate MOSFET', params: { vp: -1.2, k: 0.005 }, color: '#27ae60',
         tooltip: 'Depletion-mode MOSFET with two gates: it conducts with both gates at the source and either gate, taken below about -1.2 V, pinches the channel off' },
@@ -351,27 +351,27 @@ const CATEGORIES = [
       { kind: 'ntc', label: 'NTC 10k (thermal)', params: { r25: 10000, beta: 3950, rth: 500, thermalTau: 10, heatedBy: '', thermalCoupling: 0.5 },
         color: '#16a085', tooltip: 'Thermistor at its own temperature (beta equation): follows the bench, its own self-heating, airflow, and the part named in heatedBy' },
       { kind: 'tmp36', label: 'TMP36', params: {}, color: '#16a085', tooltip: 'Analog temp — 10 mV/°C' },
-      // Seebeck EMF E(hotC) − E(bench) (bw-board thermocouple); the hot
+      // Seebeck EMF E(hotC) − E(bench) (cw-board thermocouple); the hot
       // junction's temperature is a slider (match, lighter) in the stimulus panel.
       { kind: 'thermocouple', label: 'Thermocouple type K', params: { type: 'K', hotC: 25, ohms: 5 }, color: '#c0392b',
         tooltip: 'Two different metals joined at a hot junction: about 41 µV per kelvin of difference to the bench — amplify it with an op-amp' },
       { kind: 'thermocouple', label: 'Thermocouple copper/constantan', params: { type: 'T', hotC: 25, ohms: 5 }, color: '#c0392b',
         tooltip: 'A thermocouple made from a copper and a constantan wire twisted together: about 40 µV per kelvin near room temperature' },
-      // Silicon PTC (bw-board ptc_sensor): R rises with temperature; with
+      // Silicon PTC (cw-board ptc_sensor): R rises with temperature; with
       // surroundC it sits in surroundings of its own (a slider: fingers, ice
       // water, hot water) while the bench stays put.
       { kind: 'ptc_sensor', label: 'Silicon PTC sensor', params: { r25: 2000, surroundC: 25, thermalTau: 3 }, color: '#2c3e50',
         tooltip: 'Silicon temperature sensor: 2 kΩ at 25 °C, about 0.8 % more per kelvin. The temperature slider puts it in your fingers, ice water or hot water' },
       { kind: 'npn', label: 'NPN on a lead (thermometer)', params: { beta: 100, surroundC: 25, thermalTau: 3 }, color: '#8e44ad',
         tooltip: 'A transistor on long leads used as a thermometer: its base-emitter voltage falls about 2 mV per kelvin. The temperature slider sets its surroundings' },
-      // Weighing with a ruler (bw-board bending_ruler): load in grams is a slider.
+      // Weighing with a ruler (cw-board bending_ruler): load in grams is a slider.
       { kind: 'bending_ruler', label: 'Ruler scale (Hall)', params: { loadG: 0, gapMm: 15, magnetAm2: 0.1 }, color: '#1f5f8b',
         tooltip: 'A steel ruler clamped at one end, a magnet at its tip over a linear Hall sensor: a load bends the ruler, the magnet comes closer, the output rises (not linearly — calibrate it)' },
-      // Electrolyte between two electrodes (bw-board electrolysis_cell):
+      // Electrolyte between two electrodes (cw-board electrolysis_cell):
       // the battery-on-the-tongue experiment as a circuit.
       { kind: 'electrolysis_cell', label: 'Electrolyte (tongue)', params: { ohms: 2000, farads: 2e-6, onsetV: 1.7 }, color: '#d98880',
         tooltip: 'Two electrodes on a wet tongue: a resistance, and electrolysis only above about 1.7 V — then the tongue tastes it (sour at the + contact)' },
-      // Salt-film humidity comb (bw-board humidity_comb): the humidity at
+      // Salt-film humidity comb (cw-board humidity_comb): the humidity at
       // the film is a slider (breath) in the stimulus panel.
       { kind: 'humidity_comb', label: 'Humidity comb', params: { humidity: 50 }, color: '#2f6b3a',
         tooltip: 'Two copper combs under a salt film: about 10 MΩ in a room at 50 % humidity, a few kΩ when you breathe on it' },
@@ -506,7 +506,7 @@ const CATEGORIES = [
       { kind: 'lm386', label: 'LM386', params: {}, color: '#7b3f00',
         tooltip: 'Audio power amplifier — PDIP-8, gain 20 (200 with 10 µF across pins 1–8), output at Vs/2, drives an 8 Ω speaker through a coupling capacitor' },
       { kind: '555', label: '555 Timer', params: {}, color: '#e74c3c' },
-      // 4046-type PLL (bw-board cd4046): the VCO runs on the external R1 (pin
+      // 4046-type PLL (cw-board cd4046): the VCO runs on the external R1 (pin
       // 11), C1 (pins 6-7) and optional R2 (pin 12); comparator II locks it.
       { kind: 'cd4046', label: '4046 PLL', params: {}, color: '#8e44ad',
         tooltip: 'Phase-locked loop — DIP-16: a VCO set by R1, R2 and C1, an XOR and an edge phase comparator; pin 1 is HIGH while the loop is locked' },
@@ -538,13 +538,13 @@ const CATEGORIES = [
         params: { wave: 'sine', freq: 1000, amplitude: 2, offset: 2.5 },
         tooltip: 'Waveform source - sine, square, triangle, pulse, dc; edit params after placing' },
       // The instrument itself: OUT/GND leads behind a 50 ohm output, the same
-      // waveform params as the source above (bw-board function_gen device).
+      // waveform params as the source above (cw-board function_gen device).
       { kind: 'function_gen', label: 'Function Generator', color: '#2ecc71',
         params: { wave: 'sine', freq: 1000, amplitude: 1, offset: 0, rOut: 50 },
         tooltip: 'Bench generator: out against gnd through 50 ohm; sine, square, triangle, pulse, dc' },
       { kind: 'oscilloscope', label: 'Oscilloscope', params: { inputOhms: 1e6 }, color: '#f1c40f',
         tooltip: 'Two channels (ch1, ch2) against gnd, each a 1 MOhm input: it loads the circuit like a real scope' },
-      // The two dependent sources. `params` is deliberately EMPTY: bw-board's
+      // The two dependent sources. `params` is deliberately EMPTY: cw-board's
       // stamps already default the gain and the transconductance, and a copy
       // here would be a second home for an electrical number -- the defect
       // that had 45 LDR circuits disagreeing with the solver by a factor of

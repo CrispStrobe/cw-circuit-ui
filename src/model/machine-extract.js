@@ -4,7 +4,7 @@ import { flatWire } from './wire-endpoints.js';
  * Machine extraction — turns a hand-wired designer circuit into a
  * bootable machine config by evaluating the bus decode network.
  *
- * Delegates to bw-board's extractors (m6502-extract, z80-extract) which
+ * Delegates to cw-board's extractors (m6502-extract, z80-extract) which
  * evaluate the NAND network at all 65536 addresses, refusing bus
  * contention and open vectors WITH ADDRESSES NAMED.
  *

@@ -15,12 +15,12 @@ const cli = join(root, 'bin', 'bwc.mjs');
  * The `scope` line is a hyphen-joined CAPABILITY LIST, and it grows.
  *
  * These cases used to pin it by equality — `grounded-static-native-r-c-v-i` —
- * which is a gate that reds every time bw-board GAINS a capability, and says
+ * which is a gate that reds every time cw-board GAINS a capability, and says
  * nothing about the one thing each case actually needs. When inductors and
  * explicit Shockley diodes landed upstream the line became
  * `grounded-static-native-r-c-l-d-v-i-e-g-exact-ideal-l-explicit-shockley-d`
  * and both cases failed for a reason that is not a defect. (Measured at
- * bw-board 7515f3e, before this repo's pin moved, so the two masters were
+ * cw-board 7515f3e, before this repo's pin moved, so the two masters were
  * already incompatible and only the stale pin hid it.)
  *
  * Asserting MEMBERSHIP fires on a capability that disappears — which is the

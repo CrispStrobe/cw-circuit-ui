@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 
 const [modulePath, ...flags] = process.argv.slice(2);
 if (!modulePath || flags.some(flag => flag !== '--check')) {
-    console.error('Usage: node scripts/generate-i80386dx-pga.mjs /path/to/bw-board/src/experimental/i80386dx-pga.js [--check]');
+    console.error('Usage: node scripts/generate-i80386dx-pga.mjs /path/to/cw-board/src/experimental/i80386dx-pga.js [--check]');
     process.exit(2);
 }
 
@@ -42,7 +42,7 @@ const pads = makePads(pinout);
 const terminals = pads.filter(pad => pad.signal !== null);
 const sidecar = {
     kind, w: size, h: size,
-    _pinmap_source: 'Intel 231630-011, Table 1-1, Figure 1-1; bw-board I80386DX_PGA132',
+    _pinmap_source: 'Intel 231630-011, Table 1-1, Figure 1-1; cw-board I80386DX_PGA132',
     _note: 'Top-side pin diagram. NC pads are shown and are excluded from wire terminals.',
     terminals
 };

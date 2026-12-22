@@ -7,7 +7,7 @@
  * plain { parts, wires }: it lifts the CPU subsystem of a 6502 board and drops
  * in an 8086/8255 subsystem, PRESERVING the net identity of the LED nets.
  *
- * The gate (bw-board) proves this transform preserves observable behaviour; the
+ * The gate (cw-board) proves this transform preserves observable behaviour; the
  * transform lives HERE so it is testable on its own. See RESEAT-GATE.md.
  *
  * The contract this honours (settled with lego-47):
@@ -133,7 +133,7 @@ function subsystem8086(gndId, vccId) {
     return { parts, wires };
 }
 
-// Terminal lists mirror the registered parts (bw-board) / sidecars. Extraction
+// Terminal lists mirror the registered parts (cw-board) / sidecars. Extraction
 // reads wire terminal NAMES, not these arrays, but a complete part is honest.
 function i8086Terminals() {
     const t = [];

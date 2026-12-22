@@ -2,7 +2,7 @@
  * MediaPanel — structural tests for the ROM/software loader.
  *
  * Validates component existence, expected API shape, and bundle
- * unpacking contract against the bw-board media API.
+ * unpacking contract against the cw-board media API.
  */
 
 import { test, describe } from 'node:test';

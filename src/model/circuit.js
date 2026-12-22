@@ -51,7 +51,7 @@ const PASSTHROUGH_KINDS = new Set([
   'pi_pico', 'pybadge', 'attiny85', 'attiny88', 'attiny88_qfn32', 'attiny13', 'attiny2313', 'microbit', 'stm32f030',
   // Static physical board on older engines; do not invent firmware activity.
   'esp32_4848s040',
-  // MakeCode boards. bw-board registers them (board-kinds.js) and they keep
+  // MakeCode boards. cw-board registers them (board-kinds.js) and they keep
   // their identity; an engine without that model collapses them to 'mcu'.
   'calliopemini', 'circuit_playground_express',
   // FPGA boards. tang_nano_20k has NO engine model and deliberately none yet:
@@ -65,7 +65,7 @@ const PASSTHROUGH_KINDS = new Set([
   'tang_nano_20k',
   // Retro DIPs (6502 family)
   'w65c02', 'w65c22', 'w65c51',
-  // Machine-layer peripherals (bw-board implements them chip-level; the
+  // Machine-layer peripherals (cw-board implements them chip-level; the
   // electrical board only needs their terminals seatable and driveable)
   'ps2',
   // Memory ICs
@@ -74,7 +74,7 @@ const PASSTHROUGH_KINDS = new Set([
   'r6507', 'mos6532',
   // Z80 family
   'z80', 'mc6850',
-  // Intel 8086/8088 family (machine-class, bw-board has the full tier)
+  // Intel 8086/8088 family (machine-class, cw-board has the full tier)
   // Physical wiring surface. The wired 386DX runner uses a separate digital board.
   'i80386dx_pga', WIRED_386DX_FIXTURE,
   'i8086', 'i8088', 'i8255', 'i8254', 'i8259', 'i8251', 'i8284',
@@ -86,7 +86,7 @@ const PASSTHROUGH_KINDS = new Set([
   'simplevga_card', 'tilevga', 'vga_prop_card',
   // Parallel display variant
   'ili9341_parallel',
-  // Maker I2C parts (bw-board#900 registers real device models; older pinned engines fall back safely)
+  // Maker I2C parts (cw-board#900 registers real device models; older pinned engines fall back safely)
   'mcp23017', 'sht3x',
 ]);
 function engineKindFor(kind) {
@@ -114,11 +114,11 @@ function engineKindFor(kind) {
 
 /**
  * Keep importer provenance on the persisted/UI part without presenting it to
- * bw-board as electrical device parameters.
+ * cw-board as electrical device parameters.
  *
  * The SPICE diode reader has already classified `_spiceNonDcFields` before it
  * creates these annotations.  They are needed by later source-aware consumers,
- * but bw-board's intentionally strict operating-point gate rejects every key
+ * but cw-board's intentionally strict operating-point gate rejects every key
  * outside the admitted DC model.  Passing the annotations through therefore
  * turns a successful, analysis-scoped import into a false solver refusal.
  *
@@ -177,7 +177,7 @@ export function resolveLoadedKind(kind) {
  * Carry a stored terminal list forward to what the engine calls those pins now.
  *
  * A saved `terminals` array is a snapshot of the naming at write time, and
- * bw-board renames pins — attiny88's `pa0` became `gnd2` when the PDIP-28's
+ * cw-board renames pins — attiny88's `pa0` became `gnd2` when the PDIP-28's
  * second ground needed a name. TERMINAL_ALIASES exists to migrate those files,
  * but nothing consulted it here: the stored list was taken verbatim, so the old
  * name reached validateNetlist and the ENTIRE circuit was rejected. It also
@@ -1079,7 +1079,7 @@ export class Circuit {
   /** Interactive partial advance: synchronize to actual progress even on error. */
   advanceToLive(tNs, options) {
     if (!this.board || typeof this.board.advanceToLive !== 'function') {
-      throw new Error('live simulation requires a bw-board engine with advanceToLive');
+      throw new Error('live simulation requires a cw-board engine with advanceToLive');
     }
     try { return this.board.advanceToLive(tNs, options); }
     finally { this.timeNs = this.board.getTime(); }
@@ -1088,7 +1088,7 @@ export class Circuit {
   /** One fresh bounded analysis capture; never substitute the ordinary advance. */
   advanceToBounded(tNs, limits) {
     if (!this.board || typeof this.board.advanceToBounded !== 'function') {
-      throw new Error('advanceToBounded: the injected bw-board engine does not provide whole-advance budgets');
+      throw new Error('advanceToBounded: the injected cw-board engine does not provide whole-advance budgets');
     }
     try { return this.board.advanceToBounded(tNs, limits); }
     finally { this.timeNs = this.board.timeNs; }
@@ -1097,7 +1097,7 @@ export class Circuit {
   /** One finite capture with native cumulative work authority, never a replay. */
   advanceToBoundedStream(tNs, limits, options) {
     if (!this.board || typeof this.board.advanceToBoundedStream !== 'function') {
-      throw new Error('advanceToBoundedStream: the injected bw-board engine does not provide bounded streams');
+      throw new Error('advanceToBoundedStream: the injected cw-board engine does not provide bounded streams');
     }
     try {
       return this.board.advanceToBoundedStream(tNs, limits, {
@@ -1129,7 +1129,7 @@ export class Circuit {
    */
   configureTransientAnalysis(profileId, options = undefined) {
     if (!this.board || typeof this.board.configureTransientAnalysis !== 'function') {
-      throw new Error('configureTransientAnalysis: the injected bw-board engine does not provide transient profiles');
+      throw new Error('configureTransientAnalysis: the injected cw-board engine does not provide transient profiles');
     }
     return this.board.configureTransientAnalysis(profileId, options);
   }
@@ -1141,7 +1141,7 @@ export class Circuit {
    */
   transientAnalysisStatus() {
     if (!this.board || typeof this.board.transientAnalysisStatus !== 'function') {
-      throw new Error('transientAnalysisStatus: the injected bw-board engine does not provide transient status');
+      throw new Error('transientAnalysisStatus: the injected cw-board engine does not provide transient status');
     }
     return this.board.transientAnalysisStatus();
   }
@@ -1173,7 +1173,7 @@ export class Circuit {
     return this.board.buzzerTone(partId);
   }
 
-  /** Optical links (bw-board optics.js): emitters' mW, receivers' light; null without a light path. */
+  /** Optical links (cw-board optics.js): emitters' mW, receivers' light; null without a light path. */
   opticalReport() {
     return this.board.opticalReport ? this.board.opticalReport() : null;
   }
@@ -1197,7 +1197,7 @@ export class Circuit {
 
   /**
    * What a DMM shows between two nets: the engine's 100 ms mean
-   * (bw-board meterVoltage), so a PWM net reads its average rather than the
+   * (cw-board meterVoltage), so a PWM net reads its average rather than the
    * instant's on or off. A board older than meterVoltage gives the
    * instantaneous difference, as every meter here read before.
    * @param {string} netA
@@ -1211,7 +1211,7 @@ export class Circuit {
 
   /**
    * The current a DMM in series with a part's terminal shows: the engine's
-   * 100 ms mean (bw-board meterCurrent), else the instantaneous branchCurrent.
+   * 100 ms mean (cw-board meterCurrent), else the instantaneous branchCurrent.
    * @param {string} partId
    * @param {string} terminal
    * @returns {number}
@@ -1234,7 +1234,7 @@ export class Circuit {
       throw new Error(`operatingPoint: blocked by ${this.analysisBlockers.length} persisted import finding(s)`);
     }
     if (!this.board || typeof this.board.operatingPoint !== 'function') {
-      throw new Error('operatingPoint: the injected bw-board engine does not provide this analysis');
+      throw new Error('operatingPoint: the injected cw-board engine does not provide this analysis');
     }
     return this.board.operatingPoint(options);
   }
@@ -1252,7 +1252,7 @@ export class Circuit {
       throw new Error(`initializeTransientFromOperatingPoint: blocked by ${this.analysisBlockers.length} persisted import finding(s)`);
     }
     if (!this.board || typeof this.board.initializeTransientFromOperatingPoint !== 'function') {
-      throw new Error('initializeTransientFromOperatingPoint: the injected bw-board engine does not provide this analysis');
+      throw new Error('initializeTransientFromOperatingPoint: the injected cw-board engine does not provide this analysis');
     }
     return this.board.initializeTransientFromOperatingPoint(options);
   }
@@ -1369,7 +1369,7 @@ export class Circuit {
         // unoccupied column share one net — without this, two taps to
         // different rows of the same column each create their own net and
         // the strip fails to conduct (the seated-board wiring pattern).
-        // Rail strips are left unfixed: merging them triggers a bw-board
+        // Rail strips are left unfixed: merging them triggers a cw-board
         // cap-companion bug where setPin zeros out all voltages (spec-update
         // pending).
         const fabricated = new Map(); // stripId → net object (columns only)
@@ -1441,7 +1441,7 @@ export class Circuit {
    * and per-part state to another bench whose parts merely shared ids (`u1`):
    * an LM741 follower loaded after an LM324 bench started at the old bench's
    * time with its stale op-amp timestamp, and froze at 0.9477 V after
-   * `board.reset()` (bw-board #866; brickwright T5, 2026-12-11).
+   * `board.reset()` (cw-board #866; brickwright T5, 2026-12-11).
    * @param {{parts: object[], nets: object[]}} folded
    * @param {boolean} fresh
    */
@@ -1632,7 +1632,7 @@ export class Circuit {
         ...p,
         kind,
         // The THIRD way a params-less part crashed the app: the engine's
-        // validateNetlist was the first (bw-board 355547e), terminals the
+        // validateNetlist was the first (cw-board 355547e), terminals the
         // second, and the renderer's bare `params.color` reads the third
         // (eater6502-full-build, 2026-08-17 — button and LED faces map
         // over parts and a missing object took the whole app down).
@@ -1742,7 +1742,7 @@ export class Circuit {
       // A leadMap key is a TERMINAL NAME, so a rename is a data migration
       // here exactly as it is for a wire endpoint above — and this path was
       // missing it. When attiny88's pin 22 went from `pa0` to `gnd2` (the
-      // PDIP-28 bonds out no port A; it is a second GND — bw-board e1bda3f),
+      // PDIP-28 bonds out no port A; it is a second GND — cw-board e1bda3f),
       // 135 shipped circuits carried `pa0` in seat.leadMap. Without this they
       // would keep seating a lead the part no longer declares: the hole is
       // occupied, the strip conducts, and the terminal belongs to nothing.
@@ -1887,7 +1887,7 @@ function engineTerminalsFor(p) {
 /**
  * Return the terminal names for a given part kind.
  *
- * ENGINE-FIRST. bw-board's registered device model is the authority for
+ * ENGINE-FIRST. cw-board's registered device model is the authority for
  * terminal NAMES; a divergence is a bug in the catalog, never in the
  * engine. Before this, the catalog resolved sidecar -> switch -> ['a','b'],
  * consulting the engine nowhere: `addPart('vreg')` minted terminals a/b
@@ -1949,7 +1949,7 @@ export function terminalsForKind(kind, params) {
   switch (kind) {
     case 'esp32_4848s040': return [...ESP32_S040_TERMINALS];
     // An optical path has no leads: it names its emitter and receiver
-    // (params.from / params.to) and carries the geometry (bw-board optics.js).
+    // (params.from / params.to) and carries the geometry (cw-board optics.js).
     case 'light_path': return [];
     case 'vcc': return ['vcc'];
     case 'gnd': return ['gnd'];
@@ -1973,7 +1973,7 @@ export function terminalsForKind(kind, params) {
     case 'nmos': case 'pmos': return ['gate', 'drain', 'source'];
     case 'opamp': return ['inp', 'inn', 'out'];
     case 'gate_and': case 'gate_or': case 'gate_nand': case 'gate_nor': case 'gate_xor': return ['in0', 'in1', 'out'];
-    // Engine name (bw-board kind table): in0, not in — gallery wires
+    // Engine name (cw-board kind table): in0, not in — gallery wires
     // reference in0 and a mismatch renders as ghost terminals.
     case 'gate_not': return ['in0', 'out'];
     case '555': return ['vcc', 'gnd', 'trigger', 'threshold', 'control', 'discharge', 'output', 'reset'];
@@ -2027,7 +2027,7 @@ export function terminalsForKind(kind, params) {
     case 'breadboard': return [];
     case 'vsource': case 'battery': return ['pos', 'neg'];
     case 'isource': return ['pos', 'neg'];
-    // Core MNA kinds live in bw-board's validation table, not its extensible
+    // Core MNA kinds live in cw-board's validation table, not its extensible
     // device registry, so engineTerminals() deliberately has no entry for
     // them. Keep this fallback aligned with that core contract: the SPICE
     // importer already emits these four names in element-card order.
@@ -2056,7 +2056,7 @@ export function terminalsForKind(kind, params) {
       'row0','row1','row2','row3','row4','row5','row6','row7','row8',
     ];
     // PS/2 keyboard: protocol delivery is machine-side; the terminals
-    // mirror bw-board's ps2 device contract. The generic a/b fallback
+    // mirror cw-board's ps2 device contract. The generic a/b fallback
     // made the ENGINE reject the whole 6502-full-build netlist — the
     // designer board stayed empty and the machine drove a phantom
     // ('designer board empty', owner: LCD Hello shows nothing).

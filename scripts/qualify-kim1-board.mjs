@@ -14,24 +14,24 @@ const output=resolve(process.argv[3]||'test-results/kim1-package');
 const pkg=JSON.parse(readFileSync('package.json','utf8'));
 const lock=JSON.parse(readFileSync('package-lock.json','utf8'));
 const before=JSON.parse(execFileSync('git',['show','HEAD:package-lock.json'],{encoding:'utf8'}));
-const commit=/#([a-f0-9]{40})$/.exec(pkg.devDependencies['bw-board'])?.[1];
+const commit=/#([a-f0-9]{40})$/.exec(pkg.devDependencies['cw-board'])?.[1];
 assert.ok(commit,'exact engine SHA is required');
 const git=args=>execFileSync('git',['-C',source,...args],{encoding:'utf8'}).trim();
 assert.equal(git(['rev-parse','HEAD']),commit,'the measured source must be the requested commit');
 assert.equal(git(['status','--porcelain']), '','the measured source must be clean');
-const installed=realpathSync(dirname(fileURLToPath(import.meta.resolve('bw-board/package.json'))));
+const installed=realpathSync(dirname(fileURLToPath(import.meta.resolve('cw-board/package.json'))));
 assert.notEqual(installed,realpathSync(source),'test the actual installed package, not a source symlink');
-assert.equal(realpathSync(resolve('node_modules/bw-board')),installed);
+assert.equal(realpathSync(resolve('node_modules/cw-board')),installed);
 const sourceHash=boardRuntimeTreeSha256(source),installedHash=boardRuntimeTreeSha256(installed);
 assert.equal(installedHash,sourceHash,'installed runtime must equal identified source content');
-assert.equal(lock.packages[''].devDependencies['bw-board'],pkg.devDependencies['bw-board']);
-assert.ok(lock.packages['node_modules/bw-board'].resolved.endsWith('#'+commit));
+assert.equal(lock.packages[''].devDependencies['cw-board'],pkg.devDependencies['cw-board']);
+assert.ok(lock.packages['node_modules/cw-board'].resolved.endsWith('#'+commit));
 const oldRest=structuredClone(before),newRest=structuredClone(lock);
-delete oldRest.packages['node_modules/bw-board']; delete newRest.packages['node_modules/bw-board'];
+delete oldRest.packages['node_modules/cw-board']; delete newRest.packages['node_modules/cw-board'];
 assert.deepEqual(newRest,oldRest,'npm must not silently change unrelated dependency records');
 const provenance={schemaVersion:1,commit,runtimeTreeSha256:sourceHash};
-const evidence={provenance,packageSpec:pkg.devDependencies['bw-board'],
-  lockBoardRecord:lock.packages['node_modules/bw-board'],installedRuntimeTreeSha256:installedHash,
+const evidence={provenance,packageSpec:pkg.devDependencies['cw-board'],
+  lockBoardRecord:lock.packages['node_modules/cw-board'],installedRuntimeTreeSha256:installedHash,
   sourceHead:git(['rev-parse','HEAD']),sourceClean:true,installedViaNpm:true};
 mkdirSync(output,{recursive:true});
 writeFileSync(resolve(output,'board-provenance.json'),JSON.stringify(provenance,null,2)+'\n');

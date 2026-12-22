@@ -13,15 +13,15 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 
-import { registerAllDevices } from 'bw-board/register-all.js';
-import { getDevice } from 'bw-board/devices.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
+import { getDevice } from 'cw-board/devices.js';
 
 registerAllDevices();
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 test('model list == engine device terminals == sidecar pins', async () => {
   const { setEngine } = await import('../src/engine.js');
-  const eng = await import('bw-board/index.js');
+  const eng = await import('cw-board/index.js');
   setEngine({ BoardImpl: eng.BoardImpl, inferNetlist: eng.inferNetlist,
     checkWiring: eng.checkWiring, hasDevice: eng.hasDevice });
   const { Circuit } = await import('../src/model/circuit.js');
@@ -38,7 +38,7 @@ test('model list == engine device terminals == sidecar pins', async () => {
 
 test('old friendly spellings migrate: a saved vcc/vo/bl_a wire still lands', async () => {
   const { setEngine } = await import('../src/engine.js');
-  const eng = await import('bw-board/index.js');
+  const eng = await import('cw-board/index.js');
   setEngine({ BoardImpl: eng.BoardImpl, inferNetlist: eng.inferNetlist,
     checkWiring: eng.checkWiring, hasDevice: eng.hasDevice });
   const { Circuit } = await import('../src/model/circuit.js');
@@ -87,7 +87,7 @@ test('EVERY sidecar with an engine device agrees on terminals', () => {
   // 74hc244 simply had NO sidecar and fell back to a/b (z80-pd-bench,
   // 2026-08-17).
   // No blanket exceptions. char_lcd used to sit here as "the logical-bus
-  // model whose physical twin is hd44780" — but bw-board's char_lcd device
+  // model whose physical twin is hd44780" — but cw-board's char_lcd device
   // carries all sixteen module pins (vcc gnd vo bl_a bl_k included), so the
   // sidecar simply spelled five of them the datasheet's way (vdd vss v0 a k).
   // Renaming those five in the sidecar made the two agree exactly, and the
@@ -102,43 +102,43 @@ test('EVERY sidecar with an engine device agrees on terminals', () => {
   //
   // 2026-08-17: opened with 21 entries.
   // 2026-08-20: down to 10. at24c02 left it in the same commit that added
-  //   the alias mechanism — bw-board's model gained a0/a1/a2/wp, so the
+  //   the alias mechanism — cw-board's model gained a0/a1/a2/wp, so the
   //   sidecar's address straps stopped being extras and the sets are equal.
   // 2026-08-20: down to 11 first. The ten that healed (74hc283 74hc73 74hc74
   //   cd4511 keypad_4x4 ld1117v33 lm7805 soil_moisture solenoid tmp36) were
   //   pure SPELLING differences over the same physical pin, so the sidecar
-  //   was renamed to bw-board's names — which also keeps the measured pin
+  //   was renamed to cw-board's names — which also keeps the measured pin
   //   POSITIONS reachable now that terminalsForKind returns engine names.
   //
   // What is left is of two kinds, and neither is a spelling problem:
-  //   (a) EXTRA-ONLY — the sidecar carries real package pins bw-board's
+  //   (a) EXTRA-ONLY — the sidecar carries real package pins cw-board's
   //       model does not simulate. Harmless for positions (every engine
   //       terminal still has one) but the sets are not equal.
   //   (b) DIFFERENT DEVICE — the sidecar art and the engine model describe
   //       different hardware. Fixing these means an engine change, and
-  //       bw-board is not this repo.
+  //       cw-board is not this repo.
   const KNOWN_MISMATCHES = new Map([
     // (a) extra-only: package pins with no electrical model.
     ['74hc20', 'sidecar carries the two NC pins (3, 11); engine models none'],
     ['74hc21', 'sidecar carries the two NC pins (3, 11); engine models none'],
     ['74hc93', 'sidecar carries the four NC pins (2, 3, 4, 13)'],
     ['74hc95', 'sidecar carries the NC pin (13)'],
-    // 74hc75 came off this list on 2026-08-27: bw-board bf0b5d0 gave the latch
+    // 74hc75 came off this list on 2026-08-27: cw-board bf0b5d0 gave the latch
     // its four inverted outputs, so the pins the sidecar carries are reachable now.
-    // ds1302 came off this list on 2026-08-27: bw-board d85b08b gave the part
+    // ds1302 came off this list on 2026-08-27: cw-board d85b08b gave the part
     // X1/X2 and VCC1 — the oscillator decided by wiring (quartz has no DC
     // signature, so ctx.netFor is the only thing that can answer), and a
     // supply that runs from whichever rail is higher and loses its registers
     // below 2.0 V. It was the last entry that was a missing MODEL rather than
     // a package fact; what remains here is NC pins, which no model can reach.
-    // pcf8574 came off this list on 2026-08-27: bw-board 0a06873 made the three
+    // pcf8574 came off this list on 2026-08-27: cw-board 0a06873 made the three
     // address straps real, so 0x20 | A2 A1 A0 works and two can share a bus.
-    // bmp280 came off this list on 2026-08-27: bw-board 5669572 made SDO the I2C
+    // bmp280 came off this list on 2026-08-27: cw-board 5669572 made SDO the I2C
     // address select (0x76/0x77) and CSB a real terminal, so both are reachable.
     // tcs34725 came off this list on 2026-08-27. The old note said the sidecar
     // described a 5-pin breakout that "does not bring INT out" — but a real
     // TCS34725 module does, and the pin was missing rather than absent. It
-    // needed the behaviour before the pad: bw-board 7ee292f made the threshold
+    // needed the behaviour before the pad: cw-board 7ee292f made the threshold
     // interrupt real (a window on the clear channel, a latching AINT, an
     // open-drain pin actually driven), and bw-parts 315f606 drew it.
     // (b) different device: an engine change, not a catalog one.
@@ -156,7 +156,7 @@ test('EVERY sidecar with an engine device agrees on terminals', () => {
     if (!kind || EXCEPTIONS.has(kind)) continue;
     const dev = getDevice(kind);
     if (!dev || !Array.isArray(dev.terminals)) continue;
-    // A terminal may declare `aliases` — other spellings bw-board accepts
+    // A terminal may declare `aliases` — other spellings cw-board accepts
     // for the SAME leg. They count as present here because they resolve to
     // a position (see the positions test below), which is the thing that
     // actually matters; what does NOT count is a name with no pin behind it.
@@ -224,7 +224,7 @@ test('every alias resolves to its physical twin, and no pin sits at the origin',
       }
     }
 
-    // Every terminal bw-board declares — package pin or alias — must have a
+    // Every terminal cw-board declares — package pin or alias — must have a
     // position, and none may be the {0,0} fallback.
     const dev = getDevice(kind);
     if (dev && Array.isArray(dev.terminals)) {
@@ -262,7 +262,7 @@ test('74hc595 and stc15_mcu place every engine name on a real leg', async () => 
       `${kind}: an engine terminal with no leg to sit on`);
   }
 
-  // The mapping itself, pin by pin, from bw-board's tier3-parts.js.
+  // The mapping itself, pin by pin, from cw-board's tier3-parts.js.
   const p595 = dipTerminalPositions(load('74hc595'));
   for (const [alias, twin] of [['data', 'ser'], ['clock', 'srclk'], ['latch', 'rclk'],
     ['q0', 'qa'], ['Q0', 'qa'], ['q1', 'qb'], ['Q7', 'qh']]) {

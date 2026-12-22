@@ -594,7 +594,7 @@ describe('the reader states what it will not do', () => {
     assert.deepEqual(circuit.getPart('E1').terminals, ['outp', 'outn', 'inp', 'inn']);
     assert.deepEqual(circuit.getPart('G1').terminals, ['outp', 'outn', 'inp', 'inn']);
     assert.equal(circuit.netlistError, null,
-      `controlled sources must reach bw-board validation: ${circuit.netlistError}`);
+      `controlled sources must reach cw-board validation: ${circuit.netlistError}`);
     assert.deepEqual(
       circuit.board.getParts().filter(p => p.kind === 'vcvs' || p.kind === 'vccs')
         .map(p => [p.kind, p.terminals]),

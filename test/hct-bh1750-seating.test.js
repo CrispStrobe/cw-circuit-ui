@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { getDevice } from 'bw-board/devices.js';
+import { getDevice } from 'cw-board/devices.js';
 import { getSidecar, resolveArtSlug, registeredKinds } from '../src/model/parts-registry.js';
 import { FOOTPRINTS } from '../src/model/footprints.js';
 
@@ -33,7 +33,7 @@ test('a 74HCT chip borrows its 74HC twin sidecar, relabelled, and keeps the engi
   assert.equal(getSidecar('74hct9999'), null, 'no twin, no sidecar');
 });
 
-test('the BH1750 sidecar matches bw-board and seats as a single-row module', () => {
+test('the BH1750 sidecar matches cw-board and seats as a single-row module', () => {
   const sc = getSidecar('bh1750');
   assert.deepEqual(names(sc), getDevice('bh1750').terminals);
   const leads = FOOTPRINTS.bh1750.leads;

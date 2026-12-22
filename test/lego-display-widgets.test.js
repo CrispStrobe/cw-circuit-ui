@@ -125,7 +125,7 @@ describe('pump-gap regression (controller-binding.js)', () => {
   let bindingSrc;
   try {
     bindingSrc = readFileSync(join(here,
-      '../../lego/brickwright-lite/overlay/scratch-gui/src/lib/bw-board/controller-binding.js'), 'utf8');
+      '../../lego/brickwright-lite/overlay/scratch-gui/src/lib/cw-board/controller-binding.js'), 'utf8');
   } catch { bindingSrc = null; }
 
   const skip = !bindingSrc && 'lite checkout not available';
@@ -159,7 +159,7 @@ describe('controller.js widget types', () => {
   let controllerSrc;
   try {
     controllerSrc = readFileSync(join(here,
-      '../../lego/brickwright-lite/overlay/scratch-gui/src/lib/bw-board/controller.js'), 'utf8');
+      '../../lego/brickwright-lite/overlay/scratch-gui/src/lib/cw-board/controller.js'), 'utf8');
   } catch { controllerSrc = null; }
 
   const skip = !controllerSrc && 'lite checkout not available';

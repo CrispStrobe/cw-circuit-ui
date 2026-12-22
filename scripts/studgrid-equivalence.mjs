@@ -4,7 +4,7 @@
  *
  * For each circuit: convert to a plate, rebuild a circuit.json from the plate
  * GEOMETRY (src/model/studgrid/roundtrip.js), then run the original and the
- * rebuilt circuit side by side in the same bw-board engine and compare:
+ * rebuilt circuit side by side in the same cw-board engine and compare:
  *
  *   - transient: at t = 1, 10, 100 ms, every part terminal's node voltage
  *     and every part current the engine can determine;
@@ -195,7 +195,7 @@ export function checkFile(file) {
   }
 
   // Transient at the sample times. Each sample advances FRESH circuits
-  // straight to its time: in bw-board at da447ee8, reading branchCurrent and
+  // straight to its time: in cw-board at da447ee8, reading branchCurrent and
   // then advancing a vcc-post circuit returns the stale earlier current on
   // later reads (node voltages do update). Fresh boards keep that engine
   // cache out of the comparison.

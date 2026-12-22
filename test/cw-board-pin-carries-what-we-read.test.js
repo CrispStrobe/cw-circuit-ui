@@ -1,8 +1,8 @@
 /**
- * THE PINNED bw-board MUST CARRY THE VALUES THIS TREE READS OUT OF IT.
+ * THE PINNED cw-board MUST CARRY THE VALUES THIS TREE READS OUT OF IT.
  *
  * This test exists because of a red that could only ever appear in CI. Locally
- * `node_modules/bw-board` is a symlink to a working copy, so every test sees
+ * `node_modules/cw-board` is a symlink to a working copy, so every test sees
  * whatever is checked out there; in CI it is a git-sha dependency, so the tests
  * see the PIN. When the exporter started reading `classDefaults('tip120')` the
  * pin was `018d0d7`, which predates that entry, and the result was:
@@ -52,7 +52,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
-import { classDefaults } from 'bw-board/parts-library.js';
+import { classDefaults } from 'cw-board/parts-library.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const EXPORTER = join(here, '..', 'src', 'model', 'exporters', 'spice.js');
@@ -78,7 +78,7 @@ const FIELDS_READ = {
   tip120: ['rBase', 'vbe', 'rceSat'],
 };
 
-describe('the resolved bw-board answers what this tree asks of it', () => {
+describe('the resolved cw-board answers what this tree asks of it', () => {
   it('declares the fields it reads for EVERY kind the exporter names', () => {
     const kinds = kindsTheExporterReads();
     // Anti-vacuity: if the regex stops matching -- a rename, a constant
@@ -100,7 +100,7 @@ describe('the resolved bw-board answers what this tree asks of it', () => {
       for (const field of fields) {
         assert.equal(typeof d[field], 'number',
           `classDefaults('${kind}').${field} is ${JSON.stringify(d[field])} in the resolved `
-          + 'bw-board. If this passes locally and fails in CI, the bw-board pin in '
+          + 'cw-board. If this passes locally and fails in CI, the cw-board pin in '
           + 'package.json is older than the code that reads it -- bump it to a sha '
           + `containing ${kind}'s ${field}. (Non-empty is NOT the test: 018d0d7 answered `
           + "classDefaults('tip120') with the card's own fields and no rBase.)");
@@ -119,8 +119,8 @@ describe('the resolved bw-board answers what this tree asks of it', () => {
     // internal smoothing helper: exporting a numeric internal so a consumer's
     // gate can poke it would make this test the reason that function is public,
     // and the question here is what the ENGINE DOES, not what it exposes.
-    const { BoardImpl } = await import('bw-board/board.js');
-    const { registerAllDevices } = await import('bw-board/register-all.js');
+    const { BoardImpl } = await import('cw-board/board.js');
+    const { registerAllDevices } = await import('cw-board/register-all.js');
     registerAllDevices();
     const drain = (ksubthres) => {
       const b = new BoardImpl(5);
@@ -148,7 +148,7 @@ describe('the resolved bw-board answers what this tree asks of it', () => {
     const withSub = drain(0.1);
     assert.ok(Math.abs(withSub - 3.7342e-6) < 3.7342e-6 * 2e-3,
       `with Ksubthres=0.1 the pinned engine must read ngspice's 3.7342e-6 A, read `
-      + `${withSub.toExponential(4)}. If this is cut off, the bw-board pin in `
+      + `${withSub.toExponential(4)}. If this is cut off, the cw-board pin in `
       + 'package.json predates the subthreshold branch -- bump it.');
   });
 
@@ -158,8 +158,8 @@ describe('the resolved bw-board answers what this tree asks of it', () => {
     // public engine contract must name the law, and this forward-biased witness
     // must exercise it: checking only the pin would let stale installed bytes
     // pass locally while CI loaded a different package artifact.
-    const { BoardImpl } = await import('bw-board/board.js');
-    const { registerAllDevices } = await import('bw-board/register-all.js');
+    const { BoardImpl } = await import('cw-board/board.js');
+    const { registerAllDevices } = await import('cw-board/register-all.js');
     registerAllDevices();
     const board = new BoardImpl(5);
     board.setNetlist([
@@ -196,17 +196,17 @@ describe('the resolved bw-board answers what this tree asks of it', () => {
     // engine has no Early term, the deck states a parameter the solver ignores
     // -- the comparison is then between two different transistors and every
     // affected corpus deck disagrees by millivolts for no visible reason.
-    const mna = await import('bw-board/mna.js');
+    const mna = await import('cw-board/mna.js');
     assert.equal(typeof mna.ebersMollCompanion, 'function',
-      'the pinned bw-board does not export `ebersMollCompanion`, so its Early-effect '
-      + 'support cannot be checked at all. Bump the bw-board pin in package.json.');
+      'the pinned cw-board does not export `ebersMollCompanion`, so its Early-effect '
+      + 'support cannot be checked at all. Bump the cw-board pin in package.json.');
     const { ebersMollCompanion } = mna;
     const p = { is: 1e-14, nVt: 0.025852, bf: 200, br: 1 };
     const plain = ebersMollCompanion(0.65, -4.0, p);
     const early = ebersMollCompanion(0.65, -4.0, { ...p, vaf: 100 });
     assert.ok(Math.abs(early.ic / plain.ic - 1.04) < 1e-6,
-      `the pinned bw-board ignores VAF: Ic ratio ${early.ic / plain.ic}, expected 1.04. `
-      + 'Bump the bw-board pin to a sha containing the Early effect.');
+      `the pinned cw-board ignores VAF: Ic ratio ${early.ic / plain.ic}, expected 1.04. `
+      + 'Bump the cw-board pin to a sha containing the Early effect.');
     assert.equal(early.ib, plain.ib, 'and it must not scale the base current');
   });
 });

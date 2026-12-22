@@ -266,7 +266,7 @@ function autoTmaxAsDefault(defaultAuto,legacyAuto) {
 }
 
 function assertDefaultAndLegacyProfiles(defaultPolicy,legacyPolicy) {
-  // v2-only policy fields. richardsonLte arrived with bw-board 74d42338
+  // v2-only policy fields. richardsonLte arrived with cw-board 74d42338
   // (2026-11-23, Richardson-corrected step control: the step-doubling
   // difference is scaled by 1/(2^p-1) in interactive-v2 only; v1 and
   // precision-v1 keep their recorded behaviour). It is pulled out here so the
@@ -603,7 +603,7 @@ test('actual CLI three native-current mutations expose reversed, omitted and ind
   try {
     const file = join(dir, 'control.cir');
     writeFileSync(file, 'signed mutation control\nV1 in 0 6\nR1 in out 1k\nR2 out 0 2k\n.op\n.end\n');
-    const engine = import.meta.resolve('bw-board/board.js');
+    const engine = import.meta.resolve('cw-board/board.js');
     for (const [name, mutation, exit, status] of [
       ['reversed-source', "for(const [t,i] of p.branchCurrents.get('V1')) p.branchCurrents.get('V1').set(t,-i);", 1, 'fail'],
       ['missing-source-terminal', "p.branchCurrents.get('V1').delete('pos');", 2, 'refused'],
@@ -832,7 +832,7 @@ test('bounded ADP7118 precision actual CLI requires native API, enforcement and 
     const source=join(dir,'fixture.json');
     writeFileSync(source,JSON.stringify(adp7118StartupCliFixture({farads:22e-6,startupModel:'current-limited-envelope'})));
     const circuitUrl=new URL('../src/model/circuit.js',import.meta.url).href;
-    const boardUrl=new URL('../node_modules/bw-board/src/board.js',import.meta.url).href;
+    const boardUrl=new URL('../node_modules/cw-board/src/board.js',import.meta.url).href;
     for(const [name,preload,reason] of [
       ['missing-api',`import {BoardImpl} from ${JSON.stringify(boardUrl)}; delete BoardImpl.prototype.advanceToBounded;`,/does not provide whole-advance budgets/],
       ['budget-exhaustion',`import {Circuit} from ${JSON.stringify(circuitUrl)};
@@ -937,7 +937,7 @@ test('finite precision actual CLI fails late with a terminal receipt, and reset/
     const source=join(dir,'fixture.json');
     writeFileSync(source,JSON.stringify(adp7118StartupCliFixture({ohms:500,farads:22e-6,startupModel:'current-limited-envelope'})));
     const circuitUrl=new URL('../src/model/circuit.js',import.meta.url).href;
-    const boardUrl=new URL('../node_modules/bw-board/src/board.js',import.meta.url).href;
+    const boardUrl=new URL('../node_modules/cw-board/src/board.js',import.meta.url).href;
     const limited=`import {Circuit} from ${JSON.stringify(circuitUrl)};
       const original=Circuit.prototype.advanceToBoundedStream;
       Circuit.prototype.advanceToBoundedStream=function(t,limits,options){return original.call(this,t,{...limits,maxAdvances:2},options);};`;
@@ -1096,10 +1096,10 @@ test('ADP7118 startup uses the installed pinned package for real CLI scope and m
     const provenance = JSON.parse(readFileSync(join(ROOT,'scripts','board-provenance.json'),'utf8'));
     const pkg = JSON.parse(readFileSync(join(ROOT,'package.json'),'utf8'));
     assert.match(provenance.commit,/^[a-f0-9]{40}$/);
-    assert.equal(pkg.devDependencies['bw-board'],
+    assert.equal(pkg.devDependencies['cw-board'],
       `github:CrispStrobe/cw-board#${provenance.commit}`);
     assert.equal(receipt.engine.selection,'installed package');
-    assert.equal(receipt.engine.declaredPackageSpec,pkg.devDependencies['bw-board']);
+    assert.equal(receipt.engine.declaredPackageSpec,pkg.devDependencies['cw-board']);
     assert.equal(receipt.engine.observed.jsJsonTreeSha256,provenance.runtimeTreeSha256);
     assert.equal(receipt.invocation.BW_BOARD,null);
     assert.equal(receipt.clock.startNs,'0');
@@ -1438,7 +1438,7 @@ test('actual CLI strict DC sweep refuses unsupported setup and a later conflicti
     // A solver may return finite diagnostics despite an explicit failure flag.
     // Do not treat those values as successful points or publish a partial curve.
     writeFileSync(file,'self-authored\nV1 in 0 0\nR1 in 0 1k\n.op\n.end\n');
-    const engineRoot=dirname(fileURLToPath(import.meta.resolve('bw-board/package.json')));
+    const engineRoot=dirname(fileURLToPath(import.meta.resolve('cw-board/package.json')));
     const override=join(dir,'flagged-engine'); mkdirSync(join(override,'src'),{recursive:true});
     writeFileSync(join(override,'package.json'),'{"name":"flagged-engine","version":"0"}');
     writeFileSync(join(override,'src','index.js'),
@@ -1704,7 +1704,7 @@ test('actual CLI receipts bind batch/watch, overrides, rounded clock and failed 
       absoluteTolerance:1e-9,samples:[{timeSeconds:.0001,siValue:2},{timeSeconds:.0002,siValue:-2}],
     }]}));
     const watchPath=join(dir,'watch.json');
-    const engineRoot=dirname(fileURLToPath(import.meta.resolve('bw-board/package.json')));
+    const engineRoot=dirname(fileURLToPath(import.meta.resolve('cw-board/package.json')));
     const watched=run([source,'--meter','voltage:RT.b,GND.gnd','--duration','200us','--watch',
       '--expect-meters',reference,'--receipt',watchPath],{BW_BOARD:engineRoot});
     assert.equal(watched.status,1,watched.stderr);

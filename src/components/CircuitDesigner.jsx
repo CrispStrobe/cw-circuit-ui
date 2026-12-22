@@ -27,7 +27,7 @@
  *   createWired386DXEchoROM?: () => Uint8Array
  *   createWired386DXInterruptROM?: () => Uint8Array
  *   onWired386DXTerminal?: (serial | null) => void
- *     Factory from bw-board for the wired 386DX memory lesson.
+ *     Factory from cw-board for the wired 386DX memory lesson.
  *
  *   circuitData?: { vcc, parts, wires }
  *     When set to a non-null value, loads the circuit (replacing the
@@ -42,7 +42,7 @@
  *     (without it, examples with program.bw load only the circuit half
  *     and the debugger says "no pins declared").
  *
- * Every electrical value comes from bw-board. Nothing is fabricated.
+ * Every electrical value comes from cw-board. Nothing is fabricated.
  */
 
 import {useWired386DXLesson} from '../hooks/useWired386DXLesson.js';
@@ -474,7 +474,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
 
   // Build Machine action: run the extractor, show result, boot on success.
   // Extractors come from the engine (injected via setEngine) or via the
-  // onBuildMachine prop. The host wires the bw-board extractors at boot.
+  // onBuildMachine prop. The host wires the cw-board extractors at boot.
   const handleBuildMachine = useCallback((scene = circuit, clearLoadedMedia = false, runLoadedMedia = false) => {
     const flatCircuit = {
       parts: scene.parts.map(p => ({ id: p.id, kind: p.kind, params: p.params })),
