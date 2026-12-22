@@ -22,7 +22,7 @@
  * that injects only the three required keys still works.
  *
  * Usage (host):
- *   import { setEngine } from 'bw-circuit-ui';
+ *   import { setEngine } from 'cw-circuit-ui';
  *   import { BoardImpl } from 'bw-board/board.js';
  *   import { inferNetlist, checkWiring } from 'bw-board/infer-netlist.js';
  *   import { getDevice, registerAllDevices } from 'bw-board';
@@ -58,7 +58,7 @@ export function setEngine(engine) {
 export function getEngine() {
   if (!_engine) {
     throw new Error(
-      'bw-circuit-ui: engine not injected. Call setEngine({ BoardImpl, inferNetlist, checkWiring }) before using CircuitDesigner.'
+      'cw-circuit-ui: engine not injected. Call setEngine({ BoardImpl, inferNetlist, checkWiring }) before using CircuitDesigner.'
     );
   }
   return _engine;

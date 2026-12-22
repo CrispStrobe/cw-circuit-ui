@@ -1,8 +1,8 @@
 /**
- * bw-circuit-ui — importable entry point.
+ * cw-circuit-ui — importable entry point.
  *
  * Standalone (demo mode):
- *   import { setEngine, CircuitDesigner } from 'bw-circuit-ui';
+ *   import { setEngine, CircuitDesigner } from 'cw-circuit-ui';
  *   setEngine({ BoardImpl, inferNetlist, checkWiring });
  *   <CircuitDesigner project={{ pins: [...] }} />
  *
