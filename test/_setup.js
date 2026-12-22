@@ -1,21 +1,21 @@
 /**
- * Test setup — inject the engine from the local bw-board copy.
+ * Test setup — inject the engine from the local cw-board copy.
  *
  * Every test file must import this before importing any model module.
  */
 
 import { setEngine } from '../src/engine.js';
-import { BoardImpl } from 'bw-board/board.js';
-import { inferNetlist, checkWiring } from 'bw-board/infer-netlist.js';
-import { getDevice } from 'bw-board/devices.js';
-import { registerAllDevices } from 'bw-board/register-all.js';
-import { getMaxCurrent, PORT_LIMITS } from 'bw-board/current-ratings.js';
+import { BoardImpl } from 'cw-board/board.js';
+import { inferNetlist, checkWiring } from 'cw-board/infer-netlist.js';
+import { getDevice } from 'cw-board/devices.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
+import { getMaxCurrent, PORT_LIMITS } from 'cw-board/current-ratings.js';
 import { registerSidecar } from '../src/model/parts-registry.js';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-// getDevice mirrors what main.jsx and lite inject: bw-board is the
+// getDevice mirrors what main.jsx and lite inject: cw-board is the
 // authority for terminal names. A test harness that omits it tests a
 // configuration no host actually runs.
 registerAllDevices();

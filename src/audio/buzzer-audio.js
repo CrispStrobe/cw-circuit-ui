@@ -81,7 +81,7 @@ export function updateBuzzerAudio(partId, tone) {
   let entry = oscillators.get(partId);
   const hasLevel = typeof tone.level === 'number' && Number.isFinite(tone.level);
   const gainValue = hasLevel ? FULL_GAIN * Math.min(1, Math.max(0, tone.level)) : FULL_GAIN;
-  // A coil whose current crosses at random intervals is NOISE (bw-board
+  // A coil whose current crosses at random intervals is NOISE (cw-board
   // reports `noise` from the irregularity of its periods: a breakdown
   // junction's hiss). An oscillator at its momentary "pitch" would warble;
   // play white noise at the same loudness instead. Switching between a

@@ -14,10 +14,10 @@ const entry = resolve(outDir, '../cp1-static-entry.mjs');
 const source = `
   import React from 'react';
   import {renderToStaticMarkup} from 'react-dom/server';
-  import {BoardImpl} from 'bw-board/board.js';
-  import {inferNetlist, checkWiring} from 'bw-board/infer-netlist.js';
-  import {getDevice} from 'bw-board/devices.js';
-  import {registerAllDevices} from 'bw-board/register-all.js';
+  import {BoardImpl} from 'cw-board/board.js';
+  import {inferNetlist, checkWiring} from 'cw-board/infer-netlist.js';
+  import {getDevice} from 'cw-board/devices.js';
+  import {registerAllDevices} from 'cw-board/register-all.js';
   import {setEngine} from ${JSON.stringify(resolve(root, 'src/engine.js'))};
   import {registerSidecar} from ${JSON.stringify(resolve(root, 'src/model/parts-registry.js'))};
   import {BoardCanvas} from ${JSON.stringify(resolve(root, 'src/components/BoardCanvas.jsx'))};

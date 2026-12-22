@@ -125,7 +125,7 @@ describe('D21: the meter loads the circuit it measures', () => {
 });
 
 describe('D21: wiring a meter must not empty the board', () => {
-  // The unrecorded half. bw-board's validator has refused a net that names a
+  // The unrecorded half. cw-board's validator has refused a net that names a
   // part it was not given since 4bd9bb2 (2026-08-08), and the meter's probe
   // terminals stayed in the nets after the meter was filtered out of the parts.
   // Measured before the fix on this exact bench: 5 engine parts before the

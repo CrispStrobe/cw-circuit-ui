@@ -223,7 +223,7 @@ export const LOGIC_CHIPS = {
     pinMap: { 1: 'b', 2: 'c', 3: 'lt', 4: 'bi', 5: 'le', 6: 'd', 7: 'a', 8: 'gnd', 9: 'e', 10: 'd_out', 11: 'c_out', 12: 'b_out', 13: 'a_out', 14: 'g', 15: 'f', 16: 'vcc' },
   },
   // Nexperia spells this part DS/SHCP/STCP/MR/Q7S and TI spells the same
-  // sixteen pins SER/SRCLK/RCLK/SRCLR/QH'. bw-board registered the TI
+  // sixteen pins SER/SRCLK/RCLK/SRCLR/QH'. cw-board registered the TI
   // names, so the TI names are what this map has to say — a pin map that
   // spells five pins a way the engine has never heard of names terminals
   // no wire can land on. The outputs keep the Q0..Q7 numbering both

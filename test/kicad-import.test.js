@@ -41,7 +41,7 @@ import { blockersFromImport } from '../src/model/operating-point-view.js';
 
 const HERE = import.meta.dirname;
 const CUI = join(HERE, '..');
-import { BWB } from './_bw-board-dir.js';
+import { BWB } from './_cw-board-dir.js';
 const engineAvailable = existsSync(join(BWB, 'src', 'index.js'));
 
 const SCH = readFileSync(join(HERE, 'fixtures', 'kicad-divider.kicad_sch'), 'utf8');
@@ -804,7 +804,7 @@ describe('a hidden power pin drives a net; a power FLAG does not', () => {
 
 // ---------------------------------------------------------------------
 describe('the solver as oracle',
-  { skip: engineAvailable ? false : 'needs a bw-board checkout beside this repo' }, () => {
+  { skip: engineAvailable ? false : 'needs a cw-board checkout beside this repo' }, () => {
     let solve;
     before(async () => {
       const { setEngine } = await import(join(CUI, 'src/engine.js'));

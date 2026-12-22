@@ -18,7 +18,7 @@
  * so, which is why the last test deliberately breaks a value and asserts the
  * oracle NOTICES.
  *
- * Skips without the bw-circuit-ui/bw-board sibling checkouts.
+ * Skips without the bw-circuit-ui/cw-board sibling checkouts.
  */
 
 import { test, describe, before } from 'node:test';
@@ -31,7 +31,7 @@ import { toEagleSch } from '../src/model/exporters/eagle.js';
 
 const HERE = import.meta.dirname;
 const CUI = join(HERE, '..');
-import { BWB } from './_bw-board-dir.js';
+import { BWB } from './_cw-board-dir.js';
 const available = existsSync(join(BWB, 'src', 'index.js'));
 
 const FIXTURE = readFileSync(join(HERE, 'fixtures', 'eagle-rc-diode.sch'), 'utf8');
@@ -81,7 +81,7 @@ describe('EAGLE round-trip: structure', () => {
 });
 
 describe('EAGLE round-trip: the solver as oracle',
-  { skip: available ? false : 'needs a bw-board checkout beside this repo' }, () => {
+  { skip: available ? false : 'needs a cw-board checkout beside this repo' }, () => {
     let solve;
     before(async () => {
       const { setEngine } = await import(join(CUI, 'src/engine.js'));

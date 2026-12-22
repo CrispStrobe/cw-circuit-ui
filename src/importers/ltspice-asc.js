@@ -329,7 +329,7 @@ for (const [suffix, vOut, sourceSha256] of [
 
 // Common built-in pin contracts, sorted by SpiceOrder. These are deliberately
 // separate from SYMBOLS: knowing where a MOSFET pin lands is not a claim that
-// its .model is within bw-board's equations. Exact pin facts were manually
+// its .model is within cw-board's equations. Exact pin facts were manually
 // checked against LTspice 26.0.2 and then differentially checked against the
 // fixed paired ASC/SPICE corpus; the vendor symbol drawings are not copied.
 const PIN_ONLY_SYMBOLS = new Map([
@@ -871,7 +871,7 @@ function projectableCard(instance, drawing, options) {
   return { prefix, nodes, cardNodes, deck, consumedDefinitions, imported };
 }
 
-/** Build format-level connectivity without requiring a bw-board device kind. */
+/** Build format-level connectivity without requiring a cw-board device kind. */
 function buildSourceDocument(drawing, options, symbolAssets) {
   const findings = [...drawing.findings];
   const dependencies = [];
@@ -1316,7 +1316,7 @@ export function importLtspiceAsc(text, options = {}) {
         ? `${id}: diode model is retained but not numerically approximated`
         : `${id}: non-static or missing value is not approximated`);
     } else if (spec.kind === 'diode' && !diodeThermal.explicit) {
-      warnings.push(`${id}: omitted SPICE TEMP/TNOM uses bw-board's fixed VT=0.02585 V profile; raw default-temperature source fidelity is not established.`);
+      warnings.push(`${id}: omitted SPICE TEMP/TNOM uses cw-board's fixed VT=0.02585 V profile; raw default-temperature source fidelity is not established.`);
     }
     if (spec.sourceModelSubstitution) {
       const { file, subcircuit } = spec.sourceModelSubstitution;

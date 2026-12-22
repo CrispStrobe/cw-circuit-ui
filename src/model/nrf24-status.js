@@ -1,6 +1,6 @@
 /**
  * Pure live-status formatter for nRF24L01+ 2.4 GHz transceiver device state
- * exposed by bw-board (`src/devices/nrf24.js`).
+ * exposed by cw-board (`src/devices/nrf24.js`).
  *
  * @module
  */
@@ -13,7 +13,7 @@ const REG_RPD = 0x09;
 /**
  * Format live nRF24L01+ telemetry lines for PartTooltip / inspector.
  *
- * @param {object | null | undefined} state - bw-board device state for an nrf24l01 part
+ * @param {object | null | undefined} state - cw-board device state for an nrf24l01 part
  * @param {boolean} [de=false] - German localization flag
  * @returns {string[]}
  */

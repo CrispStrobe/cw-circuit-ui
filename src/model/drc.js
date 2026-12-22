@@ -1,7 +1,7 @@
 /**
  * Design-Rule Check — evaluate a circuit against real hardware limits.
  *
- * Every threshold comes from bw-board's pin-model.js or the part's datasheet
+ * Every threshold comes from cw-board's pin-model.js or the part's datasheet
  * values, NEVER invented here. The checker explains and offers fixes; it never
  * blocks the user from building the wrong thing (that is how benches teach).
  *
@@ -69,7 +69,7 @@ function getCurrentRatings() {
 export const CONSUMER_LIST_FLOOR_A = 0.005;
 
 // Retro-bench bus extractors — optional. In lite these resolve against
-// the sibling bw-board vendor tree; in standalone bw-circuit-ui they are
+// the sibling cw-board vendor tree; in standalone bw-circuit-ui they are
 // absent and the extractor DRC rules simply do not run. Injected via
 // setExtractors() rather than a static import so the same source works
 // in both environments.
@@ -604,7 +604,7 @@ export function runDrc(circuit, board) {
   }
 
   // ── Rule 6: Polarity ──────────────────────────────────────────────
-  // LED backward polarity is checked by bw-board's getWarnings()
+  // LED backward polarity is checked by cw-board's getWarnings()
   // Here we check polarised capacitors (electrolytic)
   for (const part of parts) {
     if (part.kind !== 'capacitor') continue;

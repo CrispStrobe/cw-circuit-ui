@@ -2,7 +2,7 @@
  * AN AUTHORED BETA THE CARD DOES NOT CARRY IS STILL WHAT THE SOLVER USES.
  *
  * The exporter resolves a BJT's `.model` by NAME -- `params.part`, else the
- * kind's generic card -- and writes that card's `Bf`. bw-board's stamp reads
+ * kind's generic card -- and writes that card's `Bf`. cw-board's stamp reads
  * `params.beta`. A part carrying `beta` in its own params and no `params.part`
  * therefore got the GENERIC Bf in the deck while the engine solved the authored
  * number, and the oracle compared two different transistors.

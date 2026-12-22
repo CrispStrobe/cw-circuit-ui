@@ -3,7 +3,7 @@
  *
  * What this holds, and why each clause exists rather than being obvious:
  *
- *   1. The sidecar's terminal names ARE the engine's. bw-board's stampVCVS and
+ *   1. The sidecar's terminal names ARE the engine's. cw-board's stampVCVS and
  *      stampVCCS look up `outp`/`outn`/`inp`/`inn` by name; a sidecar that
  *      spells one of them differently gives the part a pin the solver never
  *      reads, and nothing else in the app would notice.
@@ -16,7 +16,7 @@
  *   3. The canvas geometry is DERIVED from the sidecar, not retyped. Proved by
  *      perturbing the sidecar and asserting the offsets move — a golden set of
  *      coordinates here would be right today and wrong the day the art moves.
- *   4. No electrical default is restated on the palette. bw-board defaults the
+ *   4. No electrical default is restated on the palette. cw-board defaults the
  *      gain and the transconductance inside the stamp; the palette carries
  *      empty params so an untouched part solves at the engine's own number.
  *      Asserted against the ENGINE SOURCE, so it cannot drift into agreement
@@ -39,7 +39,7 @@ const read = rel => readFileSync(path.join(here, '..', rel), 'utf8');
 const PALETTE = read('src/components/PartPalette.jsx');
 const CANVAS = read('src/components/BoardCanvas.jsx');
 const ENGINE_MNA = readFileSync(
-  path.join(here, '..', 'node_modules', 'bw-board', 'src', 'mna.js'), 'utf8');
+  path.join(here, '..', 'node_modules', 'cw-board', 'src', 'mna.js'), 'utf8');
 
 const KINDS = ['vcvs', 'vccs'];
 /** The contract both stamps read, in the order the importer emits it. */

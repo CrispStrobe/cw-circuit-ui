@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {literalPulseOracle} from './helpers/literal-pulse-oracle.js';
-const {ORACLE} = await import(new URL('./scripts/install-ngspice-oracle.mjs', import.meta.resolve('bw-board/package.json')).href);
+const {ORACLE} = await import(new URL('./scripts/install-ngspice-oracle.mjs', import.meta.resolve('cw-board/package.json')).href);
 
 test('missing and wrong consumer oracle paths refuse instead of falling back to the system binary', () => {
   assert.throws(() => literalPulseOracle(''), /must name/);

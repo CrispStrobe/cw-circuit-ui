@@ -148,7 +148,7 @@ export function acRowAt(board, { sourceId, f, pointsPerDecade = 8, inNet, outNet
  * One small-signal point as a Bode row: the transfer OUT/IN, in dB and degrees,
  * carrying the engine's operating-region verdict when there is one.
  *
- * `outOfLinear` is bw-board's honesty about the linearization itself: a stage
+ * `outOfLinear` is cw-board's honesty about the linearization itself: a stage
  * sitting at a rail cannot move its output and a current-limited one cannot
  * move its current, so the small-signal answer at that bias is not the stage's
  * gain — it is the gain of a model that does not apply. Carrying the flag on

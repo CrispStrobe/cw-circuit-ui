@@ -1,10 +1,10 @@
 // Browser-only test fixture: real installed engine and shipping UI components.
 import React, {useMemo, useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {BoardImpl} from 'bw-board/board.js';
-import {inferNetlist, checkWiring} from 'bw-board/infer-netlist.js';
-import {getDevice} from 'bw-board/devices.js';
-import {registerAllDevices} from 'bw-board/register-all.js';
+import {BoardImpl} from 'cw-board/board.js';
+import {inferNetlist, checkWiring} from 'cw-board/infer-netlist.js';
+import {getDevice} from 'cw-board/devices.js';
+import {registerAllDevices} from 'cw-board/register-all.js';
 import {setEngine} from '../src/engine.js';
 import {Circuit} from '../src/model/circuit.js';
 import {importCircuit} from '../src/importers/index.js';

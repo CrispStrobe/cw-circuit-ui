@@ -1,7 +1,7 @@
 // A seated part's legs are its terminals (B17).
 //
 // The gallery's A2 benches store a seated 8051 as `"terminals": []` with all
-// 40 legs in seat.leadMap. bw-board drives and reads ONLY a part's declared
+// 40 legs in seat.leadMap. cw-board drives and reads ONLY a part's declared
 // terminals, so after load every port leg stood in its strip as a net member
 // nothing could drive: the program ran and the LED row / 7-segment display on
 // the bench never saw it (measured 2026-10-14, 16 gallery files, 160 wired

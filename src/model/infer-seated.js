@@ -28,7 +28,7 @@ import { breadboardFootprintForPart } from './carriers.js';
 /**
  * The MakeCode boards: device id → the board part a program for it seats.
  *
- * Each is a board part whose pads are its sidecar's terminals (bw-board
+ * Each is a board part whose pads are its sidecar's terminals (cw-board
  * registers each kind as a 3.3 V board model under the same names), so a
  * program's pin maps to a pad by name — `P0` → `p0` on the micro:bit and
  * Calliope mini, `A1` → `a1` on the Circuit Playground Express, MakeCode's own
@@ -140,7 +140,7 @@ export function buildSeatedFromDeclarations(circuit, stc, opts = {}) {
     circuit.addTapWire(bat.id, 'neg', bb.id, 't-2', '#2c3e50');
   }
 
-  // The pads a MakeCode board actually has (its sidecar's, as bw-board knows
+  // The pads a MakeCode board actually has (its sidecar's, as cw-board knows
   // them). A declared pin that names none of them is refused by name below.
   const boardPads = isS040 ? new Set(ESP32_S040_GPIO) : makeCode ? new Set(mcu.terminals || []) : null;
 

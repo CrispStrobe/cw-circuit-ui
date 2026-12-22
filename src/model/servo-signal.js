@@ -5,7 +5,7 @@
  * does not. It used to ask only `_riseNs > 0n` — "has a pulse rising edge been
  * seen after t = 0" — which read two driven servos as undriven:
  *
- *  - a devices-block `set servo angle` (bw-board setDeviceControl 'angle') on a
+ *  - a devices-block `set servo angle` (cw-board setDeviceControl 'angle') on a
  *    servo no MCU pin drives sets the target with no pulse at all, so the horn
  *    swung while the face said "no signal";
  *  - a pulse train whose first rise lands at t = 0 records _riseNs = 0n.

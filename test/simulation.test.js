@@ -1,6 +1,6 @@
 /**
- * Test that the simulation driver produces real values from bw-board.
- * These are the same hand-computed expectations from bw-board's own tests.
+ * Test that the simulation driver produces real values from cw-board.
+ * These are the same hand-computed expectations from cw-board's own tests.
  */
 
 import './_setup.js';
@@ -241,7 +241,7 @@ describe('actual model proxy and designer clock command wiring',()=>{
     assert.equal(model.timeNs,5n);
     delete model.board.advanceToLive;
     model.board.advanceTo=()=>assert.fail('unsafe bulk fallback');
-    assert.throws(()=>Circuit.prototype.advanceToLive.call(model,10n),/requires a bw-board engine/);
+    assert.throws(()=>Circuit.prototype.advanceToLive.call(model,10n),/requires a cw-board engine/);
   });
 
   function callback(name,parameters){

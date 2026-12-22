@@ -1,7 +1,7 @@
 /**
  * Engine injection point.
  *
- * The UI never reaches into bw-board by path. Instead, the host calls
+ * The UI never reaches into cw-board by path. Instead, the host calls
  * setEngine() before rendering CircuitDesigner, providing { BoardImpl,
  * inferNetlist, checkWiring }. The Vite dev harness does this at boot
  * with the local copy; brickwright-lite does it with its vendored copy.
@@ -15,7 +15,7 @@
  * chunked on the main thread — still repainting between them, but one slow
  * POINT still blocks. See X2.6 / D9.
  *
- * OPTIONAL: `getDevice` — bw-board's device-registry accessor. When the
+ * OPTIONAL: `getDevice` — cw-board's device-registry accessor. When the
  * host injects it, the engine's registered device model becomes the
  * AUTHORITY for terminal NAMES (see terminalsForKind in model/circuit.js).
  * Without it the catalog keeps its pre-2026-08-20 behaviour, so a host
@@ -23,9 +23,9 @@
  *
  * Usage (host):
  *   import { setEngine } from 'cw-circuit-ui';
- *   import { BoardImpl } from 'bw-board/board.js';
- *   import { inferNetlist, checkWiring } from 'bw-board/infer-netlist.js';
- *   import { getDevice, registerAllDevices } from 'bw-board';
+ *   import { BoardImpl } from 'cw-board/board.js';
+ *   import { inferNetlist, checkWiring } from 'cw-board/infer-netlist.js';
+ *   import { getDevice, registerAllDevices } from 'cw-board';
  *   registerAllDevices();
  *   setEngine({ BoardImpl, inferNetlist, checkWiring, getDevice });
  *

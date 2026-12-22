@@ -28,7 +28,7 @@ export function dipPackageGeometry(sidecar) {
  *
  * Layout is decided by the PHYSICAL pins only — the entries in
  * `sidecar.terminals`. A terminal may additionally declare `aliases`: other
- * names bw-board accepts for the SAME piece of metal (the '595's ser/data,
+ * names cw-board accepts for the SAME piece of metal (the '595's ser/data,
  * the STC15's P3.0/p3.0). An alias is not a pin: it must not take a slot in
  * the row layout, or a 16-pin package silently renders as a 35-pin one. It
  * takes its physical twin's position instead, so a wire drawn to either

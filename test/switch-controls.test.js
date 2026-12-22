@@ -8,7 +8,7 @@ import {build} from 'vite';
 import react from '@vitejs/plugin-react';
 import {Circuit} from '../src/model/circuit.js';
 import {switchClosed, toggleSwitch} from '../src/model/switch-controls.js';
-import {createCp1Adapter} from 'bw-board/cp1-adapter.js';
+import {createCp1Adapter} from 'cw-board/cp1-adapter.js';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 let temporary, SwitchControls, renderSwitchControls, renderStimulusControls;

@@ -11,7 +11,7 @@
  *   - disconnecting a binding clears live samples/frames, and a lost video
  *     signal records an invalid frame so a stale picture cannot be replayed.
  */
-import { SignalCapture } from 'bw-board/signal-capture.js';
+import { SignalCapture } from 'cw-board/signal-capture.js';
 import { scopeAudio } from '../audio/scope-audio.js';
 
 export function createInstrumentSignalCapture(options) {

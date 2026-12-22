@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import React, {useEffect, useRef, useState} from 'react';
 import {KIM1_KEY_ROWS, kim1Control, kim1KeyboardKey} from '../model/kim1-controls.js';
-import {exportKim1MemoryCard} from 'bw-board/kim1-expansion.js';
+import {exportKim1MemoryCard} from 'cw-board/kim1-expansion.js';
 import {Kim1Video} from './Kim1Video.jsx';
 import {AceKimPanel} from './AceKimPanel.jsx';
 import {KIM1_EXAMPLES} from '../model/kim1-demo.js';

@@ -62,7 +62,7 @@ export function PartTooltip({ part, circuit, visible, x, y, lang = 'en' }) {
       case 'resistor':
         lines.push(`${fmtOhms(part.params.ohms)}`);
         break;
-      // Sensing transducers (bw-board sensing-transducers.js): the readouts
+      // Sensing transducers (cw-board sensing-transducers.js): the readouts
       // their device models publish on the device state.
       case 'thermocouple': {
         const s = circuit.board?.getDeviceState?.(part.id);

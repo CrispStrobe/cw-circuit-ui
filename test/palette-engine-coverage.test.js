@@ -18,8 +18,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-import { registerAllDevices } from 'bw-board/register-all.js';
-import { getDevice } from 'bw-board/devices.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
+import { getDevice } from 'cw-board/devices.js';
 import { KIND_ALIASES } from '../src/model/terminal-aliases.js';
 
 registerAllDevices();
@@ -30,7 +30,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const STAMPED = new Set([
   'vcc', 'gnd', 'resistor', 'capacitor', 'diode', 'led', 'potentiometer',
   'button', 'switch', 'buzzer', 'ldr', 'ntc', 'npn', 'pnp', 'inductor',
-  // transformer: mna-stamped coupled pair since bw-board 52f6f3e (E3.4).
+  // transformer: mna-stamped coupled pair since cw-board 52f6f3e (E3.4).
   'transformer',
   'zener', 'nmos', 'pmos', 'opamp', 'vsource', 'isource', 'mcu',
   // vcvs/vccs: stamped directly by mna.js (stampVCVS / stampVCCS), reached
@@ -39,13 +39,13 @@ const STAMPED = new Set([
   'seven_segment', 'shift_register', 'ir_receiver', 'temp_sensor',
   'eeprom', 'led_matrix', 'led_cube', 'rgb_led', 'char_lcd',
   'breadboard', 'meter',
-  // seven_seg_3: engine composite since bw-board 71957c3 (24 LEDs over a
+  // seven_seg_3: engine composite since cw-board 71957c3 (24 LEDs over a
   // shared segment bus, sevenSeg3Brightness reader) — healed from the ledger.
   'seven_seg_3',
   // seven_seg_4: same composite generalized to 4 digits (the Prechin A2
   // tube), sevenSeg3Brightness(id, 4) reader — engine sibling of _3.
   'seven_seg_4',
-  // light_path: no leads, a built-in kind of bw-board's validator; the
+  // light_path: no leads, a built-in kind of cw-board's validator; the
   // optics model (src/optics.js) reads it at setNetlist, nothing stamps it.
   'light_path',
 ]);
@@ -115,7 +115,7 @@ test('KNOWN_GAPS only shrinks: healed kinds must leave the ledger', () => {
 
 test('the console bench builds: stc15_mcu collapses to mcu, never rejects', async () => {
   const { setEngine } = await import('../src/engine.js');
-  const eng = await import('bw-board/index.js');
+  const eng = await import('cw-board/index.js');
   setEngine({ BoardImpl: eng.BoardImpl, inferNetlist: eng.inferNetlist,
     checkWiring: eng.checkWiring, hasDevice: eng.hasDevice });
   const { Circuit } = await import('../src/model/circuit.js');

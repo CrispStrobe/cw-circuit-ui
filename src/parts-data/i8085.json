@@ -209,5 +209,5 @@
     }
   ],
   "variants": null,
-  "_note": "Intel 8085A CPU, DIP-40 teaching pin surface. Signal names match bw-board i8085.js/i8085-adapter.js and the 8085 trainer circuits: multiplexed ad0-ad7 with ale, high address a8-a15, separate iom/rdb/wrb strobes and vectored interrupt pins. Package pin order is simplified for breadboard teaching, not a datasheet reproduction."
+  "_note": "Intel 8085A CPU, DIP-40 teaching pin surface. Signal names match cw-board i8085.js/i8085-adapter.js and the 8085 trainer circuits: multiplexed ad0-ad7 with ale, high address a8-a15, separate iom/rdb/wrb strobes and vectored interrupt pins. Package pin order is simplified for breadboard teaching, not a datasheet reproduction."
 }

@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 /**
  * The bench temperature: the air around the board, in whole degrees Celsius.
  * The chips' own temperature sensors and every temperature-dependent part read
- * it (bw-board solves them against board.temperatureC). The host owns the
+ * it (cw-board solves them against board.temperatureC). The host owns the
  * value and applies it to its boards; this only shows it and reports edits.
  *
  * While typing, the field shows what was typed (a lone "-", "1" on the way to

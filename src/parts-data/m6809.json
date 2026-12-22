@@ -209,5 +209,5 @@
     }
   ],
   "variants": null,
-  "_note": "Motorola MC6809 CPU, DIP-40 teaching pin surface. Signal names match bw-board m6809-trainer.js and the M6809 card-trainer extractor: a0-a15 address, d0-d7 data, rwb read/write, clk and resetb. Package pin order is simplified for breadboard teaching, not a datasheet reproduction."
+  "_note": "Motorola MC6809 CPU, DIP-40 teaching pin surface. Signal names match cw-board m6809-trainer.js and the M6809 card-trainer extractor: a0-a15 address, d0-d7 data, rwb read/write, clk and resetb. Package pin order is simplified for breadboard teaching, not a datasheet reproduction."
 }

@@ -29,7 +29,7 @@
 
 /**
  * The averaged reading when the circuit offers one (Circuit.meterVoltage /
- * meterCurrent, over bw-board's 100 ms meter window), else the instantaneous
+ * meterCurrent, over cw-board's 100 ms meter window), else the instantaneous
  * one — a caller handing in a bare {nodeVoltage, branchCurrent} still works.
  */
 export function meterDifference(circuit, netA, netB) {

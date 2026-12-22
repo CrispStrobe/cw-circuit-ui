@@ -5,7 +5,7 @@
  * The PDIP-28 does not bond out port A — PA0-PA3 reach a pad only on the
  * 32-pin QFN — so pin 22 is a SECOND GND that somebody needed a name for
  * (Microchip ATtiny88 datasheet DS40002178). Renamed `pa0` -> `gnd2` in
- * bw-board `e1bda3f`, which owns terminal NAMES, then here and in bw-parts,
+ * cw-board `e1bda3f`, which owns terminal NAMES, then here and in bw-parts,
  * because the canvas looks terminal POSITIONS up BY NAME.
  *
  * 135 shipped circuits carry an attiny88; 70 seat one, and every one of those
@@ -26,12 +26,12 @@ describe('attiny88 pin 22 is gnd2, not pa0', () => {
   test('the package terminal list has gnd2 and no pa0', () => {
     const terms = terminalsForKind('attiny88', {});
     assert.ok(terms.includes('gnd2'),
-      'pin 22 must be named gnd2 — it is a second GND. bw-board owns this name; if it is '
+      'pin 22 must be named gnd2 — it is a second GND. cw-board owns this name; if it is '
       + 'missing, the engine and the sidecar have drifted apart and the canvas will draw the '
       + 'lead at the part origin.');
     assert.ok(!terms.includes('pa0'),
       'the PDIP-28 bonds out no port A, so a `pa0` terminal here is a package that does not '
-      + 'exist. PA0-PA3 stay in bw-board ATTINY88_PINS: those are the DIE registers.');
+      + 'exist. PA0-PA3 stay in cw-board ATTINY88_PINS: those are the DIE registers.');
     assert.equal(terms.length, 28, 'DIP-28 has 28 terminals');
   });
 

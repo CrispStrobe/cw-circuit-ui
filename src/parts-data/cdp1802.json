@@ -209,5 +209,5 @@
     }
   ],
   "variants": null,
-  "_note": "RCA CDP1802 COSMAC, DIP-40 teaching pin surface. Signal names match bw-board cdp1802.js and the ELF front-panel example: q output, ef1-ef4 switch inputs, ma0-ma7 memory address, d0-d7 data, clearb/runb/loadb control. Package pin order is simplified for breadboard teaching, not a datasheet reproduction."
+  "_note": "RCA CDP1802 COSMAC, DIP-40 teaching pin surface. Signal names match cw-board cdp1802.js and the ELF front-panel example: q output, ef1-ef4 switch inputs, ma0-ma7 memory address, d0-d7 data, clearb/runb/loadb control. Package pin order is simplified for breadboard teaching, not a datasheet reproduction."
 }

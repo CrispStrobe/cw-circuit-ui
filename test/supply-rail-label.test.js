@@ -4,7 +4,7 @@
  * It printed `params.volts ?? 5`, so on a 3.3 V board every supply cap read
  * "+5V" — a number nothing in the circuit had, sitting next to node voltages
  * the solver had computed from 3.3. The engine resolves the rail as
- * knob > params.volts > board default (bw-board ebf77e9e); the label has to
+ * knob > params.volts > board default (cw-board ebf77e9e); the label has to
  * agree with at least the last two, since it is drawn where the argument
  * about what is delivered happens.
  */

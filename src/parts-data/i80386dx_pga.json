@@ -2,7 +2,7 @@
   "kind": "i80386dx_pga",
   "w": 372,
   "h": 372,
-  "_pinmap_source": "Intel 231630-011, Table 1-1, Figure 1-1; bw-board I80386DX_PGA132",
+  "_pinmap_source": "Intel 231630-011, Table 1-1, Figure 1-1; cw-board I80386DX_PGA132",
   "_note": "Top-side pin diagram. NC pads are shown and are excluded from wire terminals.",
   "terminals": [
     {

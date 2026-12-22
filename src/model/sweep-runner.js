@@ -1,6 +1,6 @@
 /**
  * Sweep runner — the panel-side plumbing for the engine's sweep instrument
- * (bw-board src/sweep.js: runDcSweep / runAcSweep).
+ * (cw-board src/sweep.js: runDcSweep / runAcSweep).
  *
  * A sweep MUTATES its board: setControl steps the source and advanceTo
  * fast-forwards sim time. Running that on the interactive board would

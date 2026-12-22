@@ -32,7 +32,7 @@ import {
 } from '../src/model/sweep-protocol.js';
 import { runBode, runKennlinie } from '../src/model/sweep-runner.js';
 import { getEngine } from '../src/engine.js';
-import { runDcSweep, runAcSweep, logSpace } from 'bw-board/sweep.js';
+import { runDcSweep, runAcSweep, logSpace } from 'cw-board/sweep.js';
 
 beforeEach(() => resetIds());
 
@@ -184,7 +184,7 @@ describe('X2.6: what crosses a worker boundary', () => {
     // board and answering no method call — which is worse than refusing,
     // because it fails at the first `setNetlist` with a TypeError about
     // something that appears to be right there.
-    // Since bw-board gave every board a shared World (fac3a5a9 and its
+    // Since cw-board gave every board a shared World (fac3a5a9 and its
     // parents), the board holds uncloneable state and structuredClone throws
     // DataCloneError outright; before, it produced a method-less husk. Either
     // way a live board does not cross the boundary.

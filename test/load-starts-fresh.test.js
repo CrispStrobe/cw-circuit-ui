@@ -10,7 +10,7 @@
  * collided. Brickwright's rendering gate loads the LM324 quad follower, runs
  * it, then loads the LM741 follower; both name their op-amp `u1`, so the
  * LM741 started at the LM324's time with a stale op-amp timestamp and froze at
- * 0.9477146 V after `board.reset()` (bw-board #866, brickwright T5 in
+ * 0.9477146 V after `board.reset()` (cw-board #866, brickwright T5 in
  * docs/HANDOFF-2026-12-11-MAIN-GREEN.md).
  *
  * The fixtures are brickwright's `test/fixtures/lm324-quad-follower.json` and

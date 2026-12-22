@@ -1,15 +1,15 @@
 /**
- * Optical-link parts (bw-board optics.js): the laser diode seats like an LED,
+ * Optical-link parts (cw-board optics.js): the laser diode seats like an LED,
  * a light path has no leads, sits off the board and wears a knob, and both
  * are on the palette with German labels. Loads headless (no _setup.js) like
  * speaker-radio-parts.test.js, so the built-in tables must carry them.
  */
 import { setEngine } from '../src/engine.js';
-import { BoardImpl } from 'bw-board/board.js';
-import { inferNetlist, checkWiring } from 'bw-board/infer-netlist.js';
-import { getDevice } from 'bw-board/devices.js';
-import { registerAllDevices } from 'bw-board/register-all.js';
-import { getMaxCurrent, PORT_LIMITS } from 'bw-board/current-ratings.js';
+import { BoardImpl } from 'cw-board/board.js';
+import { inferNetlist, checkWiring } from 'cw-board/infer-netlist.js';
+import { getDevice } from 'cw-board/devices.js';
+import { registerAllDevices } from 'cw-board/register-all.js';
+import { getMaxCurrent, PORT_LIMITS } from 'cw-board/current-ratings.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

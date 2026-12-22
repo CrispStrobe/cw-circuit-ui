@@ -1,8 +1,8 @@
 import './_setup.js';
 import {
   createI80386DXCOM1EchoROM, createI80386DXMemoryBoard
-} from 'bw-board/experimental/i80386dx-memory-board.js';
-import * as wiredBoard from 'bw-board/experimental/i80386dx-memory-board.js';
+} from 'cw-board/experimental/i80386dx-memory-board.js';
+import * as wiredBoard from 'cw-board/experimental/i80386dx-memory-board.js';
 import {Circuit} from '../src/model/circuit.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';

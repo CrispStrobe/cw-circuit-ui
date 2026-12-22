@@ -10,7 +10,7 @@
  *    a 1 kΩ divider and decisive on a 1 MΩ one — the lesson the instrument was
  *    built to teach and the one measurement it could not make.
  *
- * 2. Worse, and unrecorded: bw-board's validator has refused a net that
+ * 2. Worse, and unrecorded: cw-board's validator has refused a net that
  *    references a part it was not given since `4bd9bb2` (2026-08-08). Filtering
  *    the meter out of `parts` while leaving `{part: meter_6, terminal: probe_a}`
  *    in `nets` therefore rejected the WHOLE netlist. Measured on a

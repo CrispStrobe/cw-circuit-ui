@@ -1148,14 +1148,14 @@ function SvgParts({ cpxState, onCpxInput, esp32S040PartId, onEsp32S040Input, par
             {Array.from({ length: n }, (_, i) => {
               const row = Math.floor(i / mCols), col = i % mCols;
               // Two brightness paths:
-              //  A. Quantized levels (0..MATRIX_LEVELS) from bw-board matrix
+              //  A. Quantized levels (0..MATRIX_LEVELS) from cw-board matrix
               //     model — 4-level graded brightness (off/dim/mid/full).
               //  B. Continuous brightness (Float64Array 0..1) with perceptual
               //     gamma lift via ledDisplayLevel (legacy / non-level models).
               let v;
               if (levels) {
                 // Path A: quantized level → normalised 0..1
-                // MATRIX_LEVELS = 3 in bw-board (4 values: off/dim/mid/full).
+                // MATRIX_LEVELS = 3 in cw-board (4 values: off/dim/mid/full).
                 v = levels[i] / 3;
               } else {
                 // Path B: perceptual gamma lift on raw duty-cycle average
@@ -1181,7 +1181,7 @@ function SvgParts({ cpxState, onCpxInput, esp32S040PartId, onEsp32S040Input, par
         //     PWM-driven matrix or a future MAX7219 model with duty-cycle
         //     measurement). Passed through ledDisplayLevel for perception.
         //  B. On/off + global intensity: ds.digits[0..7] bit patterns with
-        //     ds.intensity 0..15. The current bw-board MAX7219 model uses
+        //     ds.intensity 0..15. The current cw-board MAX7219 model uses
         //     this path.
         // shutdown = true means display off; displayTest = all on.
         const off = !ds || ds.shutdown;
@@ -1401,7 +1401,7 @@ function SvgParts({ cpxState, onCpxInput, esp32S040PartId, onEsp32S040Input, par
         //     the device model provides duty-cycle-averaged brightness
         //     per segment (ISR-scanned multiplexed display).
         //  B. On/off bits: ds.digits[0..7] (Uint8Array, bit 0=a..6=g, 7=dp).
-        //     Current bw-board SEVENSEG8 model uses this path.
+        //     Current cw-board SEVENSEG8 model uses this path.
         const segBr = ds?.segBrightness; // path A
         // Layout: 2 rows × 4 columns (digits 0-3 top, 4-7 bottom)
         const DW = 18, DH = 26;  // per-digit cell
@@ -1484,7 +1484,7 @@ function SvgParts({ cpxState, onCpxInput, esp32S040PartId, onEsp32S040Input, par
       // ── JOYSTICK: 2-axis interactive controller pad ────────────────
       case 'joystick': {
         // Params: x (-1..1), y (-1..1), pressed (0/1)
-        // Value contract: bw-board joystick device reads part.params.x/y
+        // Value contract: cw-board joystick device reads part.params.x/y
         // and maps to analog voltage dividers on vrx/vry terminals.
         const px = part.params?.x ?? 0;
         const py = part.params?.y ?? 0;
@@ -1749,7 +1749,7 @@ function SvgParts({ cpxState, onCpxInput, esp32S040PartId, onEsp32S040Input, par
         //  A. Per-LED brightness: ds.brightness (Float64Array(8), 0.0–1.0)
         //     — used when the device model provides duty-cycle-averaged
         //     brightness (e.g. ISR-scanned shared port with SEVENSEG8).
-        //  B. On/off: ds.leds (Uint8Array(8), 0/1) — current bw-board
+        //  B. On/off: ds.leds (Uint8Array(8), 0/1) — current cw-board
         //     LEDBANK8 model uses this path.
         const br = ds?.brightness; // path A
         const leds = ds?.leds;     // path B
@@ -3091,7 +3091,7 @@ function WokwiParts({ parts, ledBrightness, buzzerTones, meterReadings, cubeScan
       // The tuning capacitor is a knob control exactly like the pot: the
       // engine lists it in getControls() and reads its position 0..1. Same
       // face, same onControlChange, same read-back (controlValues below).
-      // A light path (bw-board optics.js) has no leads; its knob moves the
+      // A light path (cw-board optics.js) has no leads; its knob moves the
       // geometry param it names (distance, bend, gap, slit angle, level).
       case 'light_path':
       case 'tuning_cap':
@@ -3219,7 +3219,7 @@ function WokwiParts({ parts, ledBrightness, buzzerTones, meterReadings, cubeScan
       // of the angle to the station); the FM IF IC's dial tunes its
       // quadrature coil (0.5 = aligned on quadHz). Their art stays the face;
       // while simulating, a small dial above the first lead sets the engine
-      // control, as for the ferrite rod. An antenna with a clock (bw-board
+      // control, as for the ferrite rod. An antenna with a clock (cw-board
       // `params.clock`) carries the hour of the day on the same dial
       // (0..1 = 00:00..24:00): distant stations' sky wave comes in at night.
       case 'antenna':
@@ -3257,7 +3257,7 @@ function WokwiParts({ parts, ledBrightness, buzzerTones, meterReadings, cubeScan
           </div>
         );
       }
-      // A magnetic field source's distance to its pickup coil (bw-board
+      // A magnetic field source's distance to its pickup coil (cw-board
       // induction_loop: 0 = far, 1 = near). Its art is the face; while
       // simulating, a small dial above it moves it, labelled in centimetres.
       case 'induction_loop': {
@@ -3288,7 +3288,7 @@ function WokwiParts({ parts, ledBrightness, buzzerTones, meterReadings, cubeScan
           </div>
         );
       }
-      // The coil pendulum swings (bw-board coil_pendulum: angleDeg in its
+      // The coil pendulum swings (cw-board coil_pendulum: angleDeg in its
       // device state): while simulating, a thread and bob drawn above the
       // part at the engine's angle.
       case 'coil_pendulum': {

@@ -93,7 +93,7 @@
     }
   ],
   "variants": null,
-  "_note": "74LS107 dual JK flip-flop with clear. Pin table from TI SN74LS107A datasheet (SDLS060). DIP-14. FALLING-edge clock (unlike generic jkff). Active-low /CLR (no preset). Two independent flip-flops. Terminal names match engine kind in bw-board src/devices/sap1-chips.js.",
+  "_note": "74LS107 dual JK flip-flop with clear. Pin table from TI SN74LS107A datasheet (SDLS060). DIP-14. FALLING-edge clock (unlike generic jkff). Active-low /CLR (no preset). Two independent flip-flops. Terminal names match engine kind in cw-board src/devices/sap1-chips.js.",
   "footprint": {
     "refTerminal": "vcc",
     "leads": {

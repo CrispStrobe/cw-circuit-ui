@@ -1,7 +1,7 @@
 /**
  * A DARLINGTON DRIVER IS A SWITCH, AND SPICE HAS ONE.
  *
- * `tip120` is not an `npn` with a large beta. bw-board registers its own stamp:
+ * `tip120` is not an `npn` with a large beta. cw-board registers its own stamp:
  * a base resistance plus a threshold switch that conducts when Vbe exceeds
  * `vbe`, clamps Vce through `rceSat`, and draws NO BASE CURRENT.
  *

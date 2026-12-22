@@ -1,7 +1,7 @@
 /**
  * Hand-written netlist: the active-low LED circuit.
  *
- * This is the same circuit from bw-board's led-active-low.test.js:
+ * This is the same circuit from cw-board's led-active-low.test.js:
  *   VCC (5V) → R1 (1kΩ) → LED1 (Vf=2V, red) → MCU pin P1.0
  *
  * It is the CORRECT wiring for a quasi-bidirectional 8051 pin:

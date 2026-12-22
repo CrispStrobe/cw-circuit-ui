@@ -11,16 +11,16 @@
  * written here and fed to ngspice to see what it made of them (the suffix
  * table in si.js records the measurements). No simulator's source was read.
  *
- * WHAT IS AND IS NOT MAPPED, re-measured against bw-board at 6571648 rather
+ * WHAT IS AND IS NOT MAPPED, re-measured against cw-board at 6571648 rather
  * than taken from the ROADMAP's older note:
  *
  *   R C L V I D Q      mapped
  *   M                  mapped, minus the bulk node — SPICE MOSFETs are four
  *                      terminals and the engine's are three, so the bulk
  *                      connection is dropped and NAMED
- *   E (VCVS)           mapped: bw-board E3.5a landed vcvs (params.gain)
- *   G (VCCS)           mapped: bw-board E3.5a landed vccs (params.gm)
- *   F (CCCS) H (CCVS)  NOT mapped: bw-board E3.5b is deferred by ruling.
+ *   E (VCVS)           mapped: cw-board E3.5a landed vcvs (params.gain)
+ *   G (VCCS)           mapped: cw-board E3.5a landed vccs (params.gm)
+ *   F (CCCS) H (CCVS)  NOT mapped: cw-board E3.5b is deferred by ruling.
  *                      They go to unmapped[] naming the deferral, never a
  *                      substitute.
  *   X (subckt call)    flattened ONE level with dotted refdes; deeper nesting
@@ -417,7 +417,7 @@ const ELEMENTS = {
   L: { nodes: 2, terminals: ['a', 'b'], kind: () => 'inductor', param: 'henrys' },
   V: { nodes: 2, terminals: ['pos', 'neg'], kind: () => 'vsource', source: 'volts' },
   // SPICE defines positive I-card current from its first node to its second.
-  // bw-board's isource defines positive current from terminal neg to terminal
+  // cw-board's isource defines positive current from terminal neg to terminal
   // pos, so card order maps to neg,pos. Keeping amps positive preserves both
   // conventions without hiding the direction in a negated parameter.
   I: { nodes: 2, terminals: ['neg', 'pos'], kind: () => 'isource', source: 'amps' },
@@ -447,7 +447,7 @@ const ELEMENTS = {
   J: { nodes: 3, terminals: ['drain', 'gate', 'source'], kind: () => 'nmos', model: true },
   E: { nodes: 4, terminals: ['outp', 'outn', 'inp', 'inn'], kind: () => 'vcvs', param: 'gain' },
   // SPICE G-card current flows from its first output node to its second.
-  // bw-board's positive gm instead injects current into outp (from outn), so
+  // cw-board's positive gm instead injects current into outp (from outn), so
   // output card order maps to outn,outp. Keeping gm positive preserves the
   // authored polarity without hiding the conversion in a negated parameter.
   G: { nodes: 4, terminals: ['outn', 'outp', 'inp', 'inn'], kind: () => 'vccs', param: 'gm' },
@@ -455,9 +455,9 @@ const ELEMENTS = {
 
 /** Element letters that are real SPICE and deliberately not mapped. */
 const REFUSED = {
-  F: 'current-controlled current source (CCCS): bw-board E3.5b is deferred by '
+  F: 'current-controlled current source (CCCS): cw-board E3.5b is deferred by '
     + 'ruling, so there is no engine part to map it onto and none is invented.',
-  H: 'current-controlled voltage source (CCVS): bw-board E3.5b is deferred by '
+  H: 'current-controlled voltage source (CCVS): cw-board E3.5b is deferred by '
     + 'ruling, so there is no engine part to map it onto and none is invented.',
   K: 'coupled-inductor statement: it names two inductors rather than nodes, and '
     + 'the engine takes coupling as a param on the pair, not as an element.',
@@ -990,7 +990,7 @@ export function importSpice(text, opts = {}) {
         // THE DROPPED SUBSTRATE IS A LOSS ONLY WHERE DROPPING IT CHANGES THE
         // DEVICE, and I nearly shipped it as a blanket one.
         //
-        // bw-board's BJT has three terminals, so a fourth node's
+        // cw-board's BJT has three terminals, so a fourth node's
         // collector-substrate junction is not solved. But the overwhelmingly
         // common wiring -- every optocoupler in the LTspice library, e.g. the
         // 4N25's `Q1 3 5 4 [4] NP` -- ties the substrate TO THE EMITTER, and
@@ -1067,7 +1067,7 @@ export function importSpice(text, opts = {}) {
               params.vz = bv;
               // AND THE CURRENT THAT VOLTAGE IS SPECIFIED AT. BV alone is a
               // corner; BV with IBV is a point on an exponential, which is what
-              // ngspice solves and what bw-board's zener now stamps when the
+              // ngspice solves and what cw-board's zener now stamps when the
               // card states both. Absent, the engine keeps its piecewise knee.
               const ibv = diodeBreakdownCurrent(model.params);
               if (ibv !== null) params.ibv = ibv;
@@ -1097,7 +1097,7 @@ export function importSpice(text, opts = {}) {
               warnings.push(`${partId}: the DC curve is taken from IS, N and RS; ${parts.join('; ')}. `
                 + 'The raw model is preserved for an analysis that reads them.');
             }
-            if (!diodeThermal.explicit) warnings.push(`${partId}: omitted SPICE TEMP/TNOM uses bw-board's fixed VT=0.02585 V profile; raw default-temperature source fidelity is not established.`);
+            if (!diodeThermal.explicit) warnings.push(`${partId}: omitted SPICE TEMP/TNOM uses cw-board's fixed VT=0.02585 V profile; raw default-temperature source fidelity is not established.`);
           } else {
             const reason = exact.ok ? diodeThermal.reason : exact.reason;
             Object.assign(params, { _spiceBlocked: reason, _spiceModel: model.source,
@@ -1607,7 +1607,7 @@ function mapModel(letter, model, warnings, partId) {
     // LTspice's power MOSFETs are VDMOS models and ngspice gives those real
     // subthreshold conduction; a level-1 card has none, and ngspice's level-1
     // agrees -- measured, it sits flat at 5e-12 right up to threshold. So this
-    // is carried only where the card declares it, and bw-board's stamp treats
+    // is carried only where the card declares it, and cw-board's stamp treats
     // its absence as the existing hard cutoff.
     //
     // Measured on the Si7li no-aug corpus: 1,245 decks resolve a library

@@ -27,7 +27,7 @@ const RULE_SHORT = {
   'supply-current': '⚡ USB limit',
   'engine': '⚠',
   // The engine's shared-terminal repair note (a terminal listed in two
-  // nets is merged deterministically and REPORTED — bw-board setNetlist).
+  // nets is merged deterministically and REPORTED — cw-board setNetlist).
   // Without an entry the pill printed the raw rule id "net-coalesced",
   // which reads as jargon on the canvas (owner screenshot, 2026-08-25);
   // the full message stays available as the badge tooltip below.
