@@ -178,9 +178,9 @@ function bestFlatLayout(parts, nets) {
       {multiPendant: true, noFlow: true}, {shortFirst: true, multiPendant: true, noFlow: true},
       {multiPendant: true, noDivider: true, noFlow: true},
       {pairFirst: true, noFlow: true}, {shortFirst: true, pairFirst: true, noFlow: true},
-      // stage 11j: the machine sweep (stage 9) judged per sheet; about 1.4 s
-      // here against 10-20 s for the rest (pc114: 15 -> 9)
-      {noFlow: true, machineSweep: true, pairFirst: true}]
+      // stage 11j: the machine sweep (stage 9) with shunts beside their pin,
+      // judged per sheet (pc114: 15 -> 7)
+      {noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true}]
     : [{noFlow: true}, ...FLOW_CANDIDATES, ...CANDIDATES,
       {pendant: true, multiPendant: true, noFlow: true}, {above: true, pendant: true, multiPendant: true, noFlow: true},
       {pendant: true, multiPendant: true}, {pendant: true, multiPendant: true, noDivider: true, noFlow: true},
@@ -1456,10 +1456,16 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       }
       targets.sort((a, b) => (Math.abs(a.x - s.x) + Math.abs(a.y - s.y)) - (Math.abs(b.x - s.x) + Math.abs(b.y - s.y)));
       let moved = null, want = null, nx = 0, ny = 0;
-      for (const q of targets) {
-        want = q.side === 'left' ? 'right' : 'left';
-        nx = q.side === 'left' ? q.x - PENDANT_LINK - PIN_HALF : q.x + PENDANT_LINK + PIN_HALF;
-        ny = q.y;
+      // Stage 11l: in a bank (pull-downs on neighbouring switch lines, 18 px
+      // apart) the spot beside the pin is the neighbour's; step out along
+      // the pin's own row, one part length at a time.
+      const steps = onNet.length > 2 && !opts.noStagger ? [0, 1, 2] : [0];
+      for (const q of targets.flatMap(q => steps.map(k => [q, k]))) {
+        const [qq, k] = q;
+        want = qq.side === 'left' ? 'right' : 'left';
+        const out = PENDANT_LINK + PIN_HALF + k * (2 * PIN_HALF + PENDANT_LINK);
+        nx = qq.side === 'left' ? qq.x - out : qq.x + out;
+        ny = qq.y;
         const m = {...s, x: nx, y: ny, pins: s.pins.map(p => {
           const side = p === sig ? want : (want === 'left' ? 'right' : 'left');
           return {...p, side, x: nx + (side === 'left' ? -PIN_HALF : PIN_HALF), y: ny};
@@ -2765,6 +2771,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // still one short wire, and a wire needs no reading. Route those FIRST,
   // while the sheet is empty, and label only what is left.
   const copperPairs = new Set();
+  const pendantPieces = new Map(); // stage 11l: netId -> piece root per pin
   if (labelledRouting) {
     // Copper drawn first must leave room for the labels drawn after it: each
     // pin of a net that will surely be labelled keeps its default slot
@@ -2795,6 +2802,34 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       detouredRoutingNets.push(r.netId);
       copperPairs.add(r.netId);
     }
+    // Stage 11l: a shunt seated beside a pin of a 3+-pin net (11d) is
+    // joined to that pin by copper here too, and the net gets one label per
+    // piece (7a's rule for partly wired nets). In label mode such a pull-down
+    // was an island beside its own pin: z80-pd-bench pd1..pd3.
+    if (!opts.noPendantLeg) for (const r of routed) {
+      if (supplyKindOf(r.netId) || r.pins.length <= 2) continue;
+      const isPend = (pin) => symbols.some(sy => sy.pendant && sy.pins.some(q => q.netId === r.netId && q.x === pin.x && q.y === pin.y));
+      const pend = r.pins.map((pin, i) => (isPend(pin) ? i : -1)).filter(i => i >= 0);
+      if (!pend.length || pend.length === r.pins.length) continue;
+      const up = r.pins.map((_, i) => i);
+      const find = (i) => (up[i] === i ? i : (up[i] = find(up[i])));
+      let joined = 0;
+      for (const i of pend) {
+        const a = r.pins[i];
+        const near = r.pins.map((pin, j) => j).filter(j => !pend.includes(j))
+          .sort((u, v) => (Math.abs(r.pins[u].x - a.x) + Math.abs(r.pins[u].y - a.y)) - (Math.abs(r.pins[v].x - a.x) + Math.abs(r.pins[v].y - a.y)) || u - v)[0];
+        const b = r.pins[near];
+        if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) > PAIR_REACH) continue;
+        const segments = obstacleRoute(a, b, r.netId);
+        if (!segments || segments.crossings > PAIR_MAX_CROSSINGS) continue;
+        const leg = {netId: r.netId, segments};
+        wires.push(leg);
+        registerRoute(leg);
+        up[find(i)] = find(near);
+        joined++;
+      }
+      if (joined) pendantPieces.set(r.netId, r.pins.map((_, i) => find(i)));
+    }
   }
   const deferred = [];
   const starvedGaps = new Map(); // gap -> nets that found no free track in it
@@ -2813,7 +2848,12 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     if (supplyKindOf(r.netId) || copperPairs.has(r.netId)) continue;
     if (labelledRouting) {
       const text = routeName.get(r.netId);
-      for (const pin of r.pins) labelPin(r, text, pin);
+      const pieces = pendantPieces.get(r.netId);
+      const done = new Set();
+      for (const [i, pin] of r.pins.entries()) {
+        if (pieces) { if (done.has(pieces[i])) continue; done.add(pieces[i]); }
+        labelPin(r, text, pin);
+      }
       continue;
     }
     // Two leads facing each other in one column (a chain dropped to ground,
@@ -2967,7 +3007,13 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // Forests go after every whole tree and pair detour: a partial net takes
   // only space no whole net wanted (laid earlier, its legs pushed later
   // detours into crossings -- lab-astable-tone 2 -> 11).
-  for (const c of [...collisionRoutedNets]) {
+  // Stage 11l: nets with a shunt seated beside one of their pins go first:
+  // their leg is the shortest there is, and later in net order the budget
+  // was spent (z80-pd-bench: pd1..pd3 islands, budget 0 when they came).
+  const hasPendant = (netId) => symbols.some(sy => sy.pendant && sy.pins.some(q => q.netId === netId));
+  const forestOrder = opts.noPendantLeg ? [...collisionRoutedNets]
+    : [...collisionRoutedNets].sort((a, b) => hasPendant(b.netId) - hasPendant(a.netId));
+  for (const c of forestOrder) {
     const r = routed.find(x => x.netId === c.netId);
     const forest = !opts.noForest && r.pins.length > 2 && r.pins.length <= FOREST_MAX_PINS ? detourForest(r) : null;
     if (!forest) continue;
