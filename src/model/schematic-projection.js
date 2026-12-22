@@ -216,7 +216,8 @@ function bestFlatLayout(parts, nets) {
 const CANDIDATES = [{above: true}, {noSource: true}, {noFace: true}, {noFlip: true},
   {above: true, noSource: true}, {above: true, noFace: true}, {above: true, nearEdge: true}]
   // every placement variant also with the box-facing rule of before stage 5e
-  .flatMap(o => [o, {...o, shapeNoFace: true}]).concat([{shapeNoFace: true}, {pendant: true}, {above: true, pendant: true}, {shortFirst: true}])
+  .flatMap(o => [o, {...o, shapeNoFace: true}]).concat([{shapeNoFace: true}, {pendant: true}, {above: true, pendant: true}, {shortFirst: true},
+    {selfGroup: true}, {selfGroup: true, pendant: true}]) // stage 11k
   // Stage 7b: the candidates above are the layouts as they were (no flow);
   // flow is a variant of the plain and `above` layouts, preferred on a tie.
   .map(o => ({...o, noFlow: true}));
@@ -548,7 +549,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       if (sup === 'vcc') { vcc.push(name); return; }
       if (sup === 'gnd') { gnd.push(name); return; }
       const other = (netPins.get(netId) ?? []).find(t => t.part !== h.id && comp.has(t.part));
-      const key = other ? comp.get(other.part) : `pin:${name}`;
+      // Stage 11k candidate `selfGroup`: a net inside the package (3y driving
+      // 4a and 4b) is one group, so its pins sit together on one side: one
+      // short comb beside the box instead of a wire across the gate between
+      // them (pc93 2 -> 0). As a default it cost lab-nand-code-lock 2
+      // crossings, so it is judged per sheet.
+      const own = !other && opts.selfGroup && (netPins.get(netId) ?? []).length >= 2
+        && (netPins.get(netId) ?? []).every(t => t.part === h.id);
+      const key = other ? comp.get(other.part) : own ? `self:${netId}` : `pin:${name}`;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(name);
     });
@@ -899,7 +907,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const pair = !supply && np.length === 2;
       // stage 11k: a two-pin net inside one package (a gate driving the next
       // gate of the same chip)
-      const self = pair && np.every(t => t.part === p.id) ? netId : null;
+      const self = !supply && np.length >= 2 && np.every(t => t.part === p.id) ? netId : null;
       return {name, i, supply, pull, y, pair, self};
     });
     if (info.every(t => t.pull === 0)) continue; // nothing to face: keep terminal order
@@ -922,24 +930,27 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     if (!opts.noSelfPair) {
       for (const t of info) {
         if (!t.self) continue;
-        const mate = info.find(u => u !== t && u.self === t.self);
-        if (!mate || t.i > mate.i) continue;
+        const mates = info.filter(u => u !== t && u.self === t.self);
+        if (!mates.length || mates.some(u => u.i < t.i)) continue; // t leads its group
         const sideOf = (u) => L.includes(u) ? L : R;
-        const a = sideOf(t), b = sideOf(mate);
-        if (a !== b) {
-          // move the mate across, swapping out the weakest plain pin if full
-          const room = a.length < cap ? -1 : a.findIndex(u => !u.self && !u.supply && u.pull === 0);
-          if (a.length < cap || room >= 0) {
-            if (room >= 0) b.push(...a.splice(room, 1));
-            b.splice(b.indexOf(mate), 1);
-            a.push(mate);
+        const a = sideOf(t);
+        mates.forEach((mate, k) => {
+          const b = sideOf(mate);
+          if (a !== b) {
+            // move the mate across, swapping out the weakest plain pin if full
+            const room = a.length < cap ? -1 : a.findIndex(u => !u.self && !u.supply && u.pull === 0);
+            if (a.length < cap || room >= 0) {
+              if (room >= 0) b.push(...a.splice(room, 1));
+              b.splice(b.indexOf(mate), 1);
+              a.push(mate);
+            }
           }
-        }
-        mate.y = t.y + 1e-6; // neighbouring rows
+          mate.y = t.y; mate.gi = t.i; mate.gk = k + 1; // neighbouring rows, after their leader
+        });
       }
     }
     const supplyRank = (t) => !t.supply ? 1 : /^(gnd\d*|vss|neg|minus|-)$/i.test(t.name) ? 2 : 0;
-    const sortSide = (side) => side.sort((a, b) => supplyRank(a) - supplyRank(b) || a.y - b.y || a.i - b.i);
+    const sortSide = (side) => side.sort((a, b) => supplyRank(a) - supplyRank(b) || a.y - b.y || (a.gi ?? a.i) - (b.gi ?? b.i) || (a.gk ?? 0) - (b.gk ?? 0));
     sortSide(L); sortSide(R);
     const m = new Map();
     L.forEach((t, index) => m.set(t.name, {side: 'left', index}));
@@ -2739,7 +2750,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           if (i === j) return;
           const [lo, hi] = span(routedById.get(b));
           for (const pin of routedById.get(a).pins) {
-            if (pin.y <= lo || pin.y >= hi) continue;
+            // Stage 11k: a pin on the row where the other trunk ends counts
+            // too -- its stub would meet that trunk's end (a bus shifted by
+            // one row, disp-bargraph: P2.6 detoured across P2.7 twice)
+            if (opts.noSpanEnds ? (pin.y <= lo || pin.y >= hi) : (pin.y < lo || pin.y > hi)) continue;
             if (xs[j] > Math.min(pin.x, xs[i]) && xs[j] < Math.max(pin.x, xs[i])) n++;
           }
         }));
