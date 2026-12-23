@@ -162,7 +162,7 @@ function Wired386DXStatus({receipt, onRun, lang}) {
   );
 }
 
-export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32S040Input, kim1Instruments = true, microtronicInstruments = true, project, stc, board: externalBoard, debugState, debuggerOn = false, debuggerPanel = null, benchOpen = false, simulationOnly, onDeclarationChange, onCircuitEdit, onBoardReady, onCircuitReady, onWiredBootReady, onCircuitFileLoaded, circuitData, canvasFocusToken, getPrecomputedPlate = null, runToken, stopToken, onSimulationStart, onSimulationStop, panelNav, embedded = false, examples, examplesError, curriculum, onOpenExamples, onLoadExample, onOpenMachineLibrary, onProgramChange, lang = 'en', debugDock = 'top', onDebugDockChange, onEditorMenuActions, performanceProbe = null, createWired386DXBoard, createWired386DXEchoROM, createWired386DXInterruptROM, onWired386DXTerminal, benchTemperature, onBenchTemperatureChange }) {
+export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32S040Input, kim1Instruments = true, microtronicInstruments = true, project, stc, board: externalBoard, debugState, debuggerOn = false, debuggerPanel = null, benchOpen = false, simulationOnly, onDeclarationChange, onCircuitEdit, onBoardReady, onCircuitReady, onWiredBootReady, onCircuitFileLoaded, circuitData, canvasFocusToken, getPrecomputedPlate = null, runToken, stopToken, onSimulationStart, onSimulationStop, panelNav, embedded = false, examples, examplesError, curriculum, onOpenExamples, onLoadExample, onOpenMachineLibrary, onProgramChange, lang = 'en', debugDock = 'top', onDebugDockChange, onEditorMenuActions, performanceProbe = null, createWired386DXBoard, createWired386DXEchoROM, createWired386DXInterruptROM, createWired386DXCircuitBoard, onWired386DXTerminal, benchTemperature, onBenchTemperatureChange }) {
   // Accept both `project` and `stc` props (backward compat with lite integration)
   const projectData = project || stc;
   const {
@@ -192,7 +192,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
   const activeBoard = externalBoard || circuit.board;
   const [mode, setMode] = useState(externalBoard ? 'simulate' : 'build');
   const wired386DX = useWired386DXLesson(circuit, rev, externalBoard, createWired386DXBoard,
-    createWired386DXEchoROM, createWired386DXInterruptROM);
+    createWired386DXEchoROM, createWired386DXInterruptROM, createWired386DXCircuitBoard);
   const wiredTerminal = wired386DX.terminal;
   useLayoutEffect(() => {
     if (!wiredTerminal || !onWired386DXTerminal) return;

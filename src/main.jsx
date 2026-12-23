@@ -66,6 +66,7 @@ const loadCOM1 = params.get('lesson') === '386dx-com1';
 const load386DX = loadCOM1 || params.get('lesson') === '386dx';
 const {createI80386DXMemoryBoard} = wired386DXBoard;
 const createEchoROM = Reflect.get(wired386DXBoard, 'createI80386DXCOM1EchoROM');
+const createCircuitBoard = Reflect.get(wired386DXBoard, 'createI80386DXCircuitBoard');
 
 function getDebugProps() {
   switch (debugMode) {
@@ -120,6 +121,7 @@ function App() {
         onCircuitReady={(c) => { window.__circuit = c; }}
         createWired386DXBoard={createI80386DXMemoryBoard}
         createWired386DXEchoROM={createEchoROM}
+        createWired386DXCircuitBoard={createCircuitBoard}
         project={load386DX || params.has('nopins') ? { pins: [] } : {
           device: new URLSearchParams(location.search).get('device') || 'STC12C5A60S2',
           clock: 11059200,
