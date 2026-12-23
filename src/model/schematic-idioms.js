@@ -134,7 +134,8 @@ const IDIOMS = [
  *  above (-1) / level (0) / below (+1). null = either. */
 export const IDIOM_SHAPES = {
   astable: [['q1', 'q2', 1, 0], ['rc1', 'q1', null, 1], ['rc2', 'q2', null, 1], ['c1', 'q1', 1, -1], ['c2', 'q2', -1, -1]],
-  '555-astable': [['u', 'ra', -1, null], ['ra', 'rb', 0, 1], ['rb', 'ct', 0, 1], ['u', 'ct', -1, 1]],
+  // the timing column on the discharge side, whichever side that is
+  '555-astable': [['ra', 'rb', 0, 1], ['rb', 'ct', 0, 1], ['u', 'ct', null, 1]],
   switch: [['q', 'rb', -1, null], ['q', 'load', null, -1]],
   divider: [['top', 'bot', 0, 1]],
 };

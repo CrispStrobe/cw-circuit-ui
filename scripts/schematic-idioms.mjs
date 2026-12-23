@@ -7,7 +7,7 @@
  *
  * Usage:
  *   node scripts/schematic-idioms.mjs [--dir EXAMPLES] [--shape] [--max-symbols N]
- *        [--files a.json,b.json] [--out rows.jsonl] [--show N]
+ *        [--files a.json,b.json] [--out rows.jsonl] [--show N] [--projection JSON]
  */
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -21,6 +21,7 @@ if (!dir) { console.error('--dir <examples> or EXAMPLES_DIR is required'); proce
 const shape = args.includes('--shape');
 const maxSymbols = Number(opt('--max-symbols', Infinity));
 const show = Number(opt('--show', 10));
+const projection = JSON.parse(opt('--projection', '{}'));
 
 await import(path.join(ROOT, 'test', '_setup.js'));
 const { Circuit, resetIds } = await import(path.join(ROOT, 'src', 'model', 'circuit.js'));
@@ -63,7 +64,7 @@ for (const file of files) {
     const row = {file: path.relative(dir, file), idioms: found.map(f => f.idiom)};
     for (const f of found) byIdiom[f.idiom] = (byIdiom[f.idiom] ?? 0) + 1;
     if (shape) {
-      const proj = projectSchematic(c.parts, c.resolvedNets);
+      const proj = projectSchematic(c.parts, c.resolvedNets, projection);
       const s = idiomShape(found, new Map(proj.symbols.map(s => [s.id, {x: s.x, y: s.y}])));
       Object.assign(row, s);
       agree += s.agree; n += s.n;

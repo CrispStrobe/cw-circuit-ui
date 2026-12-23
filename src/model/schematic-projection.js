@@ -1988,6 +1988,31 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           // it, else the other way round
           place([[t, standAt(t, tTop, t.x, t.y)], [b, standAt(b, bTop, t.x, t.y + pitch)]]) ||
             place([[t, standAt(t, tTop, b.x, b.y - pitch)], [b, standAt(b, bTop, b.x, b.y)]]);
+        } else if (idiom === 'switch') {
+          // the load stands over the collector, its far lead up; the base
+          // resistor lies level with the base, to the left
+          const q = symOf(roles.q), load = symOf(roles.load), rb = symOf(roles.rb);
+          if (!q || !two(load)) continue;
+          const c = q.pins.find(p => p.netId && load.pins.some(l => l.netId === p.netId));
+          if (!c || (c.side !== 'left' && c.side !== 'right')) continue;
+          const up = load.pins.find(l => l.netId !== c.netId);
+          if (!up) continue;
+          const moves = [];
+          for (const dx of [24, 48, 0]) {
+            const x = c.x + (c.side === 'right' ? dx : -dx);
+            if (place([[load, standAt(load, up, x, c.y - 24 - PIN_HALF)]])) { moves.push(load); break; }
+          }
+          const b = two(rb) && q.pins.find(p => p.netId && rb.pins.some(r => r.netId === p.netId));
+          if (b && b.side === 'left' && rb.rot == null) {
+            const inner = rb.pins.find(r => r.netId === b.netId), outer = rb.pins.find(r => r !== inner);
+            const cx = b.x - 24 - PIN_HALF;
+            const m = {...rb, x: cx, y: b.y, rot: 0, pins: rb.pins.map(r => r === inner
+              ? {...r, side: 'right', x: cx + PIN_HALF, y: b.y} : {...r, side: 'left', x: cx - PIN_HALF, y: b.y})};
+            if (outer && place([[rb, m]])) {
+              rb.rot = undefined;
+              if (inner.side !== 'right') { if (rb.flipped) delete rb.flipped; else rb.flipped = true; }
+            }
+          }
         } else if (idiom === '555-astable') {
           const u = symOf(roles.u), ra = symOf(roles.ra), rb = symOf(roles.rb), ct = symOf(roles.ct);
           if (!u || !two(ra) || !two(rb) || !two(ct)) continue;
@@ -3239,6 +3264,24 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     if (r.pins.length === 2) {
       const [p1, p2] = [...r.pins].sort((a, b) => a.y - b.y);
       if (Math.abs(p1.x - p2.x) < 1e-9 && p1.side === 'bottom' && p2.side === 'top') {
+        const direct = {netId: r.netId, segments: [[{x: p1.x, y: p1.y}, {x: p2.x, y: p2.y}]]};
+        if (!routeCollisions(direct).length && crossCount(direct.segments[0][0], direct.segments[0][1], r.netId) === 0) {
+          wires.push(direct);
+          registerRoute(direct);
+          continue;
+        }
+      }
+    }
+    // Stage 11r: two pins level on one row, a side pin facing the other (a
+    // 555's control pin and its standing capacitor's top lead): one
+    // straight wire. A trunk out in the gap past both left a spur ending in
+    // nothing (lab-level-crossing, seen on the contact sheet).
+    if (r.pins.length === 2 && !opts.noLevelPair) {
+      const [p1, p2] = [...r.pins].sort((a, b) => a.x - b.x);
+      const facing = (p1.side === 'right' || p1.side === 'top' || p1.side === 'bottom') &&
+        (p2.side === 'left' || p2.side === 'top' || p2.side === 'bottom') &&
+        (p1.side === 'right' || p2.side === 'left');
+      if (Math.abs(p1.y - p2.y) < 1e-9 && p2.x - p1.x > 1 && facing) {
         const direct = {netId: r.netId, segments: [[{x: p1.x, y: p1.y}, {x: p2.x, y: p2.y}]]};
         if (!routeCollisions(direct).length && crossCount(direct.segments[0][0], direct.segments[0][1], r.netId) === 0) {
           wires.push(direct);
