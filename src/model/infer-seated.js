@@ -19,7 +19,7 @@
  * @module
  */
 
-import { FOOTPRINTS, computeLeadMap, straddleRefRow } from './footprints.js';
+import { FOOTPRINTS, computeLeadMap, footprintFor, straddleRefRow } from './footprints.js';
 import { wirableKind } from './declared-part-kind.js';
 import { ESP32_S040_GPIO, isEsp32S040Device } from './esp32-s040-face.js';
 import { atmegaDip28 } from './atmega328p-dip.js';
@@ -255,7 +255,7 @@ export function buildSeatedFromDeclarations(circuit, stc, opts = {}) {
       // pin reads the junction. Same seven columns, same jumper.
       const sensor = circuit.addPart(asserted, {}, 0, 0, pin.name);
       const lower = circuit.addPart('resistor', { ohms: 10000 }, 0, 0);
-      circuit.seatPart(sensor.id, bb.id, computeLeadMap(FOOTPRINTS[asserted], `a${col}`));
+      circuit.seatPart(sensor.id, bb.id, computeLeadMap(footprintFor(asserted, sensor.params), `a${col}`));
       circuit.seatPart(lower.id, bb.id, computeLeadMap(FOOTPRINTS.resistor, `a${col + 2}`));
       circuit.addHoleWire(bb.id, `b${col}`, `t+${col}`, '#e74c3c');
       circuit.addHoleWire(bb.id, `b${col + 6}`, `t-${col + 6}`, '#2c3e50');

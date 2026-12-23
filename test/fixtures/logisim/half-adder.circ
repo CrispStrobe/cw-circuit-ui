@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<project source="3.8.0" version="1.0">
+  This file is intended to be loaded by Logisim-evolution (https://github.com/logisim-evolution/).
+  <lib desc="#Wiring" name="0"/>
+  <lib desc="#Gates" name="1"/>
+  <lib desc="#Plexers" name="2"/>
+  <lib desc="#Arithmetic" name="3"/>
+  <lib desc="#Memory" name="4"/>
+  <lib desc="#I/O" name="5"/>
+  <lib desc="#Base" name="6"/>
+  <main name="main"/>
+  <!-- S = A XOR B, C = A AND B. The XOR's inputs sit 60 px behind its output
+       (its curved back adds 10). A's trunk at x=140 is joined by T-junctions
+       (a wire end on another wire's interior); B's feed at y=200 CROSSES that
+       trunk at (140,200) without joining it. -->
+  <circuit name="main">
+    <wire from="(100,100)" to="(140,100)"/>
+    <wire from="(140,100)" to="(140,210)"/>
+    <wire from="(140,110)" to="(190,110)"/>
+    <wire from="(140,210)" to="(200,210)"/>
+    <wire from="(100,200)" to="(160,200)"/>
+    <wire from="(160,150)" to="(160,250)"/>
+    <wire from="(160,150)" to="(190,150)"/>
+    <wire from="(160,250)" to="(200,250)"/>
+    <wire from="(250,130)" to="(300,130)"/>
+    <wire from="(250,230)" to="(300,230)"/>
+    <comp lib="0" loc="(100,100)" name="Pin"><a name="label" val="A"/></comp>
+    <comp lib="0" loc="(100,200)" name="Pin"><a name="label" val="B"/></comp>
+    <comp lib="1" loc="(250,130)" name="XOR Gate"/>
+    <comp lib="1" loc="(250,230)" name="AND Gate"/>
+    <comp lib="0" loc="(300,130)" name="Pin"><a name="facing" val="west"/><a name="output" val="true"/><a name="label" val="S"/></comp>
+    <comp lib="0" loc="(300,230)" name="Pin"><a name="facing" val="west"/><a name="output" val="true"/><a name="label" val="C"/></comp>
+  </circuit>
+</project>
