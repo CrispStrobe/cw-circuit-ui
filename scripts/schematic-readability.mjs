@@ -77,12 +77,14 @@ function* circuitFiles(dir) {
  * Score every circuit under `dir`. The caller must already have imported
  * test/_setup.js (the engine), exactly as the corpus gates do.
  */
-export async function scoreCorpus(dir) {
+// files: optional paths relative to dir (the quick runner's subsets)
+export async function scoreCorpus(dir, files = null, onRow = null) {
   const { Circuit } = await import(path.join(ROOT, 'src', 'model', 'circuit.js'));
   const { projectSchematic } = await import(path.join(ROOT, 'src', 'model', 'schematic-projection.js'));
   const rows = [];
   const failed = [];
-  for (const file of circuitFiles(dir)) {
+  for (const file of files ? files.map(f => path.join(dir, f)) : circuitFiles(dir)) {
+    const t0 = Date.now();
     try {
       const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
       const proj = projectSchematic(c.parts, c.resolvedNets);
@@ -91,7 +93,10 @@ export async function scoreCorpus(dir) {
       m.defects = DEFECT_KEYS.reduce((a, k) => a + m[k], 0);
       m.structural = m.structCrossings + m.structPairs;
       m.fixable = m.defects - m.structural;
-      rows.push({ file: path.relative(dir, file), ...m });
+      const row = { file: path.relative(dir, file), ...m };
+      if (files) row.ms = Date.now() - t0;
+      rows.push(row);
+      if (onRow) onRow(row);
     } catch (e) {
       failed.push({ file: path.relative(dir, file), error: String(e && e.message || e) });
     }
