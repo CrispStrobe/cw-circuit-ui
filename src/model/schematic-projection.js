@@ -243,6 +243,10 @@ function bestFlatLayout(parts, nets) {
     const twin = {...o, stagger: true};
     if (o.multiPendant && !o.stagger && l._flags?.staggerable && !list.some(p => sameOpts(p, twin))) tryOne(twin);
   }
+  // Stage 11o: a tree leg moved to another pin to save a crossing can cost
+  // a later net more (lab-phase-shift 0 -> 1), so every candidate whose
+  // trees moved a leg also runs without the move.
+  for (const t of [...tried]) if (t.layout._flags?.treeRetried) tryOne({...t.opts, noTreeRetry: true});
   let best = tried[0];
   for (const t of tried.slice(1)) if (layoutCost(t.layout) < layoutCost(best.layout)) best = t;
   // small sheets are cheap to lay out: every candidate gets its forest there
@@ -398,7 +402,7 @@ function layoutWithWidening(parts, nets, opts) {
 function projectOnce(parts, nets, gapExtra, opts = {}) {
   // What a variant could change on this sheet, so bestFlatLayout tries only
   // those (stage 11n: each extra layout costs a second on a 50-part sheet).
-  const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false};
+  const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false, treeRetried: false};
   // x of column c on the grid, plus every widening at or before it.
   const colX = (c) => {
     let x = MARGIN_X + c * COL_W;
@@ -2802,7 +2806,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         for (const alt of pairs.slice(1, 5)) {
           const s2 = obstacleRoute(alt.t, alt.q, r.netId);
           if (!s2 || meetsOwn(s2, alt.t, alt.q) || s2.crossings >= segs.crossings) continue;
-          best = alt; segs = s2;
+          best = alt; segs = s2; flags.treeRetried = true;
           if (!segs.crossings) break;
         }
       }
