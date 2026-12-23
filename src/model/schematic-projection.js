@@ -91,6 +91,7 @@ const SHORT_FIRST_MAX_SYMBOLS = 100;
 const MACHINE_MIN_SYMBOLS = 70;
 const MACHINE_GAP_Y = 45;
 const PAIR_REACH = 2 * COL_W;
+const TWIN_TRIES = 4; // stage 11q: candidates that get variant twins
 const PIN_ROW_CLEARANCE = 12; // stage 11o: stub end to a foreign pin on its row // dense sheets: two-pin nets this close stay copper
 
 const SOURCE_KINDS = new Set(['vsource', 'isource', 'vcc']);
@@ -255,10 +256,13 @@ function bestFlatLayout(parts, nets) {
   // Stage 11o: a tree leg moved to another pin to save a crossing can cost
   // a later net more (lab-phase-shift 0 -> 1), so every candidate whose
   // trees moved a leg also runs without the move.
-  for (const t of [...tried]) if (t.layout._flags?.treeRetried) tryOne({...t.opts, noTreeRetry: true});
+  // Twins of the TWIN_TRIES cheapest candidates only: of every candidate
+  // they tripled board-prechin's layouts (72 -> 229).
+  const cheapest = () => [...tried].sort((a, b) => layoutCost(a.layout) - layoutCost(b.layout)).slice(0, TWIN_TRIES);
+  for (const t of cheapest()) if (t.layout._flags?.treeRetried && !t.opts.noTreeRetry) tryOne({...t.opts, noTreeRetry: true});
   // Stage 11q: and with like shunts swapped where their nets interleave
   // (a twin: the span test misjudges some layouts, 70-calculator 1 -> 2)
-  for (const t of [...tried]) if (t.layout._flags?.shuntSwappable && !t.opts.shuntSwap) tryOne({...t.opts, shuntSwap: true});
+  for (const t of cheapest()) if (t.layout._flags?.shuntSwappable && !t.opts.shuntSwap) tryOne({...t.opts, shuntSwap: true});
   let best = tried[0];
   for (const t of tried.slice(1)) if (layoutCost(t.layout) < layoutCost(best.layout)) best = t;
   // small sheets are cheap to lay out: every candidate gets its forest there
