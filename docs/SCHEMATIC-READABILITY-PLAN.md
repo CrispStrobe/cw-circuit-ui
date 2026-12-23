@@ -1276,13 +1276,56 @@ failed only because the worker's code was not a git checkout, so the gate
 could not restore the `CORPUS.json` it rewrites (the kernel now makes one).
 
 The leaderEndNear rise is a trade, accepted with this entry: pc108 drew two
-pull-downs as islands and now draws them on copper, and the bank's own wires,
-added after labels are placed, end beside two `mar.D1` leaders (2 islands ->
-2 leader ends); pc117 gains one while its total falls 19 -> 16. Label
-placement checks leader ends only against the copper that exists when it
-runs; making the late wires visible to it is in PLAN.md.
+pull-downs as islands and now draws them on copper (2 islands -> 2 leader
+ends); pc117 gains one while its total falls 19 -> 16. The cause was found
+in 11p: a detour ran along `mar.d1`'s row and turned 6 px before the pin, so
+d1's label had no clear end (not wires drawn after the labels, as first
+assumed; re-placing labels late changed nothing).
 
 Tests: `schematic-projection` "stage 11k" (pc93 `selfGroup`, eater6502-bench
 `noSelfPair`, disp-bargraph `noSpanEnds`), "stage 11l" (pc103 `stagger`),
 "stage 11n" (pc114 `bank`: islands 7 -> 0, pins 36 px apart, names and
 values on one line); each fails with its switch off.
+
+### Stages 11o-11q: keep-out strips, tree legs, pin rows, shunt order, retry order (2026-12-23)
+
+What changed, each judged by the sheet's own cost where it can lose:
+- 11o, pendant strips: the strip between a seated shunt and the pin it sits
+  beside belongs to their net; other nets' trunks treat it as a collision
+  (z80-pd-bench: lr6's trunk ran between dip1 and pd0..pd3). A net whose
+  trunk still fails keeps its pendant legs before falling back to labels.
+- 11o, tree legs: a tree leg that crosses another net tries the next nearest
+  pins first (lab-delay-off-timer: the LED joins the Darlington at npn_8's
+  collector, not npn_7's). Because the moved leg can cost a later net,
+  every candidate whose trees moved a leg also runs without the move
+  (lab-phase-shift went 0 -> 1 at the first gate; fixed).
+- 11p, pin rows: no trunk stub or detour run may stop within 12 px of
+  another net's pin on its own row (pc108 leaderEndNear 2 -> 0, pc117
+  16 -> 13).
+- 11q, shunt order: two like shunts stacked in one column swap places when
+  their nets interleave and the swap nests them (the OLED's SDA and SCL
+  pull-ups: rpu_scl was an island on the 70-calculator family). A twin
+  candidate and a post-variant, also with `upright`, since the span test
+  misjudges some layouts (70-calculator/circuit.json 1 -> 2 as a default).
+- 11q, retry order: nets whose trunk failed are retried compact first, as
+  a post-variant (lab-push-pull, lab-astable-tone, lab-counter-timer,
+  lab-steam-train, lab-2bit-adc, lab-solar-cell; as a default it cost
+  board-prechin one).
+- 11q, big machines: past SHORT_FIRST_MAX_SYMBOLS the 11j pendant layout is
+  a candidate (pc118 25 -> 15; at 11j it only reshuffled the bus
+  pull-downs, after 11n-11p it seats them).
+
+Tried and dropped:
+- Re-placing labels after all wires (leader ends): nothing changed, the
+  cause was the detour above.
+- Facing pin pairs farther than PAIR_REACH, in label and trunk mode: on
+  76-multimeter each would cross three wires; on pc110 they took other
+  nets' space (10 -> 11).
+- Pairwise swaps of trunk slots in a gap: no sheet changed its total.
+
+Gate: filled in from the run on the PR head.
+
+Tests: `schematic-projection` "stage 11o" (z80-pd-bench `noPendGap`;
+lab-delay-off-timer `noTreeRetry`), "stage 11p" (pc108 `noPinRow`), "stage
+11q" (70-calculator attiny88 `shuntSwap`; lab-solar-cell and lab-2bit-adc
+clean only with the compact-first retry); each fails with its switch off.
