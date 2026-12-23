@@ -754,3 +754,28 @@ test('stage 11q: failed nets retried compact first where that is cheaper', async
     assert.equal(total, 0, `${name}: ${total} defects`);
   }
 });
+
+test('stage 11r: a 555 astable and a divider drawn from their textbook templates', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  if (!root || !existsSync(path.join(root, '51-555-astable/circuit.json'))) { t.skip('no example corpus'); return; }
+  const { scoreSchematic, DEFECT_KEYS } = await import('../src/model/schematic-score.js');
+  const draw = (name, opts) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(path.join(root, name, 'circuit.json'), 'utf8')));
+    const p = projectSchematic(c.parts, c.resolvedNets, opts);
+    return {at: (id) => p.symbols.find(s => s.id === id), defects: DEFECT_KEYS.reduce((n, k) => n + (scoreSchematic(p)[k] || 0), 0)};
+  };
+  // r1 (Ra, VCC -> discharge), r2 (Rb, discharge -> threshold), c1 (Ct):
+  // one column, top to bottom, beside the chip; no defect for it
+  const column = (d) => d.at('r1').x === d.at('r2').x && d.at('r2').x === d.at('c1').x &&
+    d.at('r1').y < d.at('r2').y && d.at('r2').y < d.at('c1').y;
+  const on = draw('51-555-astable', {});
+  assert.ok(column(on), '555 timing parts in one column, Ra Rb Ct');
+  assert.equal(on.defects, 0);
+  assert.ok(!column(draw('51-555-astable', {noIdioms: true})), 'without templates the column is not drawn');
+  // a divider: both resistors in one column, r1 (to VCC) above r2
+  const stacked = (d) => d.at('r1').x === d.at('r2').x && d.at('r1').y < d.at('r2').y;
+  assert.ok(stacked(draw('37-voltage-divider-basic', {})));
+  assert.ok(!stacked(draw('37-voltage-divider-basic', {noIdioms: true})));
+});

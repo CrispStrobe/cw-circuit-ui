@@ -129,7 +129,10 @@ async function main() {
   if (out) writeFileSync(out, rows.map(r => JSON.stringify(r)).join('\n') + '\n');
   if (ratchetOut) {
     const corpusSha = JSON.parse(readFileSync(path.join(ROOT, 'docs', 'schematic-baselines', 'CORPUS.json'), 'utf8')).corpusSha;
-    writeFileSync(ratchetOut, JSON.stringify({ corpusSha, totals: totalsOf(rows) }, null, 2) + '\n');
+    // per-sheet ceilings: a sheet may not get worse even while the totals
+    // fall (absent = 0 defects)
+    const sheets = Object.fromEntries(rows.filter(r => r.defects > 0).sort((a, b) => a.file.localeCompare(b.file)).map(r => [r.file, r.defects]));
+    writeFileSync(ratchetOut, JSON.stringify({ corpusSha, totals: totalsOf(rows), sheets }, null, 2) + '\n');
   }
 
   const sum = k => rows.reduce((a, r) => a + r[k], 0);

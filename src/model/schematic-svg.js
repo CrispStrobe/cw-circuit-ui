@@ -93,7 +93,8 @@ export function renderSchematicSvg({ parts = [], wires = [], nets = null }, opts
     }
     return {...part, terminals};
   });
-  const p = projectSchematic(normalizedParts, netList);
+  // opts.projection: projectSchematic options (probes render one candidate)
+  const p = projectSchematic(normalizedParts, netList, opts.projection);
   const boundsFor = s => {
     if (!s.generic && shapeFor(s.kind, s.params || {})) {
       return {left: s.x - 25, right: s.x + 25, top: s.y - 22, bottom: s.y + 22};

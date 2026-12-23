@@ -20,6 +20,7 @@
 import { shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShape } from './schematic-symbols.js';
 import { scoreSchematic, DEFECT_KEYS } from './schematic-score.js';
 import { dist } from './exact-hypot.js';
+import { findIdioms } from './schematic-idioms.js';
 
 const COL_W = 150;
 const ROW_H = 110;
@@ -129,11 +130,14 @@ export function projectSchematic(parts, nets, options = {}) {
   // options.approxCost: candidates judged by the pre-11m restatement
   const costWas = exactCost;
   exactCost = !options.approxCost;
+  // options.noIdioms: no stage 11r idiom templates (tests compare both)
+  const idiomsWas = idiomTemplates;
+  idiomTemplates = !options.noIdioms;
   // options.layout: lay out exactly these candidate options, no choosing
   // (experiments and tests that need one candidate's drawing)
   try {
     return options.layout ? layoutWithWidening(parts, nets, options.layout) : projectChosen(parts, nets);
-  } finally { mazeEnabled = mazeWas; exactCost = costWas; }
+  } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; }
 }
 let mazeEnabled = true;
 
@@ -170,10 +174,19 @@ function projectChosen(parts, nets) {
   // stage 11q: standing pull-ups may interleave only once they stand
   if (layoutCost(up) > 0 && !opts.shuntSwap && (up._flags?.shuntSwappable || layout._flags?.shuntSwappable)) {
     const sw = layoutWithWidening(parts, nets, {...opts, upright: true, shuntSwap: true});
-    if (layoutCost(sw) < layoutCost(up)) up = sw;
+    if (layoutCost(sw) < layoutCost(up)) { up = sw; Object.defineProperty(up, '_opts', {value: {...opts, upright: true, shuntSwap: true}, enumerable: false}); }
   }
-  return layoutCost(up) <= layoutCost(layout) ? up : layout;
+  let upOpts = {...opts, upright: true};
+  if (up !== layout && up._opts) upOpts = up._opts;
+  const chosen = layoutCost(up) <= layoutCost(layout) ? up : layout;
+  // Stage 11r: idiom templates last; a template wins a tie
+  if (idiomTemplates && (chosen._flags?.idioms || up._flags?.idioms)) {
+    const t = layoutWithWidening(parts, nets, {...upOpts, idioms: true});
+    if (layoutCost(t) <= layoutCost(chosen)) return t;
+  }
+  return chosen;
 }
+let idiomTemplates = true;
 
 // Would a forest change this layout? Only if some net of 3+ pins was left
 // to labels (forests touch nothing else), so the forest layout is skipped
@@ -415,10 +428,54 @@ function layoutWithWidening(parts, nets, opts) {
   return second.collisionRoutedNets.length < first.collisionRoutedNets.length ? second : first;
 }
 
+// Reference designators for parts whose id is only `<kind>_<n>`
+// (resistor_11, npn_5): the schematic shows R2, Q1 as people draw them;
+// an authored id (rpu_scl, osc) or declared name stays. Owner ruling
+// 2026-12-23. Numbered per prefix in the order of the id's number, so a
+// part keeps its designator when others move; a designator some part
+// already uses as its name is skipped. The data model keeps the ids.
+const DESIGNATOR_PREFIX = [
+  [/^(varicap|diode|led|rgb_led|zener|schottky|photodiode|laser_diode)/, 'D'],
+  [/^(resistor|potentiometer|trimpot|ldr|ntc|ptc|thermistor|varistor|rheostat)/, 'R'],
+  [/(^|_)cap(acitor)?$|^capacitor/, 'C'], [/(^|_)(inductor|coil|choke)$|^inductor/, 'L'],
+  [/^(npn|pnp|nmos|pmos|nfet|pfet|mosfet|jfet|igbt|darlington|phototransistor)/, 'Q'],
+  [/^(button|switch|slide_switch|dip_switch|toggle|reed|tilt|pushbutton)/, 'SW'],
+  [/^(vsource|voltage_source|dc_source|ac_source)$/, 'V'], [/^(isource|current_source)$/, 'I'],
+  [/^(battery|cell|solar_cell)$/, 'BT'], [/^(piezo|buzzer|speaker|earphone)$/, 'LS'], [/^relay/, 'K'],
+  [/^(crystal|resonator)/, 'Y'], [/^fuse/, 'F'], [/motor$/, 'M'], [/^transformer/, 'T'],
+  [/^(microphone|mic)$/, 'MK'], [/^antenna$/, 'AE'],
+  [/^(\d|timer|gate_|decade|counter|lm\d|ne\d|cd4|opamp|op_amp|comparator|regulator|ic_|mcu|dff)/, 'U'],
+];
+// instruments and ports are not parts of the circuit's bill of materials
+const NO_DESIGNATOR = /^(voltmeter|ammeter|analog_meter|oscilloscope|function_gen|field_probe|light_path|gnd|vcc|earth|breadboard|meter)$/;
+const prefixOf = (p) => DESIGNATOR_PREFIX.find(([re]) => re.test(p.kind))?.[1] ??
+  ((p.terminals?.length ?? 0) >= 3 && !NO_DESIGNATOR.test(p.kind) ? 'U' : null);
+export function designatorsFor(parts) {
+  const shown = new Map();
+  const taken = new Set();
+  const generic = [];
+  for (const p of parts) {
+    // generic: `<kind>_<n>`, the kind as the file names it (timer_555 is
+    // the engine's 555, battery its vsource)
+    const m = !p.declName && !NO_DESIGNATOR.test(p.kind) && String(p.id).match(/^(.*)_(\d+)$/);
+    if (m && (m[1] === p.kind || prefixOf({kind: m[1]}))) generic.push({p, n: Number(m[2])});
+    else { shown.set(p.id, p.declName || p.id); taken.add(String(p.declName || p.id).toUpperCase()); }
+  }
+  const next = new Map();
+  for (const {p} of generic.sort((a, b) => a.n - b.n || String(a.p.id).localeCompare(String(b.p.id)))) {
+    const pre = prefixOf(p);
+    if (!pre) { shown.set(p.id, p.id); continue; }
+    let k = next.get(pre) ?? 1;
+    while (taken.has(`${pre}${k}`)) k++;
+    shown.set(p.id, `${pre}${k}`); taken.add(`${pre}${k}`); next.set(pre, k + 1);
+  }
+  return shown;
+}
+
 function projectOnce(parts, nets, gapExtra, opts = {}) {
   // What a variant could change on this sheet, so bestFlatLayout tries only
   // those (stage 11n: each extra layout costs a second on a 50-part sheet).
-  const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false, treeRetried: false, shuntSwappable: false, deferSortable: false};
+  const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false, treeRetried: false, shuntSwappable: false, deferSortable: false, idioms: false};
   // x of column c on the grid, plus every widening at or before it.
   const colX = (c) => {
     let x = MARGIN_X + c * COL_W;
@@ -429,6 +486,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   const gapCenterOf = (g) => colX(g) - gapWidth(g) / 2;
   const electrical = parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter');
   const partById = new Map(electrical.map(p => [p.id, p]));
+  const designators = designatorsFor(electrical);
+  const shownName = (p) => designators.get(p.id) ?? p.declName ?? p.id;
 
   // part → its nets, net → its member pins (only for known parts)
   const partNets = new Map(electrical.map(p => [p.id, new Set()]));
@@ -1445,7 +1504,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     const generic = !art || !artReachesPins(art, pins.map(pin => ({x: pin.x - x, y: pin.y - y})));
     if (generic && art) pins = layOut(false);
     symbols.push({
-      id: p.id, kind: p.kind, label: p.declName || p.id,
+      id: p.id, kind: p.kind, label: shownName(p),
       params: p.params ?? {}, col, row, x, y, pins,
       pinsPerSide: perSide, generic, ...(pinSides.has(p.id) ? {pinLayout: true} : {}), ...(pinSides.get(p.id)?.bank ? {bank: true} : {}), ...(flipped.has(p.id) ? {flipped: true} : {}),
       pinNameSize: generic ? pinNameSize(pins) : PIN_NAME_SIZE,
@@ -1893,6 +1952,78 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         break;
       }
     }
+
+    // Stage 11r, idiom templates (owner ruling 2026-12-23): a recognised
+    // textbook subcircuit (schematic-idioms.js) is drawn the way the
+    // textbook draws it, as one more candidate the sheet's cost judges.
+    // A divider stands in ONE column, VCC on top, the tap between; a 555's
+    // timing parts stand Ra, Rb, Ct top to bottom beside the chip.
+    const idioms = findIdioms(electrical, nets, supplyKindOf);
+    if (idioms.length) flags.idioms = true;
+    if (opts.idioms) {
+      const symOf = (id) => symbols.find(o => o.id === id);
+      const two = (o) => o && !o.generic && o.pins.length === 2 && !PORT_KINDS.has(o.kind);
+      // the original left lead turns up at rot 90 (as stand() above)
+      const origLeft = (o, p) => (o.rot ? (o.rot === 90) === (p.side === 'top') : p.side === 'left');
+      const standAt = (o, topPin, x, cy) => {
+        const rot = origLeft(o, topPin) ? 90 : 270;
+        return {...o, x, y: cy, rot, pins: o.pins.map(p => p === topPin
+          ? {...p, side: 'top', x, y: cy - PIN_HALF} : {...p, side: 'bottom', x, y: cy + PIN_HALF})};
+      };
+      const place = (moves) => {
+        const own = new Set(moves.map(([o]) => o));
+        if (moves.some(([, m]) => symbols.some(o => !own.has(o) && hit(boxOf(m), boxOf(o))))) return false;
+        for (const [o, m] of moves) { o.x = m.x; o.y = m.y; o.rot = m.rot; o.pins = m.pins; delete o.pendant; }
+        return true;
+      };
+      const pitch = 2 * PIN_HALF + DROP_GAP + 14;
+      for (const {idiom, roles} of idioms) {
+        if (idiom === 'divider') {
+          const t = symOf(roles.top), b = symOf(roles.bot);
+          if (!two(t) || !two(b)) continue;
+          const tTop = t.pins.find(p => supplyKindOf(p.netId) === 'vcc');
+          const bTop = b.pins.find(p => supplyKindOf(p.netId) !== 'gnd');
+          if (!tTop || !bTop) continue;
+          // keep the top resistor where it is and hang the bottom one under
+          // it, else the other way round
+          place([[t, standAt(t, tTop, t.x, t.y)], [b, standAt(b, bTop, t.x, t.y + pitch)]]) ||
+            place([[t, standAt(t, tTop, b.x, b.y - pitch)], [b, standAt(b, bTop, b.x, b.y)]]);
+        } else if (idiom === '555-astable') {
+          const u = symOf(roles.u), ra = symOf(roles.ra), rb = symOf(roles.rb), ct = symOf(roles.ct);
+          if (!u || !two(ra) || !two(rb) || !two(ct)) continue;
+          const dis = u.pins.find(p => p.netId && rb.pins.some(q => q.netId === p.netId) && ra.pins.some(q => q.netId === p.netId));
+          if (!dis || (dis.side !== 'left' && dis.side !== 'right')) continue;
+          const raTop = ra.pins.find(p => p.netId !== dis.netId);
+          const rbTop = rb.pins.find(p => p.netId === dis.netId);
+          const ctTop = ct.pins.find(p => supplyKindOf(p.netId) !== 'gnd');
+          if (!raTop || !rbTop || !ctTop) continue;
+          // the datasheet order on the timing side: discharge, threshold,
+          // trigger from the top (a generic box may list them otherwise),
+          // so the column hangs off the discharge node without crossing
+          const side = u.pins.filter(p => p.side === dis.side);
+          const thr = side.find(p => p !== dis && p.netId === ctTop.netId && /thr/i.test(p.name ?? ''));
+          const trg = side.find(p => p !== dis && p !== thr && p.netId === ctTop.netId);
+          const pinsBefore = u.pins.map(p => ({...p}));
+          if (u.generic && thr) {
+            const trio = [dis, thr, trg].filter(Boolean);
+            const ys = trio.map(p => p.y).sort((m, n) => m - n);
+            trio.forEach((p, i) => { p.y = ys[i]; });
+          }
+          const node = dis.y;
+          const edge = dis.side === 'right' ? Math.max(...u.pins.map(p => p.x)) : Math.min(...u.pins.map(p => p.x));
+          let ok = false;
+          for (const k of [0, 1, 2, 3]) {
+            const x = edge + (dis.side === 'right' ? 1 : -1) * (70 + 50 * k);
+            // leads meet end to end: the meeting points are the nodes
+            const rbY = node + PIN_HALF;
+            ok = place([[ra, standAt(ra, raTop, x, node - PIN_HALF)], [rb, standAt(rb, rbTop, x, rbY)],
+              [ct, standAt(ct, ctTop, x, rbY + 2 * PIN_HALF)]]);
+            if (ok) break;
+          }
+          if (!ok) u.pins.forEach((p, i) => { p.y = pinsBefore[i].y; });
+        }
+      }
+    }
   }
 
   // Close empty bands (8c): a part that kept its grid row after the parts
@@ -2083,7 +2214,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const rank = FUNCTION_NAME.test(name) ? 0 : name.length > 1 ? 1 : 2;
       const part = partById.get(t.part);
       const width = part ? declaredAndWired(part).length : 99;
-      const cand = { text: name.toUpperCase(), part: part?.declName || t.part, rank, width };
+      const cand = { text: name.toUpperCase(), part: part ? shownName(part) : t.part, rank, width };
       if (!best || rank < best.rank || (rank === best.rank && (width < best.width
           || (width === best.width && cand.text < best.text)))) best = cand;
     }
@@ -2102,7 +2233,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const part = partById.get(t.part);
       if (!part || PORT_KINDS.has(part.kind)) continue;
       const width = declaredAndWired(part).length;
-      const id = part.declName || t.part;
+      const id = shownName(part);
       if (!best || width > best.width || (width === best.width && id < best.id)) best = {width, id, term: String(t.terminal)};
     }
     if (!best) return null;
