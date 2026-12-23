@@ -30,20 +30,18 @@ start; move it to `HISTORY.md` when it lands.
 
 Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
 
-1. **Leader ends beside late wires** (`leaderEndNear` 3: pc108 2, pc117 1).
-   - Label placement checks a leader's free end against the copper that
-     exists when labels are placed; the bank's pull-down wires (11n) and
-     pendant legs (11l) are drawn later, so a leader can end beside them.
-   - Either place those wires before labels or re-check leaders after them.
-   - Done when: leaderEndNear is 0 again and no sheet is worse.
-2. **Machine sheets after 11n** (pc118 25, pc117 16, pc110 11, pc109 9,
-   pc114 4).
-   - What is left: point-to-point gate wires drawn as labels (`inv2.3Y` ->
-     `or1.1A`), islands of single gates, crossings on pc118 (8).
-   - Use `scripts/schematic-probe.mjs` to list each defect's pins and nets,
-     then find which routing step refused it.
+1. **Machine sheets after 11q** (pc117 12, pc110 10, pc109 7, pc118 15).
+   - Most remaining label pairs are long control lines (100-1300 px), which
+     people label too; the fixable part is crossings on bundles between
+     stacked chips (pc109: pc.q0..q3 -> buf_pc on alternating sides) and two
+     chips driving one LED column.
+   - Use `scripts/schematic-probe.mjs` per sheet; judge with
+     `scripts/schematic-quick.mjs`, gate only the PR head.
    - Done when: the gate shows fewer defects and no sheet worse.
-3. **Mid-size sheets (11–60 symbols, 120 defects on 65 sheets after 11n).** Shunts still
+2. **Upright pendants beside a switch bank** (pc98 ra1, pc99): the
+   resistor's signal lead is at its top, so its leg passes the next switch
+   pin and is refused. Seat it with the signal lead facing the pin row.
+3. **Mid-size sheets (11–60 symbols).** Shunts still
    placed away from their net (`board-prechin`: two dividers on adjacent ADC
    pins), island/crossing trades. List them by class with
    `scripts/schematic-sheets.mjs --from <rows> --where 'r.symbols > 10 && r.symbols <= 60'`.

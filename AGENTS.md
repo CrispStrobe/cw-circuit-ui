@@ -172,6 +172,15 @@ One stage = one idea, measured, landed or dropped. In order:
 ## 4. Rules learned the hard way
 
 ### 4.1 Gating
+- While working on a stage, judge changes with `scripts/schematic-quick.mjs
+  --base <rows of the last gate>` (the sentinel set: every sheet with
+  defects, past regressions, every 20th clean sheet; `--max-symbols 60`
+  skips the machines; `--shard i/n` splits a whole-corpus run over
+  workers). It takes minutes; the gate (scoring, audit, goldens, the ~4 h
+  suite) is for the PR head only.
+- Twins and post-variants multiply layouts: count them per sheet before and
+  after (11q tripled board-prechin's until twins were limited to the
+  TWIN_TRIES cheapest candidates).
 - Full gates run on a Kaggle CPU kernel, not on a shared machine (owner
   ruling 2026-12-22; inputs go in as private datasets because the worker
   has no internet; `DEV.md` says which). The kernel must make the unpacked

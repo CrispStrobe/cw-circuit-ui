@@ -469,3 +469,11 @@ form is the one that fits "one primary, one extra".)
   15 -> 4; pc118 25 unchanged).
 - **Heavy runs:** full gates moved to a Kaggle CPU kernel (owner ruling
   2026-12-22); the first gate there ran stages 11j-11n.
+
+## Moved from PLAN.md on 2026-12-23, after stages 11o-11q
+
+- **Leader ends beside late wires** — done in 11p. The cause was a detour
+  stopping 6 px short of a foreign pin on its row, not wires drawn after the
+  labels; no wire may now stop within 12 px of one (pc108 2 -> 0).
+- **Machine sheets after 11n** — continued as task 1 with the numbers after
+  11q (pc118 25 -> 15, pc117 16 -> 12, pc110 11 -> 10, pc109 9 -> 7).
