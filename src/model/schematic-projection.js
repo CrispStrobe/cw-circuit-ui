@@ -148,7 +148,7 @@ function projectChosen(parts, nets) {
   // (school-intercom 1 -> 0) and cost four others (lab-metal-detector).
   if (CANDIDATE_LAYOUTS) {
     const f = layout._flags ?? {};
-    for (const [v, can] of [[{selfGroup: true}, f.selfHub], [{stagger: true}, f.staggerable], [{noSelfPair: true}, f.selfPaired], [{shuntSwap: true}, f.shuntSwappable]]) {
+    for (const [v, can] of [[{selfGroup: true}, f.selfHub], [{stagger: true}, f.staggerable], [{noSelfPair: true}, f.selfPaired], [{shuntSwap: true}, f.shuntSwappable], [{deferSort: true}, f.deferSortable]]) {
       if (layoutCost(layout) === 0) break;
       if (!can) continue;
       for (const base of [opts, ...runnersUp]) {
@@ -410,7 +410,7 @@ function layoutWithWidening(parts, nets, opts) {
 function projectOnce(parts, nets, gapExtra, opts = {}) {
   // What a variant could change on this sheet, so bestFlatLayout tries only
   // those (stage 11n: each extra layout costs a second on a 50-part sheet).
-  const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false, treeRetried: false, shuntSwappable: false};
+  const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false, treeRetried: false, shuntSwappable: false, deferSortable: false};
   // x of column c on the grid, plus every widening at or before it.
   const colX = (c) => {
     let x = MARGIN_X + c * COL_W;
@@ -3226,6 +3226,19 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // Collided nets go LAST: every clean trunk is then on the sheet, so a
   // detour sees it and pays for crossing it, instead of a later trunk
   // crossing the detour unseen.
+  // Stage 11q: compact nets first: a long pair detour laid early took the
+  // only path a 3-pin tree had (lab-push-pull: the emitter net under both
+  // transistors became labels; the detour across the sheet crossed anyway)
+  // A post-variant (`deferSort`): as a default it cost board-prechin one.
+  {
+    const extent = (r) => (Math.max(...r.pins.map(p => p.x)) - Math.min(...r.pins.map(p => p.x))) +
+      (Math.max(...r.pins.map(p => p.y)) - Math.min(...r.pins.map(p => p.y)));
+    const sorted = [...deferred].sort((u, v) => extent(u.r) - extent(v.r));
+    if (sorted.some((d, i) => d !== deferred[i])) {
+      flags.deferSortable = true;
+      if (opts.deferSort) deferred.splice(0, deferred.length, ...sorted);
+    }
+  }
   for (const {r, collisions} of deferred) {
     const tree = r.pins.length > 2 && r.pins.length <= TREE_MAX_PINS ? detourTree(r) : null;
     if (tree) {

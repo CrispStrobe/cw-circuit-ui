@@ -738,3 +738,19 @@ test('stage 11q: like pull-ups stacked in interleaving order swap places', async
   assert.ok(y(off.proj, 'rpu_sda') < y(off.proj, 'rpu_scl'));
   assert.ok(y(on.proj, 'rpu_scl') < y(on.proj, 'rpu_sda'), 'SCL pull-up now nearest the OLED');
 });
+
+test('stage 11q: failed nets retried compact first where that is cheaper', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  if (!root || !existsSync(path.join(root, 'lab-solar-cell/circuit.json'))) { t.skip('no example corpus'); return; }
+  const { scoreSchematic, DEFECT_KEYS } = await import('../src/model/schematic-score.js');
+  // both had one crossing: a long pair detour, retried first in net order,
+  // took the only path of a compact net
+  for (const name of ['lab-solar-cell', 'lab-2bit-adc']) {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(path.join(root, name, 'circuit.json'), 'utf8')));
+    const sc = scoreSchematic(projectSchematic(c.parts, c.resolvedNets));
+    const total = DEFECT_KEYS.reduce((n, k) => n + (sc[k] || 0), 0);
+    assert.equal(total, 0, `${name}: ${total} defects`);
+  }
+});
