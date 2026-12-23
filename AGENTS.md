@@ -178,6 +178,12 @@ One stage = one idea, measured, landed or dropped. In order:
   skips the machines; `--shard i/n` splits a whole-corpus run over
   workers). It takes minutes; the gate (scoring, audit, goldens, the ~4 h
   suite) is for the PR head only.
+- Look at drawings, not only numbers: `scripts/schematic-contact-sheet.mjs
+  --files ... --compare '{"noX":true}'` renders a change against its switch
+  side by side. A spur, a backwards column or a lopsided sheet scores 0.
+- Idioms: `scripts/schematic-idioms.mjs --shape` reports how much textbook
+  shape the drawings keep; a template must not raise the defect count (it is
+  a candidate the cost judges) and should raise the shape figure.
 - Twins and post-variants multiply layouts: count them per sheet before and
   after (11q tripled board-prechin's until twins were limited to the
   TWIN_TRIES cheapest candidates).

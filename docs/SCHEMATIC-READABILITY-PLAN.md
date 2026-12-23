@@ -1329,3 +1329,42 @@ Tests: `schematic-projection` "stage 11o" (z80-pd-bench `noPendGap`;
 lab-delay-off-timer `noTreeRetry`), "stage 11p" (pc108 `noPinRow`), "stage
 11q" (70-calculator attiny88 `shuntSwap`; lab-solar-cell and lab-2bit-adc
 clean only with the compact-first retry); each fails with its switch off.
+
+### Stage 11r: designators, idiom templates, per-sheet ceilings (2026-12-23)
+
+Owner rulings of 2026-12-23: designators where the id is generic; a
+recognised idiom is placed from its template as one more candidate, judged
+by the sheet's cost; idiom shape is reported beside the defect classes.
+
+- **Designators.** A part whose id is only `<kind>_<n>` (`resistor_11`,
+  `npn_5`, `timer_555_3`) is drawn as R2, Q1, U1; authored ids and declared
+  names stay. Numbered per prefix in id order, skipping designators an
+  authored name already uses. Net names follow (`npn_5.C` -> `Q1.C`). The
+  data model and exports keep the ids; instruments and ports have none.
+- **Idioms** (`src/model/schematic-idioms.js`): astable multivibrator, 555
+  astable, transistor switch, divider. In the corpus: switch 193, divider
+  79, 555 astable 42, astable 3, on 236 sheets.
+- **Idiom shape** (`scripts/schematic-idioms.mjs --shape`): the share of
+  textbook relations a drawing keeps (divider stacked in one column; 555
+  timing parts Ra, Rb, Ct top to bottom; load above the switching
+  transistor, base resistor left of it). 45.0% -> 64.3% on the 236 sheets.
+- **Templates** (`opts.idioms`, tried last in `projectChosen`, a tie goes to
+  the template; `noIdioms` turns them off): a divider stands in one column;
+  a 555's timing parts stand in one column on the discharge side, leads
+  meeting end to end, and on a generic 555 box the timing pins are put in
+  datasheet order (discharge, threshold, trigger) so the column does not
+  cross itself; a switch's load stands over the collector. Defects on the
+  236 sheets 5 -> 5 (lab-level-crossing 1 -> 0; lab-steam-train 0 -> 1 is
+  the TWIN_TRIES cap, it is 1 on master too).
+- **Level pairs.** Two pins on one row, a side pin facing the other, get one
+  straight wire: the trunk route put its trunk past both and left a spur
+  ending in nothing (lab-level-crossing's 555 control capacitor). Found on
+  the contact sheet, invisible to every metric.
+- **Per-sheet ceilings.** The ratchet file now holds `sheets` (each sheet's
+  defect count, absent = 0) and the ratchet test fails when any sheet draws
+  worse, so CI's required test catches what only the gate log showed.
+- **Visual check** (`scripts/schematic-contact-sheet.mjs --compare JSON`):
+  side-by-side drawings with and without a switch, HTML plus PNGs via
+  rsvg-convert. Sampling for a reviewer, not a gate.
+
+Gate: filled in from the run on the PR head.
