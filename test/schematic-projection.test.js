@@ -696,3 +696,23 @@ test('stage 11o: a tree leg that crosses tries the other pins first', async (t) 
   assert.equal(run({ upright: true, noTreeRetry: true }).crossings, 1);
   assert.equal(run({ upright: true }).crossings, 0);
 });
+
+test('stage 11p: no wire stops just short of another net\'s pin on its row', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'pc108-memory-walker/circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const run = (layout) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { layout }));
+  };
+  // b17's detour ran along mar.d1's row and turned 6 px before it; the
+  // d1 label then had nowhere to end clear of copper
+  const base = { multiPendant: true, noFlow: true, bank: true };
+  assert.equal(run({ ...base, noPinRow: true }).leaderEndNear, 2);
+  const on = run(base);
+  assert.equal(on.leaderEndNear, 0);
+  assert.equal(on.islands + on.brokenPairs + on.crossings, 0);
+});

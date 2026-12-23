@@ -90,7 +90,8 @@ const SHORT_FIRST_MAX_SYMBOLS = 100;
 // row packing and pin-row alignment (option `machineSweep`).
 const MACHINE_MIN_SYMBOLS = 70;
 const MACHINE_GAP_Y = 45;
-const PAIR_REACH = 2 * COL_W; // dense sheets: two-pin nets this close stay copper
+const PAIR_REACH = 2 * COL_W;
+const PIN_ROW_CLEARANCE = 12; // stage 11o: stub end to a foreign pin on its row // dense sheets: two-pin nets this close stay copper
 
 const SOURCE_KINDS = new Set(['vsource', 'isource', 'vcc']);
 // Supply and ground posts are drawn the conventional way: as a power PORT at
@@ -2599,6 +2600,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   const nearSegment = (x, y, a, b, d) =>
     x >= Math.min(a.x, b.x) - d && x <= Math.max(a.x, b.x) + d &&
     y >= Math.min(a.y, b.y) - d && y <= Math.max(a.y, b.y) + d;
+  // Stage 11o: a horizontal run that stops just short of another net's pin
+  // on its own row (either end) reads as running into it
+  const endsShortOfPin = (a, b, netId) => Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) > 0.5 &&
+    pinsNear(pinsByY, a.y).some(pin => pin.netId !== netId && Math.abs(pin.y - a.y) < 0.5 &&
+      [[a, b], [b, a]].some(([u, v]) => Math.abs(pin.x - v.x) > 0.5 && Math.abs(pin.x - v.x) <= PIN_ROW_CLEARANCE && (pin.x - v.x) * (v.x - u.x) > 0));
   const obstacleRoute = (start, end, netId) => {
     // Route geometry owns its points. Reusing pin objects here would shift
     // endpoints twice when projection bounds translate symbols and wires.
@@ -2622,7 +2628,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       !segmentTouchesForeignConductor(a, b, netId) &&
       !labelBoxes.some(bx => !bx.symText && bx.netId !== netId && segmentCrossesBody(a, b, opts.noTextPad ? bx : padBox(bx))) &&
       !netLabels.some(l => l.netId !== netId && nearSegment(l.x2, l.y2, a, b, LEADER_END_CLEARANCE)) &&
-      !reservedSlots.some(bx => bx.netId !== netId && segmentCrossesBody(a, b, bx));
+      !reservedSlots.some(bx => bx.netId !== netId && segmentCrossesBody(a, b, bx)) &&
+      !(!opts.noPinRow && endsShortOfPin(a, b, netId));
     const xs = new Set([start.x, end.x]);
     const ys = new Set([start.y, end.y]);
     for (const box of boxes) {
@@ -3108,6 +3115,12 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     const problems = (route) => {
       const collisions = routeCollisions(route);
       if (pendGaps.length && !collisions.length && crossesPendGap(route, r.netId)) collisions.push('__pendgap__');
+      // Stage 11o: a stub that stops just short of another net's pin on its
+      // own row reads as running into that pin, and leaves the pin no room
+      // for its label (pc108: b17's stub ended 6 px before mar.d1)
+      if (!opts.noPinRow && !collisions.length && route.stubs.some(([a, b]) => pinsNear(pinsByY, b.y).some(pin =>
+        pin.netId !== r.netId && Math.abs(pin.y - b.y) < 0.5 && Math.abs(pin.x - b.x) <= PIN_ROW_CLEARANCE &&
+        (pin.x - b.x) * (b.x - a.x) > 0))) collisions.push('__pinrow__');
       if (strictTrunks && !collisions.length) {
         const segs = [[{x: route.trunk.x, y: minY}, {x: route.trunk.x, y: maxY}], ...route.stubs];
         if (segs.some(([a, b]) => crossCount(a, b, r.netId) > 0)) collisions.push('__crossing__');
