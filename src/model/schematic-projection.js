@@ -148,7 +148,7 @@ function projectChosen(parts, nets) {
   // (school-intercom 1 -> 0) and cost four others (lab-metal-detector).
   if (CANDIDATE_LAYOUTS) {
     const f = layout._flags ?? {};
-    for (const [v, can] of [[{selfGroup: true}, f.selfHub], [{stagger: true}, f.staggerable], [{noSelfPair: true}, f.selfPaired]]) {
+    for (const [v, can] of [[{selfGroup: true}, f.selfHub], [{stagger: true}, f.staggerable], [{noSelfPair: true}, f.selfPaired], [{shuntSwap: true}, f.shuntSwappable]]) {
       if (layoutCost(layout) === 0) break;
       if (!can) continue;
       for (const base of [opts, ...runnersUp]) {
@@ -165,7 +165,12 @@ function projectChosen(parts, nets) {
   // Not on the four 60+ symbol machines: one more full layout there costs
   // seconds (pc118 6 -> 10 s) for a part or two.
   if (!UPRIGHT_PARTS || layout.symbols.length > UPRIGHT_MAX_SYMBOLS) return layout;
-  const up = layoutWithWidening(parts, nets, {...opts, upright: true});
+  let up = layoutWithWidening(parts, nets, {...opts, upright: true});
+  // stage 11q: standing pull-ups may interleave only once they stand
+  if (layoutCost(up) > 0 && !opts.shuntSwap && (up._flags?.shuntSwappable || layout._flags?.shuntSwappable)) {
+    const sw = layoutWithWidening(parts, nets, {...opts, upright: true, shuntSwap: true});
+    if (layoutCost(sw) < layoutCost(up)) up = sw;
+  }
   return layoutCost(up) <= layoutCost(layout) ? up : layout;
 }
 
@@ -247,6 +252,9 @@ function bestFlatLayout(parts, nets) {
   // a later net more (lab-phase-shift 0 -> 1), so every candidate whose
   // trees moved a leg also runs without the move.
   for (const t of [...tried]) if (t.layout._flags?.treeRetried) tryOne({...t.opts, noTreeRetry: true});
+  // Stage 11q: and with like shunts swapped where their nets interleave
+  // (a twin: the span test misjudges some layouts, 70-calculator 1 -> 2)
+  for (const t of [...tried]) if (t.layout._flags?.shuntSwappable && !t.opts.shuntSwap) tryOne({...t.opts, shuntSwap: true});
   let best = tried[0];
   for (const t of tried.slice(1)) if (layoutCost(t.layout) < layoutCost(best.layout)) best = t;
   // small sheets are cheap to lay out: every candidate gets its forest there
@@ -402,7 +410,7 @@ function layoutWithWidening(parts, nets, opts) {
 function projectOnce(parts, nets, gapExtra, opts = {}) {
   // What a variant could change on this sheet, so bestFlatLayout tries only
   // those (stage 11n: each extra layout costs a second on a 50-part sheet).
-  const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false, treeRetried: false};
+  const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false, treeRetried: false, shuntSwappable: false};
   // x of column c on the grid, plus every widening at or before it.
   const colX = (c) => {
     let x = MARGIN_X + c * COL_W;
@@ -1895,6 +1903,49 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       if (top - reach > BAND_MAX) shift += top - reach - BAND_KEEP;
       reach = Math.max(reach, bottom);
       if (shift) { sym.y -= shift; for (const pin of sym.pins) pin.y -= shift; }
+    }
+  }
+
+  // Stage 11q: two like shunts stacked in one column (the SDA and SCL
+  // pull-ups under an OLED) in the order that interleaves their nets: SDA's
+  // pins span SCL's top pin and SCL's span SDA's bottom one, so the second
+  // net can only cross the first or become labels (70-calculator: rpu_scl
+  // an island on twelve sheets). Swapped, the spans nest and both route.
+  // Only in the `shuntSwap` twin of a candidate where it applies.
+  {
+    const supplyPins = (s) => s.pins.filter(p => p.netId && isSupplyNet(p.netId));
+    const shunt = (s) => !s.generic && s.pins.length === 2 && supplyPins(s).length === 1 && !PORT_KINDS.has(s.kind);
+    const sig = (s) => s.pins.find(p => !(p.netId && isSupplyNet(p.netId)));
+    const span = (s, y) => {
+      const net = sig(s).netId;
+      const ys = symbols.filter(o => o !== s).flatMap(o => o.pins.filter(q => q.netId === net).map(q => q.y));
+      return ys.length ? [Math.min(y, ...ys), Math.max(y, ...ys)] : null;
+    };
+    // a shunt hanging end to end off its partner (a pull-down under its
+    // button) is joined by one straight drop; moving it would break that
+    const OPP = {top: 'bottom', bottom: 'top', left: 'right', right: 'left'};
+    const dropped = (s) => { const p = sig(s); return symbols.some(o => o !== s && o.pins.some(q => q.netId === p.netId &&
+      q.side === OPP[p.side] && ((p.side === 'top' || p.side === 'bottom') ? q.x === p.x : q.y === p.y))); };
+    const interleave = (a, b) => a && b && ((a[0] < b[0] && b[0] < a[1] && a[1] < b[1]) || (b[0] < a[0] && a[0] < b[1] && b[1] < a[1]));
+    const cols = new Map();
+    for (const s of symbols) if (shunt(s) && sig(s)?.netId) {
+      const k = `${s.x}|${s.rot ?? 0}|${s.kind}`;
+      if (!cols.has(k)) cols.set(k, []);
+      cols.get(k).push(s);
+    }
+    for (const group of cols.values()) {
+      group.sort((u, v) => u.y - v.y);
+      for (let i = 0; i + 1 < group.length; i++) {
+        const [u, v] = [group[i], group[i + 1]], d = v.y - u.y;
+        if (dropped(u) || dropped(v)) continue;
+        if (!interleave(span(u, sig(u).y), span(v, sig(v).y))) continue;
+        if (interleave(span(u, sig(u).y + d), span(v, sig(v).y - d))) continue;
+        flags.shuntSwappable = true;
+        if (!opts.shuntSwap) continue;
+        u.y += d; for (const p of u.pins) p.y += d;
+        v.y -= d; for (const p of v.pins) p.y -= d;
+        [group[i], group[i + 1]] = [v, u];
+      }
     }
   }
 

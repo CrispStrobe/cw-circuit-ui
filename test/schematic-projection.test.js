@@ -716,3 +716,25 @@ test('stage 11p: no wire stops just short of another net\'s pin on its row', asy
   assert.equal(on.leaderEndNear, 0);
   assert.equal(on.islands + on.brokenPairs + on.crossings, 0);
 });
+
+test('stage 11q: like pull-ups stacked in interleaving order swap places', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, '70-calculator/circuit.attiny88.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const run = (layout) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    const proj = projectSchematic(c.parts, c.resolvedNets, { layout });
+    return { proj, score: scoreSchematic(proj) };
+  };
+  // the OLED's SDA pull-up stacked above its SCL one: SCL's net spans
+  // SDA's lower pin, so SCL became labels and rpu_scl an island
+  const off = run({ upright: true }), on = run({ upright: true, shuntSwap: true });
+  assert.equal(off.score.islands, 1);
+  assert.equal(on.score.islands, 0);
+  const y = (p, id) => p.symbols.find(s => s.id === id).y;
+  assert.ok(y(off.proj, 'rpu_sda') < y(off.proj, 'rpu_scl'));
+  assert.ok(y(on.proj, 'rpu_scl') < y(on.proj, 'rpu_sda'), 'SCL pull-up now nearest the OLED');
+});
