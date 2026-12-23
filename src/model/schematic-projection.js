@@ -216,7 +216,11 @@ function bestFlatLayout(parts, nets) {
   // lower line (55-oled-hello: SDA crossing SCL). For all sheets at once it
   // cost clean drawings (ledger, stage 4g); judged per sheet it cannot.
   const n = base.symbols.length;
-  const list = machine || n > SHORT_FIRST_MAX_SYMBOLS ? [] : n > CANDIDATE_MAX_SYMBOLS
+  // Stage 11q: a machine past SHORT_FIRST_MAX_SYMBOLS gets the 11j layout
+  // as its one alternative, judged by cost (pc118: islands 11 -> 7 after
+  // 11n-11p; at 11j it only reshuffled them)
+  const list = machine && !baseOpts.multiPendant ? [{...baseOpts, multiPendant: true}]
+    : machine || n > SHORT_FIRST_MAX_SYMBOLS ? [] : n > CANDIDATE_MAX_SYMBOLS
     ? [{shortFirst: true, noFlow: true}, {shortFirst: true, baryPins: true, noFlow: true},
       // stage 11d: shunts beside a pin of their 3+-pin net, judged per sheet
       {multiPendant: true, noFlow: true}, {shortFirst: true, multiPendant: true, noFlow: true},
