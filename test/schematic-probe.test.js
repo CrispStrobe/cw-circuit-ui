@@ -50,7 +50,11 @@ test('the probe CLI prints a score line for a sheet', { skip }, () => {
   const lines = out.trim().split('\n');
   assert.match(lines[0], /pc110-the-machine\/circuit\.json\s+defects \d+/,
     'first line is the score line');
-  assert.match(lines[0], /islands=\d+/, 'score line lists non-zero classes');
-  assert.ok(lines.some(l => /^\s+islands \(\d+\)$/.test(l)), 'islands block header');
-  assert.ok(lines.some(l => /^\s+brokenPairs \(\d+\)$/.test(l)), 'brokenPairs block header');
+  // which classes a sheet still has moves as the layout improves (pc110's
+  // islands went 6 -> 0 in 11q): check the format, per class it lists
+  const listed = [...lines[0].matchAll(/(\w+)=(\d+)/g)];
+  assert.ok(listed.length, 'score line lists non-zero classes');
+  for (const [, k, n] of listed) {
+    assert.ok(lines.some(l => l.trim() === `${k} (${n})`), `${k} block header`);
+  }
 });
