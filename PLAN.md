@@ -45,23 +45,19 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    placed away from their net (`board-prechin`: two dividers on adjacent ADC
    pins), island/crossing trades. List them by class with
    `scripts/schematic-sheets.mjs --from <rows> --where 'r.symbols > 10 && r.symbols <= 60'`.
-4. **Multi-unit chips drawn per unit** (op-amps lm358 ×26, lm324, lm339,
-   lm393; gates 74hc00/08/04/32/86 on ~80 sheets). A part with sections
-   (`1_pos/1_neg/1_out`, `1a/1b/1y`) is one labelled box today; people draw
-   one triangle or gate per used section and the supply once.
-   - Split at the projection's input: one symbol per wired section (id
-     `u1`, `unit: 'A'`, designator U1A), supply pins on unit A's art
-     (`opamp_pwr` already draws V+ / V− on the triangle).
-   - Every consumer that maps a symbol back to its part must read `part`
-     or `unit` (SchematicPanel selection, the read-back gates
-     `schematic-rendered-netlist`, `schematic-electrical-correspondence`,
-     golden-compare); list them with `git grep "symbols.find\|symById"`.
-   - Done when: the read-back gates pass, the gate shows no sheet worse,
-     and the idiom survey can recognise op-amp stages on the units.
-5. **Op-amp idioms** (after 4): inverting and non-inverting amplifier,
-   follower, comparator with a divider reference; feedback resistor drawn
-   above the amp. Templates as candidates (11r), measured with
-   `scripts/schematic-idioms.mjs --shape`.
+4. **Multi-unit chips: the rest (stage 11t landed the split).**
+   `src/model/schematic-units.js` draws each fully wired section as its own
+   triangle or gate (U1A, U1B), the supply on unit A of an op-amp or on a
+   rest box `:P` of a gate chip, as a candidate the cost judges. Open:
+   - Machines keep their boxes (units scatter the glue gates: pc118 15 -> 28
+     when forced). Units placed near the pins they serve, then judge again.
+   - The goldens and both exporters still draw whole chips (`noUnits`);
+     redraw the 10 goldens with multi-unit chips per unit, then drop it there.
+5. **Op-amp idioms: seat them during placement.** The inverting /
+   non-inverting templates (11t) work where there is room (lab-opamp-gain
+   u1A); on a crowded sheet every offset collides (its u1B). Seat an
+   idiom's parts as one cluster in the grid instead of moving them after;
+   add follower and comparator-with-reference.
 6. **More idiom templates where the survey shows misses**: 555 astable
    without Rb or with a potentiometer as Ra (lab-hearing-sweep,
    lab-pitch-probe); the switch's load above the collector costs a defect
@@ -69,15 +65,11 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
 
 7. **Found on the contact sheet, scored 0 by every metric** (visual review
    of 8 random clean sheets, 2026-12-24):
-   - A generic 555 box's facing pin names share rows and run together
-     (`controldischarge`, `triggerreset`; audit class V, a ratchet). Give
-     the 555 a fixed datasheet layout whose two sides never name the same
-     row, or stagger the rows. 47 sheets.
-   - `earth` (8) and `light_path` (13) are drawn as empty boxes away from
-     the circuit (lab-crystal-set, lab-reflex-radio, lab-colour-sensor).
-     Earth is a ground connection: draw the earth glyph on its net. A light
-     path couples an emitter to a sensor optically: a dashed arrow between
-     them, or nothing.
+   - `earth` (8) is drawn as an empty box away from the circuit
+     (lab-crystal-set, lab-reflex-radio): draw the earth glyph on its net.
+     (555 pin names and `light_path` arrows: done in 11s.)
+   - The optical arrow crosses bodies when emitter and receiver sit apart
+     (lab-colour-sensor): pull them together in placement.
    - Measure each with a new scorer class first (count per sheet), then fix.
 
 Known structural limits (do not chase them):

@@ -73,7 +73,9 @@ export function sha256(file) {
 export function loadCircuit(file) {
   resetIds();
   const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
-  const proj = projectSchematic(c.parts, c.resolvedNets);
+  // the goldens draw a multi-unit chip as one box (drawn before stage 11t),
+  // so the comparison stays like for like
+  const proj = projectSchematic(c.parts, c.resolvedNets, { noUnits: true });
   const electrical = c.parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter');
   const ids = new Set(electrical.map(p => p.id));
   const netSize = new Map();

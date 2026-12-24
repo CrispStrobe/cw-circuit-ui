@@ -1393,3 +1393,30 @@ Later in 11r/11s (each checked on the sheets it touches, 0 worse):
   ran together on every row (found on the contact sheet).
 - `light_path` drawn as a dashed arrow from emitter to receiver.
 - Sentinel set 73 -> 70, the six large defective sheets 50 -> 49.
+
+### Stage 11t: multi-unit chips per unit, op-amp idioms (2026-12-24)
+
+- `src/model/schematic-units.js`: a dual op-amp or quad gate is split at
+  the projection's input into one symbol per FULLY wired section (every
+  lead of the art reaches a pin; a terminal alone on its net does not
+  count), named after the chip (U1A, U1B). An op-amp's supply rides on unit
+  A (`opamp_pwr`); a gate chip's supply and any unused section go on a rest
+  box `<id>:P`. `restoreUnits` gives the symbols `part` / `unit` and the
+  chip's own terminal names back, so the audit and the read-back gates map
+  `s.part ?? s.id` and the pin name onto the solver unchanged.
+- A candidate, not a default: forced on every sheet the units cost 80 ->
+  102 on the 66 sheets with such chips (machines' glue gates scatter,
+  pc118 15 -> 28); judged against the boxes by the cost, 80 -> 73, 0 worse.
+- Op-amp idioms (inverting, non-inverting) recognised on the units and
+  templated: the feedback resistor over the triangle lead to lead from -
+  to OUT, the input resistor level with - or the ground resistor
+  continuing the feedback row; a mirrored triangle is turned back. The
+  group tries ten offsets; on crowded sheets all collide (PLAN task 5).
+- The goldens (drawn with whole chips) and both exporters (one component
+  per part) project with `noUnits`.
+- 73 sheets with multi-unit chips or op-amps against the 11r gate rows:
+  defects 81 -> 63, label pairs 51 -> 33, 0 worse, 7 better (pc109 7 -> 1,
+  pc106 5 -> 1, pc110 10 -> 6); part of that is 11s.
+- Idiom survey (recognises on the units now): on the 35 op-amp sheets 4
+  inverting and 4 non-inverting stages; idiom shape kept 38.2% -> 79.4%
+  with the templates.

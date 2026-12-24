@@ -92,6 +92,9 @@ const OPAMP_ANCHORS = {
 // section 1 of a multi-section op-amp, its supply on the triangle's edges
 // (top edge at x=0 is y=-7.5)
 const OPAMP_PWR_ANCHORS = {
+  inn: { x: -30, y: -7, side: 'left' },
+  inp: { x: -30, y: 7, side: 'left' },
+  out: { x: 30, y: 0, side: 'right' },
   '1_neg': { x: -30, y: -7, side: 'left' },
   '1_pos': { x: -30, y: 7, side: 'left' },
   '1_out': { x: 30, y: 0, side: 'right' },
@@ -317,7 +320,8 @@ export const SYMBOLS = {
     circles: [{ cx: 19, cy: 0, r: 3 }] },
   gate_xor:      { anchors: GATE_ANCHORS, paths: ['M -16 -16 Q -8 0 -16 16', 'M -12 -16 Q -4 0 -12 16 Q 6 16 16 0 Q 6 -16 -12 -16 Z',
     'M -30 -8 L -8 -8 M -30 8 L -8 8 M 16 0 L 30 0'] },
-  gate_not:      { paths: ['M -14 -14 L -14 14 L 12 0 Z', 'M -30 0 L -14 0 M 18 0 L 30 0'],
+  gate_not:      { anchors: { a: { x: -30, y: 0, side: 'left' }, in: { x: -30, y: 0, side: 'left' }, y: { x: 30, y: 0, side: 'right' }, out: { x: 30, y: 0, side: 'right' } },
+    paths: ['M -14 -14 L -14 14 L 12 0 Z', 'M -30 0 L -14 0 M 18 0 L 30 0'],
     circles: [{ cx: 15, cy: 0, r: 3 }] },
 };
 

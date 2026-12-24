@@ -20,6 +20,7 @@
 const BJT = new Set(['npn', 'pnp', 'phototransistor']);
 const CAP = new Set(['capacitor', 'polarized_cap']);
 const RES = new Set(['resistor', 'potentiometer']);
+const OPAMP = new Set(['opamp', 'lm358', 'lm324', 'lm339', 'lm393']);
 const LOAD = new Set(['led', 'light_bulb', 'relay', 'buzzer', 'piezo', 'dc_motor', 'motor', 'speaker', 'resistor']);
 
 function index(parts, nets) {
@@ -109,6 +110,33 @@ const IDIOMS = [
     return out;
   }],
   // Two resistors in series from VCC to GND: stacked, the tap between.
+  // An op-amp with a feedback resistor from OUT to its - input: the
+  // feedback resistor lies over the triangle, lead to lead from - to OUT.
+  // Inverting: the input resistor comes in level with -, from the left.
+  // Non-inverting: the resistor from - to ground continues the feedback row
+  // to the left (the input arrives on +).
+  ['opamp', (x, used, supply) => {
+    const out = [];
+    for (const [u, k] of x.kind) {
+      if (!OPAMP.has(k) || used.has(u)) continue;
+      const nInn = x.pin(u, 'inn'), nOut = x.pin(u, 'out'), nInp = x.pin(u, 'inp');
+      if (!nInn || !nOut || !nInp || nInn === nOut) continue;
+      const onInn = (x.on.get(nInn) || []).filter(t => t.part !== u && RES.has(x.kind.get(t.part)) &&
+        x.kind.get(t.part) !== 'potentiometer' && !used.has(t.part));
+      const rf = onInn.find(t => x.other(t.part, nInn) === nOut)?.part;
+      if (!rf) continue;
+      const rest = onInn.filter(t => t.part !== rf && x.other(t.part, nInn));
+      if (rest.length !== 1) continue;
+      const rx = rest[0].part;
+      const far = x.other(rx, nInn);
+      if (far === nOut) continue;
+      const idiom = supply(far) === 'gnd' ? 'noninverting' : supply(nInp) === 'gnd' || !supply(far) ? 'inverting' : null;
+      if (!idiom) continue;
+      out.push(idiom === 'inverting' ? {idiom, u, rf, rin: rx} : {idiom, u, rf, rg: rx});
+      used.add(u); used.add(rf); used.add(rx);
+    }
+    return out;
+  }],
   ['divider', (x, used, supply) => {
     const out = [];
     for (const [id, k] of x.kind) {
@@ -138,6 +166,8 @@ export const IDIOM_SHAPES = {
   '555-astable': [['ra', 'rb', 0, 1], ['rb', 'ct', 0, 1], ['u', 'ct', null, 1]],
   switch: [['q', 'rb', -1, null], ['q', 'load', null, -1]],
   divider: [['top', 'bot', 0, 1]],
+  inverting: [['u', 'rf', 0, -1], ['u', 'rin', -1, 0]],
+  noninverting: [['u', 'rf', 0, -1], ['rf', 'rg', -1, 0]],
 };
 
 export function findIdioms(parts, nets, supply) {
@@ -145,7 +175,8 @@ export function findIdioms(parts, nets, supply) {
   const used = new Set();
   const found = [];
   for (const [idiom, find] of IDIOMS) {
-    for (const roles of find(x, used, supply)) found.push({idiom, roles});
+    // a recogniser may name the variant it found (inverting / noninverting)
+    for (const {idiom: named, ...roles} of find(x, used, supply)) found.push({idiom: named ?? idiom, roles});
   }
   return found;
 }

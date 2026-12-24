@@ -27,6 +27,7 @@ await import(path.join(ROOT, 'test', '_setup.js'));
 const { Circuit, resetIds } = await import(path.join(ROOT, 'src', 'model', 'circuit.js'));
 const { projectSchematic } = await import(path.join(ROOT, 'src', 'model', 'schematic-projection.js'));
 const { findIdioms, idiomShape } = await import(path.join(ROOT, 'src', 'model', 'schematic-idioms.js'));
+const { splitUnits } = await import(path.join(ROOT, 'src', 'model', 'schematic-units.js'));
 
 function* circuitFiles(d) {
   for (const name of readdirSync(d)) {
@@ -59,13 +60,22 @@ for (const file of files) {
     const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
     const parts = c.parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter');
     if (parts.length > maxSymbols) continue;
-    const found = findIdioms(parts, c.resolvedNets, supplyOf(parts, c.resolvedNets));
+    // op-amp stages are recognised on the units (stage 11t), as the
+    // projection sees them
+    const split = splitUnits(parts, c.resolvedNets);
+    const [ps, ns] = split ? [split.parts, split.nets] : [parts, c.resolvedNets];
+    const found = findIdioms(ps, ns, supplyOf(ps, ns));
     if (!found.length) continue;
     const row = {file: path.relative(dir, file), idioms: found.map(f => f.idiom)};
     for (const f of found) byIdiom[f.idiom] = (byIdiom[f.idiom] ?? 0) + 1;
     if (shape) {
       const proj = projectSchematic(c.parts, c.resolvedNets, projection);
-      const s = idiomShape(found, new Map(proj.symbols.map(s => [s.id, {x: s.x, y: s.y}])));
+      const pos = new Map(proj.symbols.map(s => [s.id, {x: s.x, y: s.y}]));
+      // a chip the cost kept whole stands where its units would
+      for (const f of found) for (const id of Object.values(f.roles)) {
+        if (!pos.has(id) && String(id).includes(':')) { const chip = pos.get(String(id).split(':')[0]); if (chip) pos.set(id, chip); }
+      }
+      const s = idiomShape(found, pos);
       Object.assign(row, s);
       agree += s.agree; n += s.n;
     }

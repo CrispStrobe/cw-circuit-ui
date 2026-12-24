@@ -21,6 +21,7 @@ import { shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShap
 import { scoreSchematic, DEFECT_KEYS } from './schematic-score.js';
 import { dist } from './exact-hypot.js';
 import { findIdioms } from './schematic-idioms.js';
+import { splitUnits, restoreUnits, unitLabel } from './schematic-units.js';
 
 const COL_W = 150;
 const ROW_H = 110;
@@ -135,10 +136,28 @@ export function projectSchematic(parts, nets, options = {}) {
   idiomTemplates = !options.noIdioms;
   // options.layout: lay out exactly these candidate options, no choosing
   // (experiments and tests that need one candidate's drawing)
+  // options.noUnits: multi-unit chips stay one box (stage 11t off)
+  const desWas = designatorOverride;
+  const run = (ps, ns) => options.layout ? layoutWithWidening(ps, ns, options.layout) : projectChosen(ps, ns);
   try {
-    return options.layout ? layoutWithWidening(parts, nets, options.layout) : projectChosen(parts, nets);
-  } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; }
+    const split = options.noUnits ? null : splitUnits(parts, nets);
+    if (!split) return run(parts, nets);
+    // designators of the CHIPS, so a chip is U1 and its units U1A, U1B
+    const chips = designatorsFor(parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter' && p.kind !== 'light_path'));
+    const des = new Map(chips);
+    for (const [id, u] of split.units) des.set(id, unitLabel(chips.get(u.part) ?? u.part, u.letter));
+    designatorOverride = des;
+    const units = restoreUnits(run(split.parts, split.nets), split.units);
+    if (options.layout) return units;
+    // a candidate, like the idiom templates: per-unit symbols unless they
+    // cost more than the chip boxes (glue gates of a machine scatter over
+    // the sheet and their buses cross; there the boxes win)
+    designatorOverride = desWas;
+    const boxes = run(parts, nets);
+    return layoutCost(units) <= layoutCost(boxes) ? units : boxes;
+  } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; designatorOverride = desWas; }
 }
+let designatorOverride = null;
 let mazeEnabled = true;
 
 function projectChosen(parts, nets) {
@@ -514,7 +533,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   const linkIds = new Set(opticalLinks.map(l => l.id));
   const electrical = parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter' && !linkIds.has(p.id));
   const partById = new Map(electrical.map(p => [p.id, p]));
-  const designators = designatorsFor(electrical);
+  const designators = designatorOverride ?? designatorsFor(electrical);
   const shownName = (p) => designators.get(p.id) ?? p.declName ?? p.id;
 
   // part → its nets, net → its member pins (only for known parts)
@@ -2105,6 +2124,58 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
             if (ok) break;
           }
           if (!ok) u.pins.forEach((p, i) => { p.y = pinsBefore[i].y; });
+        } else if (idiom === 'inverting' || idiom === 'noninverting') {
+          // stage 11t: the feedback resistor over the triangle, lead to lead
+          // from - to OUT; the input resistor level with - (inverting), or
+          // the resistor to ground continuing the feedback row (non-inverting)
+          const u = symOf(roles.u), rf = symOf(roles.rf), rx = symOf(roles.rin ?? roles.rg);
+          if (!u || u.generic || !two(rf) || !two(rx)) continue;
+          const art = shapeFor(u.kind, u.params ?? {});
+          const anchors = art?.anchors;
+          if (!anchors || u.rot) continue;
+          // a mirrored triangle (OUT to the left) is turned back: the
+          // textbook amplifier reads left to right
+          const upins = u.pins.map(p => {
+            const a = anchors[String(p.netName ?? p.name).toLowerCase()] ??
+              anchors[{'1_neg': 'inn', '1_pos': 'inp', '1_out': 'out'}[String(p.name).toLowerCase()]];
+            return a ? {...p, side: a.side, x: u.x + a.x, y: u.y + a.y} : null;
+          });
+          if (upins.some(p => !p)) continue;
+          const inn = upins.find(p => p.netId && rf.pins.some(q => q.netId === p.netId) && rx.pins.some(q => q.netId === p.netId));
+          const outp = upins.find(p => p !== inn && p.netId && rf.pins.some(q => q.netId === p.netId));
+          if (!inn || !outp || inn.side !== 'left' || outp.side !== 'right') continue;
+          const lie = (o, innerPin, cx, y, innerRight) => {
+            const m = {...o, x: cx, y, rot: 0, pins: o.pins.map(q => (q === innerPin) === innerRight
+              ? {...q, side: 'right', x: cx + PIN_HALF, y} : {...q, side: 'left', x: cx - PIN_HALF, y})};
+            // the art's own left lead keeps the left unless it must swap
+            const leftNow = m.pins.find(q => q.side === 'left');
+            const leftOrig = o.pins.find(q => q.name === leftNow.name);
+            m.flipped = !!o.flipped !== !origLeft(o, leftOrig) ? true : undefined;
+            if (!m.flipped) delete m.flipped;
+            return m;
+          };
+          const hasTop = upins.some(p => p.side === 'top');
+          const rfIn = rf.pins.find(q => q.netId === inn.netId);
+          const rxIn = rx.pins.find(q => q.netId === inn.netId);
+          // where the amplifier stands now first, then the whole group
+          // shifted by up to two rows / columns
+          let okp = false, um, rfm, rxm;
+          for (const [dx, dy] of [[0, 0], [0, 60], [0, 120], [80, 0], [-80, 0], [80, 60], [-80, 60], [0, -60], [160, 0], [-160, 0]]) {
+            const sh = (p) => ({...p, x: p.x + dx, y: p.y + dy});
+            const ipin = sh(inn), opin = sh(outp);
+            um = {...u, x: u.x + dx, y: u.y + dy, pins: upins.map(sh)};
+            if (u.flipped) delete um.flipped;
+            const fy = um.y - (hasTop ? 60 : 40);
+            rfm = lie(rf, rfIn, (ipin.x + opin.x) / 2, fy, false);
+            rxm = idiom === 'inverting'
+              ? lie(rx, rxIn, ipin.x - 20 - PIN_HALF, ipin.y, true)
+              : lie(rx, rxIn, ipin.x - PIN_HALF, fy, true);
+            if ((okp = place([[u, um], [rf, rfm], [rx, rxm]]))) break;
+          }
+          if (okp) {
+            if (!um.flipped) delete u.flipped;
+            for (const [o, m] of [[rf, rfm], [rx, rxm]]) { if (m.flipped) o.flipped = true; else delete o.flipped; o.rot = undefined; }
+          }
         }
       }
     }
@@ -2293,6 +2364,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     for (const t of netPins.get(r.netId) || []) {
       const name = String(t.terminal);
       if (GENERIC_TERMINAL.test(name)) continue;
+      // a unit's art terminals (inp, a, y) are lead names, not signal names
+      if (partById.get(t.part)?.unitOf) continue;
       // A single letter (a seven-segment's `d`) names a lead, not a signal:
       // it ranks below a port name such as D3.
       const rank = FUNCTION_NAME.test(name) ? 0 : name.length > 1 ? 1 : 2;
@@ -2310,7 +2383,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // lead's letter for well-known leads. A pin belongs to one net, so the
   // name is unique.
   const LEAD_LETTER = {collector: 'C', base: 'B', emitter: 'E', gate: 'G', drain: 'D', source: 'S',
-    anode: 'A', cathode: 'K', wiper: 'W', pos: '+', plus: '+', neg: '-', minus: '-'};
+    anode: 'A', cathode: 'K', wiper: 'W', pos: '+', plus: '+', neg: '-', minus: '-', inp: '+', inn: '-'};
   const pinNameOf = (r) => {
     let best = null;
     for (const t of netPins.get(r.netId) || []) {

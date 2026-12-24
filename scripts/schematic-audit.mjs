@@ -66,9 +66,9 @@ function pinIndex (projection) {
     for (const sym of projection.symbols) {
         if (INFRA_KINDS.has(sym.kind) || sym.id === IMPLICIT_GND) continue;
         for (const pin of sym.pins) {
-            const k = tKey(sym.id, pin.name);
+            const k = tKey(sym.part ?? sym.id, pin.name);
             visible.add(k);
-            pins.push({ key: k, x: pin.x, y: pin.y, netId: pin.netId, sym: sym.id, name: pin.name });
+            pins.push({ key: k, x: pin.x, y: pin.y, netId: pin.netId, sym: sym.part ?? sym.id, name: pin.name });
             const c = `${Math.round(pin.x)},${Math.round(pin.y)}`;
             if (!byCoord.has(c)) byCoord.set(c, []);
             byCoord.get(c).push(k);
@@ -321,7 +321,7 @@ function parallelMerge (projection) {
  */
 function missingPins (projection, nets, parts, idx) {
     const kindOf = new Map(parts.map((p) => [p.id, p.kind]));
-    const drawnSyms = new Set(projection.symbols.map((s) => s.id));
+    const drawnSyms = new Set(projection.symbols.map((s) => s.part ?? s.id));
     const out = [];
     for (const net of nets) {
         const ts = (net.terminals || []).filter((t) => {
@@ -701,9 +701,9 @@ function pinNetDisagreement (projection, nets) {
     for (const sym of projection.symbols) {
         if (INFRA_KINDS.has(sym.kind) || sym.id === IMPLICIT_GND) continue;
         for (const pin of sym.pins || []) {
-            const want = truth.get(tKey(sym.id, pin.name));
+            const want = truth.get(tKey(sym.part ?? sym.id, pin.name));
             if (want !== undefined && pin.netId !== want) {
-                out.push({pin: tKey(sym.id, pin.name), drawn: pin.netId, solver: want});
+                out.push({pin: tKey(sym.part ?? sym.id, pin.name), drawn: pin.netId, solver: want});
             }
         }
     }
@@ -1009,7 +1009,7 @@ export function analyse (file) {
     const unresolvedPins = idx.pins.filter((p) => !p.netId).map((p) => p.key);
 
     // Parts present and electrical in the file, absent from the artwork.
-    const drawn = new Set([...proj.symbols.map((s) => s.id), ...(proj.opticalLinks || []).map((l) => l.id)]);
+    const drawn = new Set([...proj.symbols.map((s) => s.part ?? s.id), ...(proj.opticalLinks || []).map((l) => l.id)]);
     // A supply or ground post is drawn as the power PORTS on its net, the
     // schematic convention (docs/SCHEMATIC-READABILITY-PLAN.md, stage 1). It
     // is drawn iff a port of the matching kind sits on its net, or nothing

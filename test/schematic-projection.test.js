@@ -481,7 +481,7 @@ test('a pull-down on a 3-pin line sits beside a pin of its net, joined by copper
 
 test('a divider stands beside its pin: VCC part over GND part, node level with the pin (11e)', () => {
   const { parts, nets } = shuntSheet(true);
-  const p = projectSchematic(parts, nets, { layout: { pendant: true, multiPendant: true, noFlow: true } });
+  const p = projectSchematic(parts, nets, { noUnits: true, layout: { pendant: true, multiPendant: true, noFlow: true } });
   const up = p.symbols.find(s => s.id === 'ntc'), down = p.symbols.find(s => s.id === 'rdiv');
   const pin = p.symbols.find(s => s.id === 'u1').pins.find(q => q.netId === 'node');
   assert.equal(up.x, down.x, 'one vertical stack');
@@ -510,13 +510,13 @@ test('a chip fed through a bank of series resistors stands beyond the bank (11f)
     { id: 'back', terminals: [{ part: 'gate', terminal: '1y' }, { part: 'sr', terminal: 'ser' }] },
   ];
   const at = (opts) => {
-    const p = projectSchematic(parts, nets, { layout: opts });
+    const p = projectSchematic(parts, nets, { noUnits: true, layout: opts });
     const x = id => p.symbols.find(s => s.id === id).x;
     return { gate: x('gate'), rs: ['ra', 'rb', 'rc'].map(x) };
   };
   const on = at({});
   assert.ok(on.rs.every(x => Math.abs(on.gate - x) > 60), 'the chip is not stacked in the resistors\' column');
-  const hub = projectSchematic(parts, nets, { layout: {} }).symbols.find(s => s.id === 'sr').x;
+  const hub = projectSchematic(parts, nets, { noUnits: true, layout: {} }).symbols.find(s => s.id === 'sr').x;
   assert.ok(on.rs.every(x => Math.sign(x - hub) === Math.sign(on.gate - hub) && Math.abs(on.gate - hub) > Math.abs(x - hub)),
     'hub, then the resistors, then the chip');
   const off = at({ noBehind: true });
@@ -535,7 +535,7 @@ test('stage 11i: on an overflowing box, two-pin-net pins keep the side facing th
   const away = (pairFirst) => {
     resetIds();
     const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
-    const p = projectSchematic(c.parts, c.resolvedNets, { layout: { noFlow: true, machineSweep: true, pairFirst } });
+    const p = projectSchematic(c.parts, c.resolvedNets, { noUnits: true, layout: { noFlow: true, machineSweep: true, pairFirst } });
     const byNet = new Map();
     for (const s of p.symbols) for (const q of s.pins) if (q.netId) {
       if (!byNet.has(q.netId)) byNet.set(q.netId, []);
@@ -567,7 +567,7 @@ test('stage 11j: machine sheets route with the maze and seat shunts beside their
   const score = (name, opts) => {
     resetIds();
     const c = Circuit.fromJSON(JSON.parse(readFileSync(at(name), 'utf8')));
-    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, opts));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, ...opts }));
   };
   // pc117 (81 symbols): bus pull-downs were islands until 11d's shunt
   // placement ran on machines too
@@ -591,7 +591,7 @@ const corpusSheet = async (t, name) => {
   return (opts) => {
     resetIds();
     const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
-    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, opts));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, ...opts }));
   };
 };
 
@@ -706,7 +706,7 @@ test('stage 11p: no wire stops just short of another net\'s pin on its row', asy
   const run = (layout) => {
     resetIds();
     const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
-    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { layout }));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, layout }));
   };
   // b17's detour ran along mar.d1's row and turned 6 px before it; the
   // d1 label then had nowhere to end clear of copper

@@ -117,7 +117,7 @@ function pinIndex(projection) {
     if (INFRA_KINDS.has(sym.kind)) continue;
     if (sym.id === IMPLICIT_GND) continue;
     for (const pin of sym.pins) {
-      const k = tKey(sym.id, pin.name);
+      const k = tKey(sym.part ?? sym.id, pin.name);
       visible.add(k);
       const c = `${Math.round(pin.x)},${Math.round(pin.y)}`;
       if (!byCoord.has(c)) byCoord.set(c, []);
@@ -514,7 +514,7 @@ test('A/B: a netId-derived gate is BLIND to the label-text defect this gate catc
       for (const pin of sym.pins) {
         if (!pin.netId) continue;
         if (!byNet.has(pin.netId)) byNet.set(pin.netId, new Set());
-        byNet.get(pin.netId).add(tKey(sym.id, pin.name));
+        byNet.get(pin.netId).add(tKey(sym.part ?? sym.id, pin.name));
       }
     }
     return JSON.stringify([...byNet.entries()]
