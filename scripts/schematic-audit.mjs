@@ -778,7 +778,7 @@ function textRuns (projection) {
             // renders — the mistake this class exists to catch, one level up.
             const nameSize = sym.pinNameSize ?? 6.5;
             for (const pin of pins) {
-                push(sym.x + (pin.side === 'left' ? -22 : 22), pin.y + 2.5, pin.name, nameSize,
+                push(sym.x + (pin.side === 'left' ? -22 : 22), pin.y + 2.5, pin.display ?? pin.name, nameSize,
                     pin.side === 'left' ? 'start' : 'end', 'pinname');
             }
             push(sym.x, sym.y - halfH + 9, String(sym.kind).slice(0, 9), 7, 'middle', 'kindname');

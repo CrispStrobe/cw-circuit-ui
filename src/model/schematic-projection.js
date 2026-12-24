@@ -469,6 +469,9 @@ const DESIGNATOR_PREFIX = [
 const NO_DESIGNATOR = /^(voltmeter|ammeter|analog_meter|oscilloscope|function_gen|field_probe|light_path|gnd|vcc|earth|breadboard|meter)$/;
 const prefixOf = (p) => DESIGNATOR_PREFIX.find(([re]) => re.test(p.kind))?.[1] ??
   ((p.terminals?.length ?? 0) >= 3 && !NO_DESIGNATOR.test(p.kind) ? 'U' : null);
+const PIN_SHORT = {
+  555: {trigger: 'TRIG', threshold: 'THR', discharge: 'DIS', control: 'CV', output: 'OUT', reset: 'RESET', vcc: 'VCC', gnd: 'GND'},
+};
 export function designatorsFor(parts) {
   const shown = new Map();
   const taken = new Set();
@@ -1481,7 +1484,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const k = Math.round(pin.y);
       if (!byRow.has(k)) byRow.set(k, {left: 0, right: 0});
       const row = byRow.get(k);
-      const chars = String(pin.name ?? '').length;
+      const chars = String(pin.display ?? pin.name ?? '').length;
       if (pin.side === 'left') row.left = Math.max(row.left, chars);
       else row.right = Math.max(row.right, chars);
     }
@@ -1549,6 +1552,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     let pins = layOut(true);
     const generic = !art || !artReachesPins(art, pins.map(pin => ({x: pin.x - x, y: pin.y - y})));
     if (generic && art) pins = layOut(false);
+    // stage 11s: a 555 box shows its pins by the datasheet's short names
+    // (TRIG, THR, DIS, CV): the long names faced each other on every row and
+    // ran together ("controldischarge"); the terminal name stays the key
+    if (generic && PIN_SHORT[p.kind]) pins = pins.map(q => PIN_SHORT[p.kind][q.name] ? {...q, display: PIN_SHORT[p.kind][q.name]} : q);
     symbols.push({
       id: p.id, kind: p.kind, label: shownName(p),
       params: p.params ?? {}, col, row, x, y, pins,

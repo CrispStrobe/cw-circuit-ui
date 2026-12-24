@@ -85,7 +85,7 @@ function Symbol({ s }) {
           <text x={pin.side === 'left' ? -22 : 22} y={py + 2.5}
             textAnchor={pin.side === 'left' ? 'start' : 'end'}
             fill={LABEL} fontSize={s.pinNameSize ?? 6.5} fontFamily="monospace"
-            stroke="none">{pin.name}</text>
+            stroke="none">{pin.display ?? pin.name}</text>
         </g>
       );
     })}

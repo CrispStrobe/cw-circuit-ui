@@ -210,7 +210,7 @@ export function renderSchematicSvg({ parts = [], wires = [], nets = null }, opts
           + '" text-anchor="' + (pin.side === 'left' ? 'start' : 'end')
           + '" font-size="' + (s.pinNameSize ?? 6.5) + '" font-family="monospace" fill="'
           + LABEL + '" stroke="none">'
-          + esc(pin.name) + '</text>');
+          + esc(pin.display ?? pin.name) + '</text>');
       }
       for (const line of kindCaption(s.kind, s.params)) {
         bits.push('<text x="0" y="' + (-halfH + line.dy) + '" text-anchor="middle" font-size="' + line.size + '" '
