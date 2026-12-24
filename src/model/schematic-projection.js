@@ -153,7 +153,7 @@ function projectChosen(parts, nets) {
   // (school-intercom 1 -> 0) and cost four others (lab-metal-detector).
   if (CANDIDATE_LAYOUTS) {
     const f = layout._flags ?? {};
-    for (const [v, can] of [[{selfGroup: true}, f.selfHub], [{stagger: true}, f.staggerable], [{noSelfPair: true}, f.selfPaired], [{shuntSwap: true}, f.shuntSwappable], [{deferSort: true}, f.deferSortable]]) {
+    for (const [v, can] of [[{selfGroup: true}, f.selfHub], [{stagger: true}, f.staggerable], [{noSelfPair: true}, f.selfPaired], [{shuntSwap: true}, f.shuntSwappable], [{deferSort: true}, f.deferSortable], [{stackSide: true}, f.stackable]]) {
       if (layoutCost(layout) === 0) break;
       if (!can) continue;
       for (const base of [opts, ...runnersUp]) {
@@ -432,6 +432,11 @@ function drawnCrossings(r, wireSegs) {
 // layout is otherwise unchanged. The second layout is kept only if fewer
 // nets fall back to labels.
 function layoutWithWidening(parts, nets, opts) {
+  // the options a drawing was laid out with, for probes (not enumerable)
+  const tag = (r) => (Object.defineProperty(r, '_layoutOpts', {value: opts, enumerable: false, configurable: true}), r);
+  return tag(layoutWithWideningOnce(parts, nets, opts));
+}
+function layoutWithWideningOnce(parts, nets, opts) {
   const first = projectOnce(parts, nets, new Map(), opts);
   const starved = first.starvedGaps;
   delete first.starvedGaps;
@@ -489,7 +494,7 @@ export function designatorsFor(parts) {
 function projectOnce(parts, nets, gapExtra, opts = {}) {
   // What a variant could change on this sheet, so bestFlatLayout tries only
   // those (stage 11n: each extra layout costs a second on a 50-part sheet).
-  const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false, treeRetried: false, shuntSwappable: false, deferSortable: false, idioms: false};
+  const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false, treeRetried: false, shuntSwappable: false, deferSortable: false, idioms: false, stackable: false};
   // x of column c on the grid, plus every widening at or before it.
   const colX = (c) => {
     let x = MARGIN_X + c * COL_W;
@@ -593,6 +598,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     });
     return used.length ? used : all.slice(0, 2);
   };
+  // art anchors bind only where they cover every connected terminal: a
+  // dual op-amp with both sections wired keeps the labelled box, and must
+  // keep the box's pin-side planning too (lab-2bit-adc 0 -> 2 crossings)
+  const boundAnchors = (p) => {
+    const a = shapeFor(p.kind, p.params ?? {})?.anchors;
+    return a && connectedTerms(p).every(t => a[String(t).toLowerCase()]) ? a : null;
+  };
+
   // A generic box splits its pins in terminal order, first half left. The
   // hub may instead get an explicit side and row per pin (pinSides), chosen
   // so each pin faces the parts it connects to.
@@ -627,7 +640,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   const bankParts = () => (bankSet ??= (() => {
     const out = new Set();
     for (const p of electrical) {
-      if (PORT_KINDS.has(p.kind) || shapeFor(p.kind, p.params ?? {})?.anchors) continue;
+      if (PORT_KINDS.has(p.kind) || boundAnchors(p)) continue;
       const ts = connectedTerms(p);
       if (ts.length < 3) continue;
       const sig = ts.map(t => findPinNet(nets, p.id, t)).filter(x => x && !isSupplyLike(x));
@@ -1034,7 +1047,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           // the textbook way, and turning by whichever lead meets the
           // parent flipped half of a column of transistors (8 crossings in
           // lab-transistor-two-diodes).
-          const anchors = shapeFor(p.kind, p.params ?? {})?.anchors;
+          const anchors = boundAnchors(p);
           if (anchors && attach.get(p.id).side === 'left') {
             const from = parent.get(p.id) ?? h.id;
             const facing = connectedTerms(p).find(name => {
@@ -1074,7 +1087,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     // (candidate `shapeNoFace` keeps the old rule, any art skips: better for
     // a few sheets, lab-2bit-dac among them)
     const shape = shapeFor(p.kind, p.params ?? {});
-    if (shape && (shape.anchors || opts.shapeNoFace)) continue;
+    if (shape && (boundAnchors(p) || opts.shapeNoFace)) continue;
     const terms = connectedTerms(p);
     if (terms.length < 3) continue;
     const col = layoutCol.get(p.id);
@@ -1098,13 +1111,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     const info = terms.map((name, i) => {
       const netId = findPinNet(nets, p.id, name);
       const supply = netId && isSupplyLike(netId);
-      let pull = 0, ys = [];
+      let pull = 0, ys = [], stacked = 0;
       // A supply pin is drawn as a port glyph: where the other ends of its
       // rail sit says nothing about which side it should face.
       if (!supply) for (const t of netPins.get(netId) ?? []) {
         if (t.part === p.id || !layoutCol.has(t.part)) continue;
         const dc = layoutCol.get(t.part) - col;
         pull += Math.sign(dc);
+        if (dc === 0) stacked++;
         // The hub's own pin row, not its centre: a box beside an MCU then
         // runs in the MCU's pin order (crossings 558 -> 468, stage 4g).
         const hp = hubPinY.get(netId);
@@ -1116,9 +1130,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       // stage 11k: a two-pin net inside one package (a gate driving the next
       // gate of the same chip)
       const self = !supply && np.length >= 2 && np.every(t => t.part === p.id) ? netId : null;
-      return {name, i, supply, pull, y, pair, self};
+      const isStacked = !supply && pull === 0 && stacked > 0 && stacked === ys.length;
+      // the partner's terminal index (a pair), for nesting a stacked bundle
+      let pi = null;
+      if (isStacked && pair) {
+        const t = np.find(t => t.part !== p.id);
+        const q = t && partById.get(t.part);
+        if (q) pi = connectedTerms(q).indexOf(t.terminal);
+      }
+      return {name, i, supply, pull, y, pair, self, stacked: isStacked, below: isStacked && y < y0, pi};
     });
-    if (info.every(t => t.pull === 0)) continue; // nothing to face: keep terminal order
+    if (info.some(t => t.stacked)) flags.stackable = true;
+    if (info.every(t => t.pull === 0) && !(opts.stackSide && info.some(t => t.stacked))) continue; // nothing to face: keep terminal order
     const L = [], R = [];
     // strongest preferences first, so overflow pushes the weakest across
     // Stage 11i: on overflow the pins of two-pin nets keep the side facing
@@ -1127,7 +1150,12 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     // faced away from the adder driving them (pc117: 20 label pairs).
     const pairFirst = !!opts.pairFirst;
     for (const t of [...info].sort((a, b) => a.supply - b.supply || (pairFirst ? b.pair - a.pair : 0) || Math.abs(b.pull) - Math.abs(a.pull) || a.i - b.i)) {
-      let side = t.pull < 0 ? L : t.pull > 0 ? R : (L.length <= R.length ? L : R);
+      // stage 11s: a net whose partners all sit in this column (two chips
+      // stacked, pc109's counter over its buffer) has no side to face, and
+      // the tie alternated q0..q3 between the sides: every bundle wire went
+      // round a chip. With `stackSide` all of them face right on both chips,
+      // one U per wire beside the column.
+      let side = t.pull < 0 ? L : t.pull > 0 ? R : (opts.stackSide && t.stacked ? R : (L.length <= R.length ? L : R));
       if (side.length >= cap) side = side === L ? R : L;
       side.push(t);
     }
@@ -1161,7 +1189,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       }
     }
     const supplyRank = (t) => !t.supply ? 1 : /^(gnd\d*|vss|neg|minus|-)$/i.test(t.name) ? 2 : 0;
-    const sortSide = (side) => side.sort((a, b) => supplyRank(a) - supplyRank(b) || a.y - b.y || (a.gi ?? a.i) - (b.gi ?? b.i) || (a.gk ?? 0) - (b.gk ?? 0));
+    // stage 11s: on the LOWER of two stacked chips a bundle runs in the
+    // reverse of its partner's order, so the U wires nest (q0 -> 1a0
+    // outermost) instead of interleaving and crossing
+    const nest = (a, b) => (opts.stackSide && a.below && b.below && a.pi != null && b.pi != null && a.y === b.y) ? b.pi - a.pi : 0;
+    const sortSide = (side) => side.sort((a, b) => supplyRank(a) - supplyRank(b) || a.y - b.y || nest(a, b) || (a.gi ?? a.i) - (b.gi ?? b.i) || (a.gk ?? 0) - (b.gk ?? 0));
     sortSide(L); sortSide(R);
     // Stage 11n candidate `bank`: a switch bank whose lines each carry a
     // pull-down (a DIP switch feeding an adder) puts its pins on every other

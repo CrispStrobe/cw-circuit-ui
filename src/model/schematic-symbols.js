@@ -84,6 +84,20 @@ const SPDT_SWITCH = {
  * two-input gate body in this file draws, and the names the engine's
  * gate_* devices use.
  */
+const OPAMP_ANCHORS = {
+  inn: { x: -30, y: -7, side: 'left' },
+  inp: { x: -30, y: 7, side: 'left' },
+  out: { x: 30, y: 0, side: 'right' },
+};
+// section 1 of a multi-section op-amp, its supply on the triangle's edges
+// (top edge at x=0 is y=-7.5)
+const OPAMP_PWR_ANCHORS = {
+  '1_neg': { x: -30, y: -7, side: 'left' },
+  '1_pos': { x: -30, y: 7, side: 'left' },
+  '1_out': { x: 30, y: 0, side: 'right' },
+  vcc: { x: 0, y: -24, side: 'top' },
+  gnd: { x: 0, y: 24, side: 'bottom' },
+};
 const GATE_ANCHORS = {
   in0: { x: -30, y: -8, side: 'left' },
   in1: { x: -30, y: 8, side: 'left' },
@@ -272,7 +286,13 @@ export const SYMBOLS = {
     'M -10 -10 L -10 10 M 10 -10 L 10 10', 'M -4 -12 L -4 12 L 4 12 L 4 -12 Z'] },
   // header has no fixed geometry -- shapeFor builds it from params.pins.
   header:        headerSym(2),
-  opamp:         { paths: ['M -14 -14 L -14 14 L 16 0 Z', 'M -30 -7 L -14 -7 M -30 7 L -14 7 M 16 0 L 30 0'],
+  // anchors (11r): a three-terminal op-amp maps exactly onto the art's three
+  // leads, inverting input on top as drawn; an instance with power pins
+  // still fails artReachesPins and keeps the labelled box (audit class Q)
+  opamp:         { anchors: OPAMP_ANCHORS, paths: ['M -14 -14 L -14 14 L 16 0 Z', 'M -30 -7 L -14 -7 M -30 7 L -14 7 M 16 0 L 30 0'],
+    texts: [{ x: -10, y: -3, s: '−', size: 8 }, { x: -10, y: 10, s: '+', size: 8 }] },
+  opamp_pwr:     { anchors: OPAMP_PWR_ANCHORS, paths: ['M -14 -14 L -14 14 L 16 0 Z',
+    'M -30 -7 L -14 -7 M -30 7 L -14 7 M 16 0 L 30 0 M 0 -7.5 L 0 -24 M 0 7.5 L 0 24'],
     texts: [{ x: -10, y: -3, s: '−', size: 8 }, { x: -10, y: 10, s: '+', size: 8 }] },
   // Controlled sources. The diamond is the convention that separates a
   // DEPENDENT source from an independent one, and the controlling port is
@@ -316,8 +336,13 @@ export const ALIASES = {
   mosfet: 'nmos',
   tip120: 'npn',       // darlington NPN
   transistor: 'npn',
-  lm358: 'opamp',      // dual op-amp; one triangle per used section
-  lm324: 'opamp',
+  // multi-section op-amps and comparators: one triangle with its supply
+  // leads where only section 1 is wired (any other section wired fails
+  // artReachesPins and keeps the labelled box until units are split)
+  lm358: 'opamp_pwr',
+  lm324: 'opamp_pwr',
+  lm339: 'opamp_pwr',
+  lm393: 'opamp_pwr',
   lm741: 'opamp',
   lt1001: 'opamp',
   lt1006: 'opamp',
