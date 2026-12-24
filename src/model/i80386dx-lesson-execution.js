@@ -5,7 +5,8 @@ const MAX_PHASES = 512;
 const MAX_QUEUED_BYTES = 256;
 
 export function startI80386DXLessonExecution(document, createBoard, publish, {
-  schedule = callback => setTimeout(callback, 0), cancel = clearTimeout, createEchoROM, createInterruptROM, onSerial
+  schedule = callback => setTimeout(callback, 0), cancel = clearTimeout, createEchoROM, createInterruptROM, createCircuitBoard,
+  onSerial
 } = {}) {
   let runner;
   let pending;
@@ -63,7 +64,9 @@ export function startI80386DXLessonExecution(document, createBoard, publish, {
     }
   }
   try {
-    runner = createI80386DXLessonRunner(document, createBoard, {netBackend: 'compiled', createEchoROM, createInterruptROM});
+    runner = createI80386DXLessonRunner(document, createBoard, {
+      netBackend: 'compiled', createEchoROM, createInterruptROM, createCircuitBoard
+    });
     runner.stepPhase({reset: true});
     if (!com1) requestSlice();
     report('running');
