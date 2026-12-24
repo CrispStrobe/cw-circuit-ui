@@ -10,11 +10,22 @@ still needs to be built from individual components.
 Supply `createI80386DXMemoryBoard` from a bw-board revision with the
 `describeTopology()` and `editWires(stockWires, parts)` interfaces.
 `createI80386DXLesson` generates an editable document.
-`createI80386DXLessonRunner` requires the fixed set of devices and uses the
-document's exact wire endpoints. Position, rotation and labels are editor
-metadata. The fixture blocks and installed boot ROM have fixed behavior.
-This lesson uses direct pin-to-pin wires. Board-hole wiring and replacement
-devices require a more general board execution model.
+`createI80386DXLessonRunner` uses the document's exact wire endpoints.
+Position, rotation and labels are editor metadata. The fixture blocks and
+installed boot ROM have fixed behavior.
+
+## Breadboards and changed parts
+
+Pass the engine's `createI80386DXCircuitBoard` as `createCircuitBoard`, or as
+the `createWired386DXCircuitBoard` prop of CircuitDesigner. The lesson then
+runs whatever is drawn: chips seated on breadboards, jumpers between holes,
+renamed chips, and added or removed memory and peripheral blocks. The engine
+derives the hardware from the parts. It names a part it has no model for, such
+as an LED, and refuses to run. A missing wire faults when the CPU needs it.
+
+Older engine revisions lack the builder. Without it the runner accepts only
+the stock parts with direct pin-to-pin wires. The standalone editor and the
+tests look for the builder in the installed engine.
 
 Run the headless proof from this checkout:
 

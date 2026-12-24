@@ -102,7 +102,7 @@ test('a bare PGA package keeps normal Run ownership, and an incomplete lesson ke
 
 test('the editor routes the canvas, host Run tokens and global controls through the wired hook', () => {
   const source = readFileSync(new URL('../src/components/CircuitDesigner.jsx', import.meta.url), 'utf8');
-  assert.match(source, /useWired386DXLesson\(circuit, rev, externalBoard, createWired386DXBoard,\s*createWired386DXEchoROM, createWired386DXInterruptROM\)/);
+  assert.match(source, /useWired386DXLesson\(circuit, rev, externalBoard, createWired386DXBoard,\s*createWired386DXEchoROM, createWired386DXInterruptROM, createWired386DXCircuitBoard\)/);
   assert.match(source, /lastRunToken\.current = runToken;\s+if \(setWired386DXRunning\(true\)\) return;/);
   assert.match(source, /lastStopToken\.current = stopToken;\s+if \(setWired386DXRunning\(false\)\) return;/);
   assert.match(source, /if \(live\.setWired386DXRunning\(true\)\) return;/);

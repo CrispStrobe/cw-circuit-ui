@@ -131,11 +131,19 @@ function authoredWires(document, manifest, profile) {
   });
 }
 
-/** Open a wired 386DX lesson with the whole wire set from the editor document. */
-export function createI80386DXLessonRunner(document, createBoard, {netBackend = 'reference', createEchoROM, createInterruptROM} = {}) {
+/**
+ * Open a wired 386DX lesson with the whole wire set from the editor document.
+ * `createCircuitBoard` is the engine's builder for drawn circuits. With it the
+ * parts may sit on breadboards, be renamed, added or removed, and use jumpers.
+ * Without it only the stock parts with direct wires run.
+ */
+export function createI80386DXLessonRunner(document, createBoard, {
+  netBackend = 'reference', createEchoROM, createInterruptROM, createCircuitBoard
+} = {}) {
+  const drawn = typeof createCircuitBoard === 'function';
   if (document?.vcc !== 5 || !Array.isArray(document.parts) || !Array.isArray(document.wires) ||
-      (document.holeWires !== undefined && (!Array.isArray(document.holeWires) || document.holeWires.length))) {
-    throw new Error('Expected a direct-wired 5 V 386DX lesson');
+      (document.holeWires !== undefined && (!Array.isArray(document.holeWires) || (!drawn && document.holeWires.length)))) {
+    throw new Error(drawn ? 'Expected a 5 V 386DX circuit' : 'Expected a direct-wired 5 V 386DX lesson');
   }
   const profile = wired386DXProfile(document.parts);
   const options = boardOptions(profile);
@@ -146,16 +154,22 @@ export function createI80386DXLessonRunner(document, createBoard, {netBackend = 
     if (typeof createInterruptROM !== 'function') throw new Error('The 386DX timer interrupt ROM is unavailable in this build.');
     options.rom = createInterruptROM();
   }
-  let accepted = false;
-  const runner = createBoard({
-    enabled: true, cpuPackage: 'pga132', netBackend, ...options,
-    editWires(_stock, manifest) {
-      const wires = authoredWires(document, manifest, profile);
-      accepted = true;
-      return wires;
-    }
-  });
-  if (!accepted) throw new Error('The board lacks the 386DX authored wiring interface');
+  let runner;
+  if (drawn) {
+    // The builder takes the hardware from the parts, so only the ROM is ours.
+    runner = createCircuitBoard(document, {netBackend, ...(options.rom && {rom: options.rom})}).board;
+  } else {
+    let accepted = false;
+    runner = createBoard({
+      enabled: true, cpuPackage: 'pga132', netBackend, ...options,
+      editWires(_stock, manifest) {
+        const wires = authoredWires(document, manifest, profile);
+        accepted = true;
+        return wires;
+      }
+    });
+    if (!accepted) throw new Error('The board lacks the 386DX authored wiring interface');
+  }
   if (profile === WIRED_386DX_COM1 && (typeof runner.serialIn !== 'function' ||
       typeof runner.drainSerial !== 'function')) throw new Error('The board lacks the 386DX COM1 serial interface');
   return runner;
