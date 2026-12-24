@@ -167,7 +167,10 @@ describe('reviewed schematic baselines', () => {
    * comment above it.
    */
   test('the baselined circuits are still the dense drawings they were chosen for', () => {
-    const files = discover(examplesRoot);
+    // Only the baselined circuits are judged, so only they are drawn. Drawing
+    // the whole corpus here cost CI over twenty minutes and asserted nothing.
+    const baselined = new Set(BASELINE_CASES.map(([rel]) => rel));
+    const files = discover(examplesRoot).filter(f => baselined.has(f.id));
     const scored = [];
     for (const f of files) {
       try {
@@ -178,7 +181,6 @@ describe('reviewed schematic baselines', () => {
         scored.push({ id: f.id, pins: r.visibleCount, segs: r.segCount });
       } catch { /* another gate's problem */ }
     }
-    const baselined = new Set(BASELINE_CASES.map(([rel]) => rel));
     for (const rel of baselined) {
       const row = scored.find(s => s.id === rel);
       assert.ok(row, `${rel} vanished from the corpus scan`);

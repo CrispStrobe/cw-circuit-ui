@@ -84,9 +84,10 @@ So the claim was true and the evidence was not there. It is now.
 
 ## What CI runs after this
 
-`npm test`, the fabric gate, and — newly — `test:boards`, `test:render` and
-`test:a2`. `test:render` no longer contains `rendering.test.js`, which
-hard-imports playwright.
+`npm test`, the fabric gate, `test:boards` and `test:a2`. CI does not run
+`test:render`, because `npm test` already runs every file in it; the script
+stays for running those gates on their own. It no longer contains
+`rendering.test.js`, which hard-imports playwright.
 
 ## The nine browser tests, and a near-miss worth recording
 
