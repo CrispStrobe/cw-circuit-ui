@@ -67,6 +67,19 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    lab-pitch-probe); the switch's load above the collector costs a defect
    on most sheets, so look at which route it costs first (contact sheet).
 
+7. **Found on the contact sheet, scored 0 by every metric** (visual review
+   of 8 random clean sheets, 2026-12-24):
+   - A generic 555 box's facing pin names share rows and run together
+     (`controldischarge`, `triggerreset`; audit class V, a ratchet). Give
+     the 555 a fixed datasheet layout whose two sides never name the same
+     row, or stagger the rows. 47 sheets.
+   - `earth` (8) and `light_path` (13) are drawn as empty boxes away from
+     the circuit (lab-crystal-set, lab-reflex-radio, lab-colour-sensor).
+     Earth is a ground connection: draw the earth glyph on its net. A light
+     path couples an emitter to a sensor optically: a dashed arrow between
+     them, or nothing.
+   - Measure each with a new scorer class first (count per sheet), then fix.
+
 Known structural limits (do not chase them):
 - DIP-switch pull-down banks cost 0+1+…+(n−1) crossings in any placement
   (pc96: 6 of its 8 crossings).

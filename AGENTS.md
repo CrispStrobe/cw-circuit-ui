@@ -181,6 +181,8 @@ One stage = one idea, measured, landed or dropped. In order:
 - Look at drawings, not only numbers: `scripts/schematic-contact-sheet.mjs
   --files ... --compare '{"noX":true}'` renders a change against its switch
   side by side. A spur, a backwards column or a lopsided sheet scores 0.
+- After each stage, look at 8-20 random sheets that score 0 on a contact
+  sheet; write what reads wrong into PLAN.md as a task with its sheets.
 - Idioms: `scripts/schematic-idioms.mjs --shape` reports how much textbook
   shape the drawings keep; a template must not raise the defect count (it is
   a candidate the cost judges) and should raise the shape figure.
