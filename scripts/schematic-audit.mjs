@@ -1009,7 +1009,7 @@ export function analyse (file) {
     const unresolvedPins = idx.pins.filter((p) => !p.netId).map((p) => p.key);
 
     // Parts present and electrical in the file, absent from the artwork.
-    const drawn = new Set(proj.symbols.map((s) => s.id));
+    const drawn = new Set([...proj.symbols.map((s) => s.id), ...(proj.opticalLinks || []).map((l) => l.id)]);
     // A supply or ground post is drawn as the power PORTS on its net, the
     // schematic convention (docs/SCHEMATIC-READABILITY-PLAN.md, stage 1). It
     // is drawn iff a port of the matching kind sits on its net, or nothing

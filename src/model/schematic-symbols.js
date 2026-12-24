@@ -516,6 +516,24 @@ export function artReachesPins (art, localPins) {
  * Orientation is fixed regardless of the leader's direction, which is the
  * convention: a reader finds ground by looking down.
  */
+/**
+ * An optical path (`light_path`: an LED lighting a sensor through air, a
+ * fibre or a reflection) has no leads. It is drawn as what it is: a dashed
+ * arrow from the emitter to the receiver, between their bodies, instead of
+ * an empty box away from both. ONE definition for both renderers.
+ * Returns {shaft: [x1, y1, x2, y2], head: [[x1, y1, x2, y2], ...]}.
+ */
+export function opticalArrow(from, to) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const len = Math.hypot(dx, dy);
+  if (len < 60) return null;
+  const ux = dx / len, uy = dy / len, cut = 28;
+  const a = {x: from.x + ux * cut, y: from.y + uy * cut};
+  const b = {x: to.x - ux * cut, y: to.y - uy * cut};
+  const back = (k, side) => [b.x, b.y, b.x - ux * k - uy * side * 4, b.y - uy * k + ux * side * 4];
+  return {shaft: [a.x, a.y, b.x, b.y], head: [back(7, 1), back(7, -1)]};
+}
+
 export function portGlyph(label) {
   const x = label.x2, y = label.y2;
   if (label.port === 'gnd') {

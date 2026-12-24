@@ -506,7 +506,13 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   };
   const gapWidth = (g) => COL_W + (gapExtra.get(g) ?? 0);
   const gapCenterOf = (g) => colX(g) - gapWidth(g) / 2;
-  const electrical = parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter');
+  // stage 11s: an optical path names its emitter and receiver and has no
+  // leads; it is drawn as an arrow between them (opticalLinks), not a box
+  const partIds = new Set(parts.map(p => p.id));
+  const opticalLinks = parts.filter(p => p.kind === 'light_path' && partIds.has(p.params?.from) && partIds.has(p.params?.to))
+    .map(p => ({id: p.id, from: p.params.from, to: p.params.to, medium: p.params.medium ?? null}));
+  const linkIds = new Set(opticalLinks.map(l => l.id));
+  const electrical = parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter' && !linkIds.has(p.id));
   const partById = new Map(electrical.map(p => [p.id, p]));
   const designators = designatorsFor(electrical);
   const shownName = (p) => designators.get(p.id) ?? p.declName ?? p.id;
@@ -3714,7 +3720,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
 
   flags.bank = bankParts().size > 0;
   const out = { starvedGaps, symbols, wires, junctions, netLabels, labelledRouting, collisionRoutedNets,
-    detouredRoutingNets, forestNets, width, height };
+    detouredRoutingNets, forestNets, width, height,
+    opticalLinks: opticalLinks.filter(l => symbols.some(s => s.id === l.from) && symbols.some(s => s.id === l.to)) };
   Object.defineProperty(out, '_flags', {value: flags, enumerable: false});
   return out;
 }
