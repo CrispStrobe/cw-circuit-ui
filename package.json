@@ -59,7 +59,7 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.0.5",
-    "cw-board": "github:CrispStrobe/cw-board#5c538acfe0b92cf2ec86b790ecc4638d893a2218",
+    "cw-board": "github:CrispStrobe/cw-board#9715b5b5e30ea6f591197ed86d297b86e57f7546",
     "playwright": "^1.61.1",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
