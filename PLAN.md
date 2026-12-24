@@ -65,9 +65,10 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
 
 7. **Found on the contact sheet, scored 0 by every metric** (visual review
    of 8 random clean sheets, 2026-12-24):
-   - `earth` (8) is drawn as an empty box away from the circuit
-     (lab-crystal-set, lab-reflex-radio): draw the earth glyph on its net.
-     (555 pin names and `light_path` arrows: done in 11s.)
+   - `earth` now has its glyph (11t), but on the ground net it also gets a
+     GND port on its own lead. Dropping that port needs the three read-back
+     checks (audit, rendered-netlist, electrical-correspondence) to count an
+     earth glyph as its net's ground sign; they join by label text today.
    - The optical arrow crosses bodies when emitter and receiver sit apart
      (lab-colour-sensor): pull them together in placement.
    - Measure each with a new scorer class first (count per sheet), then fix.

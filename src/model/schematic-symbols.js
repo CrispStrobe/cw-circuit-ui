@@ -202,6 +202,10 @@ export const SYMBOLS = {
       '3': { x: 30, y: 0, side: 'right' },
     } },
   capacitor:     { paths: ['M -30 0 L -4 0 M 4 0 L 30 0', 'M -4 -10 L -4 10 M 4 -10 L 4 10'], value: 'farads' },
+  // Earth (a radio's ground stake): its one lead down from the net onto the
+  // earth sign, three bars and the hatching that tells it from signal GND.
+  earth:         { paths: ['M 0 -24 L 0 0', 'M -12 0 L 12 0 M -8 5 L 8 5 M -4 10 L 4 10', 'M -12 0 L -16 6 M -4 0 L -8 6 M 4 0 L 0 6 M 12 0 L 8 6'],
+    anchors: { earth: { x: 0, y: -24, side: 'top' } } },
   // Electrolytic: one straight plate, one curved, and a + by the anode.
   polarized_cap: { paths: ['M -30 0 L -4 0 M 6 0 L 30 0', 'M -4 -10 L -4 10', 'M 10 -10 Q 4 0 10 10'],
     texts: [{ x: -12, y: -10, s: '+', size: 9 }], value: 'farads' },
