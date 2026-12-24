@@ -1426,3 +1426,8 @@ Later in 11r/11s (each checked on the sheets it touches, 0 worse):
   sheets: tap level with the fed pin 5 -> 7 of 16 dividers, defects 6 -> 6;
   one divider (lab-opamp-blinker) lost its column to another candidate.
 - `earth` drawn as the earth sign (8 radio sheets, 0 -> 0).
+- `alignParallel`: two-lead parts on the same two nets stacked in one
+  column (or standing in one row) face the same way; tried on the final
+  drawing, kept if the cost falls.
+- Sentinel set (170 sheets, <= 60 symbols) against the 11s gate rows:
+  70 -> 63, 0 worse (pc106 4 -> 1, pc112 1 -> 0, z80-bench 3 -> 2).

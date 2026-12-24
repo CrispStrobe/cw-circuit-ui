@@ -214,9 +214,18 @@ function projectChosen(parts, nets) {
       if (layoutCost(t) < layoutCost(best) || (!bestT && layoutCost(t) <= layoutCost(best))) { best = t; bestT = t; }
       if (bestT && layoutCost(best) === 0) break;
     }
-    return best;
+    return alignedParallel(best, parts, nets);
   }
-  return chosen;
+  return alignedParallel(chosen, parts, nets);
+}
+// Stage 11t: two-lead parts in parallel (the same two nets), stacked in
+// one column, drawn facing the same way, so their leads meet at the same
+// sides without crossing (lab-hum-finder's R1 beside SW1). Tried on the
+// final drawing; kept only if the sheet's cost falls.
+function alignedParallel(r, parts, nets) {
+  if (layoutCost(r) === 0 || !r._flags?.parallel || !r._layoutOpts || r._layoutOpts.alignParallel) return r;
+  const a = layoutWithWidening(parts, nets, {...r._layoutOpts, alignParallel: true});
+  return layoutCost(a) < layoutCost(r) ? a : r;
 }
 let idiomTemplates = true;
 const IDIOM_TRIES = 2; // runners-up a template is also tried on
@@ -2192,6 +2201,34 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
             for (const [o, m] of [[rf, rfm], [rx, rxm]]) { if (m.flipped) o.flipped = true; else delete o.flipped; o.rot = undefined; }
           }
         }
+      }
+    }
+  }
+
+  // Stage 11t: parallel two-lead parts face the same way (see
+  // alignedParallel). A horizontal pair in one column: the lower one's pins
+  // swap ends (mirrored art); an upright pair in one row: rot 90 <-> 270.
+  {
+    const twoLead = symbols.filter(o => !o.generic && o.pins.length === 2 && !PORT_KINDS.has(o.kind) && o.pins.every(q => q.netId));
+    const key = (o) => o.pins.map(q => q.netId).sort().join('\u0000');
+    const groups = new Map();
+    for (const o of twoLead) { const k = key(o); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o); }
+    for (const g of groups.values()) {
+      if (g.length < 2) continue;
+      const ref = g[0];
+      for (const o of g.slice(1)) {
+        const flat = (x) => x.pins.every(q => q.side === 'left' || q.side === 'right');
+        const sameCol = flat(ref) && flat(o) && Math.abs(o.x - ref.x) < 2;
+        const sameRow = !flat(ref) && !flat(o) && Math.abs(o.y - ref.y) < 2;
+        if (!sameCol && !sameRow) continue;
+        const firstOf = (x) => x.pins.find(q => q.side === (sameCol ? 'left' : 'top')).netId;
+        if (firstOf(o) === firstOf(ref)) continue;
+        flags.parallel = true;
+        if (!opts.alignParallel) continue;
+        const [p1, p2] = o.pins;
+        [p1.x, p2.x, p1.y, p2.y, p1.side, p2.side] = [p2.x, p1.x, p2.y, p1.y, p2.side, p1.side];
+        if (sameCol) { if (o.flipped) delete o.flipped; else o.flipped = true; }
+        else o.rot = o.rot === 90 ? 270 : 90;
       }
     }
   }
