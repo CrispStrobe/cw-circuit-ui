@@ -180,13 +180,27 @@ function projectChosen(parts, nets) {
   if (up !== layout && up._opts) upOpts = up._opts;
   const chosen = layoutCost(up) <= layoutCost(layout) ? up : layout;
   // Stage 11r: idiom templates last; a template wins a tie
+  // on the chosen candidate, then the plain upright one and the runners-up:
+  // the winner's options can leave no room for a template that ties or wins
+  // from another base (lab-counter-timer 4 -> 1, pc82-mini-roulette 3 -> 0)
   if (idiomTemplates && (chosen._flags?.idioms || up._flags?.idioms)) {
-    const t = layoutWithWidening(parts, nets, {...upOpts, idioms: true});
-    if (layoutCost(t) <= layoutCost(chosen)) return t;
+    let best = chosen, bestT = null;
+    const bases = [upOpts, {upright: true}, ...runnersUp.slice(0, IDIOM_TRIES).map(o => ({...o, upright: true}))];
+    const seen = new Set();
+    for (const base of bases) {
+      const key = JSON.stringify(base, Object.keys(base).sort());
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const t = layoutWithWidening(parts, nets, {...base, idioms: true});
+      if (layoutCost(t) < layoutCost(best) || (!bestT && layoutCost(t) <= layoutCost(best))) { best = t; bestT = t; }
+      if (bestT && layoutCost(best) === 0) break;
+    }
+    return best;
   }
   return chosen;
 }
 let idiomTemplates = true;
+const IDIOM_TRIES = 2; // runners-up a template is also tried on
 
 // Would a forest change this layout? Only if some net of 3+ pins was left
 // to labels (forests touch nothing else), so the forest layout is skipped
