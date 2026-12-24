@@ -1323,7 +1323,12 @@ Tried and dropped:
   nets' space (10 -> 11).
 - Pairwise swaps of trunk slots in a gap: no sheet changed its total.
 
-Gate: filled in from the run on the PR head.
+Gate (Kaggle, b5d93e4, the 11q head): defects 257 -> 117 (fixable 109 +
+structural 8), islands 103 -> 12, label pairs 86 -> 64, crossings 66 -> 40,
+defect-free 2,458 -> 2,504 of 2,547; 0 sheets worse, 63 better. Audit Q2
+71/89 unchanged; goldens 50/50 equivalent. The suite did not finish inside
+Kaggle's 12 h (scoring, audit and goldens now take most of it); it runs in
+the PR's CI.
 
 Tests: `schematic-projection` "stage 11o" (z80-pd-bench `noPendGap`;
 lab-delay-off-timer `noTreeRetry`), "stage 11p" (pc108 `noPinRow`), "stage
@@ -1367,4 +1372,24 @@ by the sheet's cost; idiom shape is reported beside the defect classes.
   side-by-side drawings with and without a switch, HTML plus PNGs via
   rsvg-convert. Sampling for a reviewer, not a gate.
 
-Gate: filled in from the run on the PR head.
+Gate (Kaggle, cdb62f6, 11r up to the level pairs): defects 117 -> 117, 64
+sheets better than master, 1 worse: school-miniorgan-107056 0 -> 1. The
+designators made its labels shorter, the placement moved R1, and the wiper
+bus must now cross the transistor net's trunk once (the other trunk order
+costs three). A ripple of label widths, accepted and held by the sheet's
+ceiling. Golden compare mean 73 -> 75.
+
+Later in 11r/11s (each checked on the sheets it touches, 0 worse):
+- Templates tried on the plain upright candidate and two runners-up
+  (pc82-mini-roulette 2 -> 0).
+- Op-amp art with anchors (inn/inp/out) and `opamp_pwr` (V+ / V- leads) for
+  multi-section chips wired on section 1 only; `boundAnchors`: anchors bind
+  only where they cover every wired terminal, else the box keeps its pin
+  planning (lab-2bit-adc went 0 -> 2 before that rule).
+- `stackSide` post-variant: a bundle between two stacked chips faces one
+  side, the lower chip in reverse partner order, so the U wires nest
+  (pc106 5 -> 4).
+- 555 boxes show datasheet pin names (TRIG, THR, DIS, CV); the long names
+  ran together on every row (found on the contact sheet).
+- `light_path` drawn as a dashed arrow from emitter to receiver.
+- Sentinel set 73 -> 70, the six large defective sheets 50 -> 49.
