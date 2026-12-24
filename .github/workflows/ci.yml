@@ -67,16 +67,14 @@ jobs:
       - name: Fabric examples gate
         run: node --test test/examples-fabric-gate.test.js
 
-      # These three scripts existed and CI never invoked them, so ten test
+      # test:boards and test:a2 existed and CI never invoked them, so their
       # files were gated only by someone remembering to run them by hand.
-      # test:render no longer contains rendering.test.js, which hard-imports
-      # playwright; the browser suite is `npm run test:browser` and is
-      # deliberately not here (see test/test-registration.test.js).
+      # test:render is not run here: `npm test` already runs all of its files,
+      # and the second run cost thirty minutes. The browser suite is `npm run
+      # test:browser` and is deliberately not here (see
+      # test/test-registration.test.js, which fails if a file is run by nothing).
       - name: Board presets and geometry
         run: npm run test:boards
-
-      - name: Headless render gates
-        run: npm run test:render
 
       - name: A2 board preset
         run: npm run test:a2
