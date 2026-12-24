@@ -1420,3 +1420,9 @@ Later in 11r/11s (each checked on the sheets it touches, 0 worse):
 - Idiom survey (recognises on the units now): on the 35 op-amp sheets 4
   inverting and 4 non-inverting stages; idiom shape kept 38.2% -> 79.4%
   with the templates.
+- A divider feeding exactly one side pin of a chip or amplifier (a
+  comparator's reference) stands beside that pin, its leads meeting at the
+  tap level with it (`noDividerBeside` switches it off). On the 35 op-amp
+  sheets: tap level with the fed pin 5 -> 7 of 16 dividers, defects 6 -> 6;
+  one divider (lab-opamp-blinker) lost its column to another candidate.
+- `earth` drawn as the earth sign (8 radio sheets, 0 -> 0).

@@ -2062,6 +2062,21 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           const tTop = t.pins.find(p => supplyKindOf(p.netId) === 'vcc');
           const bTop = b.pins.find(p => supplyKindOf(p.netId) !== 'gnd');
           if (!tTop || !bTop) continue;
+          // stage 11t: a divider feeding one side pin of a chip or amplifier
+          // (a comparator's reference) stands beside that pin, the leads
+          // meeting at the tap level with it, one straight wire across
+          const tap = t.pins.find(p => p !== tTop)?.netId;
+          const fed = !opts.noDividerBeside && tap && symbols.filter(o => o !== t && o !== b && o.pins.length >= 3)
+            .flatMap(o => o.pins.filter(p => p.netId === tap && (p.side === 'left' || p.side === 'right')));
+          if (fed && fed.length === 1) {
+            const q = fed[0], dir = q.side === 'left' ? -1 : 1;
+            let done = false;
+            for (const dx of [40, 60, 90]) {
+              const x = q.x + dir * dx;
+              if (place([[t, standAt(t, tTop, x, q.y - PIN_HALF)], [b, standAt(b, bTop, x, q.y + PIN_HALF)]])) { done = true; break; }
+            }
+            if (done) continue;
+          }
           // keep the top resistor where it is and hang the bottom one under
           // it, else the other way round
           place([[t, standAt(t, tTop, t.x, t.y)], [b, standAt(b, bTop, t.x, t.y + pitch)]]) ||
