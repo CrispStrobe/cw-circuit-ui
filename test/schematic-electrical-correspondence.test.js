@@ -343,6 +343,25 @@ function discoverVariants() {
 
 const variants = discoverVariants();
 
+/**
+ * Both corpus gates judge the same comparison, so it is made once. Each row is
+ * { id, result }, or { id, result: null } for a circuit that fails to load.
+ */
+let comparisons = null;
+function corpusComparisons() {
+  comparisons ??= variants.map((variant) => {
+    try {
+      const data = JSON.parse(readFileSync(variant.path, 'utf-8'));
+      resetIds();
+      const loaded = Circuit.fromJSON(data);
+      const nets = loaded.resolvedNets || [];
+      const proj = projectSchematic(loaded.parts, nets);
+      return { id: variant.id, result: compareConnectivity(nets, loaded.parts, proj) };
+    } catch { return { id: variant.id, result: null }; }
+  });
+  return comparisons;
+}
+
 // ── Gate tests ──────────────────────────────────────────────────
 
 test('corpus discovery finds the expected variant count', () => {
@@ -356,25 +375,16 @@ test('electrical correspondence: zero SOUNDNESS errors (schematic never invents 
   const soundnessFailures = [];
   let checked = 0;
 
-  for (const variant of variants) {
-    let data;
-    try { data = JSON.parse(readFileSync(variant.path, 'utf-8')); } catch { continue; }
+  for (const { id, result } of corpusComparisons()) {
+    if (!result) continue; // skip circuits that fail to load
+    checked++;
 
-    try {
-      resetIds();
-      const loaded = Circuit.fromJSON(data);
-      const nets = loaded.resolvedNets || [];
-      const proj = projectSchematic(loaded.parts, nets);
-      const result = compareConnectivity(nets, loaded.parts, proj);
-      checked++;
-
-      if (result.soundnessErrors.length > 0) {
-        soundnessFailures.push({
-          variant: variant.id,
-          errors: result.soundnessErrors.slice(0, 3),
-        });
-      }
-    } catch { /* skip circuits that fail to load */ }
+    if (result.soundnessErrors.length > 0) {
+      soundnessFailures.push({
+        variant: id,
+        errors: result.soundnessErrors.slice(0, 3),
+      });
+    }
   }
 
   console.log(`Soundness check: ${checked} circuits, ${soundnessFailures.length} failures`);
@@ -405,37 +415,27 @@ test('electrical correspondence: completeness across the corpus (with documented
   let totalMultiNet = 0;
   const genuineFailures = [];
 
-  for (const variant of variants) {
-    let data;
-    try { data = JSON.parse(readFileSync(variant.path, 'utf-8')); }
-    catch { skipped++; continue; }
+  for (const { id, result } of corpusComparisons()) {
+    if (!result) { skipped++; continue; }
 
-    try {
-      resetIds();
-      const loaded = Circuit.fromJSON(data);
-      const nets = loaded.resolvedNets || [];
-      const proj = projectSchematic(loaded.parts, nets);
-      const result = compareConnectivity(nets, loaded.parts, proj);
+    totalUndeclaredGap += result.undeclaredGapCount;
+    totalImplicitGnd += result.implicitGndCount;
+    totalCaseMismatch += result.caseMismatchCount;
+    totalMultiNet += result.multiNetCount;
 
-      totalUndeclaredGap += result.undeclaredGapCount;
-      totalImplicitGnd += result.implicitGndCount;
-      totalCaseMismatch += result.caseMismatchCount;
-      totalMultiNet += result.multiNetCount;
+    const hasKnownGap = result.undeclaredGapCount > 0 || result.implicitGndCount > 0 ||
+      result.caseMismatchCount > 0 || result.multiNetCount > 0;
+    const hasGenuine = result.completenessErrors.length > 0;
 
-      const hasKnownGap = result.undeclaredGapCount > 0 || result.implicitGndCount > 0 ||
-        result.caseMismatchCount > 0 || result.multiNetCount > 0;
-      const hasGenuine = result.completenessErrors.length > 0;
-
-      if (!hasGenuine && !hasKnownGap) strictPass++;
-      else if (!hasGenuine) knownGapOnly++;
-      else {
-        genuineFail++;
-        genuineFailures.push({
-          variant: variant.id,
-          errors: result.completenessErrors.slice(0, 5),
-        });
-      }
-    } catch { skipped++; }
+    if (!hasGenuine && !hasKnownGap) strictPass++;
+    else if (!hasGenuine) knownGapOnly++;
+    else {
+      genuineFail++;
+      genuineFailures.push({
+        variant: id,
+        errors: result.completenessErrors.slice(0, 5),
+      });
+    }
   }
 
   console.log(`\n=== Electrical Correspondence Report ===`);
