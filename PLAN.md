@@ -69,6 +69,11 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
      GND port on its own lead. Dropping that port needs the three read-back
      checks (audit, rendered-netlist, electrical-correspondence) to count an
      earth glyph as its net's ground sign; they join by label text today.
+   - Series chains double back (pc98: led1 -> rl1, the resistor on the side
+     its LED faces away from, so the wire loops round both). Scored 0.
+     Measure first: a `backtrack` count (a two-pin net whose wire leaves a
+     pin in the direction away from its partner), then a rule that a chain
+     keeps its direction.
    - The optical arrow crosses bodies when emitter and receiver sit apart
      (lab-colour-sensor): pull them together in placement.
    - Measure each with a new scorer class first (count per sheet), then fix.
