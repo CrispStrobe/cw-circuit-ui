@@ -1431,3 +1431,26 @@ Later in 11r/11s (each checked on the sheets it touches, 0 worse):
   drawing, kept if the cost falls.
 - Sentinel set (170 sheets, <= 60 symbols) against the 11s gate rows:
   70 -> 63, 0 worse (pc106 4 -> 1, pc112 1 -> 0, z80-bench 3 -> 2).
+
+### Stage 11u: candidate budgets (2026-12-25)
+
+The PR of 11j-11t ran CI past GitHub's six hours: the baselines test took
+11,046 s (master 304 s), electrical correspondence 11,941 s (master 866 s).
+A single layout costs what it did on master (pc109: 7 s vs 8 s); the sheets
+draw many more of them (pc109: 28 layouts, 15 s each; master 2-3), and the
+11t units candidate first ran a whole search of its own (lab-opamp-gain 2 ->
+64 layouts). `layoutCount` (exported) and the readability rows' new
+`layouts` / `opts` / `units` fields measure this without the machine's load.
+- Units: on sheets up to CANDIDATE_MAX_SYMBOLS a full search of their own;
+  above it they are drawn with the boxes' winning options plus three
+  template bases; none past 70 symbols. pc109: 4 units layouts, 7 -> 1
+  defect. 35 op-amp sheets: idiom shape 76.5%, defects 6 (unchanged).
+- Sheets past FOREST_DIRECT_SYMBOLS try post-variants on the chosen layout
+  only (pc109 28 -> 22 box layouts).
+- Op-amp templates on a crowded sheet make room below, or seat the group
+  below its columns (both judged by cost; the textbook drawing of
+  lab-opamp-gain exists now but costs one crossing elsewhere).
+- golden-check accepts a light path drawn as an optical arrow (lab-liquid-
+  level: the 3c91364 gate's 49/50).
+- Gate on 3c91364 (11t): 257 -> 97 defects, 2,506 defect-free, 1 worse
+  (school-miniorgan, accepted in 11r).
