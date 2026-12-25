@@ -158,10 +158,23 @@ export function projectSchematic(parts, nets, options = {}) {
     // glue gates scatter: pc118 15 -> 28 forced).
     const boxes = run(parts, nets);
     if (nSymbols(parts) > UNITS_MAX_SYMBOLS) return boxes;
+    // a small sheet (cheap layouts) gives the units a full search of their
+    // own: the textbook op-amp drawing is often another candidate's
+    // (lab-log-amp, 76-multimeter); the budget below is for the big ones
+    if (nSymbols(parts) <= CANDIDATE_MAX_SYMBOLS) {
+      designatorOverride = des;
+      const units = restoreUnits(run(split.parts, split.nets), split.units);
+      return layoutCost(units) <= layoutCost(boxes) ? units : boxes;
+    }
     designatorOverride = des;
     const o = boxes._layoutOpts ?? {};
     let best = boxes;
-    for (const lo of [o, ...(idiomTemplates ? [{...o, upright: true, idioms: true}] : [])]) {
+    // op-amp stages are recognised on the units only: their templates get
+    // the boxes' options and two plain bases (as projectChosen's 11r tries)
+    const tpl = idiomTemplates ? [{...o, upright: true, idioms: true}, {upright: true, idioms: true},
+      {pendant: true, multiPendant: true, noFlow: true, upright: true, idioms: true}] : [];
+    const seen = new Set();
+    for (const lo of [o, ...tpl].filter(x => { const k = JSON.stringify(x, Object.keys(x).sort()); return !seen.has(k) && seen.add(k); })) {
       const u = restoreUnits(layoutWithWidening(split.parts, split.nets, lo), split.units);
       if (layoutCost(u) <= layoutCost(best) && (best === boxes || layoutCost(u) < layoutCost(best))) best = u;
       if (best !== boxes && layoutCost(best) === 0) break;
