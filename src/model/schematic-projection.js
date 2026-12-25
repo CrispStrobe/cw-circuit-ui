@@ -146,18 +146,34 @@ export function projectSchematic(parts, nets, options = {}) {
     const chips = designatorsFor(parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter' && p.kind !== 'light_path'));
     const des = new Map(chips);
     for (const [id, u] of split.units) des.set(id, unitLabel(chips.get(u.part) ?? u.part, u.letter));
-    designatorOverride = des;
-    const units = restoreUnits(run(split.parts, split.nets), split.units);
-    if (options.layout) return units;
-    // a candidate, like the idiom templates: per-unit symbols unless they
-    // cost more than the chip boxes (glue gates of a machine scatter over
-    // the sheet and their buses cross; there the boxes win)
-    designatorOverride = desWas;
+    if (options.layout) {
+      designatorOverride = des;
+      return restoreUnits(run(split.parts, split.nets), split.units);
+    }
+    // a candidate, like the idiom templates, on a budget: the chip boxes get
+    // the full candidate search; the units are drawn with the options the
+    // boxes won with (and with the idiom templates on top), and win ties.
+    // A full search of their own cost 30x the layouts (lab-opamp-gain 2 ->
+    // 64) and ran CI past its six hours. Machines keep their boxes (their
+    // glue gates scatter: pc118 15 -> 28 forced).
     const boxes = run(parts, nets);
-    return layoutCost(units) <= layoutCost(boxes) ? units : boxes;
+    if (nSymbols(parts) > UNITS_MAX_SYMBOLS) return boxes;
+    designatorOverride = des;
+    const o = boxes._layoutOpts ?? {};
+    let best = boxes;
+    for (const lo of [o, ...(idiomTemplates ? [{...o, upright: true, idioms: true}] : [])]) {
+      const u = restoreUnits(layoutWithWidening(split.parts, split.nets, lo), split.units);
+      if (layoutCost(u) <= layoutCost(best) && (best === boxes || layoutCost(u) < layoutCost(best))) best = u;
+      if (best !== boxes && layoutCost(best) === 0) break;
+    }
+    return best;
   } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; designatorOverride = desWas; }
 }
 let designatorOverride = null;
+const UNITS_MAX_SYMBOLS = 70; // pc109 (61) still gains from units; pc110 (89) up never did
+// past FOREST_DIRECT_SYMBOLS every layout has its forests (pc109: 15 s each)
+const isBig = (parts) => nSymbols(parts) > FOREST_DIRECT_SYMBOLS;
+const nSymbols = (parts) => parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length;
 let mazeEnabled = true;
 
 function projectChosen(parts, nets) {
@@ -175,7 +191,8 @@ function projectChosen(parts, nets) {
     for (const [v, can] of [[{selfGroup: true}, f.selfHub], [{stagger: true}, f.staggerable], [{noSelfPair: true}, f.selfPaired], [{shuntSwap: true}, f.shuntSwappable], [{deferSort: true}, f.deferSortable], [{stackSide: true}, f.stackable]]) {
       if (layoutCost(layout) === 0) break;
       if (!can) continue;
-      for (const base of [opts, ...runnersUp]) {
+      // a big sheet (15 s a layout) tries them on the chosen layout only
+      for (const base of [opts, ...(isBig(parts) ? [] : runnersUp)]) {
         if (Object.keys(v).every(k => base[k])) continue;
         const o = {...base, ...v}, g = layoutWithWidening(parts, nets, o);
         if (layoutCost(g) < layoutCost(layout)) { layout = g; opts = o; }
@@ -204,7 +221,7 @@ function projectChosen(parts, nets) {
   // from another base (lab-counter-timer 4 -> 1, pc82-mini-roulette 3 -> 0)
   if (idiomTemplates && (chosen._flags?.idioms || up._flags?.idioms)) {
     let best = chosen, bestT = null;
-    const bases = [upOpts, {upright: true}, ...runnersUp.slice(0, IDIOM_TRIES).map(o => ({...o, upright: true}))];
+    const bases = isBig(parts) ? [upOpts] : [upOpts, {upright: true}, ...runnersUp.slice(0, IDIOM_TRIES).map(o => ({...o, upright: true}))];
     const seen = new Set();
     for (const base of bases) {
       const key = JSON.stringify(base, Object.keys(base).sort());
@@ -459,9 +476,12 @@ function drawnCrossings(r, wireSegs) {
 // WIDENED and the sheet laid out again. Every column right of it moves; the
 // layout is otherwise unchanged. The second layout is kept only if fewer
 // nets fall back to labels.
+// layouts drawn so far (a load-independent measure of a projection's work)
+export let layoutCount = 0;
 function layoutWithWidening(parts, nets, opts) {
   // the options a drawing was laid out with, for probes (not enumerable)
   const tag = (r) => (Object.defineProperty(r, '_layoutOpts', {value: opts, enumerable: false, configurable: true}), r);
+  layoutCount++;
   return tag(layoutWithWideningOnce(parts, nets, opts));
 }
 function layoutWithWideningOnce(parts, nets, opts) {
@@ -2195,6 +2215,35 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
               ? lie(rx, rxIn, ipin.x - 20 - PIN_HALF, ipin.y, true)
               : lie(rx, rxIn, ipin.x - PIN_HALF, fy, true);
             if ((okp = place([[u, um], [rf, rfm], [rx, rxm]]))) break;
+          }
+          // stage 11u: no free offset (a crowded sheet): make room. At the
+          // amplifier's own place, everything in the template's columns
+          // from its top down moves one band lower; the cost judges it.
+          if (!okp) {
+            um = {...u, pins: upins};
+            if (u.flipped) delete um.flipped;
+            const fy = um.y - (hasTop ? 60 : 40);
+            rfm = lie(rf, rfIn, (inn.x + outp.x) / 2, fy, false);
+            rxm = idiom === 'inverting' ? lie(rx, rxIn, inn.x - 20 - PIN_HALF, inn.y, true) : lie(rx, rxIn, inn.x - PIN_HALF, fy, true);
+            const bs = [um, rfm, rxm].map(boxOf);
+            const reg = {l: Math.min(...bs.map(q => q.l)), r: Math.max(...bs.map(q => q.r)), t: Math.min(...bs.map(q => q.t)), b: Math.max(...bs.map(q => q.b))};
+            const own = new Set([u, rf, rx]);
+            // what starts inside or below the region moves; a part reaching
+            // in from above stays (and blocks the template)
+            const movers = symbols.filter(o => { if (own.has(o)) return false; const q = boxOf(o); return q.r > reg.l && q.l < reg.r && q.b > reg.t && q.t >= reg.t - 20; });
+            const h = movers.length ? reg.b + 12 - Math.min(...movers.map(o => boxOf(o).t)) : 0;
+            const shift = (d) => { for (const o of movers) { o.y += d; for (const q of o.pins) q.y += d; } };
+            shift(h);
+            okp = movers.length > 0 && place([[u, um], [rf, rfm], [rx, rxm]]);
+            if (!okp) shift(-h);
+            if (!okp) {
+              // else the whole group goes below everything in its columns
+              const below = Math.max(...symbols.filter(o => !own.has(o)).map(boxOf).filter(q => q.r > reg.l && q.l < reg.r).map(q => q.b), reg.t - 12);
+              const dy = below + 12 - reg.t;
+              const sh = (m) => ({...m, y: m.y + dy, pins: m.pins.map(q => ({...q, y: q.y + dy}))});
+              const [a1, a2, a3] = [um, rfm, rxm].map(sh);
+              if ((okp = place([[u, a1], [rf, a2], [rx, a3]]))) [um, rfm, rxm] = [a1, a2, a3];
+            }
           }
           if (okp) {
             if (!um.flipped) delete u.flipped;

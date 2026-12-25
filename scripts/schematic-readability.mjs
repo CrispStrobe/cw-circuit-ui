@@ -80,20 +80,25 @@ function* circuitFiles(dir) {
 // files: optional paths relative to dir (the quick runner's subsets)
 export async function scoreCorpus(dir, files = null, onRow = null) {
   const { Circuit } = await import(path.join(ROOT, 'src', 'model', 'circuit.js'));
-  const { projectSchematic } = await import(path.join(ROOT, 'src', 'model', 'schematic-projection.js'));
+  const P = await import(path.join(ROOT, 'src', 'model', 'schematic-projection.js'));
+  const { projectSchematic } = P;
   const rows = [];
   const failed = [];
   for (const file of files ? files.map(f => path.join(dir, f)) : circuitFiles(dir)) {
     const t0 = Date.now();
     try {
       const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+      const n0 = P.layoutCount ?? 0;
       const proj = projectSchematic(c.parts, c.resolvedNets);
       if (!proj.symbols.length) continue;
       const m = scoreSchematic(proj);
       m.defects = DEFECT_KEYS.reduce((a, k) => a + m[k], 0);
       m.structural = m.structCrossings + m.structPairs;
       m.fixable = m.defects - m.structural;
-      const row = { file: path.relative(dir, file), ...m };
+      // the winning candidate's options and the layouts it took to find
+      // it: which candidates earn their time (stage 11u budgets)
+      const row = { file: path.relative(dir, file), ...m, layouts: (P.layoutCount ?? 0) - n0,
+        opts: proj._layoutOpts ?? null, units: proj.symbols.some(s => s.part) };
       if (files) row.ms = Date.now() - t0;
       rows.push(row);
       if (onRow) onRow(row);

@@ -38,6 +38,9 @@ const worse = [...b.entries()].filter(([f, r]) => a.has(f) && r.defects > a.get(
 const better = [...b.entries()].filter(([f, r]) => a.has(f) && r.defects < a.get(f).defects).length;
 console.log('worse', worse.length, 'better', better); for (const w of worse.slice(0, 40)) console.log('  ' + w);
 JS
+# --rows-only: the readability rows and ratchet, nothing else (a candidate
+# budget survey needs only the rows)
+if [ "${3:-}" = "--rows-only" ]; then exit 0; fi
 echo "== audit"; nice -n 5 node scripts/schematic-audit.mjs 2>&1 | grep -E "^[A-Z]" | grep -v " 0 / " | grep -v "^Worst"
 # The goldens were drawn from the app's own examples (each records its
 # source's sha256), not from the corpus copy: checked against EXAMPLES_DIR
