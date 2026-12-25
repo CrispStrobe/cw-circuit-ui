@@ -84,6 +84,23 @@ const SPDT_SWITCH = {
  * two-input gate body in this file draws, and the names the engine's
  * gate_* devices use.
  */
+const OPAMP_ANCHORS = {
+  inn: { x: -30, y: -7, side: 'left' },
+  inp: { x: -30, y: 7, side: 'left' },
+  out: { x: 30, y: 0, side: 'right' },
+};
+// section 1 of a multi-section op-amp, its supply on the triangle's edges
+// (top edge at x=0 is y=-7.5)
+const OPAMP_PWR_ANCHORS = {
+  inn: { x: -30, y: -7, side: 'left' },
+  inp: { x: -30, y: 7, side: 'left' },
+  out: { x: 30, y: 0, side: 'right' },
+  '1_neg': { x: -30, y: -7, side: 'left' },
+  '1_pos': { x: -30, y: 7, side: 'left' },
+  '1_out': { x: 30, y: 0, side: 'right' },
+  vcc: { x: 0, y: -24, side: 'top' },
+  gnd: { x: 0, y: 24, side: 'bottom' },
+};
 const GATE_ANCHORS = {
   in0: { x: -30, y: -8, side: 'left' },
   in1: { x: -30, y: 8, side: 'left' },
@@ -185,6 +202,10 @@ export const SYMBOLS = {
       '3': { x: 30, y: 0, side: 'right' },
     } },
   capacitor:     { paths: ['M -30 0 L -4 0 M 4 0 L 30 0', 'M -4 -10 L -4 10 M 4 -10 L 4 10'], value: 'farads' },
+  // Earth (a radio's ground stake): its one lead down from the net onto the
+  // earth sign, three bars and the hatching that tells it from signal GND.
+  earth:         { paths: ['M 0 -24 L 0 0', 'M -12 0 L 12 0 M -8 5 L 8 5 M -4 10 L 4 10', 'M -12 0 L -16 6 M -4 0 L -8 6 M 4 0 L 0 6 M 12 0 L 8 6'],
+    anchors: { earth: { x: 0, y: -24, side: 'top' } } },
   // Electrolytic: one straight plate, one curved, and a + by the anode.
   polarized_cap: { paths: ['M -30 0 L -4 0 M 6 0 L 30 0', 'M -4 -10 L -4 10', 'M 10 -10 Q 4 0 10 10'],
     texts: [{ x: -12, y: -10, s: '+', size: 9 }], value: 'farads' },
@@ -272,7 +293,13 @@ export const SYMBOLS = {
     'M -10 -10 L -10 10 M 10 -10 L 10 10', 'M -4 -12 L -4 12 L 4 12 L 4 -12 Z'] },
   // header has no fixed geometry -- shapeFor builds it from params.pins.
   header:        headerSym(2),
-  opamp:         { paths: ['M -14 -14 L -14 14 L 16 0 Z', 'M -30 -7 L -14 -7 M -30 7 L -14 7 M 16 0 L 30 0'],
+  // anchors (11r): a three-terminal op-amp maps exactly onto the art's three
+  // leads, inverting input on top as drawn; an instance with power pins
+  // still fails artReachesPins and keeps the labelled box (audit class Q)
+  opamp:         { anchors: OPAMP_ANCHORS, paths: ['M -14 -14 L -14 14 L 16 0 Z', 'M -30 -7 L -14 -7 M -30 7 L -14 7 M 16 0 L 30 0'],
+    texts: [{ x: -10, y: -3, s: '−', size: 8 }, { x: -10, y: 10, s: '+', size: 8 }] },
+  opamp_pwr:     { anchors: OPAMP_PWR_ANCHORS, paths: ['M -14 -14 L -14 14 L 16 0 Z',
+    'M -30 -7 L -14 -7 M -30 7 L -14 7 M 16 0 L 30 0 M 0 -7.5 L 0 -24 M 0 7.5 L 0 24'],
     texts: [{ x: -10, y: -3, s: '−', size: 8 }, { x: -10, y: 10, s: '+', size: 8 }] },
   // Controlled sources. The diamond is the convention that separates a
   // DEPENDENT source from an independent one, and the controlling port is
@@ -297,7 +324,8 @@ export const SYMBOLS = {
     circles: [{ cx: 19, cy: 0, r: 3 }] },
   gate_xor:      { anchors: GATE_ANCHORS, paths: ['M -16 -16 Q -8 0 -16 16', 'M -12 -16 Q -4 0 -12 16 Q 6 16 16 0 Q 6 -16 -12 -16 Z',
     'M -30 -8 L -8 -8 M -30 8 L -8 8 M 16 0 L 30 0'] },
-  gate_not:      { paths: ['M -14 -14 L -14 14 L 12 0 Z', 'M -30 0 L -14 0 M 18 0 L 30 0'],
+  gate_not:      { anchors: { a: { x: -30, y: 0, side: 'left' }, in: { x: -30, y: 0, side: 'left' }, y: { x: 30, y: 0, side: 'right' }, out: { x: 30, y: 0, side: 'right' } },
+    paths: ['M -14 -14 L -14 14 L 12 0 Z', 'M -30 0 L -14 0 M 18 0 L 30 0'],
     circles: [{ cx: 15, cy: 0, r: 3 }] },
 };
 
@@ -316,8 +344,13 @@ export const ALIASES = {
   mosfet: 'nmos',
   tip120: 'npn',       // darlington NPN
   transistor: 'npn',
-  lm358: 'opamp',      // dual op-amp; one triangle per used section
-  lm324: 'opamp',
+  // multi-section op-amps and comparators: one triangle with its supply
+  // leads where only section 1 is wired (any other section wired fails
+  // artReachesPins and keeps the labelled box until units are split)
+  lm358: 'opamp_pwr',
+  lm324: 'opamp_pwr',
+  lm339: 'opamp_pwr',
+  lm393: 'opamp_pwr',
   lm741: 'opamp',
   lt1001: 'opamp',
   lt1006: 'opamp',
@@ -491,6 +524,24 @@ export function artReachesPins (art, localPins) {
  * Orientation is fixed regardless of the leader's direction, which is the
  * convention: a reader finds ground by looking down.
  */
+/**
+ * An optical path (`light_path`: an LED lighting a sensor through air, a
+ * fibre or a reflection) has no leads. It is drawn as what it is: a dashed
+ * arrow from the emitter to the receiver, between their bodies, instead of
+ * an empty box away from both. ONE definition for both renderers.
+ * Returns {shaft: [x1, y1, x2, y2], head: [[x1, y1, x2, y2], ...]}.
+ */
+export function opticalArrow(from, to) {
+  const dx = to.x - from.x, dy = to.y - from.y;
+  const len = dist(dx, dy);
+  if (len < 60) return null;
+  const ux = dx / len, uy = dy / len, cut = 28;
+  const a = {x: from.x + ux * cut, y: from.y + uy * cut};
+  const b = {x: to.x - ux * cut, y: to.y - uy * cut};
+  const back = (k, side) => [b.x, b.y, b.x - ux * k - uy * side * 4, b.y - uy * k + ux * side * 4];
+  return {shaft: [a.x, a.y, b.x, b.y], head: [back(7, 1), back(7, -1)]};
+}
+
 export function portGlyph(label) {
   const x = label.x2, y = label.y2;
   if (label.port === 'gnd') {

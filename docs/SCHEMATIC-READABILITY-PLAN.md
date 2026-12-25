@@ -1202,3 +1202,255 @@ between boxes that face away from their partner: 15 -> 2.
 
 Test: `schematic-projection` ("stage 11i"), on pc117 with `pairFirst` on
 and off; it fails (15 -> 15) with the sort switched off.
+
+### Stages 11j-11n: machine shunts, same-package nets, pull-down banks, exact cost (2026-12-22)
+
+One PR, five ideas, each tried as a default first and moved to a per-sheet
+candidate where the gate showed a sheet it hurt.
+
+- **11j, machines.** Machine sheets (70-100 symbols) seat shunts on 3+-pin
+  nets beside their pin (`multiPendant`) and use the maze fallback (11b);
+  the machine sweep with shunts is a candidate for 31-100 symbols
+  (pc117 19 -> 16, pc110 18 -> 13). Label boxes get a 0.6 px pad in the
+  detour clearance (`noTextPad`), and names of flat parts get a second ring
+  of spots (`noNameRing`: pc110's `rbus3`).
+- **11k, same-package nets.** A net whose every pin is on one chip (a gate
+  driving the next gate of the same 74HC00) keeps both ends on one side, in
+  neighbouring rows (`assignGenericPins`, default; `noSelfPair` is tried on
+  the chosen layout and gives ttl-clock-module its crossing back). On the
+  hub the same grouping is the candidate `selfGroup` (pc93 2 -> 0; as a
+  default it cost lab-nand-code-lock 2 crossings). The gap order counts a
+  pin on the row where another trunk ends (`noSpanEnds`): a bus shifted by
+  one row no longer crosses itself (disp-bargraph 2 -> 0, pc104 2 -> 0).
+- **11l, banks first try.** Shunts step out along their row when the spot
+  beside the pin is a neighbour's (`stagger`); pendant legs are copper in
+  label mode (`noPendantLeg`); forests route pendant nets first. As a
+  default `stagger` helped nine small sheets and cost four
+  (lab-metal-detector 0 -> 2, pc105 0 -> 1); every `multiPendant`
+  candidate now runs with and without it, but only where a shunt found its
+  row taken (the twin is otherwise the same layout).
+- **11m, exact cost.** The scorer moved to `src/model/schematic-score.js`
+  (the script re-exports it) and `layoutCost` is its defect total, every
+  ratcheted class. The old restatement missed text on copper, text on text,
+  on bodies and on leaders, so a candidate the scorer rated better could
+  lose (pc106: 4 against the chosen 5, before 11k/11l changed its
+  candidates). `options.approxCost` keeps the old cost for comparison. On
+  the 70 non-machine sheets that still have defects the two costs now
+  choose layouts with the same count, so 11m has no test: it is kept
+  because the cost is the scorer by definition, not a copy that drifts.
+- **11n, switch banks (candidate `bank`).** A box whose every signal pin
+  carries a pull-down (a DIP switch with VCC on its other side) is planned
+  at twice its height and puts its pins on every other slot, 36 px apart;
+  each pull-down takes its line's row (bank pins before nearer pins of the
+  same net), with name and value on one line above it, as the golden draws
+  pc114. At 18 px the pendant box (name above, value below: 56 px) let only
+  the first of a bank seat. The audit reads `labelAt`/`valueAt` for flat
+  parts that set them (only bank shunts do), so it models the text where
+  it is drawn. pc114 7 -> 4, pc109 16 -> 9.
+
+Dropped, with the number that killed it:
+- A cost for wires through the strip above a part where its name goes
+  ("name band"): it bought crossings (lab-diff-pair, lab-phase-shift,
+  school-intercom +1 each) to save names that the second name ring places
+  anyway.
+- `stagger` on machines: pc117 16 -> 18 (links ran beside other parts'
+  rows); a corridor check on top made it 22.
+- The hub `selfGroup` as a default: lab-nand-code-lock 2 -> 3.
+- A larger maze budget: no sheet changed.
+
+Cost: variants run only where a layout says they can change something
+(`_flags`: a bank on the sheet, a shunt whose row was taken, a same-package
+net). Layouts per sheet against 11i: pc114 17 -> 24, pc109 11 -> 16, small
+sheets +1 to +7 (milliseconds each).
+
+Gate (2,547 sheets, base = master after 11i; run on a Kaggle CPU worker, the
+first gate run there): defects 257 -> 192 (fixable 241 -> 185, structural
+16 -> 7), islands 103 -> 69, brokenPairs 86 -> 70, crossings 66 -> 50,
+textOnCopper 2 -> 0, leaderEndNear 0 -> 3. 33 sheets better, 2 worse
+(ttl-clock-module, both files 0 -> 1: the same-package pairing; fixed after
+the run by trying the `noSelfPair` variant on every candidate of a small
+sheet, where it wins only together with `above`). Defect-free drawings
+2473 of 2547 (2475 with the fix). Audit Q2 unchanged (71/89),
+goldens 50/50, O3 73. Suite 170/173 on the worker: the two Q2 census tests
+failed only because the worker's code was not a git checkout, so the gate
+could not restore the `CORPUS.json` it rewrites (the kernel now makes one).
+
+The leaderEndNear rise is a trade, accepted with this entry: pc108 drew two
+pull-downs as islands and now draws them on copper (2 islands -> 2 leader
+ends); pc117 gains one while its total falls 19 -> 16. The cause was found
+in 11p: a detour ran along `mar.d1`'s row and turned 6 px before the pin, so
+d1's label had no clear end (not wires drawn after the labels, as first
+assumed; re-placing labels late changed nothing).
+
+Tests: `schematic-projection` "stage 11k" (pc93 `selfGroup`, eater6502-bench
+`noSelfPair`, disp-bargraph `noSpanEnds`), "stage 11l" (pc103 `stagger`),
+"stage 11n" (pc114 `bank`: islands 7 -> 0, pins 36 px apart, names and
+values on one line); each fails with its switch off.
+
+### Stages 11o-11q: keep-out strips, tree legs, pin rows, shunt order, retry order (2026-12-23)
+
+What changed, each judged by the sheet's own cost where it can lose:
+- 11o, pendant strips: the strip between a seated shunt and the pin it sits
+  beside belongs to their net; other nets' trunks treat it as a collision
+  (z80-pd-bench: lr6's trunk ran between dip1 and pd0..pd3). A net whose
+  trunk still fails keeps its pendant legs before falling back to labels.
+- 11o, tree legs: a tree leg that crosses another net tries the next nearest
+  pins first (lab-delay-off-timer: the LED joins the Darlington at npn_8's
+  collector, not npn_7's). Because the moved leg can cost a later net,
+  every candidate whose trees moved a leg also runs without the move
+  (lab-phase-shift went 0 -> 1 at the first gate; fixed).
+- 11p, pin rows: no trunk stub or detour run may stop within 12 px of
+  another net's pin on its own row (pc108 leaderEndNear 2 -> 0, pc117
+  16 -> 13).
+- 11q, shunt order: two like shunts stacked in one column swap places when
+  their nets interleave and the swap nests them (the OLED's SDA and SCL
+  pull-ups: rpu_scl was an island on the 70-calculator family). A twin
+  candidate and a post-variant, also with `upright`, since the span test
+  misjudges some layouts (70-calculator/circuit.json 1 -> 2 as a default).
+- 11q, retry order: nets whose trunk failed are retried compact first, as
+  a post-variant (lab-push-pull, lab-astable-tone, lab-counter-timer,
+  lab-steam-train, lab-2bit-adc, lab-solar-cell; as a default it cost
+  board-prechin one).
+- 11q, big machines: past SHORT_FIRST_MAX_SYMBOLS the 11j pendant layout is
+  a candidate (pc118 25 -> 15; at 11j it only reshuffled the bus
+  pull-downs, after 11n-11p it seats them).
+
+Tried and dropped:
+- Re-placing labels after all wires (leader ends): nothing changed, the
+  cause was the detour above.
+- Facing pin pairs farther than PAIR_REACH, in label and trunk mode: on
+  76-multimeter each would cross three wires; on pc110 they took other
+  nets' space (10 -> 11).
+- Pairwise swaps of trunk slots in a gap: no sheet changed its total.
+
+Gate (Kaggle, b5d93e4, the 11q head): defects 257 -> 117 (fixable 109 +
+structural 8), islands 103 -> 12, label pairs 86 -> 64, crossings 66 -> 40,
+defect-free 2,458 -> 2,504 of 2,547; 0 sheets worse, 63 better. Audit Q2
+71/89 unchanged; goldens 50/50 equivalent. The suite did not finish inside
+Kaggle's 12 h (scoring, audit and goldens now take most of it); it runs in
+the PR's CI.
+
+Tests: `schematic-projection` "stage 11o" (z80-pd-bench `noPendGap`;
+lab-delay-off-timer `noTreeRetry`), "stage 11p" (pc108 `noPinRow`), "stage
+11q" (70-calculator attiny88 `shuntSwap`; lab-solar-cell and lab-2bit-adc
+clean only with the compact-first retry); each fails with its switch off.
+
+### Stage 11r: designators, idiom templates, per-sheet ceilings (2026-12-23)
+
+Owner rulings of 2026-12-23: designators where the id is generic; a
+recognised idiom is placed from its template as one more candidate, judged
+by the sheet's cost; idiom shape is reported beside the defect classes.
+
+- **Designators.** A part whose id is only `<kind>_<n>` (`resistor_11`,
+  `npn_5`, `timer_555_3`) is drawn as R2, Q1, U1; authored ids and declared
+  names stay. Numbered per prefix in id order, skipping designators an
+  authored name already uses. Net names follow (`npn_5.C` -> `Q1.C`). The
+  data model and exports keep the ids; instruments and ports have none.
+- **Idioms** (`src/model/schematic-idioms.js`): astable multivibrator, 555
+  astable, transistor switch, divider. In the corpus: switch 193, divider
+  79, 555 astable 42, astable 3, on 236 sheets.
+- **Idiom shape** (`scripts/schematic-idioms.mjs --shape`): the share of
+  textbook relations a drawing keeps (divider stacked in one column; 555
+  timing parts Ra, Rb, Ct top to bottom; load above the switching
+  transistor, base resistor left of it). 45.0% -> 64.3% on the 236 sheets.
+- **Templates** (`opts.idioms`, tried last in `projectChosen`, a tie goes to
+  the template; `noIdioms` turns them off): a divider stands in one column;
+  a 555's timing parts stand in one column on the discharge side, leads
+  meeting end to end, and on a generic 555 box the timing pins are put in
+  datasheet order (discharge, threshold, trigger) so the column does not
+  cross itself; a switch's load stands over the collector. Defects on the
+  236 sheets 5 -> 5 (lab-level-crossing 1 -> 0; lab-steam-train 0 -> 1 is
+  the TWIN_TRIES cap, it is 1 on master too).
+- **Level pairs.** Two pins on one row, a side pin facing the other, get one
+  straight wire: the trunk route put its trunk past both and left a spur
+  ending in nothing (lab-level-crossing's 555 control capacitor). Found on
+  the contact sheet, invisible to every metric.
+- **Per-sheet ceilings.** The ratchet file now holds `sheets` (each sheet's
+  defect count, absent = 0) and the ratchet test fails when any sheet draws
+  worse, so CI's required test catches what only the gate log showed.
+- **Visual check** (`scripts/schematic-contact-sheet.mjs --compare JSON`):
+  side-by-side drawings with and without a switch, HTML plus PNGs via
+  rsvg-convert. Sampling for a reviewer, not a gate.
+
+Gate (Kaggle, cdb62f6, 11r up to the level pairs): defects 117 -> 117, 64
+sheets better than master, 1 worse: school-miniorgan-107056 0 -> 1. The
+designators made its labels shorter, the placement moved R1, and the wiper
+bus must now cross the transistor net's trunk once (the other trunk order
+costs three). A ripple of label widths, accepted and held by the sheet's
+ceiling. Golden compare mean 73 -> 75.
+
+Later in 11r/11s (each checked on the sheets it touches, 0 worse):
+- Templates tried on the plain upright candidate and two runners-up
+  (pc82-mini-roulette 2 -> 0).
+- Op-amp art with anchors (inn/inp/out) and `opamp_pwr` (V+ / V- leads) for
+  multi-section chips wired on section 1 only; `boundAnchors`: anchors bind
+  only where they cover every wired terminal, else the box keeps its pin
+  planning (lab-2bit-adc went 0 -> 2 before that rule).
+- `stackSide` post-variant: a bundle between two stacked chips faces one
+  side, the lower chip in reverse partner order, so the U wires nest
+  (pc106 5 -> 4).
+- 555 boxes show datasheet pin names (TRIG, THR, DIS, CV); the long names
+  ran together on every row (found on the contact sheet).
+- `light_path` drawn as a dashed arrow from emitter to receiver.
+- Sentinel set 73 -> 70, the six large defective sheets 50 -> 49.
+
+### Stage 11t: multi-unit chips per unit, op-amp idioms (2026-12-24)
+
+- `src/model/schematic-units.js`: a dual op-amp or quad gate is split at
+  the projection's input into one symbol per FULLY wired section (every
+  lead of the art reaches a pin; a terminal alone on its net does not
+  count), named after the chip (U1A, U1B). An op-amp's supply rides on unit
+  A (`opamp_pwr`); a gate chip's supply and any unused section go on a rest
+  box `<id>:P`. `restoreUnits` gives the symbols `part` / `unit` and the
+  chip's own terminal names back, so the audit and the read-back gates map
+  `s.part ?? s.id` and the pin name onto the solver unchanged.
+- A candidate, not a default: forced on every sheet the units cost 80 ->
+  102 on the 66 sheets with such chips (machines' glue gates scatter,
+  pc118 15 -> 28); judged against the boxes by the cost, 80 -> 73, 0 worse.
+- Op-amp idioms (inverting, non-inverting) recognised on the units and
+  templated: the feedback resistor over the triangle lead to lead from -
+  to OUT, the input resistor level with - or the ground resistor
+  continuing the feedback row; a mirrored triangle is turned back. The
+  group tries ten offsets; on crowded sheets all collide (PLAN task 5).
+- The goldens (drawn with whole chips) and both exporters (one component
+  per part) project with `noUnits`.
+- 73 sheets with multi-unit chips or op-amps against the 11r gate rows:
+  defects 81 -> 63, label pairs 51 -> 33, 0 worse, 7 better (pc109 7 -> 1,
+  pc106 5 -> 1, pc110 10 -> 6); part of that is 11s.
+- Idiom survey (recognises on the units now): on the 35 op-amp sheets 4
+  inverting and 4 non-inverting stages; idiom shape kept 38.2% -> 79.4%
+  with the templates.
+- A divider feeding exactly one side pin of a chip or amplifier (a
+  comparator's reference) stands beside that pin, its leads meeting at the
+  tap level with it (`noDividerBeside` switches it off). On the 35 op-amp
+  sheets: tap level with the fed pin 5 -> 7 of 16 dividers, defects 6 -> 6;
+  one divider (lab-opamp-blinker) lost its column to another candidate.
+- `earth` drawn as the earth sign (8 radio sheets, 0 -> 0).
+- `alignParallel`: two-lead parts on the same two nets stacked in one
+  column (or standing in one row) face the same way; tried on the final
+  drawing, kept if the cost falls.
+- Sentinel set (170 sheets, <= 60 symbols) against the 11s gate rows:
+  70 -> 63, 0 worse (pc106 4 -> 1, pc112 1 -> 0, z80-bench 3 -> 2).
+
+### Stage 11u: candidate budgets (2026-12-25)
+
+The PR of 11j-11t ran CI past GitHub's six hours: the baselines test took
+11,046 s (master 304 s), electrical correspondence 11,941 s (master 866 s).
+A single layout costs what it did on master (pc109: 7 s vs 8 s); the sheets
+draw many more of them (pc109: 28 layouts, 15 s each; master 2-3), and the
+11t units candidate first ran a whole search of its own (lab-opamp-gain 2 ->
+64 layouts). `layoutCount` (exported) and the readability rows' new
+`layouts` / `opts` / `units` fields measure this without the machine's load.
+- Units: on sheets up to CANDIDATE_MAX_SYMBOLS a full search of their own;
+  above it they are drawn with the boxes' winning options plus three
+  template bases; none past 70 symbols. pc109: 4 units layouts, 7 -> 1
+  defect. 35 op-amp sheets: idiom shape 76.5%, defects 6 (unchanged).
+- Sheets past FOREST_DIRECT_SYMBOLS try post-variants on the chosen layout
+  only (pc109 28 -> 22 box layouts).
+- Op-amp templates on a crowded sheet make room below, or seat the group
+  below its columns (both judged by cost; the textbook drawing of
+  lab-opamp-gain exists now but costs one crossing elsewhere).
+- golden-check accepts a light path drawn as an optical arrow (lab-liquid-
+  level: the 3c91364 gate's 49/50).
+- Gate on 3c91364 (11t): 257 -> 97 defects, 2,506 defect-free, 1 worse
+  (school-miniorgan, accepted in 11r).

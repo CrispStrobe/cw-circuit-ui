@@ -8,12 +8,13 @@ start; move it to `HISTORY.md` when it lands.
 
 ## State (2026-12-22)
 
-- **Schematics:** 2,547 corpus sheets, 257 readability defects on master
-  = 241 fixable + 16 structural (1,976 on 2026-12-19), 2,458 sheets
-  defect-free. Truth audit clean,
-  50/50 goldens equivalent, O3 agreement 73 %. On the 50 golden circuits
-  ours have 33 defects, the hand drawings 38. Per-stage ledger:
-  `docs/SCHEMATIC-READABILITY-PLAN.md` (stages 1 to 11i).
+- **Schematics:** 2,547 corpus sheets, about 190 readability defects after
+  stages 11j-11n (192 = 185 fixable + 7 structural at the gate, before the
+  ttl-clock-module fix; 257 after 11i, 1,976 on 2026-12-19), 2,475 sheets
+  defect-free. Truth audit clean, 50/50 goldens equivalent, O3 agreement
+  73 %. On the 50 golden circuits ours have 16 defects, the hand drawings
+  38. Per-stage ledger: `docs/SCHEMATIC-READABILITY-PLAN.md` (stages 1 to
+  11n). Full gates run on a Kaggle CPU kernel (`DEV.md` says how).
 - **Interop:** every exporter round-trips the sample exactly (KiCad sch/net,
   EAGLE, EasyEDA, SPICE, LTspice, Wokwi, Circuit JSON); importers never drop
   an unknown part (`generic_ic`).
@@ -29,34 +30,48 @@ start; move it to `HISTORY.md` when it lands.
 
 Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
 
-1. **Machine sheets after 11i** (pc118 25, pc117 19, pc110 18, pc109 16,
-   pc114 15).
-   - What is left: point-to-point gate wires drawn as labels (`inv2.3Y` →
-     `or1.1A`), islands of single gates, crossings on pc118 (8).
-   - Start by listing each broken pair's two pins: side, position,
-     distance. Then find which routing step refused it.
+1. **Machine sheets after 11q** (pc117 12, pc110 10, pc109 7, pc118 15).
+   - Most remaining label pairs are long control lines (100-1300 px), which
+     people label too; the fixable part is crossings on bundles between
+     stacked chips (pc109: pc.q0..q3 -> buf_pc on alternating sides) and two
+     chips driving one LED column.
+   - Use `scripts/schematic-probe.mjs` per sheet; judge with
+     `scripts/schematic-quick.mjs`, gate only the PR head.
    - Done when: the gate shows fewer defects and no sheet worse.
-2. **Candidate choice sees only `layoutCost`, an approximation of the
-   scorer.**
-   - Its text classes are approximate; for example pc106's `pairFirst`
-     candidate scores 4 but is not chosen (5).
-   - Make `layoutCost` count `textOnCopper`, `textOnLeader` and
-     `leaderEndNear` exactly as the scorer does.
-   - Done when: the candidates chosen on the corpus equal the scorer-best
-     candidate on at least 95 % of the sheets that have candidates.
-3. **Mid-size sheets (11–60 symbols, about 160 defects).** Shunts still
+2. **Upright pendants beside a switch bank** (pc98 ra1, pc99): the
+   resistor's signal lead is at its top, so its leg passes the next switch
+   pin and is refused. Seat it with the signal lead facing the pin row.
+3. **Mid-size sheets (11–60 symbols).** Shunts still
    placed away from their net (`board-prechin`: two dividers on adjacent ADC
    pins), island/crossing trades. List them by class with
    `scripts/schematic-sheets.mjs --from <rows> --where 'r.symbols > 10 && r.symbols <= 60'`.
-4. **Circuit idioms (owner decision needed before building).** An astable
-   multivibrator (`lab-astable-tone`) scores 2 but has no recognisable
-   shape.
-   - It needs templates for known topologies, plus a new oracle to judge
-     them; the scorer cannot see shape.
-   - Ask the owner (interview style, with options) before starting.
-5. **Textbook conventions from the KiCad panel:** connector/header
-   orientation, op-amp feedback drawn above the amp. Each must hold on
-   several sheets first (`AGENTS.md` 4.3).
+4. **Multi-unit chips: the rest (stage 11t landed the split).**
+   `src/model/schematic-units.js` draws each fully wired section as its own
+   triangle or gate (U1A, U1B), the supply on unit A of an op-amp or on a
+   rest box `:P` of a gate chip, as a candidate the cost judges. Open:
+   - Machines keep their boxes (units scatter the glue gates: pc118 15 -> 28
+     when forced). Units placed near the pins they serve, then judge again.
+   - The goldens and both exporters still draw whole chips (`noUnits`);
+     redraw the 10 goldens with multi-unit chips per unit, then drop it there.
+5. **Op-amp idioms: seat them during placement.** The inverting /
+   non-inverting templates (11t) work where there is room (lab-opamp-gain
+   u1A); on a crowded sheet every offset collides (its u1B). Seat an
+   idiom's parts as one cluster in the grid instead of moving them after;
+   add follower and comparator-with-reference.
+6. **More idiom templates where the survey shows misses**: 555 astable
+   without Rb or with a potentiometer as Ra (lab-hearing-sweep,
+   lab-pitch-probe); the switch's load above the collector costs a defect
+   on most sheets, so look at which route it costs first (contact sheet).
+
+7. **Found on the contact sheet, scored 0 by every metric** (visual review
+   of 8 random clean sheets, 2026-12-24):
+   - `earth` now has its glyph (11t), but on the ground net it also gets a
+     GND port on its own lead. Dropping that port needs the three read-back
+     checks (audit, rendered-netlist, electrical-correspondence) to count an
+     earth glyph as its net's ground sign; they join by label text today.
+   - The optical arrow crosses bodies when emitter and receiver sit apart
+     (lab-colour-sensor): pull them together in placement.
+   - Measure each with a new scorer class first (count per sheet), then fix.
 
 Known structural limits (do not chase them):
 - DIP-switch pull-down banks cost 0+1+…+(n−1) crossings in any placement

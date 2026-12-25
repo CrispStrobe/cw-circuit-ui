@@ -73,7 +73,9 @@ export function sha256(file) {
 export function loadCircuit(file) {
   resetIds();
   const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
-  const proj = projectSchematic(c.parts, c.resolvedNets);
+  // the goldens draw a multi-unit chip as one box (drawn before stage 11t),
+  // so the comparison stays like for like
+  const proj = projectSchematic(c.parts, c.resolvedNets, { noUnits: true });
   const electrical = c.parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter');
   const ids = new Set(electrical.map(p => p.id));
   const netSize = new Map();
@@ -259,6 +261,8 @@ export function checkGolden(golden, examples) {
   const pins = []; // {ref, key, x, y, netId, live, sym}
   for (const g of golden.symbols) {
     const ps = projById.get(g.id);
+    // a light path (no pins) is drawn as an optical arrow, not a symbol
+    if (!ps && (proj.opticalLinks || []).some(l => l.id === g.id)) continue;
     if (!ps || g.id === '__implicit_gnd__') { err('sym', `golden symbol ${g.id} is not a projected part`); continue; }
     if (g.kind && g.kind !== ps.kind) err('sym', `${g.id}: golden says kind ${g.kind}, circuit says ${ps.kind}`);
     if (![0, 90, 180, 270].includes(g.rot || 0)) err('pin', `${g.id}: rot ${g.rot} not in 0/90/180/270`);

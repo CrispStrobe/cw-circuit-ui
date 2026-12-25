@@ -481,7 +481,7 @@ test('a pull-down on a 3-pin line sits beside a pin of its net, joined by copper
 
 test('a divider stands beside its pin: VCC part over GND part, node level with the pin (11e)', () => {
   const { parts, nets } = shuntSheet(true);
-  const p = projectSchematic(parts, nets, { layout: { pendant: true, multiPendant: true, noFlow: true } });
+  const p = projectSchematic(parts, nets, { noUnits: true, layout: { pendant: true, multiPendant: true, noFlow: true } });
   const up = p.symbols.find(s => s.id === 'ntc'), down = p.symbols.find(s => s.id === 'rdiv');
   const pin = p.symbols.find(s => s.id === 'u1').pins.find(q => q.netId === 'node');
   assert.equal(up.x, down.x, 'one vertical stack');
@@ -510,13 +510,13 @@ test('a chip fed through a bank of series resistors stands beyond the bank (11f)
     { id: 'back', terminals: [{ part: 'gate', terminal: '1y' }, { part: 'sr', terminal: 'ser' }] },
   ];
   const at = (opts) => {
-    const p = projectSchematic(parts, nets, { layout: opts });
+    const p = projectSchematic(parts, nets, { noUnits: true, layout: opts });
     const x = id => p.symbols.find(s => s.id === id).x;
     return { gate: x('gate'), rs: ['ra', 'rb', 'rc'].map(x) };
   };
   const on = at({});
   assert.ok(on.rs.every(x => Math.abs(on.gate - x) > 60), 'the chip is not stacked in the resistors\' column');
-  const hub = projectSchematic(parts, nets, { layout: {} }).symbols.find(s => s.id === 'sr').x;
+  const hub = projectSchematic(parts, nets, { noUnits: true, layout: {} }).symbols.find(s => s.id === 'sr').x;
   assert.ok(on.rs.every(x => Math.sign(x - hub) === Math.sign(on.gate - hub) && Math.abs(on.gate - hub) > Math.abs(x - hub)),
     'hub, then the resistors, then the chip');
   const off = at({ noBehind: true });
@@ -535,7 +535,7 @@ test('stage 11i: on an overflowing box, two-pin-net pins keep the side facing th
   const away = (pairFirst) => {
     resetIds();
     const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
-    const p = projectSchematic(c.parts, c.resolvedNets, { layout: { noFlow: true, machineSweep: true, pairFirst } });
+    const p = projectSchematic(c.parts, c.resolvedNets, { noUnits: true, layout: { noFlow: true, machineSweep: true, pairFirst } });
     const byNet = new Map();
     for (const s of p.symbols) for (const q of s.pins) if (q.netId) {
       if (!byNet.has(q.netId)) byNet.set(q.netId, []);
@@ -554,4 +554,228 @@ test('stage 11i: on an overflowing box, two-pin-net pins keep the side facing th
   const before = away(false), after = away(true);
   assert.ok(before >= 10, `without pairFirst bus pins push pair pins to the far side (${before}; else this proves nothing)`);
   assert.ok(after <= before / 3, `with pairFirst they face their partner (${before} -> ${after})`);
+});
+
+// ── stage 11j: machine sheets get the maze and shunts beside their pin ────
+
+test('stage 11j: machine sheets route with the maze and seat shunts beside their pin', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const at = (name) => root && path.join(root, name, 'circuit.json');
+  if (!root || !existsSync(at('pc117-microcoded-machine')) || !existsSync(at('pc110-the-machine'))) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../scripts/schematic-readability.mjs');
+  const score = (name, opts) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(at(name), 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, ...opts }));
+  };
+  // pc117 (81 symbols): bus pull-downs were islands until 11d's shunt
+  // placement ran on machines too
+  const pendants = score('pc117-microcoded-machine', {});
+  const plain = score('pc117-microcoded-machine', { layout: { noFlow: true, machineSweep: true, pairFirst: true } });
+  assert.ok(pendants.islands < plain.islands, `shunts beside their pin: islands ${plain.islands} -> ${pendants.islands}`);
+  // pc110 (89 symbols): the maze wires pairs the shape search left as labels
+  const maze = score('pc110-the-machine', {});
+  const noMaze = score('pc110-the-machine', { noMaze: true });
+  assert.ok(maze.brokenPairs < noMaze.brokenPairs, `the maze on a machine: label pairs ${noMaze.brokenPairs} -> ${maze.brokenPairs}`);
+});
+
+// ── stages 11k-11m: same-package nets, span ends, banks, exact cost ──────
+
+const corpusSheet = async (t, name) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, name);
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return null; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  return (opts) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, ...opts }));
+  };
+};
+
+test('stage 11k: a net inside one package keeps its pins together (selfGroup)', async (t) => {
+  const score = await corpusSheet(t, 'pc93-nand-is-universal/circuit.json');
+  if (!score) return;
+  // 3y drives 4a and 4b of the same 74HC00: as separate groups 4y sat between
+  // them and its wire crossed the comb twice
+  const off = score({ layout: { noFlow: true } }), on = score({ layout: { noFlow: true, selfGroup: true } });
+  assert.ok(off.crossings >= 2, `apart: ${off.crossings} crossings (else this proves nothing)`);
+  assert.equal(on.crossings, 0, 'together: none');
+});
+
+test('stage 11k: gate outputs to gates of the same chip sit on one side (6502 bench)', async (t) => {
+  const score = await corpusSheet(t, 'eater6502-bench/circuit.json');
+  if (!score) return;
+  const off = score({ layout: { noFlow: true, noSelfPair: true } }), on = score({ layout: { noFlow: true } });
+  assert.ok(off.brokenPairs > 0, `opposite sides: ${off.brokenPairs} label pairs`);
+  assert.equal(on.brokenPairs + on.islands, 0, 'one side: one short wire each');
+});
+
+test('stage 11k: the gap order sees a pin on the row where another trunk ends', async (t) => {
+  const score = await corpusSheet(t, 'disp-bargraph/circuit.json');
+  if (!score) return;
+  // P2.6 -> k6 and P2.7 -> k7, each one row lower: a bus shifted by one row
+  const off = score({ layout: { noFlow: true, noSpanEnds: true } }), on = score({ layout: { noFlow: true } });
+  assert.ok(off.crossings >= 2, `blind to span ends: ${off.crossings} crossings`);
+  assert.equal(on.crossings, 0, 'trunks staggered the right way');
+});
+
+test('stage 11l: pull-downs step out along their row when the spot beside the pin is taken', async (t) => {
+  const score = await corpusSheet(t, 'pc103-accumulator/circuit.json');
+  if (!score) return;
+  const base = { pendant: true, multiPendant: true, noFlow: true };
+  const off = score({ layout: base }), on = score({ layout: { ...base, stagger: true } });
+  assert.ok(off.islands > 0, `beside the pin only: ${off.islands} islands`);
+  assert.equal(on.islands, 0, 'stepped out: every pull-down on copper');
+});
+
+test('stage 11n: a switch bank spreads to 36 px and every pull-down sits in its line', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'pc114-alu-flags/circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const run = (layout) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    const proj = projectSchematic(c.parts, c.resolvedNets, { layout });
+    return { proj, score: scoreSchematic(proj) };
+  };
+  const off = run({ multiPendant: true, noFlow: true }), on = run({ multiPendant: true, noFlow: true, bank: true });
+  assert.ok(off.score.islands >= 5, `18 px banks: ${off.score.islands} pull-downs adrift`);
+  assert.equal(on.score.islands, 0, 'every pull-down on copper');
+  const bLo = on.proj.symbols.find(s => s.id === 'b_lo');
+  assert.ok(bLo.bank, 'b_lo is a bank');
+  const ys = bLo.pins.filter(p => p.side === 'right').map(p => p.y).sort((a, b) => a - b);
+  for (let i = 1; i < ys.length; i++) assert.equal(ys[i] - ys[i - 1], 36, 'bank pins 36 px apart');
+  // where the line above is clear the name and value share it; elsewhere
+  // they fall back to the usual spots
+  const oneLine = on.proj.symbols.filter(s => s.bankText && s.valueAt && s.labelAt?.dy === s.valueAt.dy);
+  assert.ok(oneLine.length >= 4, `${oneLine.length} pull-downs with name and value on one line`);
+});
+
+test('stage 11o: no trunk runs between a pull-down and its pin; a failed net keeps its legs', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'z80-pd-bench/circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const run = (layout) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    const proj = projectSchematic(c.parts, c.resolvedNets, { layout, noUnits: true });
+    return { proj, score: scoreSchematic(proj) };
+  };
+  const base = { multiPendant: true, noFlow: true, bank: true };
+  const off = run({ ...base, noPendGap: true }), on = run(base);
+  assert.ok(off.score.islands >= 5, `a trunk through the gap: ${off.score.islands} islands`);
+  assert.equal(on.score.islands, 0, 'dip1 and pd0..pd3 on copper');
+  // each pull-down is joined to its switch by one straight leg
+  for (const id of ['pd0', 'pd1', 'pd2', 'pd3']) {
+    const a = on.proj.symbols.find(s => s.id === id).pins.find(p => p.name === 'a');
+    const leg = on.proj.wires.find(w => w.netId === a.netId && (w.segments || []).some(seg => seg.some(q => q.x === a.x && q.y === a.y)));
+    assert.ok(leg, `${id} has a leg`);
+  }
+});
+
+test('stage 11o: a tree leg that crosses tries the other pins first', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'lab-delay-off-timer/circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const run = (layout) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { layout }));
+  };
+  // the LED cathode joins the Darlington's collectors: from npn_7 its leg
+  // crosses the emitter wire, from npn_8 it crosses nothing
+  assert.equal(run({ upright: true, noTreeRetry: true }).crossings, 1);
+  assert.equal(run({ upright: true }).crossings, 0);
+});
+
+test('stage 11p: no wire stops just short of another net\'s pin on its row', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'pc108-memory-walker/circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const run = (layout) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, layout }));
+  };
+  // b17's detour ran along mar.d1's row and turned 6 px before it; the
+  // d1 label then had nowhere to end clear of copper
+  const base = { multiPendant: true, noFlow: true, bank: true };
+  assert.equal(run({ ...base, noPinRow: true }).leaderEndNear, 2);
+  const on = run(base);
+  assert.equal(on.leaderEndNear, 0);
+  assert.equal(on.islands + on.brokenPairs + on.crossings, 0);
+});
+
+test('stage 11q: like pull-ups stacked in interleaving order swap places', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, '70-calculator/circuit.attiny88.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const run = (layout) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    const proj = projectSchematic(c.parts, c.resolvedNets, { layout });
+    return { proj, score: scoreSchematic(proj) };
+  };
+  // the OLED's SDA pull-up stacked above its SCL one: SCL's net spans
+  // SDA's lower pin, so SCL became labels and rpu_scl an island
+  const off = run({ upright: true }), on = run({ upright: true, shuntSwap: true });
+  assert.equal(off.score.islands, 1);
+  assert.equal(on.score.islands, 0);
+  const y = (p, id) => p.symbols.find(s => s.id === id).y;
+  assert.ok(y(off.proj, 'rpu_sda') < y(off.proj, 'rpu_scl'));
+  assert.ok(y(on.proj, 'rpu_scl') < y(on.proj, 'rpu_sda'), 'SCL pull-up now nearest the OLED');
+});
+
+test('stage 11q: failed nets retried compact first where that is cheaper', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  if (!root || !existsSync(path.join(root, 'lab-solar-cell/circuit.json'))) { t.skip('no example corpus'); return; }
+  const { scoreSchematic, DEFECT_KEYS } = await import('../src/model/schematic-score.js');
+  // both had one crossing: a long pair detour, retried first in net order,
+  // took the only path of a compact net
+  for (const name of ['lab-solar-cell', 'lab-2bit-adc']) {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(path.join(root, name, 'circuit.json'), 'utf8')));
+    const sc = scoreSchematic(projectSchematic(c.parts, c.resolvedNets));
+    const total = DEFECT_KEYS.reduce((n, k) => n + (sc[k] || 0), 0);
+    assert.equal(total, 0, `${name}: ${total} defects`);
+  }
+});
+
+test('stage 11r: a 555 astable and a divider drawn from their textbook templates', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  if (!root || !existsSync(path.join(root, '51-555-astable/circuit.json'))) { t.skip('no example corpus'); return; }
+  const { scoreSchematic, DEFECT_KEYS } = await import('../src/model/schematic-score.js');
+  const draw = (name, opts) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(path.join(root, name, 'circuit.json'), 'utf8')));
+    const p = projectSchematic(c.parts, c.resolvedNets, opts);
+    return {at: (id) => p.symbols.find(s => s.id === id), defects: DEFECT_KEYS.reduce((n, k) => n + (scoreSchematic(p)[k] || 0), 0)};
+  };
+  // r1 (Ra, VCC -> discharge), r2 (Rb, discharge -> threshold), c1 (Ct):
+  // one column, top to bottom, beside the chip; no defect for it
+  const column = (d) => d.at('r1').x === d.at('r2').x && d.at('r2').x === d.at('c1').x &&
+    d.at('r1').y < d.at('r2').y && d.at('r2').y < d.at('c1').y;
+  const on = draw('51-555-astable', {});
+  assert.ok(column(on), '555 timing parts in one column, Ra Rb Ct');
+  assert.equal(on.defects, 0);
+  assert.ok(!column(draw('51-555-astable', {noIdioms: true})), 'without templates the column is not drawn');
+  // a divider: both resistors in one column, r1 (to VCC) above r2
+  const stacked = (d) => d.at('r1').x === d.at('r2').x && d.at('r1').y < d.at('r2').y;
+  assert.ok(stacked(draw('37-voltage-divider-basic', {})));
+  assert.ok(!stacked(draw('37-voltage-divider-basic', {noIdioms: true})));
 });

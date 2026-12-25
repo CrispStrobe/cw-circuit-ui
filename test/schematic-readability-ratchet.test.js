@@ -1,4 +1,5 @@
-// Readability ratchet: corpus totals of each legibility defect may only fall.
+// Readability ratchet: corpus totals of each legibility defect may only fall,
+// and no sheet may draw worse than its ceiling (`sheets`, absent = 0).
 //
 // The truth gates (schematic-geometry-corpus, the correspondence gates) say a
 // drawing is CORRECT. They cannot say it is READABLE, and the drawings were
@@ -48,6 +49,13 @@ test('readability defects never rise above the ratchet', { skip }, async () => {
   assert.deepEqual(risen, [], 'legibility regressed');
   assert.ok(now.defectFree >= ratchet.totals.defectFree,
     `defect-free drawings fell: ${ratchet.totals.defectFree} -> ${now.defectFree}`);
+  // per sheet (the totals can fall while one sheet gets worse): every
+  // sheet at or under its ceiling, a sheet not listed at 0
+  if (ratchet.sheets) {
+    const worse = rows.filter(r => r.defects > (ratchet.sheets[r.file] ?? 0))
+      .map(r => `${r.file}: ${ratchet.sheets[r.file] ?? 0} -> ${r.defects}`);
+    assert.deepEqual(worse, [], 'sheets drawn worse than their ceiling');
+  }
   const fallen = DEFECT_KEYS.filter(k => now[k] < ratchet.totals[k]);
   if (fallen.length) {
     console.log(`# readability improved (${fallen.join(', ')}): lower the ratchet in this change`);

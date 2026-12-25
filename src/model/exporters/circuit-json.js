@@ -291,7 +291,8 @@ export function toCircuitJson(circuit, opts = {}) {
   // ── optional schematic projection ───────────────────────────────
   if (schematic) {
     const resolvedNets = Array.isArray(circuit.resolvedNets) ? circuit.resolvedNets : [];
-    const projection = projectSchematic(circuitParts, resolvedNets);
+    // one schematic component per source component: chips stay whole
+    const projection = projectSchematic(circuitParts, resolvedNets, { noUnits: true });
     const sch = { components: 0, ports: 0, traces: 0, labels: 0, texts: 0 };
     const netlistPartById = new Map(netlist.parts.map(p => [p.partId, p]));
     const schematicComponentByPart = new Map();

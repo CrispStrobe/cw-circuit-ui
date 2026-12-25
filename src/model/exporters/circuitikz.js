@@ -116,7 +116,7 @@ function emitBox(symbol, out) {
 export function toCircuitikz(circuit, opts = {}) {
   const parts = circuit.parts || [];
   const nets = selectedNets(circuit);
-  const projection = projectSchematic(normalizeParts(parts, nets), nets);
+  const projection = projectSchematic(normalizeParts(parts, nets), nets, { noUnits: true });
   const substituted = [];
   const unsupported = [];
   const omitted = parts.filter(p => INFRASTRUCTURE.has(p.kind))

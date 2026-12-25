@@ -112,7 +112,7 @@ function projUF(projection, resolvedNets = [], parts = []) {
     for (const pin of sym.pins) {
       if (!pin.netId) continue;
       if (!byNet.has(pin.netId)) byNet.set(pin.netId, []);
-      byNet.get(pin.netId).push(tKey(sym.id, pin.name));
+      byNet.get(pin.netId).push(tKey(sym.part ?? sym.id, pin.name));
     }
   }
   // A vcc/gnd part is drawn as the power PORTS on its net. A port of the
@@ -542,7 +542,7 @@ test('MUTATION PROOF: instrument uses same registry on both sides', () => {
   const projTerminals = new Set();
   for (const sym of proj.symbols) {
     for (const pin of sym.pins) {
-      if (pin.netId) projTerminals.add(tKey(sym.id, pin.name));
+      if (pin.netId) projTerminals.add(tKey(sym.part ?? sym.id, pin.name));
     }
   }
   assert.deepEqual(
