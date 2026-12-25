@@ -1468,3 +1468,7 @@ draw many more of them (pc109: 28 layouts, 15 s each; master 2-3), and the
   Sentinels <= 30 symbols vs the 1ef1a74 rows: 57 -> 51, 0 worse
   (60-retro-console 3 -> 2, 61-console-pong 1 -> 0, eater6502-full-build
   2 -> 1; z80-bench 3 -> 2 from the small-sheet units search).
+- Rows-only gate on 812488f (master after #305 + pairFirst): 98 defects,
+  2,506 / 2,547 defect-free, worse 1 (school-miniorgan, accepted in 11r),
+  13,116 s. Ratchet rebuilt from these rows (41 sheets). Baselines
+  unchanged.
