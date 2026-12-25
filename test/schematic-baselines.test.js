@@ -156,8 +156,14 @@ describe('reviewed schematic baselines', () => {
 
   test('rendering twice gives the same bytes (no id or ordering leak)', () => {
     const [rel] = BASELINE_CASES[0];
-    const a = renderCircuitFile(path.join(examplesRoot, rel));
-    const b = renderCircuitFile(path.join(examplesRoot, rel));
+    // two real drawings: the test harness caches projections (_setup.js)
+    const was = process.env.SCHEMATIC_CACHE;
+    process.env.SCHEMATIC_CACHE = '0';
+    let a, b;
+    try {
+      a = renderCircuitFile(path.join(examplesRoot, rel));
+      b = renderCircuitFile(path.join(examplesRoot, rel));
+    } finally { if (was === undefined) delete process.env.SCHEMATIC_CACHE; else process.env.SCHEMATIC_CACHE = was; }
     assert.equal(a, b, 'the renderer is not deterministic — a baseline would churn forever');
   });
 

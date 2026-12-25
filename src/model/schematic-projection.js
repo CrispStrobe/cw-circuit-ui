@@ -124,7 +124,26 @@ const FUNCTION_NAME = /^(sda|scl|sck|sclk|mosi|miso|copi|cipo|cs|ss|ce|csn|nss|t
  *   The ENGINE nets — wires and breadboard strips already merged, so the
  *   schematic shows electrical truth, not drawing artifacts.
  */
+// A projection is a pure function of (parts, nets, options): a host may
+// install a cache ({get(key), set(key, result)}; key = the inputs as JSON).
+// The test harness does (test/_setup.js) so that the five test files that
+// draw the corpus share each drawing instead of making it five times.
+let projectionCache = null;
+export function setProjectionCache(cache) { projectionCache = cache; }
+
 export function projectSchematic(parts, nets, options = {}) {
+  if (!projectionCache || options.noCache) return projectSchematicUncached(parts, nets, options);
+  let key = null;
+  try { key = JSON.stringify([parts, nets, options]); } catch { /* cyclic input: no cache */ }
+  if (key == null) return projectSchematicUncached(parts, nets, options);
+  const hit = projectionCache.get(key);
+  if (hit) return hit;
+  const r = projectSchematicUncached(parts, nets, options);
+  projectionCache.set(key, r);
+  return r;
+}
+
+function projectSchematicUncached(parts, nets, options = {}) {
   // options.noMaze: the stage 11b maze fallback off (tests compare both)
   const mazeWas = mazeEnabled;
   mazeEnabled = !options.noMaze;
@@ -204,8 +223,9 @@ function projectChosen(parts, nets) {
     for (const [v, can] of [[{selfGroup: true}, f.selfHub], [{stagger: true}, f.staggerable], [{noSelfPair: true}, f.selfPaired], [{shuntSwap: true}, f.shuntSwappable], [{deferSort: true}, f.deferSortable], [{stackSide: true}, f.stackable]]) {
       if (layoutCost(layout) === 0) break;
       if (!can) continue;
-      // a big sheet (15 s a layout) tries them on the chosen layout only
-      for (const base of [opts, ...(isBig(parts) ? [] : runnersUp)]) {
+      // (stage 11u tried the chosen layout only on big sheets: pc110 6 -> 10,
+      // for a few layouts; a machine draws only 6-13 in all)
+      for (const base of [opts, ...runnersUp]) {
         if (Object.keys(v).every(k => base[k])) continue;
         const o = {...base, ...v}, g = layoutWithWidening(parts, nets, o);
         if (layoutCost(g) < layoutCost(layout)) { layout = g; opts = o; }
