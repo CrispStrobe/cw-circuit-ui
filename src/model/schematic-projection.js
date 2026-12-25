@@ -264,9 +264,9 @@ function projectChosen(parts, nets) {
       if (layoutCost(t) < layoutCost(best) || (!bestT && layoutCost(t) <= layoutCost(best))) { best = t; bestT = t; }
       if (bestT && layoutCost(best) === 0) break;
     }
-    return alignedParallel(best, parts, nets);
+    return facedChains(alignedParallel(best, parts, nets), parts, nets);
   }
-  return alignedParallel(chosen, parts, nets);
+  return facedChains(alignedParallel(chosen, parts, nets), parts, nets);
 }
 // Stage 11t: two-lead parts in parallel (the same two nets), stacked in
 // one column, drawn facing the same way, so their leads meet at the same
@@ -276,6 +276,14 @@ function alignedParallel(r, parts, nets) {
   if (layoutCost(r) === 0 || !r._flags?.parallel || !r._layoutOpts || r._layoutOpts.alignParallel) return r;
   const a = layoutWithWidening(parts, nets, {...r._layoutOpts, alignParallel: true});
   return layoutCost(a) < layoutCost(r) ? a : r;
+}
+// Stage 11w: two-lead parts turned to face their partners (see the pass
+// before "Close empty bands"). The cost does not see a wire looping round a
+// part, so the turned drawing is kept unless the cost rises.
+function facedChains(r, parts, nets) {
+  if (!r._flags?.chain || !r._layoutOpts || r._layoutOpts.faceChain) return r;
+  const a = layoutWithWidening(parts, nets, {...r._layoutOpts, faceChain: true});
+  return layoutCost(a) <= layoutCost(r) ? a : r;
 }
 let idiomTemplates = true;
 const IDIOM_TRIES = 2; // runners-up a template is also tried on
@@ -2316,6 +2324,46 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         if (sameCol) { if (o.flipped) delete o.flipped; else o.flipped = true; }
         else o.rot = o.rot === 90 ? 270 : 90;
       }
+    }
+  }
+
+  // Stage 11w: a two-lead part whose pins face away from their partners
+  // (an LED drawn anode-right with its driver to the left and its resistor
+  // to the right: both wires loop round it, pc98) swaps ends. See
+  // facedChains; parts in a parallel group keep alignParallel's choice.
+  {
+    const DIR = {left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1]};
+    const pk = (o) => o.pins.map(q => q.netId).sort().join('\u0000');
+    const count = new Map();
+    for (const o of symbols) if (o.pins.length === 2) count.set(pk(o), (count.get(pk(o)) ?? 0) + 1);
+    const behind = (q, x, y, side, self) => {
+      if (isSupplyNet(q.netId)) return 0;
+      const [dx, dy] = DIR[side] ?? [0, 0];
+      let n = 0;
+      for (const o of symbols) {
+        if (o === self) continue;
+        for (const r of o.pins) if (r.netId === q.netId && ((r.x - x) * dx + (r.y - y) * dy) < -30) n++;
+      }
+      return n;
+    };
+    for (const o of symbols) {
+      if (o.generic || o.pins.length !== 2 || PORT_KINDS.has(o.kind) || !o.pins.every(q => q.netId)) continue;
+      // a supply pin is a port glyph: it has no wire to loop (a resistor to
+      // ground under its LED, pc98)
+      if (o.pins.every(q => isSupplyNet(q.netId)) || count.get(pk(o)) > 1) continue;
+      const [p1, p2] = o.pins;
+      const flat = p1.side === 'left' || p1.side === 'right';
+      const upright = !flat && (o.rot === 90 || o.rot === 270);
+      if (!flat && !upright) continue;
+      const now = behind(p1, p1.x, p1.y, p1.side, o) + behind(p2, p2.x, p2.y, p2.side, o);
+      if (!now) continue;
+      const then = behind(p1, p2.x, p2.y, p2.side, o) + behind(p2, p1.x, p1.y, p1.side, o);
+      if (then >= now) continue;
+      flags.chain = true;
+      if (!opts.faceChain) continue;
+      [p1.x, p2.x, p1.y, p2.y, p1.side, p2.side] = [p2.x, p1.x, p2.y, p1.y, p2.side, p1.side];
+      if (flat) { if (o.flipped) delete o.flipped; else o.flipped = true; }
+      else o.rot = o.rot === 90 ? 270 : 90;
     }
   }
 

@@ -1472,3 +1472,15 @@ draw many more of them (pc109: 28 layouts, 15 s each; master 2-3), and the
   2,506 / 2,547 defect-free, worse 1 (school-miniorgan, accepted in 11r),
   13,116 s. Ratchet rebuilt from these rows (41 sheets). Baselines
   unchanged.
+
+### Stage 11w (2026-12-26)
+
+- `faceChain`: a two-lead part whose pins face away from their partners
+  (more partner pins than 30 px behind the pin's facing) swaps ends:
+  mirrored when flat, rot 90 <-> 270 when upright. A supply pin counts 0
+  (a port glyph has no wire); parallel groups keep alignParallel's choice.
+  Tried on the final drawing, kept on cost <= (the cost cannot see a wire
+  looping round a part). Backtracks on the 75 sheets of 21-60 symbols
+  29 -> 25; sentinels <= 60 symbols 59 -> 59, 0 worse.
+- Mostly rejected for one extra defect: pc98 turned has 0 backtracks and
+  12 fewer bends, but one new crossing (rb1's pull-down leg over rb3's).

@@ -78,6 +78,9 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
      (a two-lead part flips to face its partner after placement, kept on
      cost <=), not a per-kind case. A 10 px threshold counts ordinary jogs
      (68 on the small sheets): keep 30.
+     Stage 11w added the rule (`faceChain`, kept on cost <=): 29 -> 25.
+     Left: the turned drawing often gains one crossing (pc98). Next: turn
+     part by part, or re-seat the pull-downs the turn crosses.
    - The optical arrow crosses bodies when emitter and receiver sit apart
      (lab-colour-sensor): pull them together in placement.
    - Measure each with a new scorer class first (count per sheet), then fix.
