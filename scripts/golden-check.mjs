@@ -261,6 +261,8 @@ export function checkGolden(golden, examples) {
   const pins = []; // {ref, key, x, y, netId, live, sym}
   for (const g of golden.symbols) {
     const ps = projById.get(g.id);
+    // a light path (no pins) is drawn as an optical arrow, not a symbol
+    if (!ps && (proj.opticalLinks || []).some(l => l.id === g.id)) continue;
     if (!ps || g.id === '__implicit_gnd__') { err('sym', `golden symbol ${g.id} is not a projected part`); continue; }
     if (g.kind && g.kind !== ps.kind) err('sym', `${g.id}: golden says kind ${g.kind}, circuit says ${ps.kind}`);
     if (![0, 90, 180, 270].includes(g.rot || 0)) err('pin', `${g.id}: rot ${g.rot} not in 0/90/180/270`);
