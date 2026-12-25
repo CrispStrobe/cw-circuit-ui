@@ -665,7 +665,7 @@ test('stage 11o: no trunk runs between a pull-down and its pin; a failed net kee
   const run = (layout) => {
     resetIds();
     const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
-    const proj = projectSchematic(c.parts, c.resolvedNets, { layout });
+    const proj = projectSchematic(c.parts, c.resolvedNets, { layout, noUnits: true });
     return { proj, score: scoreSchematic(proj) };
   };
   const base = { multiPendant: true, noFlow: true, bank: true };

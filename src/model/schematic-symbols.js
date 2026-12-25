@@ -533,7 +533,7 @@ export function artReachesPins (art, localPins) {
  */
 export function opticalArrow(from, to) {
   const dx = to.x - from.x, dy = to.y - from.y;
-  const len = Math.hypot(dx, dy);
+  const len = dist(dx, dy);
   if (len < 60) return null;
   const ux = dx / len, uy = dy / len, cut = 28;
   const a = {x: from.x + ux * cut, y: from.y + uy * cut};
