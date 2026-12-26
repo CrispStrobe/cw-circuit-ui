@@ -16,23 +16,25 @@ export function createPCKeyboard(send, {lockEvents = false} = {}) {
     /** Whether the event was for the PC. */
     onKey(event) {
       const released = event.type === 'keyup';
+      // The key events of React 16, which some hosts use, have no `code` of their own.
+      const code = event.code ?? event.nativeEvent?.code;
       // Shift and Tab leaves the screen, so that the keyboard is no trap.
-      if (event.code === 'Tab' && event.shiftKey) return false;
+      if (code === 'Tab' && event.shiftKey) return false;
       if (event.metaKey) {
         // The browser keeps its shortcuts, and macOS then omits the release of the letters.
         release();
         return false;
       }
-      const codes = pcScanCodes(event.code, released);
+      const codes = pcScanCodes(code, released);
       if (!codes) return false;
-      if (lockEvents && event.code === 'CapsLock') {
-        if (send(pcScanCodes(event.code), false)) send(pcScanCodes(event.code, true), false);
+      if (lockEvents && code === 'CapsLock') {
+        if (send(pcScanCodes(code), false)) send(pcScanCodes(code, true), false);
         return true;
       }
       if (released) {
-        if (!held.delete(event.code)) return false;
+        if (!held.delete(code)) return false;
         send(codes, false);
-      } else if (send(codes, held.has(event.code))) held.add(event.code);
+      } else if (send(codes, held.has(code))) held.add(code);
       return true;
     },
     release

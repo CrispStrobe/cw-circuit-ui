@@ -93,6 +93,11 @@ test('the PC gets a release for every key which it took', () => {
   key(keyboard, 'keydown', 'ShiftLeft');
   assert.equal(key(keyboard, 'keydown', 'KeyC', {metaKey: true}), false);
   assert.deepEqual(sent.splice(0), [[0x2a], [0xaa]]);
+  // React 16 only has the code on the browser's own event.
+  assert.equal(keyboard.onKey({type: 'keydown', key: 'x', nativeEvent: {code: 'KeyX'}}), true);
+  assert.equal(keyboard.onKey({type: 'keyup', key: 'x', nativeEvent: {code: 'KeyX'}}), true);
+  assert.equal(keyboard.onKey({type: 'keydown', key: 'Tab', shiftKey: true, nativeEvent: {code: 'Tab'}}), false);
+  assert.deepEqual(sent.splice(0), [[0x2d], [0xad]]);
   key(keyboard, 'keydown', 'KeyH');
   keyboard.release();
   assert.deepEqual(sent.splice(0), [[0x23], [0xa3]]);
