@@ -153,6 +153,9 @@ function projectSchematicUncached(parts, nets, options = {}) {
   // options.noIdioms: no stage 11r idiom templates (tests compare both)
   const idiomsWas = idiomTemplates;
   idiomTemplates = !options.noIdioms;
+  // options.noBigVariants: no final-drawing variants on big sheets (11x-machines-2)
+  const bigVarWas = bigVariants;
+  bigVariants = !options.noBigVariants;
   // options.layout: lay out exactly these candidate options, no choosing
   // (experiments and tests that need one candidate's drawing)
   // options.noUnits: multi-unit chips stay one box (stage 11t off)
@@ -186,7 +189,9 @@ function projectSchematicUncached(parts, nets, options = {}) {
       return layoutCost(units) <= layoutCost(boxes) ? units : boxes;
     }
     designatorOverride = des;
-    const o = boxes._layoutOpts ?? {};
+    // (a machine's boxes may have won with a part mirrored by the final
+    // variants: that id names a box, not a unit)
+    const o = nSymbols(parts) > UNITS_PLAIN_SYMBOLS ? withoutFinal(boxes._layoutOpts) : boxes._layoutOpts ?? {};
     let best = boxes;
     // op-amp stages are recognised on the units only: their templates get
     // the boxes' options and two plain bases (as projectChosen's 11r tries)
@@ -196,12 +201,15 @@ function projectSchematicUncached(parts, nets, options = {}) {
       {pendant: true, multiPendant: true, noFlow: true, upright: true, idioms: true}] : [];
     const seen = new Set();
     for (const lo of [o, ...tpl].filter(x => { const k = JSON.stringify(x, Object.keys(x).sort()); return !seen.has(k) && seen.add(k); })) {
-      const u = restoreUnits(layoutWithWidening(split.parts, split.nets, lo), split.units);
+      let u = layoutWithWidening(split.parts, split.nets, lo);
+      // a machine's one units layout gets the final variants as well
+      if (lo === o && nSymbols(parts) > UNITS_PLAIN_SYMBOLS) u = finalVariants(u, split.parts, split.nets);
+      u = restoreUnits(u, split.units);
       if (layoutCost(u) <= layoutCost(best) && (best === boxes || layoutCost(u) < layoutCost(best))) best = u;
       if (best !== boxes && layoutCost(best) === 0) break;
     }
     return best;
-  } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; designatorOverride = desWas; }
+  } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; designatorOverride = desWas; bigVariants = bigVarWas; }
 }
 let designatorOverride = null;
 // pc109 (61) gains from units. Stage 11x: past UNITS_PLAIN_SYMBOLS a sheet
@@ -246,7 +254,10 @@ function projectChosen(parts, nets) {
   // Not on the four 60+ symbol machines: one more full layout there costs
   // seconds (pc118 6 -> 10 s) for a part or two.
   layout = unwired(layout, parts, nets);
-  if (!UPRIGHT_PARTS || layout.symbols.length > UPRIGHT_MAX_SYMBOLS) return layout;
+  // Stage 11x-machines-2: a big sheet tries the final-drawing variants too
+  // (lane orders, a part mirrored, two like parts swapped), each kept only
+  // if the cost falls (pc117 9 -> 7, pc110 6 -> 5)
+  if (!UPRIGHT_PARTS || layout.symbols.length > UPRIGHT_MAX_SYMBOLS) return finalVariants(layout, parts, nets);
   let up = layoutWithWidening(parts, nets, {...opts, upright: true});
   // stage 11q: standing pull-ups may interleave only once they stand
   if (layoutCost(up) > 0 && !opts.shuntSwap && (up._flags?.shuntSwappable || layout._flags?.shuntSwappable)) {
@@ -283,9 +294,9 @@ function projectChosen(parts, nets) {
 // alone, with two-pin nets first on their box (pairFirst), then together.
 // Kept if the cost falls. (In the variant loop before the upright pass
 // they won less: what they fix is in the final drawing.)
-function laneVariants(r, parts, nets) {
+function laneVariants(r, parts, nets, big = false) {
   const o = r._layoutOpts, f = r._flags ?? {};
-  if (!o || o.toggleFlip || o.swapPos || layoutCost(r) === 0 || r.symbols.length > CROSS_FLIP_MAX_SYMBOLS) return r;
+  if (!o || o.toggleFlip || o.swapPos || layoutCost(r) === 0 || (!big && r.symbols.length > CROSS_FLIP_MAX_SYMBOLS)) return r;
   const vs = [[{channelOrder: true}, f.channelOrder], [{farFirst: true}, f.farFirst], [{fineGrid: true}, f.routeTight]]
     .filter(([v, can]) => can && !Object.keys(v).every(k => o[k])).map(([v]) => v);
   if (!vs.length) return r;
@@ -306,8 +317,8 @@ function laneVariants(r, parts, nets) {
 // is tried mirrored, alone; the cheapest drawing is kept if the cost falls.
 // Only on drawings with a crossing, so a clean sheet draws no more layouts.
 const CROSS_FLIP_TRIES = 6;
-function crossFlipped(r, parts, nets) {
-  if (!r._layoutOpts || r._layoutOpts.toggleFlip || r._layoutOpts.swapPos || r.symbols.length > CROSS_FLIP_MAX_SYMBOLS) return r;
+function crossFlipped(r, parts, nets, big = false) {
+  if (!r._layoutOpts || r._layoutOpts.toggleFlip || r._layoutOpts.swapPos || (!big && r.symbols.length > CROSS_FLIP_MAX_SYMBOLS)) return r;
   const m = scoreSchematic(r, {details: true});
   const xs = m.details?.crossings ?? [];
   if (!xs.length) return r;
@@ -337,6 +348,16 @@ function crossFlipped(r, parts, nets) {
 }
 const CROSS_SWAP_TRIES = 4;
 const CROSS_FLIP_MAX_SYMBOLS = 60;
+// the same two passes on a sheet past CROSS_FLIP_MAX_SYMBOLS (its own
+// entry, so the small-sheet path is unchanged)
+let bigVariants = true;
+function finalVariants(r, parts, nets) {
+  if (!bigVariants || !isBig(parts)) return r;
+  return crossFlipped(laneVariants(r, parts, nets, true), parts, nets, true);
+}
+// options a drawing's final variants added, which name ITS parts (a units
+// layout drawn with the boxes' options must not mirror a box's id)
+const withoutFinal = (o) => { const {toggleFlip, swapPos, ...rest} = o ?? {}; return rest; };
 // Stage 11t: two-lead parts in parallel (the same two nets), stacked in
 // one column, drawn facing the same way, so their leads meet at the same
 // sides without crossing (lab-hum-finder's R1 beside SW1). Tried on the
