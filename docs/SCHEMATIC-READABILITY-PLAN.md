@@ -1699,6 +1699,9 @@ Tried and dropped (numbers on the chosen options unless said):
   cost, row gap): the defaults are best or near it on pc117; on pc118 and
   pc110 a few settings were 1-3 cheaper before the post-variants, too
   noisy to keep as candidates.
+- The final variants also on the first runner-up (its own `unwired` and
+  variants, the cheaper kept): no sheet better, pc109 1 again (the boxes
+  then start the units from the runner-up's options), +12..35 layouts.
 - `unitsNear` (PLAN task 4: a chip's supply box moved beside its first
   unit after placement, nothing else moved): pc110's units sheet shrinks
   3334 -> 2614 px and the supply boxes stand by their chips, but the
@@ -1708,6 +1711,10 @@ Open: pc118's and pc117's glue (inv2/and3/and4) between the ROMs and the
 buffers' /OE and the registers' clocks: long pairs whatever the order;
 pc118's carry add_l.cout -> add_h.cin (1,500 px, one column); pc110's
 clock gating (and3, or1, or2) to pc/mar clk.
+
+Baselines that change: pc110 (boxes again, 5; the units drawing is 6),
+pc109 (units, ir.clk and inv_b:A.1y laid first), pc117 (channelOrder),
+pc118 (pairsFirst). Looked at: no spur, no loop round a box.
 
 Test: `schematic-projection` "stage 11x-machines-2" (pc118: pairsFirst
 lowers the crossings and the total).
