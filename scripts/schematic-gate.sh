@@ -21,6 +21,13 @@ work=$(mktemp -d "$GATE_OUT/gate.XXXXXXXX")
 pending=''
 trap 'rm -rf "$work"; if [[ -n $pending ]]; then rm -f "$pending"; fi' EXIT
 
+run_golden() {
+  local script=$1
+  shift
+  if [[ -n ${GOLDEN_DIR:-} ]]; then set -- "$@" --dir "$GOLDEN_DIR"; fi
+  env -u EXAMPLES_DIR node "$script" "$@"
+}
+
 # Keep one unfiltered log. All pipeline stages, including tee, must
 # succeed before the tracked ceilings are replaced.
 {
@@ -34,15 +41,13 @@ trap 'rm -rf "$work"; if [[ -n $pending ]]; then rm -f "$pending"; fi' EXIT
     node scripts/schematic-gate.mjs audit "$GATE_OUT/audit-$NEW.json" "$rows"
 
     # Goldens bind the app's examples by source hash, not the corpus copy.
-    gd=()
-    if [[ -n ${GOLDEN_DIR:-} ]]; then gd=(--dir "$GOLDEN_DIR"); fi
     echo "== goldens"
-    env -u EXAMPLES_DIR node scripts/golden-check.mjs "${gd[@]}" | tee "$work/goldens"
+    run_golden scripts/golden-check.mjs | tee "$work/goldens"
     awk '/^[0-9]+ \/ [0-9]+ goldens electrically equivalent$/ && $1 == $3 && $1 >= 50 { ok=1 } END { exit !ok }' "$work/goldens"
     echo "== compare"
-    env -u EXAMPLES_DIR node scripts/golden-compare.mjs "${gd[@]}" | tee "$work/compare"
+    run_golden scripts/golden-compare.mjs | tee "$work/compare"
     grep -Eq '^mean[[:space:]]+[0-9]+' "$work/compare"
-    env -u EXAMPLES_DIR node scripts/golden-compare.mjs --floor "${gd[@]}" | tee "$work/floor"
+    run_golden scripts/golden-compare.mjs --floor | tee "$work/floor"
     grep -Eq '^total[[:space:]]+[0-9]+' "$work/floor"
 
     if [[ ${3:-} == --suite ]]; then
