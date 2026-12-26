@@ -892,3 +892,41 @@ test('stage 11x-small-2: a carry out sent to the side of the gate it drives (pin
   assert.ok(off.crossings > 0, `cout facing left: ${off.crossings} crossing`);
   assert.equal(on.crossings, 0, 'cout facing u4B: none');
 });
+
+// ── stage 11x-small-3: boxes trade places, strict trees, stacked faces ───
+
+test('stage 11x-small-3: two chip boxes of one height trade places (swapPos)', async (t) => {
+  const score = await corpusSheet(t, 'i8086-blink/circuit.json');
+  if (!score) return;
+  // the two 74HC138s, then the RAM and the ROM: the select lines nest
+  const base = { deferSort: true, upright: true, fineGrid: true };
+  const sum = (s) => s.islands + s.brokenPairs + s.crossings;
+  const off = score({ noUnits: false, layout: base });
+  const on = score({ noUnits: false, layout: { ...base, swapPos: [['deci', 'decm'], ['rom86', 'ram86']] } });
+  assert.equal(on.crossings, 0, 'the decoders and memories swapped: no crossing');
+  assert.ok(sum(on) < sum(off), `${sum(off)} -> ${sum(on)}`);
+});
+
+test('stage 11x-small-3: trees take no crossing (treeStrict)', async (t) => {
+  const score = await corpusSheet(t, 'z80-pd-bench/circuit.json');
+  if (!score) return;
+  // a12, then a3, then d0 crossed d2 on the memory chips' right side
+  const base = { multiPendant: true, noFlow: true, bank: true };
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, treeStrict: true } });
+  assert.ok(off.crossings > 0, `trees as before: ${off.crossings} crossing`);
+  assert.equal(on.crossings, 0, 'strict trees: none');
+});
+
+test('stage 11x-small-3: stacked boxes face each other (stackFace)', async (t) => {
+  const score = await corpusSheet(t, 'board-prechin-a2-learning-board/circuit.json');
+  if (!score) return;
+  // sr1's q outputs split over both sides: two label pairs and a loop
+  // round the box; all on the matrix rows' side, nested
+  const base = { pendant: true, multiPendant: true, noDivider: true, noFlow: true, stagger: true };
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, stackFace: true } });
+  assert.ok(off.brokenPairs > 0, `q outputs split: ${off.brokenPairs} pairs`);
+  assert.equal(on.brokenPairs, 0, 'facing the matrix: none');
+  assert.ok(on.islands + on.brokenPairs + on.crossings < off.islands + off.brokenPairs + off.crossings);
+});
