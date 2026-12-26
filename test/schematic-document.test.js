@@ -30,7 +30,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { Circuit } from '../src/model/circuit.js';
 import { projectSchematic } from '../src/model/schematic-projection.js';
-import { renderSchematicSvg } from '../src/model/schematic-svg.js';
+import { renderSchematicSvg, renderSchematicSvgFromProjection } from '../src/model/schematic-svg.js';
 import { CIRCUIT_EXPORTS, runExport } from '../src/model/exporters/registry.js';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -139,6 +139,15 @@ describe('X0.4: the saved schematic stands on its own', () => {
     // the 74hc595 is a labelled box (generic), the resistor is not.
     assert.ok(r.generic >= 1 && r.generic < r.symbols,
       `generic=${r.generic} of ${r.symbols} — either everything or nothing is a box`);
+  });
+
+  it('a drawing returned by a worker saves the same document without another layout', () => {
+    const { parts, resolvedNets: nets } = bench();
+    const projection = structuredClone(projectSchematic(parts, nets));
+    const document = renderSchematicSvg({ parts, nets });
+    assert.deepEqual(renderSchematicSvgFromProjection(projection), document);
+    projection.symbols[0].label = 'PROJECTED_ONLY';
+    assert.match(renderSchematicSvgFromProjection(projection).svg, /PROJECTED_ONLY/);
   });
 
   it('draws at the projection\'s own coordinates, not a second layout', () => {

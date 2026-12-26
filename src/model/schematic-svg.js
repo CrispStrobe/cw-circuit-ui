@@ -94,7 +94,12 @@ export function renderSchematicSvg({ parts = [], wires = [], nets = null }, opts
     return {...part, terminals};
   });
   // opts.projection: projectSchematic options (probes render one candidate)
-  const p = projectSchematic(normalizedParts, netList, opts.projection);
+  return renderSchematicSvgFromProjection(projectSchematic(normalizedParts, netList, opts.projection), opts);
+}
+
+// Panel saves and reports already have the complete drawing. Serialize it
+// directly, without running a second layout or capturing the viewport.
+export function renderSchematicSvgFromProjection(p, opts = {}) {
   const boundsFor = s => {
     if (!s.generic && shapeFor(s.kind, s.params || {})) {
       return {left: s.x - 25, right: s.x + 25, top: s.y - 22, bottom: s.y + 22};

@@ -232,6 +232,8 @@ const STRINGS = {
   scopeSpectrumFoot:   { en: 'peak volts per component · second tap, a true sample series — not the drawing envelope', de: 'Spitzenspannung je Komponente · zweiter Abgriff, echte Abtastreihe — nicht die Zeichen-Hüllkurve' },
 
   // ── SchematicPanel ────────────────────────────────────────────────
+  schematicDrawing:    { en: 'Drawing schematic…', de: 'Schaltplan wird erstellt…' },
+  schematicFailed:     { en: 'Could not draw this schematic.', de: 'Der Schaltplan konnte nicht erstellt werden.' },
   schematicEmpty:      { en: 'the schematic mirrors the canvas — add parts to see it', de: 'der Schaltplan spiegelt die Arbeitsfläche — Bauteile hinzufügen' },
   schematicSaveSvg:    { en: '⤓ SVG', de: '⤓ SVG' },
   schematicSavePng:    { en: '⤓ PNG', de: '⤓ PNG' },

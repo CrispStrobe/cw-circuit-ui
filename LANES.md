@@ -1,4 +1,4 @@
-## Schematic connectivity, responsiveness and gate reliability — CLAIMED 2026-12-26
+## Schematic connectivity, responsiveness and gate reliability — CANDIDATE 2026-12-26
 
 Codex, branch `schem/dec26-coverage`. Scope covers schematic inputs in
 CircuitDesigner, panel projection and saves, schematic gate scripts and

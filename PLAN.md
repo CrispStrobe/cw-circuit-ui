@@ -19,20 +19,13 @@ start; move it to `HISTORY.md` when it lands.
   (67.6 %, first measured). Per-stage ledger:
   `docs/SCHEMATIC-READABILITY-PLAN.md` (stages 1 to 11z). Full gates run on
   a Kaggle CPU kernel in about 20 min since the line-rules router (`DEV.md`
-  says how).
+  says how). Gallery counts only: check imported pins separately in the
+  designer (SCHEM-PARITY, 2026-12-26).
 - **Interop:** every exporter round-trips the sample exactly (KiCad sch/net,
   EAGLE, EasyEDA, SPICE, LTspice, Wokwi, Circuit JSON); importers never drop
   an unknown part (`generic_ic`).
 
 ## Lanes in progress
-
-- **SCHEM-PARITY** (Codex, 2026-12-26). Use the circuit's resolved
-  connections in the designer, image saves and design report. Check
-  imported chips and long headers against the panel and exported SVG.
-  Keep costly projection off the interaction thread and reuse its drawing.
-- **SCHEM-GATE** (Codex, 2026-12-26). Make failed or incomplete schematic
-  runs fail the gate and protect the reviewed ratchet. Exercise failure
-  paths without changing the scorer, ceilings or drawings.
 
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
@@ -56,7 +49,14 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    overflow; z80-bench cpu.clk -> acia.e, i8086 ppi86.csb -> deci.y3b,
    lab-astable-tone. Most are structural in the current placement; see the
    "still open" notes of stages 11x-small-3 and 11x-machines-3.
-3. **Multi-unit chips: the rest (stage 11t landed the split).**
+3. **Check the exported drawing against the imported circuit.** Include
+   schematic-only pins and long headers. Compare visible connectivity
+   through copper, junctions and labels independently of pin net IDs.
+   Keep the private reference sheets outside the repository.
+   - Also review the upright resistors on pc98 (ra1) and pc99 visually.
+     Both now score zero. Check that the signal lead faces the switch
+     row without passing an adjacent pin before changing placement.
+4. **Multi-unit chips: the rest (stage 11t landed the split).**
    `src/model/schematic-units.js` draws each fully wired section as its own
    triangle or gate (U1A, U1B), the supply on unit A of an op-amp or on a
    rest box `:P` of a gate chip, as a candidate the cost judges. Open:
@@ -67,17 +67,17 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
      costs a defect on pc110's units drawing and two on pc109).
    - The goldens and both exporters still draw whole chips (`noUnits`);
      redraw the 10 goldens with multi-unit chips per unit, then drop it there.
-4. **Op-amp idioms: seat them during placement.** The inverting /
+5. **Op-amp idioms: seat them during placement.** The inverting /
    non-inverting templates (11t) work where there is room (lab-opamp-gain
    u1A); on a crowded sheet every offset collides (its u1B). Seat an
    idiom's parts as one cluster in the grid instead of moving them after;
    add follower and comparator-with-reference.
-5. **More idiom templates where the survey shows misses**: 555 astable
+6. **More idiom templates where the survey shows misses**: 555 astable
    without Rb or with a potentiometer as Ra (lab-hearing-sweep,
    lab-pitch-probe); the switch's load above the collector costs a defect
    on most sheets, so look at which route it costs first (contact sheet).
 
-6. **Found on the contact sheet, scored 0 by every metric** (visual review
+7. **Found on the contact sheet, scored 0 by every metric** (visual review
    of 8 random clean sheets, 2026-12-24):
    - `earth` now has its glyph (11t), but on the ground net it also gets a
      GND port on its own lead. Dropping that port needs the three read-back

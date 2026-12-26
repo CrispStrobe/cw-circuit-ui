@@ -142,9 +142,14 @@ test('compact: school-miniorgan has no blank band taller than two rows', (t) => 
 // on pc110) must be memoized on the circuit's content, not recomputed per frame.
 test('panel: the projection is memoized by circuit content', async () => {
   const { readFileSync } = await import('node:fs');
-  const src = readFileSync(path.join(here, '..', 'src', 'components', 'SchematicPanel.jsx'), 'utf8');
-  const body = src.slice(src.indexOf('export function SchematicPanel('));
-  assert.match(body, /useMemo\(\(\) => projectSchematic\(parts, nets\), \[key/, 'projection under useMemo keyed by content');
-  assert.doesNotMatch(body.slice(0, body.indexOf('useMemo')), /projectSchematic\(/, 'no unmemoized call before it');
+  const src = readFileSync(path.join(here, '..', 'src', 'hooks', 'useSchematicProjection.js'), 'utf8');
   assert.match(src, /JSON\.stringify\(\[parts, nets\]\)/, 'the key is the content');
+  assert.match(src, /const request = useMemo\([^;]+\[enabled, key \?\? parts, key \?\? nets\]/,
+    'stable projection request keyed by content');
+  assert.match(src, /useEffect\([^]*worker\.postMessage\(request\)[^]*\}, \[request, local\]\)/,
+    'one worker job per request');
+  assert.match(src, /return useMemo\([^]*projectSchematic\(request.parts, request.nets\)[^]*\[request, fallback, current\]/,
+    'the local projection is also memoized');
+  assert.doesNotMatch(src.slice(0, src.indexOf('return useMemo')), /projectSchematic\(/,
+    'no unmemoized projection');
 });
