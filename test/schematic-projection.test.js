@@ -782,3 +782,61 @@ test('stage 11r: a 555 astable and a divider drawn from their textbook templates
   assert.ok(stacked(draw('37-voltage-divider-basic', {})));
   assert.ok(!stacked(draw('37-voltage-divider-basic', {noIdioms: true})));
 });
+
+// ── stage 11x: lane variants and crossing repair on the final drawing ────
+
+test('stage 11x: trunks in a gap ordered by their rows (channelOrder)', async (t) => {
+  const score = await corpusSheet(t, 'pc97-logic-calculator/circuit.json');
+  if (!score) return;
+  // cd4511 qd -> rs_d runs between qb's and qf's trunks: by net id it had
+  // no track and became two labels
+  const base = { above: true, pendant: true, multiPendant: true, noFlow: true };
+  const off = score({ layout: base }), on = score({ layout: { ...base, channelOrder: true } });
+  assert.ok(off.brokenPairs > 0, `net-id order: ${off.brokenPairs} label pairs`);
+  assert.equal(on.brokenPairs + on.crossings, 0, 'row order: every pair on copper');
+});
+
+test('stage 11x: a display\'s common lines lead the MCU run, jogs in the lanes between wires', async (t) => {
+  const score = await corpusSheet(t, '76-multimeter/circuit.json');
+  if (!score) return;
+  const base = { pendant: true, multiPendant: true, stagger: true, upright: true, idioms: true };
+  const off = score({ layout: base }), far = score({ layout: { ...base, farFirst: true } });
+  const all = score({ layout: { ...base, farFirst: true, fineGrid: true } });
+  assert.ok(off.brokenPairs >= 3, `com0..com2 behind the resistor column: ${off.brokenPairs} label pairs`);
+  assert.ok(far.brokenPairs < off.brokenPairs, `com lines first: ${far.brokenPairs}`);
+  assert.equal(all.brokenPairs + all.crossings, 0, 'and the last one through the lane between two jogs');
+});
+
+test('stage 11x: one part mirrored removes a crossing (toggleFlip)', async (t) => {
+  const score = await corpusSheet(t, 'lab-hum-finder/circuit.json');
+  if (!score) return;
+  const base = { noForest: true, upright: true };
+  const off = score({ layout: base }), on = score({ layout: { ...base, toggleFlip: ['resistor_7'] } });
+  assert.ok(off.crossings > 0, `R1 as placed: ${off.crossings} crossing`);
+  assert.equal(on.crossings, 0, 'R1 mirrored: none');
+});
+
+// ── stage 11x: machine sheets: level pairs first, crossed bus nets as labels ──
+
+test('stage 11x: pc118 lays level pairs before trunks, and labels the multi-pin nets they still cross', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'pc118-eight-bit-machine', 'circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../scripts/schematic-readability.mjs');
+  const base = { noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, stagger: true, deferSort: true };
+  const draw = (extra) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, layout: { ...base, ...extra } }));
+  };
+  // net order: mar.q0's address trunk took the gap first, ram_l's o0..o3
+  // then crossed it once each on their way to inv3
+  const plain = draw({}), level = draw({ levelFirst: true });
+  assert.ok(level.crossings < plain.crossings, `levelFirst: crossings ${plain.crossings} -> ${level.crossings}`);
+  // the nets crossed after levelFirst (a ROM address line, the RAM data
+  // pull-down bank) drawn as labels: no defect for a 3+-pin net
+  const unwired = draw({ levelFirst: true, unwire: ['bb11:n-col-t31', 'bb12:n-col-t41', 'bb12:n-col-t43'] });
+  const total = (s) => s.islands + s.brokenPairs + s.crossings;
+  assert.ok(total(unwired) < total(level), `unwire: ${total(level)} -> ${total(unwired)}`);
+});

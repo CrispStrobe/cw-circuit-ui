@@ -1498,3 +1498,115 @@ draw many more of them (pc109: 28 layouts, 15 s each; master 2-3), and the
   led_carry's turn). eff5a34 also turns a part only where the turned art
   meets the swapped pins (a slide switch with one lead unused failed Q in
   CI). Gate on eff5a34: 97, per sheet identical to 84d9d46.
+
+### Stage 11x-small: lane variants and crossing repair (2026-12-26)
+
+Lane: the 35 sheets of up to 60 symbols with defects in the 84d9d46 rows
+(58 defects). Cause classes seen on the renders: a display's or matrix's
+lines labelled because their wires had no free track between two close
+columns (trunk order in a gap by net id; jogs only on box edges); a
+display's common lines wired straight to the MCU behind a column of
+segment resistors; single crossings where one two-lead part or switch is
+drawn the wrong way round; like parts in each other's place.
+
+- `channelOrder` (candidate): the trunks of a gap in the order their
+  stubs ask for (a net with a pin left of the gap at row y goes left of
+  every net spanning y, one with a pin on the right goes right of them),
+  tried first in the gap-order search, so it wins ties; also in gaps of
+  more than 24 nets, where the sort keys never ran. pc97 1 -> 0,
+  60-retro-console (stc) 2 -> 0, pc112 1 -> 0.
+- `farFirst` (candidate): inside an MCU's group, pins whose partner is
+  also reached through many of the group's other partners (com lines
+  past the segment resistors) lead the run, so their wires pass over the
+  resistor column. Flag: some group has pins with different such counts.
+- `fineGrid` (candidate): obstacle routes may also jog halfway between two
+  foreign wires inside the pins' span (lanes at least 16 px wide), and a
+  run closer than 9 px beside foreign copper costs 60 there (without it
+  com0 slid 4 px under com1). Flag: an obstacle route found no clear
+  shape or only a crossing one. As a default it costs many sheets (pc97
+  0 -> 2, z80-pd-bench 2 -> 4): only as a candidate.
+- `laneVariants`: the three, where flagged, tried on the FINAL drawing:
+  each alone, each with `pairFirst`, in pairs, all three; kept if the cost
+  falls. (In the variant loop before the upright pass they won less.)
+- `crossFlipped`: on a final drawing with crossings, each part with a pin
+  on a crossing's nets (up to 6) is tried mirrored (`toggleFlip`, the
+  placement's flip toggled before the pins are laid out, so art and pins
+  agree), and two like parts (same kind and pin count, one on each net)
+  trade places (`swapPos`, up to 4); the cheapest kept if the cost falls.
+- 35 sheets vs head-11w-84d9d46 rows (on bd9f83b = this lane + eff5a34):
+  defects 58 -> 29 (islands 8 -> 5, label pairs 30 -> 10, crossings
+  20 -> 14), worse 0, better 21: 76-multimeter x2 3 -> 0, 61-console-pong
+  3 -> 0, 78-a2-calculator 4 -> 2, 60-retro-console 2 -> 0 / 2 -> 1,
+  70-calculator x6 1 -> 0 (four of them a structural I²C crossing),
+  i8086-blink 4 -> 3, pc96 2 -> 1, pc97, pc112, 77-keypad, lab-beats,
+  lab-hum-finder, lab-push-pull, lab-steam-train 1 -> 0.
+  Layouts 4,890 -> 5,242 (+7%; a clean drawing draws none of them).
+- Not fixed: glue-logic chip-select pairs on the machine-like benches
+  (aurora65, eater6502, z80-bench, i8086: long pairs between units placed
+  far apart), the keypad pull-up islands of 78-a2 (the keypad's column has
+  no room for all eight pins on the MCU side), board-prechin, pc102,
+  school-miniorgan, lab-astable-tone. Swapping two gate units of z80-bench
+  costs two crossings elsewhere.
+
+### Stage 11x-machines (2026-12-26): the machine sheets (> 60 symbols)
+
+Three changes, each a variant judged by the sheet's cost, each only on
+sheets past FOREST_DIRECT_SYMBOLS (60), so no smaller sheet can change.
+
+- **Units on 70-100 symbols.** 11u stopped drawing multi-unit chips per
+  unit past 70 symbols, and pc110 lost 11t's 10 -> 6. Now a sheet of 71-100
+  symbols gets ONE units layout with the boxes' winning options (no
+  template bases; `UNITS_PLAIN_SYMBOLS`); it wins ties as before. pc110
+  10 -> 6; pc117 draws 22 with units and keeps its boxes; pc118 (117
+  symbols) is past the cap (22 with units, too). `noMachineUnits` turns it
+  off.
+- **`levelFirst`** (post-variant, flag `levelCrossed`, the chosen layout
+  only): straight wires between facing pins on one row are laid before
+  any trunk. In net order a strict trunk took the gap first and each of
+  them crossed it once (pc118: ram_l o0..o3 -> inv3 over mar.q0's address
+  trunk, four crossings). The flag is set where such a wire was refused
+  only for a crossing.
+- **`unwire`** (`unwired()`): the multi-pin nets that a wire crosses on
+  the chosen drawing are drawn as labels (a 3+-pin net in labels is no
+  defect, each crossing is one), up to two rounds, each kept only if the
+  cost falls. One round alone moved the crossings to the next address
+  line (pc118 15 -> 14, a1 instead of a0); after `levelFirst` it labels a
+  ROM address line and the RAM data pull-down bank. Then one more try:
+  the multi-pin nets with copper inside the box spanned by a label pair's
+  two pins, the room a pair route would need (pc117 12 -> 9: an island
+  and a leader end go, a crossing too; the seven pairs stay).
+
+| sheet | before | after | layouts |
+|---|---|---|---|
+| pc118-eight-bit-machine | 15 (isl 2, pairs 6, cross 7) | 10 (isl 2, pairs 6, cross 2) | 18 -> 22 |
+| pc117-microcoded-machine | 12 (isl 1, pairs 7, cross 3, leader 1) | 9 (pairs 7, cross 2) | 15 -> 18 |
+| pc110-the-machine | 10 (pairs 9, cross 1) | 6 (units: isl 2, pairs 2, cross 2) | 10 -> 13 |
+| pc109-fetch-cycle | 1 | 1 | 32 -> 32 |
+| pc106-control-matrix | 1 | 1 | 43 -> 43 |
+| five sheets > 60 symbols | 39 | 27 (islands 3 -> 4, pairs 23 -> 16, crossings 12 -> 7, leader ends 1 -> 0) | +10 |
+
+Quick check (the five sheets) against the head-11w-84d9d46 rows: worse 0,
+better 3. Sheets up to 60 symbols cannot change (every new path is behind
+`isBig` or past 70 symbols); the sentinel run <= 60 symbols (167 sheets)
+confirms it: 58 -> 58, worse 0. Search time on the Mac under load ~95: pc118 1,089 s for the whole
+search, pc117 579 s, pc110 488 s (base run 3,949 s for pc118 at a similar
+load; the load varies too much to compare). +10 layouts at ~15 s on an
+idle CI worker is ~2.5 min.
+
+Tried and dropped:
+- `growCap` (a generic box grows by the rows its column has room for,
+  45 px machine gaps leave one row each way): pc117 12 -> 19 as a default
+  (the provisional pin sides change the sweep; pins still faced away).
+- Unwiring the crossed nets without `levelFirst` on pc118: 15 -> 14 only.
+- The unwire tries on pc110's winning units layout: no candidate nets
+  (its crossings are pair against pair, its islands unit glue gates), 6 -> 6.
+
+Open on these sheets (cause classes seen, not fixed):
+- pc117/pc118 `inv2`: a 74HC04 between the ROMs and the bus buffers drives
+  the buffers' /OE lines 1,000+ px down the column (long pairs, labels) and
+  takes 7+ right-facing nets on a 7-row side (5a overflows to the left).
+- pc110 add.b0/b3 <- xorb.1y/4y: a bundle that nests without crossings
+  (trunks outermost-first) but loses its gap to earlier trunks.
+
+Test: `schematic-projection` "stage 11x" (pc118: levelFirst lowers the
+crossings; the unwire of the crossed nets lowers islands + pairs + crossings).
