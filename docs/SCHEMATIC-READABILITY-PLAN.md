@@ -1559,6 +1559,75 @@ drawn the wrong way round; like parts in each other's place.
   school-miniorgan, lab-astable-tone. Swapping two gate units of z80-bench
   costs two crossings elsewhere.
 
+### Stage 11x-small-2 (2026-12-26): glue parts beside the pin they serve
+
+Lane: the 18 sheets of up to 60 symbols with defects in the head-11x-2707e63
+rows (29 defects). The biggest shared class on the CPU benches: a glue gate
+(a unit of a 74hc00) placed a column or a chip away from the chip select it
+drives, its wire crossing another select line or falling back to labels.
+
+- `moveNear` (layout option): `[[part, partner, pin, dist]]` moves a part,
+  after every placement pass and before the bands close, so that its pin on
+  the partner pin's net stands `dist` px out from that pin, level with it
+  (else up to two pin pitches up or down), where its box hits no other part.
+- `nearMoved` (final try): on a drawing with defects, a small part (a gate
+  unit of up to three pins, a flat two-lead part, not a pendant) at one end
+  of a label pair, of a crossing's two-pin net, or an island (to the nearest
+  side pin of each of its nets) is moved beside its partner's pin, mirrored
+  first (`toggleFlip`) where its pin faces the same way as the partner's.
+  Up to 6 tries, kept if the cost falls; a second round on the kept drawing.
+  z80-bench: glue1D beside ram.csb (the crossing with glue1C's rom.ceb wire
+  goes); eater6502-blink: glue2A beside glue2P.3a (the pair goes);
+  aurora65: glue2A beside glue2C (the crossing goes); 78-a2-calculator:
+  rp_c1 beside kp1.c1, and both keypad pull-up islands get copper.
+- `pinSide` (layout option, nearMoved's last tries): `[[box, pin, side]]`
+  sends a generic box's pin to its other side (the weakest plain pin there
+  trades places if the side is full); nearMoved tries it with the part
+  moved beside the pin there. pc99: u1.cout faced left, its OR gate u4B a
+  column away, the wire crossed s2's trunk; cout on the right with u4B
+  beside it, 1 -> 0.
+- `unwired` (stage 11x-machines) also as a final try on sheets up to 60
+  symbols: the multi-pin nets a wire crosses drawn as labels, kept if the
+  cost falls (pc96: b3's loop round swb crossed b0's trunk, 1 -> 0).
+- The units drawing of a 31-60 symbol sheet (one layout per base, no
+  projectChosen) gets crossFlipped, unwired and nearMoved too (pc99).
+
+Quick check, sheets <= 60 symbols with defects + canaries (152 sheets)
+against head-11x-2707e63: defects 29 -> 20 (islands 5 -> 3, label pairs
+10 -> 8, crossings 14 -> 9), worse 0, better 8: 78-a2-calculator 2 -> 0,
+eater6502-blink x2 1 -> 0, pc96 1 -> 0, pc99 1 -> 0, z80-bench x2 2 -> 1,
+aurora65 2 -> 1. Layouts 5,456 -> 5,504 (+0.9%; only drawings with a
+defect left draw them: pc99 +6, aurora65 +10, z80-bench +6 each).
+
+Tried and dropped:
+- A part above (below) a top (bottom) pin, its lead turned toward the
+  pin's column (lab-astable-tone: SW1 beside V1's + lead): 1 -> 2 / 3.
+- `pinSide` on box-to-box label pairs (z80-bench cpu.clk / acia.e, the
+  sr1 -> matrix row pairs of board-prechin): no gain; sr1's side is full
+  and its column has no room to grow (rtc above it).
+- Unwiring the trunk a chip-select wire crosses (eater6502-full-build:
+  ram.csb from glue1C over a4): the next address trunk takes the slot
+  (a4 -> a7 -> a9); glue1C moved to the left of the RAM meets a0's trunk.
+
+Open on these sheets (cause classes, not fixed):
+- Structural on the CPU benches: a chip select between memory chips
+  stacked in one column and a glue gate beside them; whichever side the
+  pin faces, a bus trunk joining the chips above and below passes it
+  (eater6502-full-build, z80-pd-bench's data/address crossing). Box-to-box
+  pairs across the bus (z80-bench cpu.clk -> acia.e, z80-pd ior1.1y ->
+  latch1.clk, i8086 ppi86.csb -> deci.y3b, rom86.ceb -> decm.y7b; the
+  last nests if ram86 and rom86 trade places, but then deci.g1 -> inv86A
+  goes to labels across both select trunks: 3 -> 3).
+- 60-retro-console (mega): com1/com2 interleave on the display's side; a
+  nesting route needs com2's wire outermost (a track past the box edge
+  lane), i.e. a router change.
+- board-prechin (4): sr1's q pins split over both sides, r_ntc a pendant
+  island; pc102 rd2 a pendant island (no free spot beside ram.d2);
+  school-miniorgan and lab-astable-tone as in 11x-small.
+
+Test: `schematic-projection` "stage 11x-small-2" (z80-bench: glue1D moved
+beside ram.csb drops the crossing; pc99: cout on u4B's side, no crossing).
+
 ### Stage 11x-machines (2026-12-26): the machine sheets (> 60 symbols)
 
 Three changes, each a variant judged by the sheet's cost, each only on

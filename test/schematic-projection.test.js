@@ -864,3 +864,31 @@ test('stage 11x-machines-2: pc118 routes the two-pin nets of its crossings befor
   assert.ok(first.crossings < plain.crossings, `pairsFirst: crossings ${plain.crossings} -> ${first.crossings}`);
   assert.ok(total(first) < total(plain), `pairsFirst: ${total(plain)} -> ${total(first)}`);
 });
+
+// ── stage 11x-small-2: a glue part moved beside the pin it serves ────────
+
+test('stage 11x-small-2: a glue gate beside the chip select it drives (moveNear)', async (t) => {
+  const score = await corpusSheet(t, 'z80-bench/circuit.json');
+  if (!score) return;
+  // glue1D (ram.csb) sat below the ROM; its wire up to ram.csb crossed
+  // glue1C's to rom.ceb. Mirrored and moved beside ram.csb: no crossing.
+  const base = { above: true, nearEdge: true, noFlow: true, deferSort: true, upright: true };
+  // drawn per unit (the glue gates are units of 74hc00 chips)
+  const off = score({ noUnits: false, layout: base });
+  const on = score({ noUnits: false, layout: { ...base, toggleFlip: ['glue1:D'], moveNear: [['glue1:D', 'ram', 'csb', 60]] } });
+  assert.ok(off.crossings > 0, `glue1D as placed: ${off.crossings} crossing`);
+  assert.equal(on.crossings, 0, 'beside ram.csb: none');
+  assert.ok(on.islands + on.brokenPairs + on.crossings < off.islands + off.brokenPairs + off.crossings);
+});
+
+test('stage 11x-small-2: a carry out sent to the side of the gate it drives (pinSide)', async (t) => {
+  const score = await corpusSheet(t, 'pc99-bcd-two-digit-calculator/circuit.json');
+  if (!score) return;
+  // u1.cout faced left, its OR gate (u4B) a column away: the wire crossed
+  // s2's trunk. cout on the right, u4B beside it: no crossing.
+  const base = { multiPendant: true, noFlow: true, bank: true, deferSort: true, upright: true };
+  const off = score({ noUnits: false, layout: base });
+  const on = score({ noUnits: false, layout: { ...base, moveNear: [['u4:B', 'u1', 'cout', 60]], pinSide: [['u1', 'cout', 'right']] } });
+  assert.ok(off.crossings > 0, `cout facing left: ${off.crossings} crossing`);
+  assert.equal(on.crossings, 0, 'cout facing u4B: none');
+});
