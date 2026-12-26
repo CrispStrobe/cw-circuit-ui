@@ -840,3 +840,27 @@ test('stage 11x: pc118 lays level pairs before trunks, and labels the multi-pin 
   const total = (s) => s.islands + s.brokenPairs + s.crossings;
   assert.ok(total(unwired) < total(level), `unwire: ${total(level)} -> ${total(unwired)}`);
 });
+
+// ── stage 11x-machines-2: final-drawing variants on the machine sheets ──
+
+test('stage 11x-machines-2: pc118 routes the two-pin nets of its crossings before any trunk (pairsFirst)', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'pc118-eight-bit-machine', 'circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../scripts/schematic-readability.mjs');
+  const base = { noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, stagger: true, deferSort: true,
+    levelFirst: true, unwire: ['bb11:n-col-t31', 'bb12:n-col-t41', 'bb12:n-col-t43'] };
+  const draw = (extra) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, layout: { ...base, ...extra } }));
+  };
+  // rom_hi.d2 -> inv2.4a and rom_hi.d3 -> and4.2a each crossed the ROM
+  // address line beside them (a 3-pin trunk laid first); laid before it,
+  // they cross nothing and the address line goes to labels
+  const total = (s) => s.islands + s.brokenPairs + s.crossings + s.leaderEndNear + s.textOnCopper;
+  const plain = draw({}), first = draw({ pairsFirst: ['bb12:n-col-b59', 'bb12:n-col-t60'] });
+  assert.ok(first.crossings < plain.crossings, `pairsFirst: crossings ${plain.crossings} -> ${first.crossings}`);
+  assert.ok(total(first) < total(plain), `pairsFirst: ${total(plain)} -> ${total(first)}`);
+});

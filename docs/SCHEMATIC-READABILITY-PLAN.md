@@ -1621,3 +1621,93 @@ Open on these sheets (cause classes seen, not fixed):
 
 Test: `schematic-projection` "stage 11x" (pc118: levelFirst lowers the
 crossings; the unwire of the crossed nets lowers islands + pairs + crossings).
+
+### Stage 11x-machines-2 (2026-12-26): final-drawing variants on the machine sheets
+
+Lane: the five sheets past FOREST_DIRECT_SYMBOLS (27 of the 56 defects in
+the head-11x-2707e63 rows). Every change runs only where `isBig(parts)`,
+so no sheet of up to 60 symbols can change (sentinel run below).
+
+- **Final variants on big sheets** (`finalVariants`): 11x-small's
+  `laneVariants` (channelOrder / farFirst / fineGrid, each alone, with
+  pairFirst, in pairs) and `crossFlipped` (a part mirrored, two like parts
+  swapped) were capped at 60 symbols, and the big-sheet path returned
+  before them. Now the chosen drawing of a big sheet gets them too, after
+  `unwired`. pc117 9 -> 7 (`channelOrder`: the ROM data lines to and3/inv2
+  in row order, two label pairs wired), pc110 6 -> 5 (`channelOrder` and
+  led_bus3 mirrored, on the BOXES: pc110 is now drawn as boxes, 5 against
+  the units' 6).
+- **`pairsFirst`** (`crossPairsFirst`, first of the final variants): the
+  two-pin nets of a crossing are routed before any trunk, crossing-free or
+  not at all (the trunk they crossed then finds another track, a tree, or
+  labels: a 3+-pin net in labels is no defect). All of them, then each
+  alone (up to 4), then one more round with the new drawing's crossings;
+  kept if the cost falls. pc118 10 -> 9: rom_hi.d2/d3 crossed the ROM
+  address line a5 (after `unwire` had taken a4, the crossings moved to the
+  next line each round); laid first they cross nothing, and ir_h becomes an
+  island (its q lines in labels): crossings 2 -> 1, pairs 6 -> 5, islands
+  2 -> 3.
+- **Units from the pre-variant options** (`_preFinal`): a big sheet's units
+  layout is drawn with the boxes' options BEFORE the final variants (they
+  name the boxes' parts and nets, and what helped the boxes need not help
+  the units: pc109 went 1 -> 2 when its units inherited `pairsFirst`), and
+  gets the final variants itself when it is within UNITS_VARIANT_MARGIN (3)
+  of the boxes (pc117's units are 22 against 7: no variants). pc109 1 -> 0
+  (units + `pairsFirst` on ir.clk and inv_b:A.1y).
+- `opts.noBigVariants` switches all of it off.
+
+| sheet | before | after | layouts |
+|---|---|---|---|
+| pc118-eight-bit-machine | 10 (isl 2, pairs 6, cross 2) | 9 (isl 3, pairs 5, cross 1) | 22 -> 33 |
+| pc117-microcoded-machine | 9 (pairs 7, cross 2) | 7 (pairs 5, cross 2) | 18 -> 30 |
+| pc110-the-machine | 6 (units: isl 2, pairs 2, cross 2) | 5 (boxes: pairs 5) | 13 -> 40 |
+| pc109-fetch-cycle | 1 (cross 1) | 0 | 32 -> 42 |
+| pc106-control-matrix | 1 (pair 1) | 1 | 53 -> 53 |
+| five sheets > 60 symbols | 27 | 22 | 138 -> 198 |
+
+Quick check against head-11x-2707e63 rows: the five sheets worse 0,
+better 4; the sentinel run <= 60 symbols (152 sheets) 29 -> 29, worse 0,
+and every sheet's layout count unchanged. +60 layouts on five sheets (on
+the lineRules router a machine layout is a few seconds). Search time on
+the Mac at load ~60: pc118 ~290 s, pc110 ~240 s, pc117 ~140 s.
+
+Tried and dropped (numbers on the chosen options unless said):
+- Units for one chip only (`unitsOnly`, the glue chip with the label
+  pairs): pc117 inv2 alone 12 -> 12 on the base options, 10 after a full
+  search (boxes 9); and4, and3, xorb alone 15-26; pc118 inv2 alone 17.
+  A gate unit between a ROM line and a far /OE pin keeps one long wire
+  either way.
+- `growSide` (a generic box gets as many rows per side as its partners
+  pull to one side, decided after the column balance, so the y packing
+  knows the height): inv2's 5a moves to the ROM side, but pc117 7 -> 12,
+  pc118 10 -> 22 on the chosen options, and as a post-variant it won
+  nowhere (pc109's units inherited it: 1 -> 2).
+- `pairsFirst` for the broken pairs (not the crossing ones): every pc117
+  pair alone 7 -> 8..12, all at once 31: a long pair route laid first
+  takes the gap from a bundle.
+- `partnerOrder` (two pins whose partners sit in one box ordered by the
+  partner's pin row): pc118's last crossing goes, a leader end comes;
+  pc117 7 -> 13 on the chosen options; as a post-variant 0 wins.
+- A second `unwired` round after the final variants: no candidate nets
+  on pc117, no gain elsewhere.
+- Routing a listed net's trunk first (`netsFirst`) on pc118: a long pair
+  wired (pairs 5 -> 4) labels three LED/resistor nets (islands 3 -> 6).
+- More machine candidates (shortFirst, bank, selfGroup, multiPendant
+  combinations): pc117 7 -> 9, pc118 9 -> 11. A candidate that is
+  cheaper before the post-variants is not cheaper after them.
+- Sweep parameter grid (column balance, long-column cost, same-column
+  cost, row gap): the defaults are best or near it on pc117; on pc118 and
+  pc110 a few settings were 1-3 cheaper before the post-variants, too
+  noisy to keep as candidates.
+- `unitsNear` (PLAN task 4: a chip's supply box moved beside its first
+  unit after placement, nothing else moved): pc110's units sheet shrinks
+  3334 -> 2614 px and the supply boxes stand by their chips, but the
+  routing changes (6 -> 7; pc109's units 1 -> 3). Not kept; it costs.
+
+Open: pc118's and pc117's glue (inv2/and3/and4) between the ROMs and the
+buffers' /OE and the registers' clocks: long pairs whatever the order;
+pc118's carry add_l.cout -> add_h.cin (1,500 px, one column); pc110's
+clock gating (and3, or1, or2) to pc/mar clk.
+
+Test: `schematic-projection` "stage 11x-machines-2" (pc118: pairsFirst
+lowers the crossings and the total).
