@@ -1579,7 +1579,7 @@ drives, its wire crossing another select line or falling back to labels.
   z80-bench: glue1D beside ram.csb (the crossing with glue1C's rom.ceb wire
   goes); eater6502-blink: glue2A beside glue2P.3a (the pair goes);
   aurora65: glue2A beside glue2C (the crossing goes); 78-a2-calculator:
-  rp_c1 beside the keypad's c2... the two pull-up islands get copper.
+  rp_c1 beside kp1.c1, and both keypad pull-up islands get copper.
 - `unwired` (stage 11x-machines) also as a final try on sheets up to 60
   symbols: the multi-pin nets a wire crosses drawn as labels, kept if the
   cost falls (pc96: b3's loop round swb crossed b0's trunk).
