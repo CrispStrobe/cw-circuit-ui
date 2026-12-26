@@ -1472,3 +1472,29 @@ draw many more of them (pc109: 28 layouts, 15 s each; master 2-3), and the
   2,506 / 2,547 defect-free, worse 1 (school-miniorgan, accepted in 11r),
   13,116 s. Ratchet rebuilt from these rows (41 sheets). Baselines
   unchanged.
+
+### Stage 11w (2026-12-26)
+
+- `faceChain`: a two-lead part whose pins face away from their partners
+  (more partner pins than 30 px behind the pin's facing) swaps ends:
+  mirrored when flat, rot 90 <-> 270 when upright. A supply pin counts 0
+  (a port glyph has no wire); parallel groups keep alignParallel's choice.
+  Tried on the final drawing, kept on cost <= (the cost cannot see a wire
+  looping round a part). Backtracks on the 75 sheets of 21-60 symbols
+  29 -> 25; sentinels <= 60 symbols 59 -> 59, 0 worse.
+- Mostly rejected for one extra defect: pc98 turned has 0 backtracks and
+  12 fewer bends, but one new crossing (rb1's pull-down leg over rb3's).
+- When turning all costs a defect, chains are tried one at a time (flagged
+  parts sharing a signal net, longest first, up to 4), then the ones that
+  cost nothing together. pc98 1 -> 0 (led1 + rl1 turn); backtracks
+  29 -> 23; sentinels <= 60 symbols 59 -> 58, 0 worse.
+- Rows-only gate on 84d9d46: 97 defects, 2,507 / 2,547 defect-free; the
+  only per-sheet change vs 11v is pc98 1 -> 0. Ratchet rebuilt (40 sheets).
+  Baseline pc114-alu-flags changed at equal cost, a trade: led_carry faces
+  its resistor (a loop gone), but sw0 -> r_sw0 became a label pair and
+  led_s0 gained a jog. Kept on cost <= means such trades pass; a
+  bends/backtrack tie-break would sort them: done in eff5a34 (at equal
+  cost a turn may not add labels or bends; pc114 now keeps sw0's wire and
+  led_carry's turn). eff5a34 also turns a part only where the turned art
+  meets the swapped pins (a slide switch with one lead unused failed Q in
+  CI). Gate on eff5a34: 97, per sheet identical to 84d9d46.

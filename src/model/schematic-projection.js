@@ -264,9 +264,9 @@ function projectChosen(parts, nets) {
       if (layoutCost(t) < layoutCost(best) || (!bestT && layoutCost(t) <= layoutCost(best))) { best = t; bestT = t; }
       if (bestT && layoutCost(best) === 0) break;
     }
-    return alignedParallel(best, parts, nets);
+    return facedChains(alignedParallel(best, parts, nets), parts, nets);
   }
-  return alignedParallel(chosen, parts, nets);
+  return facedChains(alignedParallel(chosen, parts, nets), parts, nets);
 }
 // Stage 11t: two-lead parts in parallel (the same two nets), stacked in
 // one column, drawn facing the same way, so their leads meet at the same
@@ -277,6 +277,39 @@ function alignedParallel(r, parts, nets) {
   const a = layoutWithWidening(parts, nets, {...r._layoutOpts, alignParallel: true});
   return layoutCost(a) < layoutCost(r) ? a : r;
 }
+// Stage 11w: two-lead parts turned to face their partners (see the pass
+// before "Close empty bands"). The cost does not see a wire looping round a
+// part, so the turned drawing is kept unless the cost rises.
+function facedChains(r, parts, nets) {
+  if (!r._flags?.chain || !r._layoutOpts || r._layoutOpts.faceChain) return r;
+  const cost = layoutCost(r);
+  // stage 11x: at equal cost a turn must not add labels or bends (pc114
+  // traded a loop for a label pair: led_carry faced its resistor, sw0 lost
+  // its wire to r_sw0)
+  const m0 = scoreSchematic(r);
+  const keeps = (x) => layoutCost(x) < cost || (layoutCost(x) === cost && (() => {
+    const m = scoreSchematic(x);
+    return (m.labels ?? 0) <= (m0.labels ?? 0) && (m.bends ?? 0) <= (m0.bends ?? 0);
+  })());
+  const a = layoutWithWidening(parts, nets, {...r._layoutOpts, faceChain: true});
+  if (keeps(a)) return a;
+  // all of them cost a defect (pc98: one turned pull-down crosses another):
+  // each alone, then the ones that cost nothing together
+  const groups = (r._flags.chainGroups ?? []).slice(0, CHAIN_TRIES);
+  if (groups.length < 2) return r;
+  const ok = [];
+  let best = r;
+  for (const g of groups) {
+    const b = layoutWithWidening(parts, nets, {...r._layoutOpts, faceChain: [...g].sort()});
+    if (keeps(b)) { if (!ok.length) best = b; ok.push(...g); }
+  }
+  if (ok.length > (groups.find(g => ok.includes(g[0]))?.length ?? 0)) {
+    const b = layoutWithWidening(parts, nets, {...r._layoutOpts, faceChain: [...ok].sort()});
+    if (keeps(b)) best = b;
+  }
+  return best;
+}
+const CHAIN_TRIES = 4;
 let idiomTemplates = true;
 const IDIOM_TRIES = 2; // runners-up a template is also tried on
 
@@ -2316,6 +2349,68 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         if (sameCol) { if (o.flipped) delete o.flipped; else o.flipped = true; }
         else o.rot = o.rot === 90 ? 270 : 90;
       }
+    }
+  }
+
+  // Stage 11w: a two-lead part whose pins face away from their partners
+  // (an LED drawn anode-right with its driver to the left and its resistor
+  // to the right: both wires loop round it, pc98) swaps ends. See
+  // facedChains; parts in a parallel group keep alignParallel's choice.
+  {
+    const DIR = {left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1]};
+    const pk = (o) => o.pins.map(q => q.netId).sort().join('\u0000');
+    const count = new Map();
+    for (const o of symbols) if (o.pins.length === 2) count.set(pk(o), (count.get(pk(o)) ?? 0) + 1);
+    const behind = (q, x, y, side, self) => {
+      if (isSupplyNet(q.netId)) return 0;
+      const [dx, dy] = DIR[side] ?? [0, 0];
+      let n = 0;
+      for (const o of symbols) {
+        if (o === self) continue;
+        for (const r of o.pins) if (r.netId === q.netId && ((r.x - x) * dx + (r.y - y) * dy) < -30) n++;
+      }
+      return n;
+    };
+    for (const o of symbols) {
+      if (o.generic || o.pins.length !== 2 || PORT_KINDS.has(o.kind) || !o.pins.every(q => q.netId)) continue;
+      // a supply pin is a port glyph: it has no wire to loop (a resistor to
+      // ground under its LED, pc98)
+      if (o.pins.every(q => isSupplyNet(q.netId)) || count.get(pk(o)) > 1) continue;
+      const [p1, p2] = o.pins;
+      const flat = p1.side === 'left' || p1.side === 'right';
+      const upright = !flat && (o.rot === 90 || o.rot === 270);
+      if (!flat && !upright) continue;
+      const now = behind(p1, p1.x, p1.y, p1.side, o) + behind(p2, p2.x, p2.y, p2.side, o);
+      if (!now) continue;
+      const then = behind(p1, p2.x, p2.y, p2.side, o) + behind(p2, p1.x, p1.y, p1.side, o);
+      if (then >= now) continue;
+      flags.chain = true;
+      (flags.chainIds ??= []).push(o.id);
+      if (!opts.faceChain || (Array.isArray(opts.faceChain) && !opts.faceChain.includes(o.id))) continue;
+      // the turned art must put its leads exactly where the swapped pins go
+      // (a slide switch with one lead unused has a and com at different
+      // heights: mirrored, its art missed both pins, Q in CI)
+      const turned = flat ? {...o, flipped: !o.flipped} : {...o, rot: o.rot === 90 ? 270 : 90};
+      const art = placedShape(turned);
+      const fits = (q, at) => { const an = art?.anchors?.[String(q.name).toLowerCase()]; return an ? Math.abs(o.x + an.x - at.x) < 1 && Math.abs(o.y + an.y - at.y) < 1 : !art?.anchors; };
+      if (!fits(p1, p2) || !fits(p2, p1)) continue;
+      [p1.x, p2.x, p1.y, p2.y, p1.side, p2.side] = [p2.x, p1.x, p2.y, p1.y, p2.side, p1.side];
+      if (flat) { if (o.flipped) delete o.flipped; else o.flipped = true; }
+      else o.rot = o.rot === 90 ? 270 : 90;
+    }
+    // chains: flagged parts sharing a signal net (an LED and its resistor)
+    // are tried together by facedChains, the longest first
+    if (flags.chainIds) {
+      const byId = new Map(symbols.map(o => [o.id, o]));
+      const sig = (id) => byId.get(id).pins.map(q => q.netId).filter(n => !isSupplyNet(n));
+      const groups = [];
+      for (const id of flags.chainIds) {
+        const mine = groups.filter(g => g.some(j => sig(j).some(n => sig(id).includes(n))));
+        const merged = [id, ...mine.flat()];
+        for (const g of mine) groups.splice(groups.indexOf(g), 1);
+        groups.push(merged);
+      }
+      flags.chainGroups = groups.sort((x, y) => y.length - x.length);
     }
   }
 

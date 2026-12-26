@@ -1,7 +1,7 @@
 {
   "corpusSha": "de3c53c83ba4df23478b35645b47ead76c43e2e6",
   "totals": {
-    "islands": 10,
+    "islands": 9,
     "lonePower": 0,
     "brokenPairs": 53,
     "railLabels": 0,
@@ -16,8 +16,8 @@
     "gndHigh": 0,
     "vccLow": 0,
     "structural": 7,
-    "fixable": 91,
-    "defectFree": 2506,
+    "fixable": 90,
+    "defectFree": 2507,
     "circuits": 2547
   },
   "sheets": {
@@ -55,7 +55,6 @@
     "pc118-eight-bit-machine/circuit.json": 15,
     "pc96-four-bit-adder-74hc283/circuit.json": 2,
     "pc97-logic-calculator/circuit.json": 1,
-    "pc98-adder-subtractor/circuit.json": 1,
     "pc99-bcd-two-digit-calculator/circuit.json": 1,
     "school-miniorgan-107056/circuit.json": 1,
     "z80-bench/circuit-flat.json": 2,
