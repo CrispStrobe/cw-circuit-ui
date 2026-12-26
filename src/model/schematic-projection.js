@@ -2901,15 +2901,23 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
     return false;
   };
-  const allConductors = [];
+  const allConductors = [], hConductors = [], vConductors = [];
+  // wires (not symbols' leads) exactly along an axis: what can be crossed
+  const hWires = [], vWires = [];
   const registerConductor = (a, b, netId) => {
     const seg = {netId, x1: Math.min(a.x, b.x), x2: Math.max(a.x, b.x),
       y1: Math.min(a.y, b.y), y2: Math.max(a.y, b.y)};
     allConductors.push(seg);
+    if (netId !== SYMBOL_NET) {
+      if (seg.x1 === seg.x2) vWires.push(seg);
+      if (seg.y1 === seg.y2) hWires.push(seg);
+    }
     if (Math.abs(a.y - b.y) < 0.5) {
+      hConductors.push(seg);
       push(hByY, seg.y1, seg);
       push(hByEndX, seg.x1, seg); push(hByEndX, seg.x2, seg);
     } else if (Math.abs(a.x - b.x) < 0.5) {
+      vConductors.push(seg);
       push(vByX, seg.x1, seg);
       push(vByEndY, seg.y1, seg); push(vByEndY, seg.y2, seg);
     }
@@ -3094,24 +3102,108 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   const endsShortOfPin = (a, b, netId) => Math.abs(a.y - b.y) < 0.5 && Math.abs(a.x - b.x) > 0.5 &&
     pinsNear(pinsByY, a.y).some(pin => pin.netId !== netId && Math.abs(pin.y - a.y) < 0.5 &&
       [[a, b], [b, a]].some(([u, v]) => Math.abs(pin.x - v.x) > 0.5 && Math.abs(pin.x - v.x) <= PIN_ROW_CLEARANCE && (pin.x - v.x) * (v.x - u.x) > 0));
+  // The clearance rules of one net, for many segments on the same few lines:
+  // what a segment may meet depends mostly on the line it lies on, so that is
+  // collected once per line and a segment only compares its two ends. Both
+  // answers equal those of the per-segment rules (`plain`, `crossCount`). An
+  // instance is good until a conductor, label or slot is registered.
+  const lineRules = (netId, boxes, plain) => {
+    const texts = labelBoxes.filter(bx => !bx.symText && bx.netId !== netId).map(bx => (opts.noTextPad ? bx : padBox(bx)));
+    const solid = [...boxes, ...texts, ...reservedSlots.filter(bx => bx.netId !== netId)];
+    const leaders = netLabels.filter(l => l.netId !== netId);
+    const rows = new Map(), columns = new Map();
+    const collect = (horizontal, at) => {
+      // lo/hi pairs a segment must not enter
+      const walls = [], merges = [];
+      // points it must not reach: pins, leader ends, foreign lines' ends
+      const pins = [], ends = [], contacts = [];
+      // foreign lines across this one: where its own end must not lie, and
+      // which count as crossings
+      const across = [], crossings = [];
+      const rowPins = [];
+      for (const box of solid) {
+        if (horizontal ? at > box.top && at < box.bottom : at > box.left && at < box.right) {
+          if (horizontal) walls.push(box.left, box.right); else walls.push(box.top, box.bottom);
+        }
+      }
+      for (const pin of horizontal ? pinsNear(pinsByY, at) : pinsNear(pinsByX, at)) {
+        const off = Math.abs((horizontal ? pin.y : pin.x) - at);
+        if (off < PIN_CLEARANCE && !(pin.netId && pin.netId === netId)) pins.push(horizontal ? pin.x : pin.y);
+        if (horizontal && !opts.noPinRow && pin.netId !== netId && off < 0.5) rowPins.push(pin.x);
+      }
+      for (const l of leaders) {
+        const v = horizontal ? l.y2 : l.x2;
+        if (v >= at - LEADER_END_CLEARANCE && v <= at + LEADER_END_CLEARANCE) ends.push(horizontal ? l.x2 : l.y2);
+      }
+      for (const o of horizontal ? hConductors : vConductors) {
+        if (o.netId === netId || Math.abs((horizontal ? o.y1 : o.x1) - at) >= MERGE_CLEARANCE) continue;
+        if (horizontal) merges.push(o.x1, o.x2); else merges.push(o.y1, o.y2);
+      }
+      for (const o of horizontal ? vConductors : hConductors) {
+        if (o.netId === netId) continue;
+        const v = horizontal ? o.x1 : o.y1, lo = horizontal ? o.y1 : o.x1, hi = horizontal ? o.y2 : o.x2;
+        if (inSpan(at, lo, hi)) across.push(v);
+        if (Math.abs(lo - at) <= TOUCH || Math.abs(hi - at) <= TOUCH) contacts.push(v);
+      }
+      for (const o of horizontal ? vWires : hWires) {
+        if (o.netId === netId) continue;
+        if (horizontal ? at > o.y1 && at < o.y2 : at > o.x1 && at < o.x2) crossings.push(horizontal ? o.x1 : o.y1);
+      }
+      return {walls, merges, pins, ends, contacts, across, crossings, rowPins};
+    };
+    const line = (horizontal, at) => {
+      const lines = horizontal ? rows : columns;
+      let hit = lines.get(at);
+      if (!hit) { hit = collect(horizontal, at); lines.set(at, hit); }
+      return hit;
+    };
+    const clear = (horizontal, at, from, to) => {
+      const lo = Math.min(from, to), hi = Math.max(from, to);
+      // so short that the rules take either axis for its direction
+      if (hi - lo < 1) {
+        return plain(horizontal ? [{x: from, y: at}, {x: to, y: at}] : [{x: at, y: from}, {x: at, y: to}]);
+      }
+      const {walls, merges, pins, ends, contacts, across, rowPins} = line(horizontal, at);
+      for (let i = 0; i < walls.length; i += 2) if (hi > walls[i] && lo < walls[i + 1]) return false;
+      for (const v of pins) if (v >= lo && v <= hi) return false;
+      for (let i = 0; i < merges.length; i += 2) {
+        if (Math.min(hi, merges[i + 1]) - Math.max(lo, merges[i]) > TOUCH) return false;
+      }
+      for (const v of across) if (Math.abs(v - lo) <= TOUCH || Math.abs(v - hi) <= TOUCH) return false;
+      for (const v of contacts) if (inSpan(v, lo, hi)) return false;
+      for (const v of ends) if (v >= lo - LEADER_END_CLEARANCE && v <= hi + LEADER_END_CLEARANCE) return false;
+      for (const v of rowPins) {
+        const short = v > hi ? v - hi : lo - v;
+        if (short > 0.5 && short <= PIN_ROW_CLEARANCE) return false;
+      }
+      return true;
+    };
+    const crossed = (horizontal, at, from, to) => {
+      const lo = Math.min(from, to), hi = Math.max(from, to);
+      if (hi - lo < 1) return horizontal ? crossCount({x: from, y: at}, {x: to, y: at}, netId) : crossCount({x: at, y: from}, {x: at, y: to}, netId);
+      let n = 0;
+      for (const v of line(horizontal, at).crossings) if (v > lo && v < hi) n++;
+      return n;
+    };
+    return {clear, crossed};
+  };
+  // One net tries many legs before any is registered, so its rules are kept
+  // while nothing they were made from has changed (all of it only grows).
+  let kept = null;
+  const rulesFor = (netId, boxes, plain) => {
+    const sizes = [allConductors.length, labelBoxes.length, netLabels.length, reservedSlots.length];
+    if (!kept || kept.netId !== netId || sizes.some((n, i) => n !== kept.sizes[i]) || boxes.some((box, i) => box !== kept.boxes[i])) {
+      kept = {netId, sizes, boxes, rules: lineRules(netId, boxes, plain)};
+    }
+    return kept.rules;
+  };
   const obstacleRoute = (start, end, netId) => {
     // Route geometry owns its points. Reusing pin objects here would shift
     // endpoints twice when projection bounds translate symbols and wires.
     start = {x: start.x, y: start.y};
     end = {x: end.x, y: end.y};
     const boxes = symbols.map(bodyBounds);
-    // Candidates share most of their segments (every corner pair reuses the
-    // legs from start and to end), so a segment's verdict is memoised for
-    // this call; nothing is registered while the candidates are judged.
-    const clearMemo = new Map();
-    const clear = (seg) => {
-      const [a, b] = seg;
-      const k = `${a.x},${a.y},${b.x},${b.y}`;
-      let v = clearMemo.get(k);
-      if (v === undefined) { v = clearUncached(seg); clearMemo.set(k, v); }
-      return v;
-    };
-    const clearUncached = ([a, b]) => (a.x === b.x || a.y === b.y) &&
+    const plain = ([a, b]) => (a.x === b.x || a.y === b.y) &&
       !boxes.some(box => segmentCrossesBody(a, b, box)) &&
       !segmentHitsForeignPin(a, b, netId) &&
       !segmentTouchesForeignConductor(a, b, netId) &&
@@ -3119,6 +3211,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       !netLabels.some(l => l.netId !== netId && nearSegment(l.x2, l.y2, a, b, LEADER_END_CLEARANCE)) &&
       !reservedSlots.some(bx => bx.netId !== netId && segmentCrossesBody(a, b, bx)) &&
       !(!opts.noPinRow && endsShortOfPin(a, b, netId));
+    const rules = rulesFor(netId, boxes, plain);
+    const clear = ([a, b]) => (a.y === b.y ? rules.clear(true, a.y, a.x, b.x) : a.x === b.x && rules.clear(false, a.x, a.y, b.y));
+    const crossed = ([a, b]) => (a.y === b.y ? rules.crossed(true, a.y, a.x, b.x) : rules.crossed(false, a.x, a.y, b.y));
     const xs = new Set([start.x, end.x]);
     const ys = new Set([start.y, end.y]);
     for (const box of boxes) {
@@ -3138,19 +3233,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       }
       return out;
     };
-    const candidates = [
-      [start, end],
-      [start, {x: end.x, y: start.y}, end],
-      [start, {x: start.x, y: end.y}, end],
-    ];
-    for (const x of xs) candidates.push([start, {x, y: start.y}, {x, y: end.y}, end]);
-    for (const y of ys) candidates.push([start, {x: start.x, y}, {x: end.x, y}, end]);
-    for (const x of xs) for (const y of ys) {
-      candidates.push([start, {x: start.x, y}, {x, y}, {x, y: end.y}, end]);
-      candidates.push([start, {x, y: start.y}, {x, y}, {x: end.x, y}, end]);
-    }
     let best = null, bestCost = Infinity;
-    for (const raw of candidates) {
+    const consider = raw => {
       const points = compact(raw);
       // Each segment owns endpoint objects; shared corner references would be
       // translated once per adjoining segment during bounds normalization.
@@ -3161,15 +3245,43 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       // Crossings only add cost and only a strictly cheaper candidate wins,
       // so one whose length and bends alone reach the best is skipped
       // before its (costly) clearance check: same result, far less work.
-      if (length + Math.max(0, segments.length - 1) * 12 >= bestCost) continue;
-      if (!segments.every(clear)) continue;
-      const crossings = segments.reduce((n, [a, b]) => n + crossCount(a, b, netId), 0);
+      if (length + Math.max(0, segments.length - 1) * 12 >= bestCost) return;
+      if (!segments.every(clear)) return;
+      const crossings = segments.reduce((n, seg) => n + crossed(seg), 0);
       const cost = length + Math.max(0, segments.length - 1) * 12 + crossings * CROSS_COST;
       if (cost < bestCost) { best = segments; bestCost = cost; best.crossings = crossings; }
+    };
+    consider([start, end]);
+    consider([start, {x: end.x, y: start.y}, end]);
+    consider([start, {x: start.x, y: end.y}, end]);
+    for (const x of xs) consider([start, {x, y: start.y}, {x, y: end.y}, end]);
+    for (const y of ys) consider([start, {x: start.x, y}, {x: end.x, y}, end]);
+    // Three bends: a column x and a row y, met in either order. The leg at
+    // each pin depends on one of the two only, so its verdict is kept. A
+    // blocked leg rules a candidate out before its points are made.
+    const rowLegs = [...ys].map(y => ({y, first: undefined, last: undefined}));
+    for (const x of xs) {
+      let first, last;
+      for (const row of rowLegs) {
+        const y = row.y;
+        const rowFirst = () => [start, {x: start.x, y}, {x, y}, {x, y: end.y}, end];
+        const columnFirst = () => [start, {x, y: start.y}, {x, y}, {x: end.x, y}, end];
+        if (x === start.x || x === end.x || y === start.y || y === end.y) {
+          consider(rowFirst()); consider(columnFirst()); // fewer legs than four
+          continue;
+        }
+        // summed leg by leg, as consider does
+        if (Math.abs(start.y - y) + Math.abs(start.x - x) + Math.abs(y - end.y) + Math.abs(x - end.x) + 36 < bestCost
+          && (last ??= rules.clear(true, end.y, x, end.x)) && (row.first ??= rules.clear(false, start.x, start.y, y))
+          && rules.clear(true, y, start.x, x) && rules.clear(false, x, y, end.y)) consider(rowFirst());
+        if (Math.abs(start.x - x) + Math.abs(start.y - y) + Math.abs(x - end.x) + Math.abs(y - end.y) + 36 < bestCost
+          && (first ??= rules.clear(true, start.y, start.x, x)) && (row.last ??= rules.clear(false, end.x, y, end.y))
+          && rules.clear(false, x, start.y, y) && rules.clear(true, y, x, end.x)) consider(columnFirst());
+      }
     }
     if ((best && !best.crossings) || opts.noMaze || !mazeEnabled || (symbols.length > MAZE_MAX_SYMBOLS && !opts.machineSweep) || mazeBudget <= 0) return best;
     // no clear shape, or only one that crosses: a maze path may do without
-    const maze = mazeRoute(start, end, netId, [...xs], [...ys], clear);
+    const maze = mazeRoute(start, end, [...xs], [...ys], rules);
     if (!maze) return best;
     if (!best) return maze;
     const len = (sg) => sg.reduce((n, [u, v]) => n + Math.abs(u.x - v.x) + Math.abs(u.y - v.y), 0) + (sg.length - 1) * 12 + sg.crossings * CROSS_COST;
@@ -3185,7 +3297,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // afford the maze that its size cap kept from it: pc110 18 -> 16. Above
   // the cap a sheet with ten candidates paid it ten times (pc109 10 -> 27 s).
   let mazeBudget = MAZE_BUDGET;
-  const mazeRoute = (start, end, netId, xsIn, ysIn, clear) => {
+  const mazeRoute = (start, end, xsIn, ysIn, rules) => {
     const xs = [...new Set(xsIn)].sort((u, v) => u - v);
     const ys = [...new Set(ysIn)].sort((u, v) => u - v);
     const ix0 = xs.indexOf(start.x), iy0 = ys.indexOf(start.y);
@@ -3195,6 +3307,17 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     const key = (i, j, d) => (i * ys.length + j) * 5 + d;
     const h = (i, j) => Math.abs(xs[i] - end.x) + Math.abs(ys[j] - end.y);
     const g = new Map(), prev = new Map();
+    // one step of the grid, from a cell to the right or down: crossings, or
+    // -1 if it is not clear (kept as value + 2, so that 0 is "not asked yet")
+    const steps = [new Uint16Array(xs.length * ys.length), new Uint16Array(xs.length * ys.length)];
+    const stepCrossings = (i, j, down) => {
+      const cell = i * ys.length + j;
+      if (!steps[down][cell]) {
+        const at = down ? xs[i] : ys[j], from = down ? ys[j] : xs[i], to = down ? ys[j + 1] : xs[i + 1];
+        steps[down][cell] = rules.clear(!down, at, from, to) ? rules.crossed(!down, at, from, to) + 2 : 1;
+      }
+      return steps[down][cell] - 2;
+    };
     // binary heap on f
     const heap = [];
     const push = (f, k) => {
@@ -3227,10 +3350,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         if (d !== 4 && nd === (d ^ 1)) continue; // no U-turn in place
         const ni = i + DX[nd], nj = j + DY[nd];
         if (ni < 0 || nj < 0 || ni >= xs.length || nj >= ys.length) continue;
-        const a = {x: xs[i], y: ys[j]}, b = {x: xs[ni], y: ys[nj]};
-        if (!clear([a, b])) continue;
-        const step = Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
-          + (d !== 4 && nd !== d ? 12 : 0) + crossCount(a, b, netId) * CROSS_COST;
+        const crossings = stepCrossings(Math.min(i, ni), Math.min(j, nj), nd >> 1);
+        if (crossings < 0) continue;
+        const step = Math.abs(xs[i] - xs[ni]) + Math.abs(ys[j] - ys[nj])
+          + (d !== 4 && nd !== d ? 12 : 0) + crossings * CROSS_COST;
         const nk = key(ni, nj, nd), ng = gk + step;
         if (ng < (g.get(nk) ?? Infinity)) { g.set(nk, ng); prev.set(nk, k); push(ng + h(ni, nj), nk); }
       }
@@ -3251,7 +3374,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       }
     }
     const segments = out.slice(1).map((pt, n) => [{x: out[n].x, y: out[n].y}, {x: pt.x, y: pt.y}]);
-    segments.crossings = segments.reduce((n, [u, v]) => n + crossCount(u, v, netId), 0);
+    segments.crossings = segments.reduce((n, [u, v]) => n + (u.y === v.y ? rules.crossed(true, u.y, u.x, v.x) : rules.crossed(false, u.x, u.y, v.y)), 0);
     return segments;
   };
 
