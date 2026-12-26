@@ -103,14 +103,16 @@ press Run and click the screen to type. Shift+Tab leaves the screen. The `pc-v1`
 
 The PC runs in real time where the host is fast enough, and slower otherwise.
 Choosing another image of the same size while it runs changes the diskette in
-the drive. Programs can write to the diskette. It keeps its contents from one
+the drive. The list beside it holds all diskettes chosen so far, with what was
+written to them, and puts an earlier one back. Programs can write to the diskette. It keeps its contents from one
 Run to the next, and **Save diskette** downloads it; the file you chose stays as
 it was.
 
 The PC boots from the diskette first and then from the hard disk. A hard-disk
 image has 1 to 1,024 cylinders with 16 heads and 63 sectors, without a header.
 It can be changed while the PC is stopped, keeps its contents between runs
-like the diskette, and **Save hard disk** downloads it. Without an image the PC
+like the diskette, and **Save hard disk** downloads it. Choosing another image
+replaces the disk with all that was written to it, so save it first. Without an image the PC
 has an empty disk of about 20 MB, which `FDISK` and `FORMAT` can prepare.
 
 The four AS6C4008 chips hold the memory above 1 MB, behind the A20 gate and port 92h.

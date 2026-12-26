@@ -6,6 +6,8 @@ import {partBounds} from '../src/interaction/hittest.js';
 import {Circuit} from '../src/model/circuit.js';
 import {createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, hardDiskGeometry, WIRED_386DX_PC} from '../src/model/i80386dx-wired-lesson.js';
 import {startI80386DXLessonExecution} from '../src/model/i80386dx-lesson-execution.js';
+import {createDisketteBox} from '../src/model/diskette-box.js';
+import {createPCKeyboard} from '../src/model/pc-keyboard.js';
 import {pcScanCodes} from '../src/model/pc-scan-codes.js';
 
 const {createI80386DXMemoryBoard: createBoard, createI80386DXCircuitBoard: createCircuitBoard} = wiredBoard;
@@ -67,6 +69,53 @@ test('keys have the scan codes of set 1', () => {
   assert.equal(pcScanCodes('MediaPlayPause'), null);
 });
 
+test('the PC gets a release for every key which it took', () => {
+  const sent = [];
+  let takes = true;
+  const send = (codes, repeated) => {
+    if (takes) sent.push(repeated ? [...codes, 'repeated'] : codes);
+    return takes;
+  };
+  const key = (keyboard, type, code, extra) => keyboard.onKey({type, code, ...extra});
+  const keyboard = createPCKeyboard(send);
+  assert.equal(key(keyboard, 'keydown', 'KeyA'), true);
+  key(keyboard, 'keydown', 'KeyA');
+  key(keyboard, 'keyup', 'KeyA');
+  assert.deepEqual(sent.splice(0), [[0x1e], [0x1e, 'repeated'], [0x9e]]);
+  assert.equal(key(keyboard, 'keyup', 'KeyA'), false);
+  assert.equal(key(keyboard, 'keydown', 'Tab', {shiftKey: true}), false);
+  takes = false;
+  key(keyboard, 'keydown', 'KeyH');
+  takes = true;
+  key(keyboard, 'keyup', 'KeyH');
+  assert.deepEqual(sent, []);
+  // The command key belongs to the browser and lets go of the others.
+  key(keyboard, 'keydown', 'ShiftLeft');
+  assert.equal(key(keyboard, 'keydown', 'KeyC', {metaKey: true}), false);
+  assert.deepEqual(sent.splice(0), [[0x2a], [0xaa]]);
+  key(keyboard, 'keydown', 'KeyH');
+  keyboard.release();
+  assert.deepEqual(sent.splice(0), [[0x23], [0xa3]]);
+  const mac = createPCKeyboard(send, {lockEvents: true});
+  key(mac, 'keydown', 'CapsLock');
+  key(mac, 'keyup', 'CapsLock');
+  assert.deepEqual(sent, [[0x3a], [0xba], [0x3a], [0xba]]);
+});
+
+test('a diskette keeps what was written to it when another one takes its place', () => {
+  const box = createDisketteBox(), image = value => Uint8Array.of(value);
+  box.keep(image(9));
+  assert.deepEqual([box.names, box.inserted, box.image], [[], null, null]);
+  box.add('a.img', image(1));
+  box.keep(image(2));
+  box.add('b.img', image(3));
+  box.add('a.img', image(1));
+  assert.deepEqual([box.names, box.inserted], [['a.img', 'b.img', 'a.img (2)'], 'a.img (2)']);
+  box.insert('a.img');
+  assert.deepEqual([box.image, box.imageOf('b.img')], [image(2), image(3)]);
+  assert.throws(() => box.insert('c.img'), /No diskette/);
+});
+
 test('only the size of an image tells its geometry', () => {
   assert.deepEqual(disketteGeometry(new Uint8Array(1474560)), {cylinders: 80, heads: 2, sectors: 18});
   assert.throws(() => disketteGeometry(new Uint8Array(512)), /1\.44 MB diskette image/);
@@ -98,7 +147,19 @@ test('the drawn PC boots a diskette, takes keys and another diskette, and halts'
   run.until(() => line()?.endsWith('Ahi'));
   assert.deepEqual([run.picture.width, run.picture.height], [640, 200]);
   assert.deepEqual(tones, [{hz: 1000, on: true}, {hz: 0, on: false}]);
-  assert.equal(run.stop.moveMouse({dx: 3, dy: -2, buttons: 1}), true);
+  // A click between two slices reaches the mouse as a press and a release.
+  const motions = [], {mouseIn} = run.board;
+  run.board.mouseIn = motion => {
+    motions.push({...motion});
+    return mouseIn(motion);
+  };
+  for (const motion of [{dx: 3, dy: -2}, {dx: 1, dy: 1}, {buttons: 1}, {buttons: 0}]) assert.equal(run.stop.moveMouse(motion), true);
+  run.until(() => motions.length === 3);
+  assert.deepEqual(motions, [{dx: 4, dy: -1, buttons: 0}, {dx: 0, dy: 0, buttons: 1}, {dx: 0, dy: 0, buttons: 0}]);
+  // A held key does not pile up, and its release always finds room.
+  assert.equal(run.stop.sendKey(pcScanCodes('ShiftLeft')), true);
+  assert.equal(run.stop.sendKey(pcScanCodes('ShiftLeft'), true), false);
+  assert.equal(run.stop.sendKey(pcScanCodes('ShiftLeft', true)), true);
   assert.equal(run.stop.changeDiskette(diskette(0x42)), true);
   assert.throws(() => run.stop.changeDiskette(new Uint8Array(512)), RangeError);
   run.stop.sendKey(pcScanCodes('Escape'));
