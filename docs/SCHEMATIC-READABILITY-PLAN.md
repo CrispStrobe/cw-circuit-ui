@@ -1493,4 +1493,8 @@ draw many more of them (pc109: 28 layouts, 15 s each; master 2-3), and the
   Baseline pc114-alu-flags changed at equal cost, a trade: led_carry faces
   its resistor (a loop gone), but sw0 -> r_sw0 became a label pair and
   led_s0 gained a jog. Kept on cost <= means such trades pass; a
-  bends/backtrack tie-break would sort them (open).
+  bends/backtrack tie-break would sort them: done in eff5a34 (at equal
+  cost a turn may not add labels or bends; pc114 now keeps sw0's wire and
+  led_carry's turn). eff5a34 also turns a part only where the turned art
+  meets the swapped pins (a slide switch with one lead unused failed Q in
+  CI). Gate on eff5a34: 97, per sheet identical to 84d9d46.
