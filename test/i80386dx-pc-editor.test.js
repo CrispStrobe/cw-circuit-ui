@@ -1,0 +1,115 @@
+import './_setup.js';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import * as wiredBoard from 'cw-board/experimental/i80386dx-memory-board.js';
+import {partBounds} from '../src/interaction/hittest.js';
+import {Circuit} from '../src/model/circuit.js';
+import {createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, WIRED_386DX_PC} from '../src/model/i80386dx-wired-lesson.js';
+import {startI80386DXLessonExecution} from '../src/model/i80386dx-lesson-execution.js';
+import {pcScanCodes} from '../src/model/pc-scan-codes.js';
+
+const {createI80386DXMemoryBoard: createBoard, createI80386DXCircuitBoard: createCircuitBoard} = wiredBoard;
+const needsPC = {skip: typeof wiredBoard.createI80386DXCGARingsROM !== 'function' && 'requires an engine with the wired graphics card'};
+
+/** A 360 KB diskette whose boot sector beeps, prints a letter and echoes keys. */
+function diskette(letter) {
+  const image = new Uint8Array(368640);
+  image.set([
+    0xfb,                     // STI
+    0xb0, 0xb6, 0xe6, 0x43,   // Counter 2 divides by 1,193 in mode 3
+    0xb0, 0xa9, 0xe6, 0x42,
+    0xb0, 0x04, 0xe6, 0x42,
+    0xb0, 0x03, 0xe6, 0x61,   // Speaker on
+    0xb8, letter, 0x0e,       // MOV AX,0E00h + letter
+    0xbb, 0x07, 0x00,         // MOV BX,7
+    0xcd, 0x10,               // INT 10h
+    0xe6, 0x80,               // OUT 80h,AL
+    0x31, 0xc0, 0xcd, 0x16,   // XOR AX,AX; INT 16h
+    0x50, 0xb0, 0x00,         // PUSH AX; MOV AL,0
+    0xe6, 0x61, 0x58,         // OUT 61h,AL; POP AX
+    0xb4, 0x0e,               // MOV AH,0Eh
+    0x3c, 0x1b,               // CMP AL,1Bh
+    0x75, 0xe9,               // JNE back to MOV BX
+    0xfa, 0xf4                // CLI; HLT on Esc
+  ]);
+  image.set([0x55, 0xaa], 510);
+  return image;
+}
+
+function launch(document, options = {}) {
+  const ticks = [], receipts = [];
+  let time = 0, picture = null, board;
+  const stop = startI80386DXLessonExecution(document, createBoard, receipt => receipts.push(receipt), {
+    createCircuitBoard: (...args) => {
+      const made = createCircuitBoard(...args);
+      board = made.board;
+      return made;
+    },
+    diskette: diskette(0x41), onPicture: next => { picture = next; }, now: () => time += 50,
+    schedule: tick => { ticks.push(tick); return tick; }, cancel: () => {}, ...options
+  });
+  return {receipts, stop, ticks, get picture() { return picture; }, get board() { return board; },
+    until(done) {
+      for (let i = 0; i < 400 && !done(); i++) {
+        assert.ok(ticks.length, JSON.stringify(receipts.at(-1)));
+        ticks.shift()();
+      }
+      assert.ok(done(), JSON.stringify(receipts.at(-1)));
+    }};
+}
+
+test('keys have the scan codes of set 1', () => {
+  assert.deepEqual(['Escape', 'KeyA', 'Enter', 'Space', 'F10', 'Numpad5', 'F12', 'ControlLeft', 'ShiftRight', 'Slash']
+    .map(code => pcScanCodes(code)[0]), [0x01, 0x1e, 0x1c, 0x39, 0x44, 0x4c, 0x58, 0x1d, 0x36, 0x35]);
+  assert.deepEqual(pcScanCodes('KeyA', true), [0x9e]);
+  assert.deepEqual(pcScanCodes('ArrowUp'), [0xe0, 0x48]);
+  assert.deepEqual(pcScanCodes('ArrowUp', true), [0xe0, 0xc8]);
+  assert.equal(pcScanCodes('MediaPlayPause'), null);
+});
+
+test('only the size of an image tells its geometry', () => {
+  assert.deepEqual(disketteGeometry(new Uint8Array(1474560)), {cylinders: 80, heads: 2, sectors: 18});
+  assert.throws(() => disketteGeometry(new Uint8Array(512)), /1\.44 MB diskette image/);
+});
+
+test('the PC asks for a diskette and for the builder of drawn circuits', () => {
+  const document = {vcc: 5, wires: [], parts: [{kind: 'i80386dx_pga', params: {wired386dx: WIRED_386DX_PC}}]};
+  assert.throws(() => createI80386DXLessonRunner(document, () => {}), /needs an engine which builds drawn circuits/);
+  assert.throws(() => createI80386DXLessonRunner(document, () => {}, {createCircuitBoard: () => {}}), /Choose a diskette image/);
+});
+
+test('the drawn PC boots a diskette, takes keys and another diskette, and halts', needsPC, () => {
+  const circuit = Circuit.fromJSON(JSON.parse(JSON.stringify(createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC}))));
+  assert.equal(circuit.netlistError, null);
+  const document = circuit.toJSON();
+  const bounds = document.parts.map(part => [part.id, partBounds(part)]);
+  const overlaps = bounds.flatMap(([id, a], i) => bounds.slice(i + 1).filter(([, b]) =>
+    a.minX < b.maxX && b.minX < a.maxX && a.minY < b.maxY && b.minY < a.maxY).map(([other]) => `${id} ${other}`));
+  assert.deepEqual(overlaps, []);
+  const tones = [];
+  const run = launch(document, {onTone: tone => tones.push(tone)});
+  run.until(() => run.receipts.at(-1).postByte === 0x41);
+  const line = () => run.board.readTextScreen().find(text => text.includes('A'));
+  for (const code of ['KeyH', 'KeyI']) for (const released of [false, true]) assert.ok(run.stop.sendKey(pcScanCodes(code, released)));
+  run.until(() => line()?.endsWith('Ahi'));
+  assert.deepEqual([run.picture.width, run.picture.height], [640, 200]);
+  assert.deepEqual(tones, [{hz: 1000, on: true}, {hz: 0, on: false}]);
+  assert.equal(run.stop.moveMouse({dx: 3, dy: -2, buttons: 1}), true);
+  assert.equal(run.stop.changeDiskette(diskette(0x42)), true);
+  assert.throws(() => run.stop.changeDiskette(new Uint8Array(512)), RangeError);
+  run.stop.sendKey(pcScanCodes('Escape'));
+  run.until(() => run.receipts.at(-1).status === 'halted');
+  assert.equal(run.stop.sendKey(pcScanCodes('KeyA')), false);
+  assert.deepEqual(run.stop.exportDiskette(), diskette(0x42));
+
+  const cut = launch({...document, wires: document.wires.filter(({from, to}) =>
+    ![from, to].some(({part, terminal}) => part === 'rom0' && terminal === 'd0'))});
+  cut.until(() => cut.receipts.at(-1).status !== 'running');
+  assert.equal(cut.receipts.at(-1).status, 'faulted');
+  const stopped = launch(document);
+  stopped.ticks.shift()();
+  stopped.stop();
+  stopped.ticks.shift()();
+  assert.equal(stopped.receipts.at(-1).status, 'stopped');
+  assert.equal(stopped.ticks.length, 0);
+});

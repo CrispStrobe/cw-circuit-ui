@@ -1,6 +1,7 @@
 import {
-  createI80386DXLessonRunner, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_IRQ, wired386DXProfile
+  createI80386DXLessonRunner, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_IRQ, WIRED_386DX_PC, wired386DXProfile
 } from './i80386dx-wired-lesson.js';
+import {startI80386DXPC} from './i80386dx-pc-execution.js';
 
 const SLICE_PHASES = 16;
 const MAX_PHASES = 512;
@@ -9,10 +10,15 @@ const PICTURE_SLICE_PHASES = 200_000;
 const PICTURE_MAX_PHASES = 20_000_000;
 const MAX_QUEUED_BYTES = 256;
 
-export function startI80386DXLessonExecution(document, createBoard, publish, {
+export function startI80386DXLessonExecution(document, createBoard, publish, options = {}) {
+  return wired386DXProfile(document?.parts ?? []) === WIRED_386DX_PC ?
+    startI80386DXPC(document, createBoard, publish, options) : startLesson(document, createBoard, publish, options);
+}
+
+function startLesson(document, createBoard, publish, {
   schedule = callback => setTimeout(callback, 0), cancel = clearTimeout, createEchoROM, createInterruptROM, createCGAROM,
   createCircuitBoard, onSerial, onPicture
-} = {}) {
+}) {
   let runner;
   let pending;
   let receipt = {status: 'running', phases: 0, postByte: null};

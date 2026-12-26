@@ -91,3 +91,23 @@ Embedded hosts pass the engine's `createI80386DXCGARingsROM` as
 `createWired386DXCGAROM`. The picture is read from the memory chips, so it
 needs an engine whose memory wiring check accepts the drawing. Older engine
 revisions lack the card, and the lesson says so.
+
+## PC that boots a diskette
+
+`/?lesson=386dx-pc` draws a whole PC: 60 parts and about 2,100 wires, with
+640 KB of memory, two interrupt and two DMA controllers, timer, clock,
+keyboard controller with keyboard and mouse, floppy controller, speaker and the
+graphics card. Choose a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette image,
+press Run and click the screen to type. Shift+Tab leaves the screen. The `pc-v1` profile needs
+`createI80386DXCircuitBoard`, as the hardware comes from the drawing.
+
+The PC runs in real time where the host is fast enough, and slower otherwise.
+Choosing another image of the same size while it runs changes the diskette in
+the drive. Programs can write to the diskette. It keeps its contents from one
+Run to the next, and **Save diskette** downloads it; the file you chose stays as
+it was.
+
+The mouse moves in the PC while the screen has the focus; DOS programs need a
+mouse driver on the diskette, as on a real PC. The speaker plays the tone of
+its last full wave, so music sounds right and sampled speech does not. No
+image is supplied with the editor.

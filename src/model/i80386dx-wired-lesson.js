@@ -6,6 +6,7 @@ const MEMORY_PROFILE = 'memory-v1';
 export const WIRED_386DX_COM1 = 'com1-echo-v1';
 export const WIRED_386DX_IRQ = 'timer-irq-v1';
 export const WIRED_386DX_CGA = 'cga-rings-v1';
+export const WIRED_386DX_PC = 'pc-v1';
 
 export function wired386DXProfile(parts) {
   return parts.find(part => part?.kind === 'i80386dx_pga')?.params?.wired386dx ?? MEMORY_PROFILE;
@@ -15,6 +16,13 @@ function boardOptions(profile) {
   if (profile === WIRED_386DX_COM1) return {com1: true};
   if (profile === WIRED_386DX_IRQ) return {pit: true, pic: true, interrupts: true};
   if (profile === WIRED_386DX_CGA) return {cga: true};
+  if (profile === WIRED_386DX_PC) {
+    return {
+      sramBytes: 0xa0000, cga: true, com1: true, pit: true, speaker: true, refreshTimer: true, pic: true, interrupts: true,
+      atPIC: true, atDMA: true, floppy: true, rtc: true, resetPort: true, keyboard: true, mouse: true,
+      openBus: true
+    };
+  }
   if (profile === MEMORY_PROFILE) return {};
   throw new Error(`Unknown 386DX lesson profile "${profile}"`);
 }
@@ -25,17 +33,34 @@ export function isI80386DXLesson(parts) {
 }
 const FIXTURES = {
   decode: {label: 'Address decoder', x: 760, y: 430},
-  control: {label: 'Bus control', x: 540, y: 120},
+  control: {label: 'Bus control', x: 540, y: 50},
   post: {label: 'POST latch', x: 220, y: 730},
-  com1: {label: 'COM1 UART', x: 1640, y: 250},
+  com1: {label: 'COM1 UART', x: 1880, y: 250},
   pit_clock: {label: 'Timer clock', x: 620, y: 845},
   pit: {label: '8254 timer', x: 920, y: 950},
   pit_probe: {label: 'Timer OUT0', x: 850, y: 1340},
   pic: {label: '8259 interrupt controller', x: 1240, y: 950},
   pic_probe: {label: 'PIC INT', x: 1170, y: 1340},
-  cga: {label: 'Color graphics adapter', x: 1640, y: 565},
+  cga: {label: 'Color graphics adapter', x: 1880, y: 565},
   inputs: {label: 'Power, clock and reset', x: 170, y: 120},
 };
+
+
+// The PC puts its chips beside the CPU, one byte lane to a column, and the other blocks below them.
+const PC_CORE = ['decode', 'control', 'post', 'inputs'];
+const PC_LABELS = {
+  data_pullups: 'Data pull-ups', dma: 'DMA bus', fdc: 'Floppy controller', fdc_dma: 'Floppy DMA', isa_dma: '8237 DMA controller',
+  isa_dma_page: 'DMA page latch', dma_secondary: 'Second 8237', dma_secondary_page: 'Second DMA page latch',
+  pic_secondary: 'Second 8259', port_b: 'Port 61h', reset_port: 'Keyboard controller', rtc: 'Clock and CMOS',
+  refresh_toggle: 'Refresh toggle', speaker: 'Speaker'
+};
+
+function placePCParts(parts) {
+  const chips = parts.filter(({kind}) => kind === '62256' || kind === '28c256');
+  const others = parts.filter(part => part.kind === WIRED_386DX_FIXTURE && !PC_CORE.includes(part.id));
+  chips.forEach((part, i) => Object.assign(part, {x: 1010 + (i % 4) * 240, y: 100 + Math.floor(i / 4) * 150}));
+  others.forEach((part, i) => Object.assign(part, {x: 170 + (i % 9) * 230, y: 1640 + Math.floor(i / 9) * 680}));
+}
 
 export function wired386FixtureTerminals(params) {
   const pins = params?.pins;
@@ -60,14 +85,17 @@ function lessonPart({id, terminals}, profile) {
   if (id === 'cpu') {
     return {...fields, kind: 'i80386dx_pga', params: {wired386dx: profile}, x: 310, y: 410};
   }
+  if (profile === WIRED_386DX_PC && !Object.hasOwn(FIXTURES, id) && !/^(ram|rom|text)\d+$/.test(id)) {
+    return {...fields, kind: WIRED_386DX_FIXTURE, params: {pins: [...terminals]}, declName: PC_LABELS[id] ?? id, x: 0, y: 0};
+  }
   if (Object.hasOwn(FIXTURES, id)) {
     const {label, x, y} = FIXTURES[id];
     return {...fields, kind: WIRED_386DX_FIXTURE, params: {pins: [...terminals]}, declName: label, x, y};
   }
-  if (/^(ram|rom|text)[0-3]$/.test(id)) {
-    const bank = id.slice(0, -1);
+  if ((profile === WIRED_386DX_PC ? /^(ram\d+|(rom|text)[0-3])$/ : /^(ram|rom|text)[0-3]$/).test(id)) {
+    const bank = id.replace(/\d+$/, '');
     return {...fields, kind: bank === 'rom' ? '28c256' : '62256', params: {}, declName: id.toUpperCase(),
-      x: 990 + Number(id.at(-1)) * 150, y: {ram: 250, rom: 565, text: 880}[bank]};
+      x: 1000 + Number(id.at(-1)) * 220, y: {ram: 250, rom: 565, text: 880}[bank]};
   }
   throw new Error(`Unknown 386DX lesson part "${id}"`);
 }
@@ -83,16 +111,32 @@ export function createI80386DXLesson(createBoard, {profile = MEMORY_PROFILE} = {
       !['pit', 'pic', 'pit_clock', 'pit_probe', 'pic_probe'].every(id => parts.some(part => part.id === id))) {
     throw new Error('The board lacks the 386DX timer interrupt topology');
   }
-  if (profile === WIRED_386DX_CGA && !parts.some(part => part.id === 'cga')) {
+  if ([WIRED_386DX_CGA, WIRED_386DX_PC].includes(profile) && !parts.some(part => part.id === 'cga')) {
     throw new Error('The board lacks the 386DX color graphics topology');
   }
+  const drawnParts = parts.map(part => lessonPart(part, profile));
+  if (profile === WIRED_386DX_PC) placePCParts(drawnParts);
   return {
     vcc: 5,
-    parts: parts.map(part => lessonPart(part, profile)),
+    parts: drawnParts,
     wires: wires.map(({from, fromTerminal, to, toTerminal}, i) => ({
       id: `w${i + 1}`, from: {part: from, terminal: fromTerminal}, to: {part: to, terminal: toTerminal}
     }))
   };
+}
+
+const DISKETTES = new Map([
+  [368640, {cylinders: 40, heads: 2, sectors: 9}],
+  [737280, {cylinders: 80, heads: 2, sectors: 9}],
+  [1228800, {cylinders: 80, heads: 2, sectors: 15}],
+  [1474560, {cylinders: 80, heads: 2, sectors: 18}]
+]);
+
+/** The geometry of a raw diskette image, which only its size tells. */
+export function disketteGeometry(image) {
+  const geometry = DISKETTES.get(image?.length);
+  if (!geometry) throw new Error('Expected a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette image');
+  return {...geometry};
 }
 
 function sameTerminals(actual, expected) {
@@ -144,7 +188,7 @@ function authoredWires(document, manifest, profile) {
  * Without it only the stock parts with direct wires run.
  */
 export function createI80386DXLessonRunner(document, createBoard, {
-  netBackend = 'reference', createEchoROM, createInterruptROM, createCGAROM, createCircuitBoard
+  netBackend = 'reference', createEchoROM, createInterruptROM, createCGAROM, createCircuitBoard, diskette, onSpeaker
 } = {}) {
   const drawn = typeof createCircuitBoard === 'function';
   if (document?.vcc !== 5 || !Array.isArray(document.parts) || !Array.isArray(document.wires) ||
@@ -162,6 +206,14 @@ export function createI80386DXLessonRunner(document, createBoard, {
   } else if (profile === WIRED_386DX_CGA) {
     if (typeof createCGAROM !== 'function') throw new Error('The 386DX color graphics ROM is unavailable in this build.');
     options.rom = createCGAROM();
+  }
+  if (profile === WIRED_386DX_PC) {
+    if (!drawn) throw new Error('The 386DX PC needs an engine which builds drawn circuits.');
+    if (!diskette) throw new Error('Choose a diskette image to boot from.');
+    return createCircuitBoard(document, {
+      netBackend, floppyBIOS: true, systemServices: true, keyboardIRQ: true,
+      floppyImage: diskette, floppyGeometry: disketteGeometry(diskette), floppyWritable: true, onSpeaker
+    }).board;
   }
   let runner;
   if (drawn) {
