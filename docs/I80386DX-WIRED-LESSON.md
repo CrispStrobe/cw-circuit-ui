@@ -77,3 +77,17 @@ an unsubscribe function, and the callback receives `null` when the
 terminal is detached. Send returns false when the run is stopped or
 the input queue is full. The embedded editor leaves display placement
 to the host.
+
+## Color graphics lesson
+
+Open `/?lesson=386dx-cga` in the standalone editor and press Run. The
+`cga-rings-v1` profile adds a color graphics adapter and its four memory
+chips. The ROM draws colored rings line by line, and the editor shows the
+card's picture above the canvas. The program halts with POST `0xC6` after
+about 6.8 million bus phases, so this lesson runs in batches of 200,000 and
+stops at 20 million.
+
+Embedded hosts pass the engine's `createI80386DXCGARingsROM` as
+`createWired386DXCGAROM`. The picture is read from the memory chips, so it
+needs an engine whose memory wiring check accepts the drawing. Older engine
+revisions lack the card, and the lesson says so.

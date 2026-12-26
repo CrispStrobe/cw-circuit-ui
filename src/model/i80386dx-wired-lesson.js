@@ -5,6 +5,7 @@ export const WIRED_386DX_FIXTURE = 'i80386dx_fixture';
 const MEMORY_PROFILE = 'memory-v1';
 export const WIRED_386DX_COM1 = 'com1-echo-v1';
 export const WIRED_386DX_IRQ = 'timer-irq-v1';
+export const WIRED_386DX_CGA = 'cga-rings-v1';
 
 export function wired386DXProfile(parts) {
   return parts.find(part => part?.kind === 'i80386dx_pga')?.params?.wired386dx ?? MEMORY_PROFILE;
@@ -13,6 +14,7 @@ export function wired386DXProfile(parts) {
 function boardOptions(profile) {
   if (profile === WIRED_386DX_COM1) return {com1: true};
   if (profile === WIRED_386DX_IRQ) return {pit: true, pic: true, interrupts: true};
+  if (profile === WIRED_386DX_CGA) return {cga: true};
   if (profile === MEMORY_PROFILE) return {};
   throw new Error(`Unknown 386DX lesson profile "${profile}"`);
 }
@@ -31,6 +33,7 @@ const FIXTURES = {
   pit_probe: {label: 'Timer OUT0', x: 850, y: 1340},
   pic: {label: '8259 interrupt controller', x: 1240, y: 950},
   pic_probe: {label: 'PIC INT', x: 1170, y: 1340},
+  cga: {label: 'Color graphics adapter', x: 1640, y: 565},
   inputs: {label: 'Power, clock and reset', x: 170, y: 120},
 };
 
@@ -61,10 +64,10 @@ function lessonPart({id, terminals}, profile) {
     const {label, x, y} = FIXTURES[id];
     return {...fields, kind: WIRED_386DX_FIXTURE, params: {pins: [...terminals]}, declName: label, x, y};
   }
-  if (/^(ram|rom)[0-3]$/.test(id)) {
-    const isRAM = id.startsWith('ram');
-    return {...fields, kind: isRAM ? '62256' : '28c256', params: {}, declName: id.toUpperCase(),
-      x: 990 + Number(id.at(-1)) * 150, y: isRAM ? 250 : 565};
+  if (/^(ram|rom|text)[0-3]$/.test(id)) {
+    const bank = id.slice(0, -1);
+    return {...fields, kind: bank === 'rom' ? '28c256' : '62256', params: {}, declName: id.toUpperCase(),
+      x: 990 + Number(id.at(-1)) * 150, y: {ram: 250, rom: 565, text: 880}[bank]};
   }
   throw new Error(`Unknown 386DX lesson part "${id}"`);
 }
@@ -79,6 +82,9 @@ export function createI80386DXLesson(createBoard, {profile = MEMORY_PROFILE} = {
   if (profile === WIRED_386DX_IRQ &&
       !['pit', 'pic', 'pit_clock', 'pit_probe', 'pic_probe'].every(id => parts.some(part => part.id === id))) {
     throw new Error('The board lacks the 386DX timer interrupt topology');
+  }
+  if (profile === WIRED_386DX_CGA && !parts.some(part => part.id === 'cga')) {
+    throw new Error('The board lacks the 386DX color graphics topology');
   }
   return {
     vcc: 5,
@@ -138,7 +144,7 @@ function authoredWires(document, manifest, profile) {
  * Without it only the stock parts with direct wires run.
  */
 export function createI80386DXLessonRunner(document, createBoard, {
-  netBackend = 'reference', createEchoROM, createInterruptROM, createCircuitBoard
+  netBackend = 'reference', createEchoROM, createInterruptROM, createCGAROM, createCircuitBoard
 } = {}) {
   const drawn = typeof createCircuitBoard === 'function';
   if (document?.vcc !== 5 || !Array.isArray(document.parts) || !Array.isArray(document.wires) ||
@@ -153,6 +159,9 @@ export function createI80386DXLessonRunner(document, createBoard, {
   } else if (profile === WIRED_386DX_IRQ) {
     if (typeof createInterruptROM !== 'function') throw new Error('The 386DX timer interrupt ROM is unavailable in this build.');
     options.rom = createInterruptROM();
+  } else if (profile === WIRED_386DX_CGA) {
+    if (typeof createCGAROM !== 'function') throw new Error('The 386DX color graphics ROM is unavailable in this build.');
+    options.rom = createCGAROM();
   }
   let runner;
   if (drawn) {
@@ -172,5 +181,8 @@ export function createI80386DXLessonRunner(document, createBoard, {
   }
   if (profile === WIRED_386DX_COM1 && (typeof runner.serialIn !== 'function' ||
       typeof runner.drainSerial !== 'function')) throw new Error('The board lacks the 386DX COM1 serial interface');
+  if (profile === WIRED_386DX_CGA && typeof runner.renderDisplay !== 'function') {
+    throw new Error('The board lacks the 386DX picture interface');
+  }
   return runner;
 }

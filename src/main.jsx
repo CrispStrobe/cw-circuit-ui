@@ -17,6 +17,7 @@
  *                      tests had no way back to it.
  *   ?lesson=386dx    — editable Intel386 DX memory and POST lesson
  *   ?lesson=386dx-com1 — wired COM1 echo lesson when supplied by cw-board
+ *   ?lesson=386dx-cga — wired graphics card lesson when supplied by cw-board
  *   ?lang=de         — the German designer
  *   (default)        — standalone demo mode
  */
@@ -33,7 +34,7 @@ import { getDevice } from 'cw-board/devices.js';
 import { runDcSweep, runAcSweep, logSpace } from 'cw-board/sweep.js';
 import { extractCp1Machine } from 'cw-board/cp1-extract.js';
 import * as wired386DXBoard from 'cw-board/experimental/i80386dx-memory-board.js';
-import { createI80386DXLesson, WIRED_386DX_COM1 } from './model/i80386dx-wired-lesson.js';
+import { createI80386DXLesson, WIRED_386DX_CGA, WIRED_386DX_COM1 } from './model/i80386dx-wired-lesson.js';
 
 // The dev app must register devices like production (lite) does, or every
 // registered kind (keypad_4x4, at24c02, …) rejects the netlist and the
@@ -63,9 +64,13 @@ import { CircuitDesigner } from './components/CircuitDesigner.jsx';
 const params = new URLSearchParams(window.location.search);
 const debugMode = params.get('debug');
 const loadCOM1 = params.get('lesson') === '386dx-com1';
-const load386DX = loadCOM1 || params.get('lesson') === '386dx';
+const loadCGA = params.get('lesson') === '386dx-cga';
+const load386DX = loadCOM1 || loadCGA || params.get('lesson') === '386dx';
 const {createI80386DXMemoryBoard} = wired386DXBoard;
 const createEchoROM = Reflect.get(wired386DXBoard, 'createI80386DXCOM1EchoROM');
+const createCGAROM = Reflect.get(wired386DXBoard, 'createI80386DXCGARingsROM');
+const missingLesson = loadCOM1 && typeof createEchoROM !== 'function' ? 'COM1' :
+  loadCGA && typeof createCGAROM !== 'function' ? 'color graphics' : null;
 const createCircuitBoard = Reflect.get(wired386DXBoard, 'createI80386DXCircuitBoard');
 
 function getDebugProps() {
@@ -101,12 +106,12 @@ function App() {
   // files here so they travel the REAL circuitData load path (legacy/rich
   // detection and all), not a bespoke side door.
   const [circuitData, setCircuitData] = React.useState(() =>
-    loadCOM1 && typeof createEchoROM !== 'function' ? null :
+    missingLesson ? null :
       load386DX ? createI80386DXLesson(createI80386DXMemoryBoard,
-        loadCOM1 ? {profile: WIRED_386DX_COM1} : undefined) : null);
+        loadCOM1 ? {profile: WIRED_386DX_COM1} : loadCGA ? {profile: WIRED_386DX_CGA} : undefined) : null);
   React.useEffect(() => { window.__setCircuitData = setCircuitData; }, []);
-  if (loadCOM1 && typeof createEchoROM !== 'function') {
-    return <p role="alert">This build does not include the wired 386DX COM1 board.</p>;
+  if (missingLesson) {
+    return <p role="alert">This build does not include the wired 386DX {missingLesson} board.</p>;
   }
   return (
     <div style={{ height: '100%', overflow: 'clip',
@@ -121,6 +126,7 @@ function App() {
         onCircuitReady={(c) => { window.__circuit = c; }}
         createWired386DXBoard={createI80386DXMemoryBoard}
         createWired386DXEchoROM={createEchoROM}
+        createWired386DXCGAROM={createCGAROM}
         createWired386DXCircuitBoard={createCircuitBoard}
         project={load386DX || params.has('nopins') ? { pins: [] } : {
           device: new URLSearchParams(location.search).get('device') || 'STC12C5A60S2',

@@ -1,12 +1,17 @@
-import {createI80386DXLessonRunner, WIRED_386DX_COM1, WIRED_386DX_IRQ, wired386DXProfile} from './i80386dx-wired-lesson.js';
+import {
+  createI80386DXLessonRunner, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_IRQ, wired386DXProfile
+} from './i80386dx-wired-lesson.js';
 
 const SLICE_PHASES = 16;
 const MAX_PHASES = 512;
+// The picture takes about 6.8 million phases. A slice draws a few lines of it.
+const PICTURE_SLICE_PHASES = 200_000;
+const PICTURE_MAX_PHASES = 20_000_000;
 const MAX_QUEUED_BYTES = 256;
 
 export function startI80386DXLessonExecution(document, createBoard, publish, {
-  schedule = callback => setTimeout(callback, 0), cancel = clearTimeout, createEchoROM, createInterruptROM, createCircuitBoard,
-  onSerial
+  schedule = callback => setTimeout(callback, 0), cancel = clearTimeout, createEchoROM, createInterruptROM, createCGAROM,
+  createCircuitBoard, onSerial, onPicture
 } = {}) {
   let runner;
   let pending;
@@ -15,6 +20,13 @@ export function startI80386DXLessonExecution(document, createBoard, publish, {
   const com1 = profile === WIRED_386DX_COM1;
   const irq = profile === WIRED_386DX_IRQ;
   const waitingForInterrupt = cpu => irq && cpu.status === 'halted' && Boolean(cpu.eflags & 0x200);
+  const cga = profile === WIRED_386DX_CGA;
+  const slicePhases = cga ? PICTURE_SLICE_PHASES : SLICE_PHASES;
+  const maxPhases = cga ? PICTURE_MAX_PHASES : MAX_PHASES;
+  const showPicture = () => {
+    const picture = cga && onPicture ? runner.renderDisplay() : null;
+    if (picture) onPicture(picture);
+  };
   const input = [];
   let receiveDeadline = null;
   const report = (status, error) => {
@@ -36,10 +48,11 @@ export function startI80386DXLessonExecution(document, createBoard, publish, {
       const now = runner.snapshot().phases;
       if (com1 && receiveDeadline === null) {
         runner.serialIn(input.shift());
-        receiveDeadline = now + MAX_PHASES;
+        receiveDeadline = now + maxPhases;
       }
-      const deadline = com1 ? receiveDeadline : MAX_PHASES;
-      const snapshot = runner.runPhases(Math.min(SLICE_PHASES, deadline - now));
+      const deadline = com1 ? receiveDeadline : maxPhases;
+      const snapshot = runner.runPhases(Math.min(slicePhases, deadline - now));
+      showPicture();
       if (snapshot.cpu.status === 'halted' && !waitingForInterrupt(snapshot.cpu)) {
         report('halted');
         return;
@@ -52,9 +65,9 @@ export function startI80386DXLessonExecution(document, createBoard, publish, {
         }
       }
       if (snapshot.phases === deadline && (!com1 || receiveDeadline !== null)) {
-        report('faulted', com1 ? `COM1 did not transmit within ${MAX_PHASES} bus phases.` :
+        report('faulted', com1 ? `COM1 did not transmit within ${maxPhases} bus phases.` :
           waitingForInterrupt(snapshot.cpu) ? '386DX halted and did not receive a timer interrupt.' :
-            `386DX did not halt within ${MAX_PHASES} bus phases.`);
+            `386DX did not halt within ${maxPhases} bus phases.`);
       } else if (!com1 || receiveDeadline !== null || input.length) {
         if (irq) report('running');
         requestSlice();
@@ -65,7 +78,7 @@ export function startI80386DXLessonExecution(document, createBoard, publish, {
   }
   try {
     runner = createI80386DXLessonRunner(document, createBoard, {
-      netBackend: 'compiled', createEchoROM, createInterruptROM, createCircuitBoard
+      netBackend: 'compiled', createEchoROM, createInterruptROM, createCGAROM, createCircuitBoard
     });
     runner.stepPhase({reset: true});
     if (!com1) requestSlice();

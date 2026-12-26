@@ -26,6 +26,7 @@
  *   createWired386DXBoard?: (options) => Board
  *   createWired386DXEchoROM?: () => Uint8Array
  *   createWired386DXInterruptROM?: () => Uint8Array
+ *   createWired386DXCGAROM?: () => Uint8Array
  *   onWired386DXTerminal?: (serial | null) => void
  *     Factory from cw-board for the wired 386DX memory lesson.
  *
@@ -45,6 +46,7 @@
  * Every electrical value comes from cw-board. Nothing is fabricated.
  */
 
+import {Wired386DXPicture} from './Wired386DXPicture.jsx';
 import {useWired386DXLesson} from '../hooks/useWired386DXLesson.js';
 import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import ReactDOM from 'react-dom';
@@ -162,7 +164,7 @@ function Wired386DXStatus({receipt, onRun, lang}) {
   );
 }
 
-export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32S040Input, kim1Instruments = true, microtronicInstruments = true, project, stc, board: externalBoard, debugState, debuggerOn = false, debuggerPanel = null, benchOpen = false, simulationOnly, onDeclarationChange, onCircuitEdit, onBoardReady, onCircuitReady, onWiredBootReady, onCircuitFileLoaded, circuitData, canvasFocusToken, getPrecomputedPlate = null, runToken, stopToken, onSimulationStart, onSimulationStop, panelNav, embedded = false, examples, examplesError, curriculum, onOpenExamples, onLoadExample, onOpenMachineLibrary, onProgramChange, lang = 'en', debugDock = 'top', onDebugDockChange, onEditorMenuActions, performanceProbe = null, createWired386DXBoard, createWired386DXEchoROM, createWired386DXInterruptROM, createWired386DXCircuitBoard, onWired386DXTerminal, benchTemperature, onBenchTemperatureChange }) {
+export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32S040Input, kim1Instruments = true, microtronicInstruments = true, project, stc, board: externalBoard, debugState, debuggerOn = false, debuggerPanel = null, benchOpen = false, simulationOnly, onDeclarationChange, onCircuitEdit, onBoardReady, onCircuitReady, onWiredBootReady, onCircuitFileLoaded, circuitData, canvasFocusToken, getPrecomputedPlate = null, runToken, stopToken, onSimulationStart, onSimulationStop, panelNav, embedded = false, examples, examplesError, curriculum, onOpenExamples, onLoadExample, onOpenMachineLibrary, onProgramChange, lang = 'en', debugDock = 'top', onDebugDockChange, onEditorMenuActions, performanceProbe = null, createWired386DXBoard, createWired386DXEchoROM, createWired386DXInterruptROM, createWired386DXCGAROM, createWired386DXCircuitBoard, onWired386DXTerminal, benchTemperature, onBenchTemperatureChange }) {
   // Accept both `project` and `stc` props (backward compat with lite integration)
   const projectData = project || stc;
   const {
@@ -192,7 +194,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
   const activeBoard = externalBoard || circuit.board;
   const [mode, setMode] = useState(externalBoard ? 'simulate' : 'build');
   const wired386DX = useWired386DXLesson(circuit, rev, externalBoard, createWired386DXBoard,
-    createWired386DXEchoROM, createWired386DXInterruptROM, createWired386DXCircuitBoard);
+    createWired386DXEchoROM, createWired386DXInterruptROM, createWired386DXCircuitBoard, createWired386DXCGAROM);
   const wiredTerminal = wired386DX.terminal;
   useLayoutEffect(() => {
     if (!wiredTerminal || !onWired386DXTerminal) return;
@@ -2010,6 +2012,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
         {wired386DX.ownsRun && (
           <Wired386DXStatus receipt={wired386DX.receipt} onRun={setWired386DXRunning} lang={lang} />
         )}
+        {wired386DX.display && <Wired386DXPicture display={wired386DX.display} lang={lang} />}
         {wiredTerminal && !embedded && !onWired386DXTerminal && (
           <section aria-label="COM1" style={{padding: '0 8px 8px'}}>
             <SerialConsole onSerialFn={wiredTerminal.onSerial} sendSerialFn={wiredTerminal.sendSerial}
