@@ -92,12 +92,12 @@ Embedded hosts pass the engine's `createI80386DXCGARingsROM` as
 needs an engine whose memory wiring check accepts the drawing. Older engine
 revisions lack the card, and the lesson says so.
 
-## PC that boots a diskette
+## PC that boots a diskette or a hard disk
 
-`/?lesson=386dx-pc` draws a whole PC: 60 parts and about 2,100 wires, with
+`/?lesson=386dx-pc` draws a whole PC: 61 parts and about 2,200 wires, with
 640 KB of memory, two interrupt and two DMA controllers, timer, clock,
-keyboard controller with keyboard and mouse, floppy controller, speaker and the
-graphics card. Choose a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette image,
+keyboard controller with keyboard and mouse, floppy controller, hard disk, speaker
+and the graphics card. Choose a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette image,
 press Run and click the screen to type. Shift+Tab leaves the screen. The `pc-v1` profile needs
 `createI80386DXCircuitBoard`, as the hardware comes from the drawing.
 
@@ -107,7 +107,13 @@ the drive. Programs can write to the diskette. It keeps its contents from one
 Run to the next, and **Save diskette** downloads it; the file you chose stays as
 it was.
 
+The PC boots from the diskette first and then from the hard disk. A hard-disk
+image has 1 to 1,024 cylinders with 16 heads and 63 sectors, without a header.
+It can be changed while the PC is stopped, keeps its contents between runs
+like the diskette, and **Save hard disk** downloads it. Without an image the PC
+has an empty disk of about 20 MB, which `FDISK` and `FORMAT` can prepare.
+
 The mouse moves in the PC while the screen has the focus; DOS programs need a
-mouse driver on the diskette, as on a real PC. The speaker plays the tone of
+mouse driver, as on a real PC. The speaker plays the tone of
 its last full wave, so music sounds right and sampled speech does not. No
 image is supplied with the editor.

@@ -12,7 +12,7 @@ const SILENCE_PHASES = 50 * PHASES_PER_MS;
 /** Run the drawn PC in real time until it halts for good, faults or is stopped. */
 export function startI80386DXPC(document, createBoard, publish, {
   schedule = callback => setTimeout(callback, FRAME_MS), cancel = clearTimeout, now = () => performance.now(),
-  createCircuitBoard, diskette, onPicture, onTone
+  createCircuitBoard, diskette, hardDisk, onPicture, onTone
 } = {}) {
   let runner;
   let pending;
@@ -68,7 +68,7 @@ export function startI80386DXPC(document, createBoard, publish, {
     }
   }
   try {
-    runner = createI80386DXLessonRunner(document, createBoard, {netBackend: 'compiled', createCircuitBoard, diskette, onSpeaker});
+    runner = createI80386DXLessonRunner(document, createBoard, {netBackend: 'compiled', createCircuitBoard, diskette, hardDisk, onSpeaker});
     runner.stepPhase({reset: true});
     last = now();
     pending = schedule(slice);
@@ -97,5 +97,7 @@ export function startI80386DXPC(document, createBoard, publish, {
   stop.changeDiskette = image => receipt.status === 'running' && runner.replaceFloppy(image, {writable: true});
   /** The diskette with all that was written to it; null without one. */
   stop.exportDiskette = () => runner?.exportFloppyImage() ?? null;
+  /** The hard disk with all that was written to it; null without one. */
+  stop.exportHardDisk = () => runner?.exportHardDiskImage() ?? null;
   return stop;
 }

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import * as wiredBoard from 'cw-board/experimental/i80386dx-memory-board.js';
 import {partBounds} from '../src/interaction/hittest.js';
 import {Circuit} from '../src/model/circuit.js';
-import {createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, WIRED_386DX_PC} from '../src/model/i80386dx-wired-lesson.js';
+import {createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, hardDiskGeometry, WIRED_386DX_PC} from '../src/model/i80386dx-wired-lesson.js';
 import {startI80386DXLessonExecution} from '../src/model/i80386dx-lesson-execution.js';
 import {pcScanCodes} from '../src/model/pc-scan-codes.js';
 
@@ -70,12 +70,16 @@ test('keys have the scan codes of set 1', () => {
 test('only the size of an image tells its geometry', () => {
   assert.deepEqual(disketteGeometry(new Uint8Array(1474560)), {cylinders: 80, heads: 2, sectors: 18});
   assert.throws(() => disketteGeometry(new Uint8Array(512)), /1\.44 MB diskette image/);
+  assert.deepEqual(hardDiskGeometry(new Uint8Array(516096)), {cylinders: 1, heads: 16, sectors: 63});
+  for (const bytes of [0, 512, 516097]) assert.throws(() => hardDiskGeometry(new Uint8Array(bytes)), /1,024 cylinders/);
 });
 
 test('the PC asks for a diskette and for the builder of drawn circuits', () => {
   const document = {vcc: 5, wires: [], parts: [{kind: 'i80386dx_pga', params: {wired386dx: WIRED_386DX_PC}}]};
   assert.throws(() => createI80386DXLessonRunner(document, () => {}), /needs an engine which builds drawn circuits/);
-  assert.throws(() => createI80386DXLessonRunner(document, () => {}, {createCircuitBoard: () => {}}), /Choose a diskette image/);
+  assert.throws(() => createI80386DXLessonRunner(document, () => {}, {createCircuitBoard: () => {}}), /Choose a diskette or hard-disk image/);
+  assert.throws(() => createI80386DXLessonRunner(document, () => {}, {createCircuitBoard: () => {}, hardDisk: new Uint8Array(516096)}),
+    /has no hard disk/);
 });
 
 test('the drawn PC boots a diskette, takes keys and another diskette, and halts', needsPC, () => {
@@ -112,4 +116,24 @@ test('the drawn PC boots a diskette, takes keys and another diskette, and halts'
   stopped.ticks.shift()();
   assert.equal(stopped.receipts.at(-1).status, 'stopped');
   assert.equal(stopped.ticks.length, 0);
+});
+
+test('the PC boots from its hard disk without a diskette and keeps what it writes', needsPC, () => {
+  const document = createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC});
+  const hardDisk = new Uint8Array(516096);
+  hardDisk.set([
+    0x31, 0xc0, 0x8e, 0xc0,   // XOR AX,AX; MOV ES,AX
+    0xbb, 0x00, 0x7c,         // MOV BX,7C00h
+    0xb8, 0x01, 0x03,         // MOV AX,0301h
+    0xb9, 0x02, 0x00,         // MOV CX,2
+    0xba, 0x80, 0x00,         // MOV DX,80h
+    0xcd, 0x13,               // INT 13h
+    0xfa, 0xf4                // CLI; HLT
+  ]);
+  hardDisk.set([0x55, 0xaa], 510);
+  const run = launch(document, {diskette: null, hardDisk});
+  run.until(() => run.receipts.at(-1).status === 'halted');
+  const written = run.stop.exportHardDisk();
+  assert.deepEqual(written.subarray(512, 1024), hardDisk.subarray(0, 512));
+  assert.equal(hardDisk[512], 0);
 });

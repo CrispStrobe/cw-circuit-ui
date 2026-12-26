@@ -1,12 +1,13 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {pcScanCodes} from '../model/pc-scan-codes.js';
 
-/** The picture which the wired 386DX draws, and the keyboard, mouse and diskette drive of the PC. */
+/** The picture which the wired 386DX draws, and the keyboard, mouse and disks of the PC. */
 export function Wired386DXPicture({display, lang}) {
   const de = /^de/i.test(lang);
   const canvasRef = useRef(null);
   const held = useRef(new Set());
   const [diskette, setDiskette] = useState({});
+  const [hardDisk, setHardDisk] = useState({});
   const pc = typeof display.sendKey === 'function';
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -43,21 +44,31 @@ export function Wired386DXPicture({display, lang}) {
     for (const code of held.current) display.sendKey(pcScanCodes(code, true));
     held.current.clear();
   };
-  const chooseDiskette = async event => {
+  const chooseImage = (insert, setDrive, refusal) => async event => {
     const [file] = event.target.files;
     event.target.value = '';
     if (!file) return;
     try {
-      const inserted = display.insertDiskette(new Uint8Array(await file.arrayBuffer()));
-      setDiskette(inserted ? {name: file.name} : {...diskette, error: de ? 'Das Laufwerk ist beschäftigt.' : 'The drive is busy.'});
+      const inserted = insert(new Uint8Array(await file.arrayBuffer()));
+      setDrive(drive => inserted ? {name: file.name} : {...drive, error: refusal});
     } catch (error) {
-      setDiskette({...diskette, error: error.message});
+      setDrive(drive => ({...drive, error: error.message}));
     }
   };
-  const saveDiskette = () => {
-    const url = URL.createObjectURL(new Blob([display.exportDiskette()], {type: 'application/octet-stream'}));
-    Object.assign(document.createElement('a'), {href: url, download: diskette.name}).click();
+  const chooseDiskette = chooseImage(display.insertDiskette, setDiskette,
+    de ? 'Das Laufwerk ist beschäftigt.' : 'The drive is busy.');
+  const chooseHardDisk = chooseImage(display.installHardDisk, setHardDisk,
+    de ? 'Zum Wechseln der Festplatte den PC anhalten.' : 'Stop the PC to change its hard disk.');
+  const saveImage = (image, name) => {
+    const url = URL.createObjectURL(new Blob([image], {type: 'application/octet-stream'}));
+    Object.assign(document.createElement('a'), {href: url, download: name}).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  const saveDiskette = () => saveImage(display.exportDiskette(), diskette.name);
+  const saveHardDisk = () => {
+    const image = display.exportHardDisk();
+    if (image) saveImage(image, hardDisk.name ?? 'hard-disk.img');
+    else setHardDisk({...hardDisk, error: de ? 'Die Festplatte ist noch leer.' : 'The hard disk is still empty.'});
   };
   return (
     <section aria-label={de ? 'Bildschirm' : 'Screen'} style={{padding: '0 8px 8px', fontSize: 12, flex: 'none'}}>
@@ -68,6 +79,12 @@ export function Wired386DXPicture({display, lang}) {
         {diskette.name && <span>{diskette.name}</span>}
         {diskette.name && <button type="button" onClick={saveDiskette}>{de ? 'Diskette speichern' : 'Save diskette'}</button>}
         {diskette.error && <span role="alert">{diskette.error}</span>}
+        <label>{de ? 'Festplattenabbild ' : 'Hard-disk image '}
+          <input type="file" accept=".img,.ima,.hdd,.raw" onChange={chooseHardDisk} />
+        </label>
+        {hardDisk.name && <span>{hardDisk.name}</span>}
+        <button type="button" onClick={saveHardDisk}>{de ? 'Festplatte speichern' : 'Save hard disk'}</button>
+        {hardDisk.error && <span role="alert">{hardDisk.error}</span>}
       </div>}
       <canvas ref={canvasRef} width={320} height={200} role="img" data-wired-386dx-picture
         aria-label={!pc ? de ? 'Bild der Grafikkarte' : 'Picture of the graphics card' :

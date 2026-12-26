@@ -20,7 +20,7 @@ function boardOptions(profile) {
     return {
       sramBytes: 0xa0000, cga: true, com1: true, pit: true, speaker: true, refreshTimer: true, pic: true, interrupts: true,
       atPIC: true, atDMA: true, floppy: true, rtc: true, resetPort: true, keyboard: true, mouse: true,
-      openBus: true
+      openBus: true, hardDisk: {image: new Uint8Array(512), cylinders: 1, heads: 1, sectors: 1}
     };
   }
   if (profile === MEMORY_PROFILE) return {};
@@ -49,7 +49,7 @@ const FIXTURES = {
 // The PC puts its chips beside the CPU, one byte lane to a column, and the other blocks below them.
 const PC_CORE = ['decode', 'control', 'post', 'inputs'];
 const PC_LABELS = {
-  data_pullups: 'Data pull-ups', dma: 'DMA bus', fdc: 'Floppy controller', fdc_dma: 'Floppy DMA', isa_dma: '8237 DMA controller',
+  data_pullups: 'Data pull-ups', ide: 'Hard disk', dma: 'DMA bus', fdc: 'Floppy controller', fdc_dma: 'Floppy DMA', isa_dma: '8237 DMA controller',
   isa_dma_page: 'DMA page latch', dma_secondary: 'Second 8237', dma_secondary_page: 'Second DMA page latch',
   pic_secondary: 'Second 8259', port_b: 'Port 61h', reset_port: 'Keyboard controller', rtc: 'Clock and CMOS',
   refresh_toggle: 'Refresh toggle', speaker: 'Speaker'
@@ -139,6 +139,24 @@ export function disketteGeometry(image) {
   return {...geometry};
 }
 
+const DISK_HEADS = 16;
+const DISK_SECTORS = 63;
+const DISK_CYLINDER_BYTES = DISK_HEADS * DISK_SECTORS * 512;
+
+/** The geometry of a raw hard-disk image, which only its size tells. */
+export function hardDiskGeometry(image) {
+  const cylinders = image?.length / DISK_CYLINDER_BYTES;
+  if (!Number.isInteger(cylinders) || cylinders < 1 || cylinders > 1024) {
+    throw new Error('Expected a raw hard-disk image of 1 to 1,024 cylinders with 16 heads and 63 sectors');
+  }
+  return {cylinders, heads: DISK_HEADS, sectors: DISK_SECTORS};
+}
+
+/** An empty disk of about 20 MB, which FDISK and FORMAT can prepare. */
+export function blankHardDisk() {
+  return new Uint8Array(40 * DISK_CYLINDER_BYTES);
+}
+
 function sameTerminals(actual, expected) {
   if (!Array.isArray(actual) || actual.length !== expected.length) return false;
   const names = new Set(actual);
@@ -188,7 +206,7 @@ function authoredWires(document, manifest, profile) {
  * Without it only the stock parts with direct wires run.
  */
 export function createI80386DXLessonRunner(document, createBoard, {
-  netBackend = 'reference', createEchoROM, createInterruptROM, createCGAROM, createCircuitBoard, diskette, onSpeaker
+  netBackend = 'reference', createEchoROM, createInterruptROM, createCGAROM, createCircuitBoard, diskette, hardDisk, onSpeaker
 } = {}) {
   const drawn = typeof createCircuitBoard === 'function';
   if (document?.vcc !== 5 || !Array.isArray(document.parts) || !Array.isArray(document.wires) ||
@@ -209,10 +227,16 @@ export function createI80386DXLessonRunner(document, createBoard, {
   }
   if (profile === WIRED_386DX_PC) {
     if (!drawn) throw new Error('The 386DX PC needs an engine which builds drawn circuits.');
-    if (!diskette) throw new Error('Choose a diskette image to boot from.');
+    if (!diskette && !hardDisk) throw new Error('Choose a diskette or hard-disk image to boot from.');
+    // A PC may also be drawn without the disk.
+    const hasDisk = document.parts.some(part => part.kind === WIRED_386DX_FIXTURE && part.params?.pins?.includes('irq14'));
+    if (!diskette && !hasDisk) throw new Error('This PC has no hard disk. Choose a diskette image to boot from.');
+    const disk = hasDisk ? hardDisk ?? blankHardDisk() : null;
+    const floppyImage = diskette ?? new Uint8Array(1474560);
     return createCircuitBoard(document, {
       netBackend, floppyBIOS: true, systemServices: true, keyboardIRQ: true,
-      floppyImage: diskette, floppyGeometry: disketteGeometry(diskette), floppyWritable: true, onSpeaker
+      floppyImage, floppyGeometry: disketteGeometry(floppyImage), floppyWritable: true, onSpeaker,
+      ...(disk && {hardDisk: {image: disk, ...hardDiskGeometry(disk), boot: !diskette}})
     }).board;
   }
   let runner;
