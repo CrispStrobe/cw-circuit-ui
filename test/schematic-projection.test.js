@@ -406,8 +406,11 @@ test('stage 11b: the maze router wires a pair the shape search left as labels', 
     const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
     return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, opts));
   };
-  const without = score({ noMaze: true });
-  const withMaze = score({});
+  // the layout the search chooses here; pinned, because without the maze
+  // the search now finds a layout with no label pair at all (pairFirst, 11v)
+  const layout = { noSource: true, shapeNoFace: true, noFlow: true, upright: true };
+  const without = score({ layout, noMaze: true });
+  const withMaze = score({ layout });
   assert.ok(without.brokenPairs > 0, 'without the maze a pair is labels (else this proves nothing)');
   assert.ok(withMaze.brokenPairs < without.brokenPairs, 'the maze wires it');
   assert.ok(withMaze.crossings <= without.crossings, 'without adding a crossing');

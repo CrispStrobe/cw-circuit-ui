@@ -346,7 +346,11 @@ function bestFlatLayout(parts, nets) {
       // stage 11l: pendants stepped out along their row (pull-down banks)
       {pendant: true, multiPendant: true, stagger: true, noFlow: true}, {pendant: true, multiPendant: true, stagger: true},
       // stage 11n: switch banks
-      {pendant: true, multiPendant: true, bank: true, noFlow: true}, {pendant: true, multiPendant: true, bank: true}];
+      {pendant: true, multiPendant: true, bank: true, noFlow: true}, {pendant: true, multiPendant: true, bank: true},
+      // stage 11v: two-pin nets keep their side first (11i) on small sheets
+      // too: a display's common lines pushed off the side facing their MCU
+      // by its segment lines (60-retro-console 3 -> 2)
+      {pairFirst: true}, {pairFirst: true, pendant: true, multiPendant: true, noFlow: true}];
   // Stage 11l: every candidate that seats shunts on 3+-pin nets also runs
   // with them stepped out along their row (`stagger`). As a default it
   // helped nine small sheets and cost four; as twins neither set is lost.
