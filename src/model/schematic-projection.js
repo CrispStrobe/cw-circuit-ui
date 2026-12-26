@@ -214,7 +214,7 @@ function projectSchematicUncached(parts, nets, options = {}) {
     // tries a small sheet's gets inside projectChosen (pc99: a glue gate
     // beside the pin it drives)
     if (best !== boxes && !isBig(parts) && layoutCost(best) > 0) {
-      const f = restoreUnits(nearMoved(unwired(strictTrees(boxSwapped(crossFlipped(best, split.parts, split.nets), split.parts, split.nets), split.parts, split.nets), split.parts, split.nets, true), split.parts, split.nets), split.units);
+      const f = restoreUnits(nearMoved(unwired(pairSided(strictTrees(boxSwapped(crossFlipped(best, split.parts, split.nets), split.parts, split.nets), split.parts, split.nets), split.parts, split.nets), split.parts, split.nets, true), split.parts, split.nets), split.units);
       if (layoutCost(f) < layoutCost(best)) best = f;
     }
     return best;
@@ -299,7 +299,7 @@ function projectChosen(parts, nets) {
 }
 function finalTries(r, parts, nets) {
   r = crossFlipped(stackFaced(laneVariants(facedChains(alignedParallel(r, parts, nets), parts, nets), parts, nets), parts, nets), parts, nets);
-  r = strictTrees(boxSwapped(r, parts, nets), parts, nets);
+  r = pairSided(strictTrees(boxSwapped(r, parts, nets), parts, nets), parts, nets);
   r = unwired(r, parts, nets, true);
   r = nearMoved(r, parts, nets);
   return r;
@@ -458,11 +458,17 @@ const CROSS_FLIP_MAX_SYMBOLS = 60;
 // in the reverse of the upper one's order, so the U wires nest
 // (board-prechin: sr1 -> matrix rows 4 -> 1). Tried on the final drawing
 // where some box has such pins; kept if the cost falls.
+// Then `farEnd` (a pin pushed to the side facing away from its partner at
+// the end of that side nearer the partner: board-prechin's sr1.oe, its wire
+// over the box to j24, 1 -> 0) the same way.
 function stackFaced(r, parts, nets) {
-  const o = r._layoutOpts;
-  if (!o || o.stackFace || !r._flags?.stackFaceable || layoutCost(r) === 0 || r.symbols.length > CROSS_FLIP_MAX_SYMBOLS || isBig(parts)) return r;
-  const a = layoutWithWidening(parts, nets, {...o, stackFace: true});
-  return layoutCost(a) < layoutCost(r) ? a : r;
+  for (const [k, flag] of [['stackFace', 'stackFaceable'], ['farEnd', 'farPins']]) {
+    const o = r._layoutOpts;
+    if (!o || o[k] || !r._flags?.[flag] || layoutCost(r) === 0 || r.symbols.length > CROSS_FLIP_MAX_SYMBOLS || isBig(parts)) continue;
+    const a = layoutWithWidening(parts, nets, {...o, [k]: true});
+    if (layoutCost(a) < layoutCost(r)) r = a;
+  }
+  return r;
 }
 // Stage 11x-small-3 (`treeStrict`): a 3+-pin net's tree may take one
 // crossing (stage 4e: it read better than labels), but the cost counts the
@@ -487,6 +493,33 @@ function strictTrees(r, parts, nets) {
 // crossFlipped's swaps need the same kind and pins and stop after one;
 // this one composes with the drawing's own swaps and flips, and runs a
 // second round on a win. Small sheets only; kept if the cost falls.
+// Stage 11x-small-3: a label pair between two chip boxes (both pins facing
+// the bus between them) is tried with both pins, then each alone, sent to
+// their boxes' other sides (`pinSide`), up to two pairs; kept if the cost
+// falls (z80-pd-bench: ior1.1y -> latch1.clk beside the boxes, clear of the
+// LED lines on their left).
+const PAIR_SIDE_PAIRS = 2;
+function pairSided(r, parts, nets) {
+  const o = r._layoutOpts;
+  if (!o || layoutCost(r) === 0 || r.symbols.length > CROSS_FLIP_MAX_SYMBOLS || isBig(parts)) return r;
+  const byId = new Map(r.symbols.map(s => [s.id, s]));
+  const box = (id) => { const s = byId.get(id); return s && s.generic && !s.unit && s.pins.length > 3; };
+  const other = (side) => side === 'left' ? 'right' : side === 'right' ? 'left' : null;
+  const have = new Set((o.pinSide ?? []).map(([id, pin]) => `${id}|${pin}`));
+  const tries = [];
+  for (const bp of (scoreSchematic(r, {details: true}).details?.brokenPairs ?? []).slice(0, PAIR_SIDE_PAIRS)) {
+    const ends = [bp.a, bp.b].filter(e => box(e.symbol) && other(e.side) && !have.has(`${e.symbol}|${e.pin}`)).map(e => [e.symbol, e.pin, other(e.side)]);
+    if (ends.length === 2) tries.push(ends);
+    for (const e of ends) tries.push([e]);
+  }
+  let best = r;
+  for (const t of tries) {
+    const a = layoutWithWidening(parts, nets, {...o, pinSide: [...(o.pinSide ?? []), ...t]});
+    if (layoutCost(a) < layoutCost(best)) best = a;
+    if (layoutCost(best) === 0) break;
+  }
+  return best;
+}
 const BOX_SWAP_TRIES = 4;
 const BOX_SWAP_ROUNDS = 2;
 function boxSwapped(r, parts, nets) {
@@ -1718,7 +1751,16 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       // stackFace: the lower box's pins facing a stacked partner run in the
       // reverse of the upper box's terminal order, so the U wires nest
       : (a.face && b.face && a.below && b.below && a.pi != null && b.pi != null && a.y === b.y) ? b.pi - a.pi : 0;
-    const sortSide = (side) => side.sort((a, b) => supplyRank(a) - supplyRank(b) || a.y - b.y || nest(a, b) || (a.gi ?? a.i) - (b.gi ?? b.i) || (a.gk ?? 0) - (b.gk ?? 0));
+    // stage 11x-small-3 (`farEnd`): a two-pin net's pin pushed to the side
+    // facing away from its partner goes to the end of that side nearer the
+    // partner, so its wire wraps round the box clear of the side's other
+    // wires (board-prechin: sr1.oe over the top to j24, not across ser)
+    const farOf = (side) => (t) => {
+      if (!t.pair || !t.pull || (t.pull < 0) === (side === L)) return 0;
+      flags.farPins = true;
+      return opts.farEnd ? (t.y <= y0 ? -1 : 1) : 0;
+    };
+    const sortSide = (side, far = farOf(side)) => side.sort((a, b) => far(a) - far(b) || supplyRank(a) - supplyRank(b) || a.y - b.y || nest(a, b) || (a.gi ?? a.i) - (b.gi ?? b.i) || (a.gk ?? 0) - (b.gk ?? 0));
     sortSide(L); sortSide(R);
     // Stage 11n candidate `bank`: a switch bank whose lines each carry a
     // pull-down (a DIP switch feeding an adder) puts its pins on every other

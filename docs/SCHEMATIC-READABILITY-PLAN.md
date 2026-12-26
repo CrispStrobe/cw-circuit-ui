@@ -1799,3 +1799,48 @@ pc118 (pairsFirst). Looked at: no spur, no loop round a box.
 
 Test: `schematic-projection` "stage 11x-machines-2" (pc118: pairsFirst
 lowers the crossings and the total).
+
+### Stage 11x-small-3 (2026-12-26): boxes trade places, strict trees, stacked faces
+
+Lane: the 13 sheets of up to 60 symbols with defects in the head-11y-24d9d0c
+rows (20 defects). Every change is a try on the final drawing of a sheet of
+up to 60 symbols (finalTries, and the units drawing of a 31-60 symbol
+sheet), flagged where it can change something and kept only if the cost
+falls; no sheet past FOREST_DIRECT_SYMBOLS can change.
+
+- `boxSwapped` (`swapPos`): two chip boxes of one height (pinsPerSide), or
+  two flat two-lead parts, one on each net of a crossing, trade places,
+  whatever their kind or pin count (crossFlipped's swaps need the same
+  kind and pins, and stop after one). One of them may be on both nets.
+  The nearest pairs first, up to 4; composes with the drawing's own swaps,
+  a second round on a win. i8086-blink: the two 74HC138s, then the RAM and
+  the ROM, so the two select lines nest (3 -> 1); eater6502-full-build: the
+  RAM below the ROM, its select under the last address stub (1 -> 0);
+  school-miniorgan: R1 and C2, R1's wire to the wipers above C2's trunk
+  (1 -> 0, the sheet accepted as worse in 11r).
+- `treeStrict` (`strictTrees`): a 3+-pin net's tree took one crossing
+  (TREE_MAX_CROSSINGS, stage 4e), which the cost counts while labels cost
+  nothing. Where a tree crossed (flag `treeCrossed`), the drawing is tried
+  with crossing-free trees (forest or labels). `unwire` there moved the
+  crossing to the next bus line (z80-pd-bench: a12, then a3, then d0 over
+  d2 on the memory chips' right side); strict trees leave none.
+- `pairSided`: a label pair between two chip boxes is tried with both pins,
+  then each alone, sent to the other side (`pinSide`), up to two pairs.
+  z80-pd-bench: ior1.1y -> latch1.clk faced the LED lines on the left;
+  on the right side the clock is one wire.
+- `stackFace` (flag `stackFaceable`): two boxes stacked in one column,
+  wired pin to pin (sr1 over the LED matrix it drives), had those pins
+  split over both sides by the side balance: label pairs and a loop round
+  the box. Such a pin faces the side the partner's pin is on (opposite the
+  partner's other partners), sorted before the single-pull pins; the lower
+  box runs in the reverse of the upper one's terminal order, so the U wires
+  nest. `farEnd` (flag `farPins`): a two-pin net's pin pushed to the side
+  facing away from its partner goes to the end of that side nearer the
+  partner, so its wire wraps round the box (sr1.oe over the top to j24).
+  board-prechin 4 -> 0 (the r_ntc island went with the new drawing).
+- `shortLegs`: nearMoved's moves found the forest budget (120 obstacle
+  routes) spent on the bus nets before the moved part's net came; a move
+  that does not lower the cost is retried with forest legs of up to 90 px
+  free of the budget, where the budget ran out (flag `forestStarved`).
+  aurora65: glue1D's A14 input joined to glue1B's, the island goes
+  (1 -> 0). (pc102's rd2 island went with `treeStrict`, 1 -> 0.)

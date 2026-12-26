@@ -930,3 +930,26 @@ test('stage 11x-small-3: stacked boxes face each other (stackFace)', async (t) =
   assert.equal(on.brokenPairs, 0, 'facing the matrix: none');
   assert.ok(on.islands + on.brokenPairs + on.crossings < off.islands + off.brokenPairs + off.crossings);
 });
+
+test('stage 11x-small-3: a far pin at the end nearer its partner (farEnd)', async (t) => {
+  const score = await corpusSheet(t, 'board-prechin-a2-learning-board/circuit.json');
+  if (!score) return;
+  // with sr1's q pins facing the matrix, oe went to the right side and its
+  // wire to j24 crossed ser's; at the top of that side it wraps over the box
+  const base = { pendant: true, multiPendant: true, noDivider: true, noFlow: true, stagger: true, stackFace: true };
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, farEnd: true } });
+  assert.ok(off.crossings > 0, `oe among the right pins: ${off.crossings} crossing`);
+  assert.equal(on.crossings, 0, 'oe at the top: none');
+});
+
+test('stage 11x-small-3: a pair between two chip boxes sent to their other sides', async (t) => {
+  const score = await corpusSheet(t, 'z80-pd-bench/circuit.json');
+  if (!score) return;
+  // ior1.1y -> latch1.clk faced the LED lines on the boxes' left: labels
+  const base = { multiPendant: true, noFlow: true, bank: true, treeStrict: true };
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, pinSide: [['latch1', 'clk', 'right'], ['ior1', '1y', 'right']] } });
+  assert.ok(off.brokenPairs > 0, `facing left: ${off.brokenPairs} pair`);
+  assert.equal(on.brokenPairs, 0, 'facing right: wired');
+});
