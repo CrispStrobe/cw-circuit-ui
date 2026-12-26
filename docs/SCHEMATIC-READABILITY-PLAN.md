@@ -1691,6 +1691,18 @@ Open on these sheets (cause classes seen, not fixed):
 Test: `schematic-projection` "stage 11x" (pc118: levelFirst lowers the
 crossings; the unwire of the crossed nets lowers islands + pairs + crossings).
 
+### Stage 11y (2026-12-26): round-2 lanes, gated together
+
+Machine lane 2 alone (2a77857): 56 -> 51. Both lanes (24d9d0c): 56 -> 42,
+2,530 / 2,547 defect-free, structural 0, worse 1 (school-miniorgan,
+accepted in 11r), no sheet above its ceiling, 1,207 s; ratchet rebuilt
+(17 sheets). Better: 78-a2-calculator 2 -> 0, eater6502-blink x2 1 -> 0,
+pc109 1 -> 0, pc96 1 -> 0, pc99 1 -> 0, z80-bench x2 2 -> 1, aurora65
+2 -> 1, pc110 6 -> 5, pc117 9 -> 7, pc118 10 -> 9. Baselines changed and
+looked at: z80-bench (glue1D beside ram.csb; the clock became a label
+pair and d6 loops ROM -> ACIA, fewer defects overall), 78-a2, aurora65,
+pc109, pc110 (boxes again: 5 vs 6 per unit), pc117, pc118.
+
 ### Stage 11x-machines-2 (2026-12-26): final-drawing variants on the machine sheets
 
 Lane: the five sheets past FOREST_DIRECT_SYMBOLS (27 of the 56 defects in
