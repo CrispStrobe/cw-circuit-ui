@@ -20,7 +20,7 @@ function boardOptions(profile) {
     return {
       sramBytes: 0xa0000, cga: true, com1: true, pit: true, speaker: true, refreshTimer: true, pic: true, interrupts: true,
       atPIC: true, atDMA: true, floppy: true, rtc: true, resetPort: true, keyboard: true, mouse: true,
-      openBus: true, extendedMemory: true, hardDisk: {image: new Uint8Array(512), cylinders: 1, heads: 1, sectors: 1}
+      openBus: true, npx: true, extendedMemory: true, hardDisk: {image: new Uint8Array(512), cylinders: 1, heads: 1, sectors: 1}
     };
   }
   if (profile === MEMORY_PROFILE) return {};
@@ -51,7 +51,7 @@ const PC_CORE = ['decode', 'control', 'post', 'inputs'];
 const PC_LABELS = {
   a20_gate: 'A20 gate', a20_port: 'Port 92h', data_pullups: 'Data pull-ups', ide: 'Hard disk', dma: 'DMA bus', fdc: 'Floppy controller', fdc_dma: 'Floppy DMA', isa_dma: '8237 DMA controller',
   isa_dma_page: 'DMA page latch', dma_secondary: 'Second 8237', dma_secondary_page: 'Second DMA page latch',
-  pic_secondary: 'Second 8259', port_b: 'Port 61h', reset_port: 'Keyboard controller', rtc: 'Clock and CMOS',
+  npx: '80387DX coprocessor', npx_port: 'Coprocessor port', pic_secondary: 'Second 8259', port_b: 'Port 61h', reset_port: 'Keyboard controller', rtc: 'Clock and CMOS',
   refresh_toggle: 'Refresh toggle', speaker: 'Speaker'
 };
 

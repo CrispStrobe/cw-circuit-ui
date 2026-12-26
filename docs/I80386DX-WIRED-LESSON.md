@@ -94,8 +94,8 @@ revisions lack the card, and the lesson says so.
 
 ## PC that boots a diskette or a hard disk
 
-`/?lesson=386dx-pc` draws a whole PC: 67 parts and about 2,400 wires, with
-640 KB of memory and 2 MB more above 1 MB, two interrupt and two DMA controllers, timer, clock,
+`/?lesson=386dx-pc` draws a whole PC: 69 parts and about 2,500 wires, with
+640 KB of memory and 2 MB more above 1 MB, an 80387DX coprocessor, two interrupt and two DMA controllers, timer, clock,
 keyboard controller with keyboard and mouse, floppy controller, hard disk, speaker
 and the graphics card. Choose a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette image,
 press Run and click the screen to type. Shift+Tab leaves the screen. The `pc-v1` profile needs

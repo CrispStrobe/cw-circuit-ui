@@ -162,3 +162,25 @@ test('the PC reaches the memory above 1 MiB through its A20 gate and the drawn c
   cut.until(() => cut.receipts.at(-1).status !== 'running');
   assert.equal(cut.receipts.at(-1).status, 'faulted');
 });
+
+test('the drawn 387 calculates over its own wires', needsPC, () => {
+  const document = createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC});
+  const image = new Uint8Array(368640);
+  image.set([
+    0xd9, 0xe8,               // FLD1
+    0xd8, 0xc0,               // FADD ST,ST
+    0xdf, 0x1e, 0x00, 0x06,   // FISTP WORD [600h]
+    0x9b,                     // FWAIT
+    0xa0, 0x00, 0x06,         // MOV AL,[600h]
+    0xe6, 0x80,               // OUT 80h,AL
+    0xfa, 0xf4                // CLI; HLT
+  ]);
+  image.set([0x55, 0xaa], 510);
+  const run = launch(document, {diskette: image});
+  run.until(() => run.receipts.at(-1).status === 'halted');
+  assert.equal(run.receipts.at(-1).postByte, 2);
+  const cut = launch({...document, wires: document.wires.filter(({from, to}) =>
+    ![from, to].some(({part, terminal}) => part === 'npx' && terminal === 'd1'))}, {diskette: image});
+  cut.until(() => cut.receipts.at(-1).status !== 'running');
+  assert.equal(cut.receipts.at(-1).status, 'faulted');
+});
