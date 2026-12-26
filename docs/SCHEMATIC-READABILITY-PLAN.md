@@ -1559,6 +1559,40 @@ drawn the wrong way round; like parts in each other's place.
   school-miniorgan, lab-astable-tone. Swapping two gate units of z80-bench
   costs two crossings elsewhere.
 
+### Stage 11x-small-2 (2026-12-26): glue parts beside the pin they serve
+
+Lane: the 18 sheets of up to 60 symbols with defects in the head-11x-2707e63
+rows (29 defects). The biggest shared class on the CPU benches: a glue gate
+(a unit of a 74hc00) placed a column or a chip away from the chip select it
+drives, its wire crossing another select line or falling back to labels.
+
+- `moveNear` (layout option): `[[part, partner, pin, dist]]` moves a part,
+  after every placement pass and before the bands close, so that its pin on
+  the partner pin's net stands `dist` px out from that pin, level with it
+  (else up to two pin pitches up or down), where its box hits no other part.
+- `nearMoved` (final try): on a drawing with defects, a small part (a gate
+  unit of up to three pins, a flat two-lead part, not a pendant) at one end
+  of a label pair, of a crossing's two-pin net, or an island (to the nearest
+  side pin of each of its nets) is moved beside its partner's pin, mirrored
+  first (`toggleFlip`) where its pin faces the same way as the partner's.
+  Up to 6 tries, kept if the cost falls; a second round on the kept drawing.
+  z80-bench: glue1D beside ram.csb (the crossing with glue1C's rom.ceb wire
+  goes); eater6502-blink: glue2A beside glue2P.3a (the pair goes);
+  aurora65: glue2A beside glue2C (the crossing goes); 78-a2-calculator:
+  rp_c1 beside the keypad's c2... the two pull-up islands get copper.
+- `unwired` (stage 11x-machines) also as a final try on sheets up to 60
+  symbols: the multi-pin nets a wire crosses drawn as labels, kept if the
+  cost falls (pc96: b3's loop round swb crossed b0's trunk).
+- The units drawing of a 31-60 symbol sheet (one layout per base, no
+  projectChosen) gets crossFlipped, unwired and nearMoved too.
+
+Quick check, sheets <= 60 symbols with defects + canaries (152 sheets)
+against head-11x-2707e63: defects 29 -> 21 (islands 5 -> 3, label pairs
+10 -> 8, crossings 14 -> 10), worse 0, better 7: 78-a2-calculator 2 -> 0,
+eater6502-blink x2 1 -> 0, pc96 1 -> 0, z80-bench x2 2 -> 1, aurora65
+2 -> 1. Layouts 5,456 -> 5,494 (+0.7%; only drawings with a defect left
+draw them).
+
 ### Stage 11x-machines (2026-12-26): the machine sheets (> 60 symbols)
 
 Three changes, each a variant judged by the sheet's cost, each only on

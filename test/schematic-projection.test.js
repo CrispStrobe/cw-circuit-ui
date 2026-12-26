@@ -840,3 +840,19 @@ test('stage 11x: pc118 lays level pairs before trunks, and labels the multi-pin 
   const total = (s) => s.islands + s.brokenPairs + s.crossings;
   assert.ok(total(unwired) < total(level), `unwire: ${total(level)} -> ${total(unwired)}`);
 });
+
+// ── stage 11x-small-2: a glue part moved beside the pin it serves ────────
+
+test('stage 11x-small-2: a glue gate beside the chip select it drives (moveNear)', async (t) => {
+  const score = await corpusSheet(t, 'z80-bench/circuit.json');
+  if (!score) return;
+  // glue1D (ram.csb) sat below the ROM; its wire up to ram.csb crossed
+  // glue1C's to rom.ceb. Mirrored and moved beside ram.csb: no crossing.
+  const base = { above: true, nearEdge: true, noFlow: true, deferSort: true, upright: true };
+  // drawn per unit (the glue gates are units of 74hc00 chips)
+  const off = score({ noUnits: false, layout: base });
+  const on = score({ noUnits: false, layout: { ...base, toggleFlip: ['glue1:D'], moveNear: [['glue1:D', 'ram', 'csb', 60]] } });
+  assert.ok(off.crossings > 0, `glue1D as placed: ${off.crossings} crossing`);
+  assert.equal(on.crossings, 0, 'beside ram.csb: none');
+  assert.ok(on.islands + on.brokenPairs + on.crossings < off.islands + off.brokenPairs + off.crossings);
+});
