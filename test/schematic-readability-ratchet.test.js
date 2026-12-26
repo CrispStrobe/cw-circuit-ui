@@ -56,6 +56,14 @@ test('readability defects never rise above the ratchet', { skip }, async () => {
       .map(r => `${r.file}: ${ratchet.sheets[r.file] ?? 0} -> ${r.defects}`);
     assert.deepEqual(worse, [], 'sheets drawn worse than their ceiling');
   }
+  // watch counts (backtracks, longPairs, unitsApart): not defects, so a
+  // drawing is never chosen by them, but a change may not raise their
+  // corpus totals unnoticed; raise the recorded total deliberately
+  if (ratchet.totals.watch) {
+    const grew = Object.keys(ratchet.totals.watch).filter(k => (now.watch?.[k] ?? 0) > ratchet.totals.watch[k])
+      .map(k => `${k}: ${ratchet.totals.watch[k]} -> ${now.watch[k]}`);
+    assert.deepEqual(grew, [], 'a watch count rose: look at the drawings, then re-record it');
+  }
   const fallen = DEFECT_KEYS.filter(k => now[k] < ratchet.totals[k]);
   if (fallen.length) {
     console.log(`# readability improved (${fallen.join(', ')}): lower the ratchet in this change`);

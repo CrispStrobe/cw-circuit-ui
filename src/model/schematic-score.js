@@ -352,7 +352,57 @@ export function scoreSchematic(proj, options = {}) {
       if (VCC_KINDS.has(s.kind) && s.y > midY) m.vccLow++;
     }
   }
+  watchCounts(proj, m);
   return m;
+}
+
+// Watch counts (2026-12-26): what the contact sheets show and no defect
+// class sees. Ratcheted apart (docs/schematic-readability-ratchet.json
+// `watch`) and never part of DEFECT_KEYS, so the layout cost (and so every
+// drawing) is unchanged by them:
+//   backtracks  a two-pin net drawn as a wire whose partner lies more than
+//               30 px behind a pin's facing: the wire loops round its part
+//   longPairs   a two-pin net drawn as a wire longer than 800 px: a part far
+//               from the one pin it serves (a glue gate a column away)
+//   unitsApart  a chip drawn per unit whose supply box stands more than
+//               400 px from its nearest unit
+export const WATCH_KEYS = ['backtracks', 'longPairs', 'unitsApart'];
+const BACKTRACK_PX = 30, LONG_PAIR_PX = 800, UNIT_APART_PX = 400;
+function watchCounts(proj, m) {
+  for (const k of WATCH_KEYS) m[k] = 0;
+  const labelled = new Set((proj.netLabels || []).map(l => l.netId));
+  const pins = new Map();
+  for (const s of proj.symbols) for (const q of s.pins || []) {
+    if (!q.netId) continue;
+    if (!pins.has(q.netId)) pins.set(q.netId, []);
+    pins.get(q.netId).push(q);
+  }
+  const DIR = {left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1]};
+  const length = new Map();
+  for (const w of proj.wires || []) {
+    const segs = w.segments || [];
+    let n = 0;
+    for (const seg of segs) for (let i = 0; i + 1 < seg.length; i++) n += Math.abs(seg[i + 1].x - seg[i].x) + Math.abs(seg[i + 1].y - seg[i].y);
+    length.set(w.netId, (length.get(w.netId) ?? 0) + n);
+  }
+  for (const [net, ps] of pins) {
+    if (ps.length !== 2 || labelled.has(net)) continue;
+    const behind = (u, v) => { const [dx, dy] = DIR[u.side] ?? [0, 0]; return (v.x - u.x) * dx + (v.y - u.y) * dy < -BACKTRACK_PX; };
+    if (behind(ps[0], ps[1]) || behind(ps[1], ps[0])) m.backtracks++;
+    if ((length.get(net) ?? 0) > LONG_PAIR_PX) m.longPairs++;
+  }
+  const byChip = new Map();
+  for (const s of proj.symbols) if (s.part && s.unit) {
+    if (!byChip.has(s.part)) byChip.set(s.part, []);
+    byChip.get(s.part).push(s);
+  }
+  for (const us of byChip.values()) {
+    const box = us.find(s => s.unit === 'P');
+    const rest = us.filter(s => s !== box);
+    if (!box || !rest.length) continue;
+    const d = Math.min(...rest.map(s => Math.abs(s.x - box.x) + Math.abs(s.y - box.y)));
+    if (d > UNIT_APART_PX) m.unitsApart++;
+  }
 }
 
 /** The defect total a ranking uses; area and raw counts are context, not defects. */

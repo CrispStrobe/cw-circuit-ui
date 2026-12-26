@@ -892,3 +892,107 @@ test('stage 11x-small-2: a carry out sent to the side of the gate it drives (pin
   assert.ok(off.crossings > 0, `cout facing left: ${off.crossings} crossing`);
   assert.equal(on.crossings, 0, 'cout facing u4B: none');
 });
+
+// ── stage 11x-small-3: boxes trade places, strict trees, stacked faces ───
+
+test('stage 11x-small-3: two chip boxes of one height trade places (swapPos)', async (t) => {
+  const score = await corpusSheet(t, 'i8086-blink/circuit.json');
+  if (!score) return;
+  // the two 74HC138s, then the RAM and the ROM: the select lines nest
+  const base = { deferSort: true, upright: true, fineGrid: true };
+  const sum = (s) => s.islands + s.brokenPairs + s.crossings;
+  const off = score({ noUnits: false, layout: base });
+  const on = score({ noUnits: false, layout: { ...base, swapPos: [['deci', 'decm'], ['rom86', 'ram86']] } });
+  assert.equal(on.crossings, 0, 'the decoders and memories swapped: no crossing');
+  assert.ok(sum(on) < sum(off), `${sum(off)} -> ${sum(on)}`);
+});
+
+test('stage 11x-small-3: trees take no crossing (treeStrict)', async (t) => {
+  const score = await corpusSheet(t, 'z80-pd-bench/circuit.json');
+  if (!score) return;
+  // a12, then a3, then d0 crossed d2 on the memory chips' right side
+  const base = { multiPendant: true, noFlow: true, bank: true };
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, treeStrict: true } });
+  assert.ok(off.crossings > 0, `trees as before: ${off.crossings} crossing`);
+  assert.equal(on.crossings, 0, 'strict trees: none');
+});
+
+test('stage 11x-small-3: stacked boxes face each other (stackFace)', async (t) => {
+  const score = await corpusSheet(t, 'board-prechin-a2-learning-board/circuit.json');
+  if (!score) return;
+  // sr1's q outputs split over both sides: two label pairs and a loop
+  // round the box; all on the matrix rows' side, nested
+  const base = { pendant: true, multiPendant: true, noDivider: true, noFlow: true, stagger: true };
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, stackFace: true } });
+  assert.ok(off.brokenPairs > 0, `q outputs split: ${off.brokenPairs} pairs`);
+  assert.equal(on.brokenPairs, 0, 'facing the matrix: none');
+  assert.ok(on.islands + on.brokenPairs + on.crossings < off.islands + off.brokenPairs + off.crossings);
+});
+
+test('stage 11x-small-3: a far pin at the end nearer its partner (farEnd)', async (t) => {
+  const score = await corpusSheet(t, 'board-prechin-a2-learning-board/circuit.json');
+  if (!score) return;
+  // with sr1's q pins facing the matrix, oe went to the right side and its
+  // wire to j24 crossed ser's; at the top of that side it wraps over the box
+  const base = { pendant: true, multiPendant: true, noDivider: true, noFlow: true, stagger: true, stackFace: true };
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, farEnd: true } });
+  assert.ok(off.crossings > 0, `oe among the right pins: ${off.crossings} crossing`);
+  assert.equal(on.crossings, 0, 'oe at the top: none');
+});
+
+test('stage 11x-small-3: a pair between two chip boxes sent to their other sides', async (t) => {
+  const score = await corpusSheet(t, 'z80-pd-bench/circuit.json');
+  if (!score) return;
+  // ior1.1y -> latch1.clk faced the LED lines on the boxes' left: labels
+  const base = { multiPendant: true, noFlow: true, bank: true, treeStrict: true };
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, pinSide: [['latch1', 'clk', 'right'], ['ior1', '1y', 'right']] } });
+  assert.ok(off.brokenPairs > 0, `facing left: ${off.brokenPairs} pair`);
+  assert.equal(on.brokenPairs, 0, 'facing right: wired');
+});
+
+test('stage 11x-small-3: all lane variants with pairFirst (60-retro-console mega)', async (t) => {
+  const score = await corpusSheet(t, '60-retro-console/circuit-flat.arduino-mega.json');
+  if (!score) return;
+  // dis1's com1/com2 wrapped round the display and crossed; with pairFirst
+  // they face the MCU, and channelOrder keeps their trunks clear of its labels
+  const base = { upright: true, farFirst: true, fineGrid: true };
+  const sum = (s) => s.islands + s.brokenPairs + s.crossings + s.leaderEndNear;
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, channelOrder: true, pairFirst: true } });
+  assert.ok(off.crossings > 0, `coms round the display: ${off.crossings} crossing`);
+  assert.equal(sum(on), 0, 'coms on the MCU side: clean');
+});
+
+// ── stage 11x-machines-3: a moved part brings its LED and resistor along ────────────
+
+test('stage 11x-machines-3: a gate moved beside its driver brings its LED and the upright resistor (moveNear chain)', async (t) => {
+  const score = await corpusSheet(t, 'pc106-control-matrix/circuit.json');
+  if (!score) return;
+  // and1:B.2y -> or2:B.2b ran 550 px down the sheet as a label pair; or2:B
+  // beside and1:B alone moves the pair to its LED (or2:B.2y -> led_ce), the
+  // LED alone leaves its upright series resistor behind (a crossing)
+  const base = { multiPendant: true, noFlow: true, bank: true, stackSide: true, upright: true, farFirst: true };
+  const total = (s) => s.islands + s.brokenPairs + s.crossings;
+  const gate = [['or2:B', 'and1:B', 'y', 60]];
+  const off = score({ noUnits: false, layout: { ...base, moveNear: gate } });
+  const on = score({ noUnits: false, layout: { ...base, moveNear: [...gate, ['led_ce', 'or2:B', 'y', 90], ['rl_ce', 'led_ce', 'cathode', 30, 'hang']] } });
+  assert.ok(total(off) > 0, `gate alone: ${total(off)}`);
+  assert.equal(total(on), 0, 'with its LED and resistor: none');
+});
+
+test('stage 11x-machines-3: two crossing pairs between the same two boxes trade rows on one box (pinSwap)', async (t) => {
+  const score = await corpusSheet(t, 'pc118-eight-bit-machine/circuit.json');
+  if (!score) return;
+  // rom_hi.d0 -> inv2.5a crossed rom_hi.d2 -> inv2.4a: inv2's two pins in
+  // the other order than the ROM's; swapped, the two wires nest
+  const base = { noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, stagger: true, deferSort: true,
+    levelFirst: true, unwire: ['bb11:n-col-t31', 'bb12:n-col-t41', 'bb12:n-col-t43'], pairsFirst: ['bb12:n-col-b59', 'bb12:n-col-t60'] };
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, pinSwap: [['inv2', '4a', '5a']] } });
+  assert.ok(off.crossings > 0, `as sorted: ${off.crossings} crossing`);
+  assert.ok(on.crossings < off.crossings, `swapped: ${off.crossings} -> ${on.crossings}`);
+});

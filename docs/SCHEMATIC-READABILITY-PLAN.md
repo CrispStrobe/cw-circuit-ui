@@ -1800,6 +1800,201 @@ pc118 (pairsFirst). Looked at: no spur, no loop round a box.
 Test: `schematic-projection` "stage 11x-machines-2" (pc118: pairsFirst
 lowers the crossings and the total).
 
+### Stage 11z (2026-12-26): round-3 lanes, gated together; watch counts
+
+Both lanes (a6e2f47e): 42 -> 18 defects, 2,540 / 2,547 defect-free, worse
+0 (school-miniorgan fixed), no sheet above its ceiling, 2,172 s; ratchet
+rebuilt (7 sheets). Watch counts recorded for the first time
+(`totals.watch`; not defects, never in the layout cost): backtracks 247
+(254 on master), longPairs 41 (40), unitsApart 45 (45). The new long pair
+is pc117's inv2 -> buf_pc /OE, a wire down the whole left edge since the
+glue chips moved beside the ROMs (7 -> 5 defects). Baselines changed and
+looked at: pc117 (that loop), pc110, pc118, aurora65, z80-pd-bench-flat.
+Oracles on master b92cdb1 before this stage: 50 / 50 goldens, O3 75 %,
+golden circuits 6 defects vs 38 hand-drawn, op-amp idiom shape 76.5 %.
+
+### Stage 11x-small-3 (2026-12-26): boxes trade places, strict trees, stacked faces
+
+Lane: the 13 sheets of up to 60 symbols with defects in the head-11y-24d9d0c
+rows (20 defects). Every change is a try on the final drawing of a sheet of
+up to 60 symbols (`smallVariants`, after finalTries' passes, and on the
+units drawing of a 31-60 symbol sheet), flagged where it can change
+something and kept only if the cost falls; no sheet past
+FOREST_DIRECT_SYMBOLS can change. They run last, so a sheet they cannot
+improve keeps its drawing (run before unwired/nearMoved, the box swap took
+z80-bench's ROM/RAM at equal cost: the clock wired round the sheet, cpu.wrb
+-> ram.web a label pair instead).
+
+- `boxSwapped` (`swapPos`): two chip boxes of one height (pinsPerSide), or
+  two flat two-lead parts, one on each net of a crossing, trade places,
+  whatever their kind or pin count (crossFlipped's swaps need the same
+  kind and pins, and stop after one). One of them may be on both nets.
+  The nearest pairs first, up to 4; composes with the drawing's own swaps,
+  a second round on a win. i8086-blink: the two 74HC138s, then the RAM and
+  the ROM, so the two select lines nest (3 -> 1); eater6502-full-build: the
+  RAM below the ROM, its select under the last address stub (1 -> 0);
+  school-miniorgan: R1 and C2, R1's wire to the wipers above C2's trunk
+  (1 -> 0, the sheet accepted as worse in 11r).
+- `treeStrict` (`strictTrees`): a 3+-pin net's tree took one crossing
+  (TREE_MAX_CROSSINGS, stage 4e), which the cost counts while labels cost
+  nothing. Where a tree crossed (flag `treeCrossed`), the drawing is tried
+  with crossing-free trees (forest or labels). `unwire` there moved the
+  crossing to the next bus line (z80-pd-bench: a12, then a3, then d0 over
+  d2 on the memory chips' right side); strict trees leave none.
+- `pairSided`: a label pair between two chip boxes is tried with both pins,
+  then each alone, sent to the other side (`pinSide`), up to two pairs.
+  z80-pd-bench: ior1.1y -> latch1.clk faced the LED lines on the left;
+  on the right side the clock is one wire.
+- `stackFace` (flag `stackFaceable`): two boxes stacked in one column,
+  wired pin to pin (sr1 over the LED matrix it drives), had those pins
+  split over both sides by the side balance: label pairs and a loop round
+  the box. Such a pin faces the side the partner's pin is on (opposite the
+  partner's other partners), sorted before the single-pull pins; the lower
+  box runs in the reverse of the upper one's terminal order, so the U wires
+  nest. `farEnd` (flag `farPins`): a two-pin net's pin pushed to the side
+  facing away from its partner goes to the end of that side nearer the
+  partner, so its wire wraps round the box (sr1.oe over the top to j24).
+  board-prechin 4 -> 0 (the r_ntc island went with the new drawing).
+- `shortLegs`: nearMoved's moves found the forest budget (120 obstacle
+  routes) spent on the bus nets before the moved part's net came; a move
+  that does not lower the cost is retried with forest legs of up to 90 px
+  free of the budget, where the budget ran out (flag `forestStarved`).
+  aurora65: glue1D's A14 input joined to glue1B's, the island goes
+  (1 -> 0). (pc102's rd2 island went with `treeStrict`, 1 -> 0.)
+- `laneVariants` also tries all of its flagged variants with `pairFirst`,
+  last (small sheets only). 60-retro-console (mega): dis1's com lines on
+  the MCU's side, channelOrder keeping their trunks clear of the MCU's
+  labels (1 -> 0; 11x-small-2 thought it needed a router change).
+
+| sheet | before | after |
+|---|---|---|
+| board-prechin-a2-learning-board | 4 (isl 1, pairs 2, cross 1) | 0 (stackFace, farEnd) |
+| i8086-blink | 3 (pairs 2, cross 1) | 1 (swapPos x2; ppi86.csb -> deci.y3b stays a pair) |
+| z80-pd-bench (both) | 2 (pair, cross) | 0 (treeStrict, pinSide) |
+| eater6502-full-build (both) | 1 (cross) | 0 (swapPos ram/rom) |
+| aurora65-workstation | 1 (isl) | 0 (shortLegs) |
+| 60-retro-console mega | 1 (cross) | 0 (lane variants + pairFirst) |
+| pc102-ram-16x4 | 1 (isl) | 0 (treeStrict) |
+| school-miniorgan | 1 (cross) | 0 (swapPos R1/C2) |
+| z80-bench (both) | 1 (pair) | 1 (unchanged) |
+| lab-astable-tone | 1 (cross) | 1 (unchanged) |
+
+Quick check, sheets <= 60 symbols with defects + canaries (147 sheets)
+against head-11y-24d9d0c: defects 20 -> 4 (islands 3 -> 0, label pairs
+8 -> 3, crossings 9 -> 1), worse 0, better 10; no clean sheet's drawing
+changed (options identical). Layouts 4,623 -> 4,719 (+2.1%; only sheets
+with a defect left after the old passes draw them, z80-bench +17 each,
+i8086 +16).
+
+Tried and dropped:
+- `farReverse` (pins pushed to the side facing away from their partners in
+  the reverse of the partners' order, so wrapping wires nest): on
+  60-retro-console the com lines then split over and under the display
+  (1 -> 3); the lane variants with pairFirst fixed it instead.
+- Swapping the RAM with the ROM on z80-pd-bench (the data/address
+  crossing): rom.ceb becomes a pair (2 -> 3). `unwire` of d2 / a12 moved
+  the crossing to the next bus line; strict trees did not.
+- pinSide on ppi86.csb / deci.y3b (i8086, each, both): another pair
+  breaks (pb7 -> rl7) or the pair stays (1 -> 1).
+- pinSide cpu.clk on z80-bench: the CPU is the hub, its sides are fixed
+  by the hub planner (no-op); acia.e alone: 1 -> 1.
+- lab-astable-tone: SW1 swapped to the top of its column 1 -> 3.
+
+Open: z80-bench's clock (cpu.clk -> acia.e across the select trunks of
+glue1A/glue2A below the ACIA), i8086's ppi86.csb -> deci.y3b (the decoder
+at the bottom of the memory column, the PPI at the top), lab-astable-tone's
+V1 + rail into SW1 across the column's b12 trunk.
+
+Baselines that change: aurora65-workstation (glue1D wired to glue1B's
+A14), z80-pd-bench-flat (strict trees, clock on the boxes' right). Looked
+at: no spur, no loop round a box.
+
+Test: `schematic-projection` "stage 11x-small-3" (one per option, single
+layouts).
+
+### Stage 11x-machines-3 (2026-12-26): chip-pair bases, crossing pins swapped, moved parts bring their chain
+
+Lane: the four sheets past 60 symbols with defects in the head-11y-24d9d0c
+rows (22 of the 42 defects). Every change runs only past
+FOREST_DIRECT_SYMBOLS, so no sheet of up to 60 symbols can change (sentinel
+run below: per sheet identical, layout counts identical).
+
+- **Machine bases** (`MACHINE_ALTS`, option `chipWeight`): a machine
+  (MACHINE_MIN_SYMBOLS = 70+) whose drawing keeps a defect is searched again
+  from the machine-sweep base with `chipWeight: 4`, then `3`: a two-pin net
+  between two chips (more than three wired pins each: a carry, a ROM line
+  into a glue chip, a glue output into a buffer's /OE or a register's
+  clock) pulls its chips together that many times harder in the column
+  balance and both row-order passes, so a glue chip stands beside the
+  chips its single wires go to, not between the LEDs and buses that
+  outweighed them. Each base is the WHOLE search (candidates, twins,
+  post-variants, units, final variants) and the cheapest final drawing
+  wins; the plain search wins ties. Judged on the final drawing because
+  the pre-variant cost does not predict it (11x-machines-2). pc117 (cw4):
+  inv2 sits beside buf_ram/buf_a and the ROMs, ram -> inv3 -> buf_ram
+  reads left to right. pc118 (cw3): the three islands go (ir_h's q lines
+  and the RAM pull-downs get copper), the crossing goes.
+- **`crossSwapped`** (final variant on big sheets, option `pinSwap`): two
+  two-pin nets that join the same two boxes and cross each other trade
+  their pins' rows on one box (rom_hi.d0/d2 -> inv2.5a/4a on pc117 and
+  pc118: the box's order disagreed with the ROM's). Up to 4 tries, kept if
+  the cost falls.
+- **`nearMoved` on 61-69 symbols, with followers** (pc106 alone in the
+  corpus): the 11x-small-2 final try now also runs on a big sheet short of
+  a machine (boxes and units drawings), and there each try is also made
+  with the small parts hanging off the moved part's other pins brought
+  along (two-pin nets, depth 2): pc106's or2:B beside and1:B.y alone moved
+  the label pair to its LED; with led_ce beside or2:B.y and rl_ce (an
+  upright resistor, new `moveNear` entry flag `'hang'`: hung under the
+  stub's end) it is 0. A plain `moveNear` entry still skips upright parts.
+
+| sheet | before | after | layouts |
+|---|---|---|---|
+| pc118-eight-bit-machine | 9 (isl 3, pairs 5, cross 1) | 5 (pairs 5) | 33 -> 106 |
+| pc117-microcoded-machine | 7 (pairs 5, cross 2) | 5 (pairs 5) | 30 -> 92 |
+| pc110-the-machine | 5 (pairs 5) | 4 (pairs 3, cross 1) | 40 -> 104 |
+| pc106-control-matrix | 1 (pair 1) | 0 | 53 -> 56 |
+| pc109-fetch-cycle | 0 | 0 | 42 -> 42 |
+| five sheets > 60 symbols | 22 | 14 (islands 3 -> 0, pairs 16 -> 13, crossings 3 -> 1) | 198 -> 400 |
+
+Quick check against head-11y-24d9d0c rows: the five sheets worse 0,
+better 4; the sentinel run <= 60 symbols (147 sheets) 20 -> 20, worse 0,
+better 0, every layout count unchanged. Corpus estimate 42 -> 34. The
+machine bases cost +202 layouts on three sheets (each base is a full
+search); `noMachineAlts` turns them off. Search time on the Mac at load
+40-80 (other lanes running): pc118 906 s, pc110 604 s, pc117 483 s (at
+load ~2 the plain search was 47 / 38 / 25 s).
+
+Tried and dropped:
+- `glueWeight` (the same pull, only for two-pin nets with an end on a gate
+  chip, 74hc04/08/32/86/00 or a unit) at 1.5/2/3/4/5/8/12, on both passes,
+  only the column balance or only the row order: pc110 5 -> 4 at 2 and 5,
+  pc117 and pc118 never better (7..20, 10..21); `chipWeight` 4 beat or tied
+  every setting, and the combination cw4 + glue 2 ties cw4.
+- `chipWeight` 2/6/8: pc118 11/14/17, pc110 7/5/6; only 3 and 4 kept.
+- `growBox` (a box at a pair whose pin faces away from its partner gets
+  one more row a side; pc110's inv3 has 4 + 4 signal pins and 7 rows):
+  the taller box re-packs the column and the sweep re-orders the sheet,
+  pc110 4 -> 6 on the chosen options.
+- Manual moves on pc106 without the resistor following: 1 -> 1 (the pair
+  moves to the LED, or a crossing with the resistor's wire).
+
+Open on these sheets (cause classes, not fixed):
+- pc117 / pc118: the glue outputs to far consumers (inv2.1y -> buf_pc.1oeb,
+  inv2.3y -> buf_ir.1oeb, and4 -> breg/oreg clk, and3 -> pc.clk) and
+  rom_lo.d7 -> and4.1a stay label pairs: each glue gate feeds a consumer in
+  another block, and a box seats all six gates in one place. On pc117 one
+  such wire (inv2.1y -> buf_pc.1oeb) is now copper looping round the left
+  of the sheet: no defect, but long.
+- pc118: the carry add_l.cout -> add_h.cin (the h and l blocks stacked with
+  the glue chips between them in one column), breg_h.q3 -> xorb_h.4a.
+- pc110: inv3's fourth inverter overflows to the far side (ram.o3 ->
+  inv3.4a, inv3.4y -> buf_ram.1a3); or1.4y -> inv2.2a; one crossing
+  breg.clk / buf_ram.1oeb.
+
+Test: `schematic-projection` "stage 11x-machines-3" (pc106: the gate with
+its LED and resistor moved; pc118: pinSwap removes the ROM/inv2 crossing).
+
 ### Designer connectivity and gate reliability (2026-12-26)
 
 The gallery scorer already used `Circuit.resolvedNets`. The panel used
