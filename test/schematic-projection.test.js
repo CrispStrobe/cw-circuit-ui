@@ -892,3 +892,20 @@ test('stage 11x-small-2: a carry out sent to the side of the gate it drives (pin
   assert.ok(off.crossings > 0, `cout facing left: ${off.crossings} crossing`);
   assert.equal(on.crossings, 0, 'cout facing u4B: none');
 });
+
+// ── stage 11z: a moved part brings its LED and resistor along ────────────
+
+test('stage 11z: a gate moved beside its driver brings its LED and the upright resistor (moveNear chain)', async (t) => {
+  const score = await corpusSheet(t, 'pc106-control-matrix/circuit.json');
+  if (!score) return;
+  // and1:B.2y -> or2:B.2b ran 550 px down the sheet as a label pair; or2:B
+  // beside and1:B alone moves the pair to its LED (or2:B.2y -> led_ce), the
+  // LED alone leaves its upright series resistor behind (a crossing)
+  const base = { multiPendant: true, noFlow: true, bank: true, stackSide: true, upright: true, farFirst: true };
+  const total = (s) => s.islands + s.brokenPairs + s.crossings;
+  const gate = [['or2:B', 'and1:B', 'y', 60]];
+  const off = score({ noUnits: false, layout: { ...base, moveNear: gate } });
+  const on = score({ noUnits: false, layout: { ...base, moveNear: [...gate, ['led_ce', 'or2:B', 'y', 90], ['rl_ce', 'led_ce', 'cathode', 30, 'hang']] } });
+  assert.ok(total(off) > 0, `gate alone: ${total(off)}`);
+  assert.equal(total(on), 0, 'with its LED and resistor: none');
+});

@@ -26,8 +26,6 @@ const GATE_KINDS = {
   '74hc02': 'gate_nor',
   '74hc04': 'gate_not', '74ls04': 'gate_not', '74hc14': 'gate_not',
 };
-// a quad/hex gate chip or one of its units (stage 11z: glue logic)
-export const isGateKind = (kind) => !!GATE_KINDS[kind] || /^gate_/.test(String(kind));
 const SUPPLY = /^(vcc|gnd|vdd|vss|v\+|v-)$/i;
 const LETTERS = 'ABCDEFGH';
 
