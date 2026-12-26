@@ -856,3 +856,15 @@ test('stage 11x-small-2: a glue gate beside the chip select it drives (moveNear)
   assert.equal(on.crossings, 0, 'beside ram.csb: none');
   assert.ok(on.islands + on.brokenPairs + on.crossings < off.islands + off.brokenPairs + off.crossings);
 });
+
+test('stage 11x-small-2: a carry out sent to the side of the gate it drives (pinSide)', async (t) => {
+  const score = await corpusSheet(t, 'pc99-bcd-two-digit-calculator/circuit.json');
+  if (!score) return;
+  // u1.cout faced left, its OR gate (u4B) a column away: the wire crossed
+  // s2's trunk. cout on the right, u4B beside it: no crossing.
+  const base = { multiPendant: true, noFlow: true, bank: true, deferSort: true, upright: true };
+  const off = score({ noUnits: false, layout: base });
+  const on = score({ noUnits: false, layout: { ...base, moveNear: [['u4:B', 'u1', 'cout', 60]], pinSide: [['u1', 'cout', 'right']] } });
+  assert.ok(off.crossings > 0, `cout facing left: ${off.crossings} crossing`);
+  assert.equal(on.crossings, 0, 'cout facing u4B: none');
+});

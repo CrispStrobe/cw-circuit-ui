@@ -324,7 +324,13 @@ function nearMoved(r, parts, nets) {
       const key = `${s.id}|${t.id}|${name}`;
       if (tries.some(x => x.key === key)) return;
       tries.push({key, id: s.id, flip: own.side === q.side, near: [s.id, t.id, name, NEAR_DIST]});
+      // the partner's pin sent to its box's other side, the part beside it there
+      if (t.generic && t.pins.length > 3) {
+        const other = q.side === 'left' ? 'right' : 'left';
+        sided.push({key: key + '|side', id: s.id, flip: own.side === other, near: [s.id, t.id, name, NEAR_DIST], side: [t.id, name, other]});
+      }
     };
+    const sided = [];
     const twoPin = (net) => { const ps = netPins.get(net) ?? []; return ps.length === 2 ? ps : null; };
     const pairEnds = (net) => {
       const ps = twoPin(net);
@@ -345,12 +351,14 @@ function nearMoved(r, parts, nets) {
         if (others[0]) want(s, {...others[0].q, sym: others[0].s});
       }
     }
+    tries.push(...sided);
     if (!tries.length) break;
     let best = r;
     for (const t of tries.slice(0, NEAR_TRIES)) {
       const flips = new Set(o.toggleFlip ?? []);
       if (t.flip) { if (flips.has(t.id)) flips.delete(t.id); else flips.add(t.id); }
-      const a = layoutWithWidening(parts, nets, {...o, toggleFlip: flips.size ? [...flips].sort() : undefined, moveNear: [...(o.moveNear ?? []), t.near]});
+      const a = layoutWithWidening(parts, nets, {...o, toggleFlip: flips.size ? [...flips].sort() : undefined, moveNear: [...(o.moveNear ?? []), t.near],
+        ...(t.side ? {pinSide: [...(o.pinSide ?? []), t.side]} : {})});
       if (layoutCost(a) < layoutCost(best)) best = a;
       if (layoutCost(best) === 0) break;
     }
@@ -1531,6 +1539,24 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           mate.y = t.y; mate.gi = t.i; mate.gk = k + 1; // neighbouring rows, after their leader
         });
       }
+    }
+    // Stage 11x-small-2 (`pinSide`, nearMoved): a pin sent to the other
+    // side, where the part it drives is moved beside it (a chip select
+    // facing away from the address trunks between it and its glue gate);
+    // the weakest plain pin there trades places if the side is full
+    for (const [id, name, want] of opts.pinSide ?? []) {
+      if (id !== p.id) continue;
+      const t = info.find(u => u.name === name);
+      if (!t) continue;
+      const to = want === 'left' ? L : R, from = to === L ? R : L;
+      if (!from.includes(t)) continue;
+      if (to.length >= cap) {
+        const k = to.reduce((w, u, j) => (!u.supply && !u.self && (w < 0 || Math.abs(u.pull) < Math.abs(to[w].pull)) ? j : w), -1);
+        if (k < 0) continue;
+        from.push(...to.splice(k, 1));
+      }
+      from.splice(from.indexOf(t), 1);
+      to.push(t);
     }
     const supplyRank = (t) => !t.supply ? 1 : /^(gnd\d*|vss|neg|minus|-)$/i.test(t.name) ? 2 : 0;
     // stage 11s: on the LOWER of two stacked chips a bundle runs in the
