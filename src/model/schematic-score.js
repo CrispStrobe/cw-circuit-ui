@@ -368,7 +368,7 @@ export function scoreSchematic(proj, options = {}) {
 //               400 px from its nearest unit
 export const WATCH_KEYS = ['backtracks', 'longPairs', 'unitsApart'];
 const BACKTRACK_PX = 30, LONG_PAIR_PX = 800, UNIT_APART_PX = 400;
-function watchCounts(proj, m) {
+function watchCounts(proj, m, nets = null) {
   for (const k of WATCH_KEYS) m[k] = 0;
   const labelled = new Set((proj.netLabels || []).map(l => l.netId));
   const pins = new Map();
@@ -388,8 +388,8 @@ function watchCounts(proj, m) {
   for (const [net, ps] of pins) {
     if (ps.length !== 2 || labelled.has(net)) continue;
     const behind = (u, v) => { const [dx, dy] = DIR[u.side] ?? [0, 0]; return (v.x - u.x) * dx + (v.y - u.y) * dy < -BACKTRACK_PX; };
-    if (behind(ps[0], ps[1]) || behind(ps[1], ps[0])) m.backtracks++;
-    if ((length.get(net) ?? 0) > LONG_PAIR_PX) m.longPairs++;
+    if (behind(ps[0], ps[1]) || behind(ps[1], ps[0])) { m.backtracks++; nets?.backtracks.push(net); }
+    if ((length.get(net) ?? 0) > LONG_PAIR_PX) { m.longPairs++; nets?.longPairs.push(net); }
   }
   const byChip = new Map();
   for (const s of proj.symbols) if (s.part && s.unit) {
@@ -401,8 +401,14 @@ function watchCounts(proj, m) {
     const rest = us.filter(s => s !== box);
     if (!box || !rest.length) continue;
     const d = Math.min(...rest.map(s => Math.abs(s.x - box.x) + Math.abs(s.y - box.y)));
-    if (d > UNIT_APART_PX) m.unitsApart++;
+    if (d > UNIT_APART_PX) { m.unitsApart++; nets?.unitsApart.push(box.part); }
   }
+}
+/** The nets (chips for unitsApart) each watch count counted: what a pass may try to fix. */
+export function watchNets(proj) {
+  const nets = {backtracks: [], longPairs: [], unitsApart: []};
+  watchCounts(proj, {}, nets);
+  return nets;
 }
 
 /** The defect total a ranking uses; area and raw counts are context, not defects. */

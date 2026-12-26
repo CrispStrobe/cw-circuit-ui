@@ -123,6 +123,8 @@ if (args.includes('--worker')) {
   if (base.size) {
     const pairs = rows.map(r => [base.get(r.file), r]);
     console.log(KEYS.map(k => `${k} ${sum(pairs.map(p => p[0]), k)}->${sum(pairs.map(p => p[1]), k)}`).join(', '));
+    // the watch counts (no defects, never in the cost) and the layouts drawn
+    console.log(['backtracks', 'longPairs', 'unitsApart', 'layouts'].map(k => `${k} ${sum(pairs.map(p => p[0]), k)}->${sum(pairs.map(p => p[1]), k)}`).join(', '));
     const worse = pairs.filter(([b, r]) => r.defects > b.defects), better = pairs.filter(([b, r]) => r.defects < b.defects);
     console.log(`worse ${worse.length} better ${better.length}`);
     for (const [b, r] of worse) console.log(`  WORSE  ${r.file} ${b.defects}->${r.defects} ` +
