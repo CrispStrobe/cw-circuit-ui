@@ -6,6 +6,12 @@ keeps the full per-stage schematic ledger.
 
 ## Schematic readability and interop lanes (2026-12-19 .. 2026-12-22)
 
+- **Faster detour router** *(DONE 2026-12-26)* — `obstacleRoute` and its
+  maze collect what a segment may meet once per row or column (`lineRules`)
+  instead of asking every box, label and conductor for each candidate, and
+  rule a candidate out before making its points. Same drawings, byte for
+  byte; the machine sheets take a fraction of the time (pc114, pc109: over
+  230 s -> about 30 and 40 s on a loaded 4-core host).
 - **SCHEM-MACHINE-PAIRS (stage 11i) + SCHEM-STRUCTURAL** *(DONE 2026-12-22,
   #298, one PR)* — on an overflowing box, pins of two-pin nets keep the side
   facing their partner; machine rows on the half-pitch grid; the scorer
