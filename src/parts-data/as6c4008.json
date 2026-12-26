@@ -1,0 +1,340 @@
+{
+  "kind": "as6c4008",
+  "w": 230,
+  "h": 38,
+  "dip": {
+    "label": "AS6C4008",
+    "subtitle": "SRAM"
+  },
+  "terminals": [
+    {
+      "name": "a18",
+      "x": 10,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "a16",
+      "x": 24,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "a14",
+      "x": 38,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "a12",
+      "x": 52,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "a7",
+      "x": 66,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "a6",
+      "x": 80,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "a5",
+      "x": 94,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "a4",
+      "x": 108,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "a3",
+      "x": 122,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "a2",
+      "x": 136,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "a1",
+      "x": 150,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "a0",
+      "x": 164,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "d0",
+      "x": 178,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "d1",
+      "x": 192,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "d2",
+      "x": 206,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "gnd",
+      "x": 220,
+      "y": 38,
+      "functions": []
+    },
+    {
+      "name": "d3",
+      "x": 220,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "d4",
+      "x": 206,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "d5",
+      "x": 192,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "d6",
+      "x": 178,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "d7",
+      "x": 164,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "csb",
+      "x": 150,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "a10",
+      "x": 136,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "oeb",
+      "x": 122,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "a11",
+      "x": 108,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "a9",
+      "x": 94,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "a8",
+      "x": 80,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "a13",
+      "x": 66,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "web",
+      "x": 52,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "a17",
+      "x": 38,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "a15",
+      "x": 24,
+      "y": 0,
+      "functions": []
+    },
+    {
+      "name": "vcc",
+      "x": 10,
+      "y": 0,
+      "functions": []
+    }
+  ],
+  "variants": null,
+  "_note": "AS6C4008 512K x 8 static RAM. Pin table from the SOP/P-DIP figure of the Alliance AS6C4008 datasheet (v1.4, August 2009). DIP-32 package. 19-bit address bus (A0-A18), 8-bit data bus (D0-D7). Control: CSB (pin 22, CE#), OEB (pin 24, OE#), WEB (pin 29, WE#). GND=pin 16, VCC=pin 32.",
+  "footprint": {
+    "refTerminal": "vcc",
+    "straddlesGutter": true,
+    "minCols": 16,
+    "leads": {
+      "a18": {
+        "dRow": 5,
+        "dCol": 0
+      },
+      "a16": {
+        "dRow": 5,
+        "dCol": 1
+      },
+      "a14": {
+        "dRow": 5,
+        "dCol": 2
+      },
+      "a12": {
+        "dRow": 5,
+        "dCol": 3
+      },
+      "a7": {
+        "dRow": 5,
+        "dCol": 4
+      },
+      "a6": {
+        "dRow": 5,
+        "dCol": 5
+      },
+      "a5": {
+        "dRow": 5,
+        "dCol": 6
+      },
+      "a4": {
+        "dRow": 5,
+        "dCol": 7
+      },
+      "a3": {
+        "dRow": 5,
+        "dCol": 8
+      },
+      "a2": {
+        "dRow": 5,
+        "dCol": 9
+      },
+      "a1": {
+        "dRow": 5,
+        "dCol": 10
+      },
+      "a0": {
+        "dRow": 5,
+        "dCol": 11
+      },
+      "d0": {
+        "dRow": 5,
+        "dCol": 12
+      },
+      "d1": {
+        "dRow": 5,
+        "dCol": 13
+      },
+      "d2": {
+        "dRow": 5,
+        "dCol": 14
+      },
+      "gnd": {
+        "dRow": 5,
+        "dCol": 15
+      },
+      "d3": {
+        "dRow": 0,
+        "dCol": 15
+      },
+      "d4": {
+        "dRow": 0,
+        "dCol": 14
+      },
+      "d5": {
+        "dRow": 0,
+        "dCol": 13
+      },
+      "d6": {
+        "dRow": 0,
+        "dCol": 12
+      },
+      "d7": {
+        "dRow": 0,
+        "dCol": 11
+      },
+      "csb": {
+        "dRow": 0,
+        "dCol": 10
+      },
+      "a10": {
+        "dRow": 0,
+        "dCol": 9
+      },
+      "oeb": {
+        "dRow": 0,
+        "dCol": 8
+      },
+      "a11": {
+        "dRow": 0,
+        "dCol": 7
+      },
+      "a9": {
+        "dRow": 0,
+        "dCol": 6
+      },
+      "a8": {
+        "dRow": 0,
+        "dCol": 5
+      },
+      "a13": {
+        "dRow": 0,
+        "dCol": 4
+      },
+      "web": {
+        "dRow": 0,
+        "dCol": 3
+      },
+      "a17": {
+        "dRow": 0,
+        "dCol": 2
+      },
+      "a15": {
+        "dRow": 0,
+        "dCol": 1
+      },
+      "vcc": {
+        "dRow": 0,
+        "dCol": 0
+      }
+    }
+  }
+}

@@ -49,7 +49,8 @@ existing `circuitData` prop or the circuit file picker. A marked lesson owns
 the editor's SIM toggle and host Run/Stop requests while no external emulator
 board is active. The run takes a fresh copy of the current topology and
 reports the POST byte or the solver fault beside the canvas. Build, Stop,
-document replacement, and edits cancel an in-progress run. Execution yields
+document replacement, and edits of the parts or wires cancel an in-progress
+run; moving or renaming a part does not. Execution yields
 between batches of at most 16 bus phases and stops at 512 phases if the ROM
 has yet to halt.
 
@@ -94,8 +95,8 @@ revisions lack the card, and the lesson says so.
 
 ## PC that boots a diskette or a hard disk
 
-`/?lesson=386dx-pc` draws a whole PC: 61 parts and about 2,200 wires, with
-640 KB of memory, two interrupt and two DMA controllers, timer, clock,
+`/?lesson=386dx-pc` draws a whole PC: 69 parts and about 2,500 wires, with
+640 KB of memory and 2 MB more above 1 MB, an 80387DX coprocessor, two interrupt and two DMA controllers, timer, clock,
 keyboard controller with keyboard and mouse, floppy controller, hard disk, speaker
 and the graphics card. Choose a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette image,
 press Run and click the screen to type. Shift+Tab leaves the screen. The `pc-v1` profile needs
@@ -103,15 +104,21 @@ press Run and click the screen to type. Shift+Tab leaves the screen. The `pc-v1`
 
 The PC runs in real time where the host is fast enough, and slower otherwise.
 Choosing another image of the same size while it runs changes the diskette in
-the drive. Programs can write to the diskette. It keeps its contents from one
+the drive. The list beside it holds all diskettes chosen so far, with what was
+written to them, and puts an earlier one back. Programs can write to the diskette. It keeps its contents from one
 Run to the next, and **Save diskette** downloads it; the file you chose stays as
 it was.
 
 The PC boots from the diskette first and then from the hard disk. A hard-disk
 image has 1 to 1,024 cylinders with 16 heads and 63 sectors, without a header.
 It can be changed while the PC is stopped, keeps its contents between runs
-like the diskette, and **Save hard disk** downloads it. Without an image the PC
+like the diskette, and **Save hard disk** downloads it. Choosing another image
+replaces the disk with all that was written to it, so save it first. Without an image the PC
 has an empty disk of about 20 MB, which `FDISK` and `FORMAT` can prepare.
+
+The four AS6C4008 chips hold the memory above 1 MB, behind the A20 gate and port 92h.
+Programs reach it as on an AT, through a driver such as `HIMEMX`. FreeDOS can
+then load high and give its own drivers upper memory.
 
 The mouse moves in the PC while the screen has the focus; DOS programs need a
 mouse driver, as on a real PC. The speaker plays the tone of

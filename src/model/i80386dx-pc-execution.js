@@ -20,6 +20,7 @@ export function startI80386DXPC(document, createBoard, publish, {
   let shown;
   let receipt = {status: 'running', phases: 0, postByte: null};
   const keys = [];
+  const motions = [];
   const speaker = {rise: -Infinity, period: Infinity, hz: 0};
   const onSpeaker = (level, phase) => {
     if (!level) return;
@@ -47,6 +48,8 @@ export function startI80386DXPC(document, createBoard, publish, {
       const budget = Math.max(1, Math.min(MAX_SLICE_PHASES, Math.round((time - last) * PHASES_PER_MS)));
       last = time;
       while (keys.length && runner.keyboardIn(keys[0], {waitForRoom: true})) keys.shift();
+      // The mouse only knows its present buttons, so each click gets slices of its own.
+      if (motions.length) runner.mouseIn(motions.shift());
       const before = runner.snapshot().phases;
       const snapshot = runner.runPhases(budget);
       // The copy of the text on COM1 has no reader here.
@@ -85,14 +88,22 @@ export function startI80386DXPC(document, createBoard, publish, {
     } else report('stopped');
   };
   stop.isRunning = () => receipt.status === 'running';
-  /** Scan codes of one key; false if the PC is off or does not keep up. */
-  stop.sendKey = codes => {
-    if (receipt.status !== 'running' || keys.length >= MAX_QUEUED_KEYS) return false;
+  /** Scan codes of one key; false if the PC is off or does not keep up. It always gets a release. */
+  stop.sendKey = (codes, repeated = false) => {
+    if (receipt.status !== 'running') return false;
+    const released = codes.at(-1) >= 0x80;
+    if (!released && keys.length >= (repeated ? 1 : MAX_QUEUED_KEYS)) return false;
     keys.push(codes);
     return true;
   };
   /** Motion in counts to the right and up, and the buttons held, as in `MouseEvent.buttons`. */
-  stop.moveMouse = motion => receipt.status === 'running' && runner.mouseIn(motion);
+  stop.moveMouse = ({dx = 0, dy = 0, buttons = 0}) => {
+    if (receipt.status !== 'running') return false;
+    const latest = motions.at(-1);
+    if (latest?.buttons === buttons) Object.assign(latest, {dx: latest.dx + dx, dy: latest.dy + dy});
+    else motions.push({dx, dy, buttons});
+    return true;
+  };
   /** Change the diskette of a running PC; false if the drive is busy. */
   stop.changeDiskette = image => receipt.status === 'running' && runner.replaceFloppy(image, {writable: true});
   /** The diskette with all that was written to it; null without one. */

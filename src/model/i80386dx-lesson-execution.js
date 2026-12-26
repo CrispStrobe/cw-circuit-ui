@@ -10,6 +10,13 @@ const PICTURE_SLICE_PHASES = 200_000;
 const PICTURE_MAX_PHASES = 20_000_000;
 const MAX_QUEUED_BYTES = 256;
 
+/** A text which only changes with the circuit itself, not with the places, names and colors in the drawing. */
+export function wired386DXCircuitKey({parts, wires}) {
+  return JSON.stringify([
+    parts.map(({x, y, rotation, declName, ...part}) => part), wires.map(({from, to}) => [from, to])
+  ]);
+}
+
 export function startI80386DXLessonExecution(document, createBoard, publish, options = {}) {
   return wired386DXProfile(document?.parts ?? []) === WIRED_386DX_PC ?
     startI80386DXPC(document, createBoard, publish, options) : startLesson(document, createBoard, publish, options);

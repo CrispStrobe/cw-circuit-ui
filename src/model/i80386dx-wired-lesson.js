@@ -20,7 +20,7 @@ function boardOptions(profile) {
     return {
       sramBytes: 0xa0000, cga: true, com1: true, pit: true, speaker: true, refreshTimer: true, pic: true, interrupts: true,
       atPIC: true, atDMA: true, floppy: true, rtc: true, resetPort: true, keyboard: true, mouse: true,
-      openBus: true, hardDisk: {image: new Uint8Array(512), cylinders: 1, heads: 1, sectors: 1}
+      openBus: true, npx: true, extendedMemory: true, hardDisk: {image: new Uint8Array(512), cylinders: 1, heads: 1, sectors: 1}
     };
   }
   if (profile === MEMORY_PROFILE) return {};
@@ -49,14 +49,14 @@ const FIXTURES = {
 // The PC puts its chips beside the CPU, one byte lane to a column, and the other blocks below them.
 const PC_CORE = ['decode', 'control', 'post', 'inputs'];
 const PC_LABELS = {
-  data_pullups: 'Data pull-ups', ide: 'Hard disk', dma: 'DMA bus', fdc: 'Floppy controller', fdc_dma: 'Floppy DMA', isa_dma: '8237 DMA controller',
+  a20_gate: 'A20 gate', a20_port: 'Port 92h', data_pullups: 'Data pull-ups', ide: 'Hard disk', dma: 'DMA bus', fdc: 'Floppy controller', fdc_dma: 'Floppy DMA', isa_dma: '8237 DMA controller',
   isa_dma_page: 'DMA page latch', dma_secondary: 'Second 8237', dma_secondary_page: 'Second DMA page latch',
-  pic_secondary: 'Second 8259', port_b: 'Port 61h', reset_port: 'Keyboard controller', rtc: 'Clock and CMOS',
+  npx: '80387DX coprocessor', npx_port: 'Coprocessor port', pic_secondary: 'Second 8259', port_b: 'Port 61h', reset_port: 'Keyboard controller', rtc: 'Clock and CMOS',
   refresh_toggle: 'Refresh toggle', speaker: 'Speaker'
 };
 
 function placePCParts(parts) {
-  const chips = parts.filter(({kind}) => kind === '62256' || kind === '28c256');
+  const chips = parts.filter(({kind}) => ['62256', '28c256', 'as6c4008'].includes(kind));
   const others = parts.filter(part => part.kind === WIRED_386DX_FIXTURE && !PC_CORE.includes(part.id));
   chips.forEach((part, i) => Object.assign(part, {x: 1010 + (i % 4) * 240, y: 100 + Math.floor(i / 4) * 150}));
   others.forEach((part, i) => Object.assign(part, {x: 170 + (i % 9) * 230, y: 1640 + Math.floor(i / 9) * 680}));
@@ -85,16 +85,16 @@ function lessonPart({id, terminals}, profile) {
   if (id === 'cpu') {
     return {...fields, kind: 'i80386dx_pga', params: {wired386dx: profile}, x: 310, y: 410};
   }
-  if (profile === WIRED_386DX_PC && !Object.hasOwn(FIXTURES, id) && !/^(ram|rom|text)\d+$/.test(id)) {
+  if (profile === WIRED_386DX_PC && !Object.hasOwn(FIXTURES, id) && !/^(x?ram|rom|text)\d+$/.test(id)) {
     return {...fields, kind: WIRED_386DX_FIXTURE, params: {pins: [...terminals]}, declName: PC_LABELS[id] ?? id, x: 0, y: 0};
   }
   if (Object.hasOwn(FIXTURES, id)) {
     const {label, x, y} = FIXTURES[id];
     return {...fields, kind: WIRED_386DX_FIXTURE, params: {pins: [...terminals]}, declName: label, x, y};
   }
-  if ((profile === WIRED_386DX_PC ? /^(ram\d+|(rom|text)[0-3])$/ : /^(ram|rom|text)[0-3]$/).test(id)) {
+  if ((profile === WIRED_386DX_PC ? /^(ram\d+|(xram|rom|text)[0-3])$/ : /^(ram|rom|text)[0-3]$/).test(id)) {
     const bank = id.replace(/\d+$/, '');
-    return {...fields, kind: bank === 'rom' ? '28c256' : '62256', params: {}, declName: id.toUpperCase(),
+    return {...fields, kind: {rom: '28c256', xram: 'as6c4008'}[bank] ?? '62256', params: {}, declName: id.toUpperCase(),
       x: 1000 + Number(id.at(-1)) * 220, y: {ram: 250, rom: 565, text: 880}[bank]};
   }
   throw new Error(`Unknown 386DX lesson part "${id}"`);

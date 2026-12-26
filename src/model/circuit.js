@@ -69,7 +69,7 @@ const PASSTHROUGH_KINDS = new Set([
   // electrical board only needs their terminals seatable and driveable)
   'ps2',
   // Memory ICs
-  '28c256', '62256',
+  '28c256', '62256', 'as6c4008',
   // 6507 family
   'r6507', 'mos6532',
   // Z80 family

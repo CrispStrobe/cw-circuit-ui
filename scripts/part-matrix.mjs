@@ -144,6 +144,7 @@ const KNOWN_GAPS = {
   z80_ctc: { palette: 'machine-class, not user-placeable' },
   '62256': { palette: 'machine-class, not user-placeable' },
   '28c256': { palette: 'machine-class, not user-placeable' },
+  as6c4008: { palette: 'machine-class, not user-placeable' },
   bargraph: { palette: 'machine-class accessory' },
   attiny88: { palette: 'machine-class (blinkenrocket pendant)' },
   // Sensor/module reference sidecars not yet in palette

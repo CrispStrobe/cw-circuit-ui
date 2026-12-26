@@ -1,7 +1,8 @@
 import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {disketteGeometry, hardDiskGeometry, isI80386DXLesson, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_PC, wired386DXProfile} from '../model/i80386dx-wired-lesson.js';
+import {createDisketteBox} from '../model/diskette-box.js';
 import {updateBuzzerAudio} from '../audio/buzzer-audio.js';
-import {startI80386DXLessonExecution} from '../model/i80386dx-lesson-execution.js';
+import {startI80386DXLessonExecution, wired386DXCircuitKey} from '../model/i80386dx-lesson-execution.js';
 
 export function useWired386DXLesson(circuit, revision, externalBoard, createBoard, createEchoROM, createInterruptROM,
   createCircuitBoard, createCGAROM) {
@@ -9,14 +10,36 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
   const com1 = ownsRun && wired386DXProfile(circuit.parts) === WIRED_386DX_COM1;
   const pc = ownsRun && wired386DXProfile(circuit.parts) === WIRED_386DX_PC;
   const cga = pc || (ownsRun && wired386DXProfile(circuit.parts) === WIRED_386DX_CGA);
-  const diskette = useRef(null);
-  const hardDisk = useRef(null);
+  const [diskettes] = useState(createDisketteBox);
+  const hardDisk = useRef({name: null, image: null});
   const [receipt, setReceipt] = useState(null);
+  // A part which only moves does not end the run.
+  const key = useMemo(() => ownsRun ? wired386DXCircuitKey(circuit) : null, [circuit, circuit.parts, circuit.wires, revision, ownsRun]);
   const session = useMemo(() => {
+    // A diskette which was not chosen is only the engine's empty one.
+    const keepDiskette = () => diskettes.inserted !== null && diskettes.keep(current.stop?.exportDiskette?.());
+    const keepHardDisk = () => { hardDisk.current.image = current.stop?.exportHardDisk?.() ?? hardDisk.current.image; };
+    // The next Run boots from it, and a running PC finds it in the drive.
+    const changeDiskette = (image, take) => {
+      disketteGeometry(image);
+      keepDiskette();
+      if (current.stop?.isRunning?.()) {
+        if (!current.stop.changeDiskette(image)) return false;
+      } else {
+        keepHardDisk();
+        current.stop = null;
+      }
+      take();
+      return true;
+    };
     const listeners = new Set();
     const viewers = new Set();
     const current = {
       stop: null,
+      keepDisks() {
+        keepDiskette();
+        keepHardDisk();
+      },
       publishSerial(byte) { for (const listener of listeners) listener(byte); },
       publishPicture(picture) { for (const viewer of viewers) viewer(picture); }
     };
@@ -35,43 +58,39 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
         return () => viewers.delete(viewer);
       },
       ...(pc && {
-        sendKey: codes => current.stop?.sendKey?.(codes) ?? false,
+        sendKey: (codes, repeated) => current.stop?.sendKey?.(codes, repeated) ?? false,
         moveMouse: motion => current.stop?.moveMouse?.(motion) ?? false,
-        // The next Run boots from it, and a running PC finds it in the drive.
-        insertDiskette(image) {
-          disketteGeometry(image);
-          const running = current.stop?.isRunning?.() ?? false;
-          if (running && !current.stop.changeDiskette(image)) return false;
-          diskette.current = image;
-          if (!running) {
-            hardDisk.current = current.stop?.exportHardDisk?.() ?? hardDisk.current;
-            current.stop = null;
-          }
-          return true;
+        disks: () => ({diskettes: diskettes.names, diskette: diskettes.inserted, hardDisk: hardDisk.current.name}),
+        insertDiskette: (image, name) => changeDiskette(image, () => diskettes.add(name, image)),
+        reinsertDiskette: name => name === diskettes.inserted ||
+          changeDiskette(diskettes.imageOf(name), () => diskettes.insert(name)),
+        exportDiskette() {
+          keepDiskette();
+          return diskettes.image;
         },
-        // A diskette which was not chosen is only the engine's empty one.
-        exportDiskette: () => (diskette.current && current.stop?.exportDiskette?.()) ?? diskette.current,
         // A hard disk stays in the PC until it is off.
-        installHardDisk(image) {
+        installHardDisk(image, name) {
           hardDiskGeometry(image);
           if (current.stop?.isRunning?.()) return false;
-          diskette.current &&= current.stop?.exportDiskette?.() ?? diskette.current;
-          hardDisk.current = image;
+          keepDiskette();
+          hardDisk.current = {name, image};
           current.stop = null;
           return true;
         },
-        exportHardDisk: () => current.stop?.exportHardDisk?.() ?? hardDisk.current
+        exportHardDisk() {
+          keepHardDisk();
+          return hardDisk.current.image;
+        }
       })
     } : null;
     return current;
-  }, [circuit, circuit.parts, circuit.wires, revision, ownsRun, com1, cga, pc, createBoard, createEchoROM,
-    createInterruptROM, createCircuitBoard, createCGAROM]);
+  }, [circuit, key, ownsRun, com1, cga, pc, createBoard, createEchoROM,
+    createInterruptROM, createCircuitBoard, createCGAROM, diskettes]);
 
   // What a run wrote stays on the disks.
   const removeRun = useCallback(() => {
     session.stop?.({silent: true});
-    diskette.current &&= session.stop?.exportDiskette?.() ?? diskette.current;
-    hardDisk.current = session.stop?.exportHardDisk?.() ?? hardDisk.current;
+    session.keepDisks();
     session.stop = null;
   }, [session]);
 
@@ -88,7 +107,7 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
       if (typeof createBoard === 'function') {
         session.stop = startI80386DXLessonExecution(circuit.toJSON(), createBoard, setReceipt, {
           createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM, onSerial: session.publishSerial,
-          onPicture: session.publishPicture, diskette: diskette.current, hardDisk: hardDisk.current,
+          onPicture: session.publishPicture, diskette: diskettes.image, hardDisk: hardDisk.current.image,
           onTone: tone => updateBuzzerAudio('wired-386dx-speaker', tone)
         });
       } else {
@@ -96,6 +115,6 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
       }
     }
     return true;
-  }, [circuit, ownsRun, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM, session, removeRun]);
+  }, [circuit, ownsRun, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM, session, removeRun, diskettes]);
   return {ownsRun, receipt, setRunning, terminal: session.terminal, display: session.display};
 }

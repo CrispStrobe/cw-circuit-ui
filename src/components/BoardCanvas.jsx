@@ -58,7 +58,7 @@ const CHIP_PACKAGE_LABELS = { stm32f030: 'TSSOP-20' };
 // body they render as invisible dots, making bench circuits unreadable.
 const DIP_CHIP_LABELS = {
   w65c02: 'W65C02S', w65c22: 'W65C22', w65c51: 'W65C51', ns16c550: 'NS16C550', m6532: 'M6532', ay8912: 'AY-3-8912', transformer: 'XFMR',
-  '62256': '62256', '28c256': '28C256',
+  '62256': '62256', '28c256': '28C256', as6c4008: 'AS6C4008',
   z80: 'Z80 CPU', mc6850: 'MC6850',
   mc6821: 'MC6821 PIA', adc0809: 'ADC0809', dac0832: 'DAC0832', ne2000: 'NE2000 NIC',
   i8085: '8085 CPU', cdp1802: 'CDP1802 COSMAC', m6809: 'MC6809 CPU', compactflash8: '8-bit CF card', z80_ctc: 'Z8430 CTC',
