@@ -143,7 +143,7 @@ export function projectSchematic(parts, nets, options = {}) {
   return r;
 }
 
-// Stage 11z: a machine (MACHINE_MIN_SYMBOLS+) whose drawing keeps a defect
+// Stage 11x-machines-3: a machine (MACHINE_MIN_SYMBOLS+) whose drawing keeps a defect
 // is drawn again from other machine-sweep bases, the whole search each time
 // (candidates, units, final variants): chip-to-chip two-pin nets pulled
 // harder in the column balance and the row order (`chipWeight`: a carry,
@@ -151,6 +151,8 @@ export function projectSchematic(parts, nets, options = {}) {
 // sits beside the chip its single wires go to. The cheapest final drawing
 // wins; the plain search wins ties. Judged on the final drawing, because a
 // base that is cheaper before the final variants need not be after them.
+// (pc117 7 -> 5 and pc110 5 -> 4 with 4, pc118 9 -> 5 with 3; each base is
+// a full search: `noMachineAlts` turns them off)
 const MACHINE_ALTS = [{chipWeight: 4}, {chipWeight: 3}];
 let machineBase = null;
 function projectSchematicUncached(parts, nets, options = {}) {
@@ -338,7 +340,7 @@ function finalTries(r, parts, nets) {
 const NEAR_TRIES = 6;
 const NEAR_ROUNDS = 2;
 const NEAR_DIST = 60;
-// Stage 11z: a big sheet short of a machine (61-69 symbols) gets them too,
+// Stage 11x-machines-3: a big sheet short of a machine (61-69 symbols) gets them too,
 // and there a moved part brings the small parts hanging off its other pins
 // along (`chain`: pc106's or2:B beside and1:B.y, its LED beside or2:B.y and
 // the LED's resistor under the LED's cathode).
@@ -504,7 +506,7 @@ function finalVariants(r, parts, nets) {
   if (out !== r && r._layoutOpts) Object.defineProperty(out, '_preFinal', {value: r._layoutOpts, enumerable: false, configurable: true});
   return out;
 }
-// Stage 11z: two two-pin nets that join the same two boxes and cross each
+// Stage 11x-machines-3: two two-pin nets that join the same two boxes and cross each
 // other (rom_hi.d0 -> inv2.5a against rom_hi.d2 -> inv2.4a: the box's pin
 // order disagrees with its partner's) are tried with the two pins of either
 // box trading rows (`pinSwap`); kept if the cost falls.
@@ -1704,7 +1706,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     const nest = (a, b) => (opts.stackSide && a.below && b.below && a.pi != null && b.pi != null && a.y === b.y) ? b.pi - a.pi : 0;
     const sortSide = (side) => side.sort((a, b) => supplyRank(a) - supplyRank(b) || a.y - b.y || nest(a, b) || (a.gi ?? a.i) - (b.gi ?? b.i) || (a.gk ?? 0) - (b.gk ?? 0));
     sortSide(L); sortSide(R);
-    // Stage 11z (`pinSwap`, crossSwapped): two pins of one box trade rows
+    // Stage 11x-machines-3 (`pinSwap`, crossSwapped): two pins of one box trade rows
     // where their two-pin nets to one other box cross each other
     for (const [id, a, b] of opts.pinSwap ?? []) {
       if (id !== p.id) continue;
@@ -1751,7 +1753,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       return vals[vals.length - 1][0];
     };
     const GAP = MACHINE_GAP_Y;
-    // Stage 11z (`chipWeight`, a machine base, see MACHINE_ALTS): a two-pin
+    // Stage 11x-machines-3 (`chipWeight`, a machine base, see MACHINE_ALTS): a two-pin
     // net between two chips (more than three wired pins each: a carry, a
     // ROM line into a glue chip, a glue output to a buffer's /OE) pulls its
     // two chips together this many times harder in the column balance and
@@ -2845,7 +2847,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const q = b?.pins.find(x => x.name === pin);
       const own = q && a?.pins.find(x => x.netId === q.netId);
       if (!own || (q.side !== 'left' && q.side !== 'right') || own.side === q.side) continue;
-      // stage 11z: an upright two-lead part (a LED's series resistor) hangs
+      // stage 11x-machines-3: an upright two-lead part (a LED's series resistor) hangs
       // below (above) the spot, its top (bottom) lead under the stub's end
       // (only where the entry says 'hang': nearMoved's followers)
       const upright = own.side === 'top' || own.side === 'bottom';

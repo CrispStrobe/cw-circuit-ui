@@ -1799,3 +1799,86 @@ pc118 (pairsFirst). Looked at: no spur, no loop round a box.
 
 Test: `schematic-projection` "stage 11x-machines-2" (pc118: pairsFirst
 lowers the crossings and the total).
+
+### Stage 11x-machines-3 (2026-12-26): chip-pair bases, crossing pins swapped, moved parts bring their chain
+
+Lane: the four sheets past 60 symbols with defects in the head-11y-24d9d0c
+rows (22 of the 42 defects). Every change runs only past
+FOREST_DIRECT_SYMBOLS, so no sheet of up to 60 symbols can change (sentinel
+run below: per sheet identical, layout counts identical).
+
+- **Machine bases** (`MACHINE_ALTS`, option `chipWeight`): a machine
+  (MACHINE_MIN_SYMBOLS = 70+) whose drawing keeps a defect is searched again
+  from the machine-sweep base with `chipWeight: 4`, then `3`: a two-pin net
+  between two chips (more than three wired pins each: a carry, a ROM line
+  into a glue chip, a glue output into a buffer's /OE or a register's
+  clock) pulls its chips together that many times harder in the column
+  balance and both row-order passes, so a glue chip stands beside the
+  chips its single wires go to, not between the LEDs and buses that
+  outweighed them. Each base is the WHOLE search (candidates, twins,
+  post-variants, units, final variants) and the cheapest final drawing
+  wins; the plain search wins ties. Judged on the final drawing because
+  the pre-variant cost does not predict it (11x-machines-2). pc117 (cw4):
+  inv2 sits beside buf_ram/buf_a and the ROMs, ram -> inv3 -> buf_ram
+  reads left to right. pc118 (cw3): the three islands go (ir_h's q lines
+  and the RAM pull-downs get copper), the crossing goes.
+- **`crossSwapped`** (final variant on big sheets, option `pinSwap`): two
+  two-pin nets that join the same two boxes and cross each other trade
+  their pins' rows on one box (rom_hi.d0/d2 -> inv2.5a/4a on pc117 and
+  pc118: the box's order disagreed with the ROM's). Up to 4 tries, kept if
+  the cost falls.
+- **`nearMoved` on 61-69 symbols, with followers** (pc106 alone in the
+  corpus): the 11x-small-2 final try now also runs on a big sheet short of
+  a machine (boxes and units drawings), and there each try is also made
+  with the small parts hanging off the moved part's other pins brought
+  along (two-pin nets, depth 2): pc106's or2:B beside and1:B.y alone moved
+  the label pair to its LED; with led_ce beside or2:B.y and rl_ce (an
+  upright resistor, new `moveNear` entry flag `'hang'`: hung under the
+  stub's end) it is 0. A plain `moveNear` entry still skips upright parts.
+
+| sheet | before | after | layouts |
+|---|---|---|---|
+| pc118-eight-bit-machine | 9 (isl 3, pairs 5, cross 1) | 5 (pairs 5) | 33 -> 106 |
+| pc117-microcoded-machine | 7 (pairs 5, cross 2) | 5 (pairs 5) | 30 -> 92 |
+| pc110-the-machine | 5 (pairs 5) | 4 (pairs 3, cross 1) | 40 -> 104 |
+| pc106-control-matrix | 1 (pair 1) | 0 | 53 -> 56 |
+| pc109-fetch-cycle | 0 | 0 | 42 -> 42 |
+| five sheets > 60 symbols | 22 | 14 (islands 3 -> 0, pairs 16 -> 13, crossings 3 -> 1) | 198 -> 400 |
+
+Quick check against head-11y-24d9d0c rows: the five sheets worse 0,
+better 4; the sentinel run <= 60 symbols (147 sheets) 20 -> 20, worse 0,
+better 0, every layout count unchanged. Corpus estimate 42 -> 34. The
+machine bases cost +202 layouts on three sheets (each base is a full
+search); `noMachineAlts` turns them off. Search time on the Mac at load
+40-80 (other lanes running): pc118 906 s, pc110 604 s, pc117 483 s (at
+load ~2 the plain search was 47 / 38 / 25 s).
+
+Tried and dropped:
+- `glueWeight` (the same pull, only for two-pin nets with an end on a gate
+  chip, 74hc04/08/32/86/00 or a unit) at 1.5/2/3/4/5/8/12, on both passes,
+  only the column balance or only the row order: pc110 5 -> 4 at 2 and 5,
+  pc117 and pc118 never better (7..20, 10..21); `chipWeight` 4 beat or tied
+  every setting, and the combination cw4 + glue 2 ties cw4.
+- `chipWeight` 2/6/8: pc118 11/14/17, pc110 7/5/6; only 3 and 4 kept.
+- `growBox` (a box at a pair whose pin faces away from its partner gets
+  one more row a side; pc110's inv3 has 4 + 4 signal pins and 7 rows):
+  the taller box re-packs the column and the sweep re-orders the sheet,
+  pc110 4 -> 6 on the chosen options.
+- Manual moves on pc106 without the resistor following: 1 -> 1 (the pair
+  moves to the LED, or a crossing with the resistor's wire).
+
+Open on these sheets (cause classes, not fixed):
+- pc117 / pc118: the glue outputs to far consumers (inv2.1y -> buf_pc.1oeb,
+  inv2.3y -> buf_ir.1oeb, and4 -> breg/oreg clk, and3 -> pc.clk) and
+  rom_lo.d7 -> and4.1a stay label pairs: each glue gate feeds a consumer in
+  another block, and a box seats all six gates in one place. On pc117 one
+  such wire (inv2.1y -> buf_pc.1oeb) is now copper looping round the left
+  of the sheet: no defect, but long.
+- pc118: the carry add_l.cout -> add_h.cin (the h and l blocks stacked with
+  the glue chips between them in one column), breg_h.q3 -> xorb_h.4a.
+- pc110: inv3's fourth inverter overflows to the far side (ram.o3 ->
+  inv3.4a, inv3.4y -> buf_ram.1a3); or1.4y -> inv2.2a; one crossing
+  breg.clk / buf_ram.1oeb.
+
+Test: `schematic-projection` "stage 11x-machines-3" (pc106: the gate with
+its LED and resistor moved; pc118: pinSwap removes the ROM/inv2 crossing).
