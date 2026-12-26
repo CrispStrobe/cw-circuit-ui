@@ -189,9 +189,9 @@ function projectSchematicUncached(parts, nets, options = {}) {
       return layoutCost(units) <= layoutCost(boxes) ? units : boxes;
     }
     designatorOverride = des;
-    // (a machine's boxes may have won with a part mirrored by the final
-    // variants: that id names a box, not a unit)
-    const o = nSymbols(parts) > UNITS_PLAIN_SYMBOLS ? withoutFinal(boxes._layoutOpts) : boxes._layoutOpts ?? {};
+    // (a machine's boxes may have won with final variants that name a box's
+    // parts: the units start from the boxes' options before them)
+    const o = boxes._preFinal ?? boxes._layoutOpts ?? {};
     let best = boxes;
     // op-amp stages are recognised on the units only: their templates get
     // the boxes' options and two plain bases (as projectChosen's 11r tries)
@@ -202,8 +202,9 @@ function projectSchematicUncached(parts, nets, options = {}) {
     const seen = new Set();
     for (const lo of [o, ...tpl].filter(x => { const k = JSON.stringify(x, Object.keys(x).sort()); return !seen.has(k) && seen.add(k); })) {
       let u = layoutWithWidening(split.parts, split.nets, lo);
-      // a machine's one units layout gets the final variants as well
-      if (lo === o && nSymbols(parts) > UNITS_PLAIN_SYMBOLS) u = finalVariants(u, split.parts, split.nets);
+      // a big sheet's units layout on the boxes' options gets the final
+      // variants as well, unless it is far behind the boxes (pc117: 22 vs 7)
+      if (lo === o && isBig(parts) && layoutCost(u) <= layoutCost(best) + UNITS_VARIANT_MARGIN) u = finalVariants(u, split.parts, split.nets);
       u = restoreUnits(u, split.units);
       if (layoutCost(u) <= layoutCost(best) && (best === boxes || layoutCost(u) < layoutCost(best))) best = u;
       if (best !== boxes && layoutCost(best) === 0) break;
@@ -217,6 +218,7 @@ let designatorOverride = null;
 // pc118 draw 22 with units and keep their boxes); pc118 (117) is past the cap.
 const UNITS_MAX_SYMBOLS = 100;
 const UNITS_PLAIN_SYMBOLS = 70;
+const UNITS_VARIANT_MARGIN = 3;
 // past FOREST_DIRECT_SYMBOLS every layout has its forests (pc109: 15 s each)
 const isBig = (parts) => nSymbols(parts) > FOREST_DIRECT_SYMBOLS;
 const nSymbols = (parts) => parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length;
@@ -353,11 +355,42 @@ const CROSS_FLIP_MAX_SYMBOLS = 60;
 let bigVariants = true;
 function finalVariants(r, parts, nets) {
   if (!bigVariants || !isBig(parts)) return r;
-  return crossFlipped(laneVariants(r, parts, nets, true), parts, nets, true);
+  const out = crossFlipped(laneVariants(crossPairsFirst(r, parts, nets), parts, nets, true), parts, nets, true);
+  // the options before these variants: a machine's units layout starts
+  // from them (the variants name the boxes' parts and nets, and what helped
+  // the boxes need not help the units: pc109 1 -> 2)
+  if (out !== r && r._layoutOpts) Object.defineProperty(out, '_preFinal', {value: r._layoutOpts, enumerable: false, configurable: true});
+  return out;
 }
-// options a drawing's final variants added, which name ITS parts (a units
-// layout drawn with the boxes' options must not mirror a box's id)
-const withoutFinal = (o) => { const {toggleFlip, swapPos, ...rest} = o ?? {}; return rest; };
+// Stage 11x-machines-2 (`pairsFirst`): the two-pin nets of a crossing on a
+// big sheet's chosen drawing are routed before any trunk, crossing-free or
+// not at all; the trunk they crossed then finds another track, a tree, or
+// labels (a 3+-pin net in labels is no defect). All of them, then each
+// alone; then one more round with the pairs of the new drawing's crossings.
+const PAIRS_FIRST_TRIES = 4;
+function crossPairsFirst(r, parts, nets) {
+  if (!r._layoutOpts || r._layoutOpts.pairsFirst) return r;
+  const base = r._layoutOpts;
+  let best = r, chosen = [];
+  for (let round = 0; round < 2 && layoutCost(best) > 0; round++) {
+    const xs = scoreSchematic(best, {details: true}).details?.crossings ?? [];
+    const size = new Map();
+    for (const sym of best.symbols) for (const p of sym.pins || []) if (p.netId) size.set(p.netId, (size.get(p.netId) ?? 0) + 1);
+    const ports = new Set(best.netLabels.filter(l => l.port).map(l => l.netId));
+    const pairs = [...new Set(xs.flatMap(c => [c.h.net, c.v.net]))].filter(n => size.get(n) === 2 && !ports.has(n) && !chosen.includes(n));
+    if (!pairs.length) break;
+    const tries = [pairs, ...(pairs.length > 1 ? pairs.slice(0, PAIRS_FIRST_TRIES).map(n => [n]) : [])];
+    let won = null;
+    for (const t of tries) {
+      const a = layoutWithWidening(parts, nets, {...base, pairsFirst: [...chosen, ...t].sort()});
+      if (layoutCost(a) < layoutCost(best)) { best = a; won = t; }
+      if (layoutCost(best) === 0) break;
+    }
+    if (!won) break;
+    chosen = [...chosen, ...won];
+  }
+  return best;
+}
 // Stage 11t: two-lead parts in parallel (the same two nets), stacked in
 // one column, drawn facing the same way, so their leads meet at the same
 // sides without crossing (lab-hum-finder's R1 beside SW1). Tried on the
@@ -4001,6 +4034,19 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     for (const [, r] of order) {
       if (supplyKindOf(r.netId) || copperPairs.has(r.netId) || unwire.has(r.netId) || r.pins.length !== 2) continue;
       if (levelPair(r)) copperPairs.add(r.netId);
+    }
+  }
+  if (opts.pairsFirst && strictTrunks) {
+    const want = new Set(opts.pairsFirst);
+    for (const [, r] of order) {
+      if (!want.has(r.netId) || r.pins.length !== 2 || copperPairs.has(r.netId)) continue;
+      const segments = obstacleRoute(r.pins[0], r.pins[1], r.netId);
+      if (!segments || segments.crossings > 0) continue;
+      const w = {netId: r.netId, segments};
+      wires.push(w);
+      registerRoute(w);
+      detouredRoutingNets.push(r.netId);
+      copperPairs.add(r.netId);
     }
   }
   for (const [routeIndex, r] of order) {
