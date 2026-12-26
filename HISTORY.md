@@ -6,6 +6,18 @@ keeps the full per-stage schematic ledger.
 
 ## Schematic readability and interop lanes (2026-12-19 .. 2026-12-22)
 
+- **Schematics 11j–11z** *(DONE 2026-12-24 .. 12-26, #305 #306 #307 #311
+  #314, 11z pending)* — 257 -> 42 readability defects on master (about 18
+  with 11z): multi-unit chips per unit as a candidate (11t), op-amp idiom
+  templates, earth glyph, optical links, divider beside its pin, parallel
+  parts aligned, candidate budgets and a projection cache that keep CI
+  under an hour (11u), pairFirst on small sheets (11v), two-lead parts
+  facing their partners (11w), then two subagent lanes per round, gated
+  together (11x, 11y, 11z): lane orders and crossing repair, glue parts
+  moved beside the pin they serve, crossed bus nets as labels, boxes
+  trading places, weighted machine searches. Oracles held: 50 / 50
+  goldens, O3 73 -> 75 %, golden-circuit defects 16 -> 6 (hand 38),
+  op-amp idiom shape 76.5 %. Ledger: docs/SCHEMATIC-READABILITY-PLAN.md.
 - **Faster detour router** *(DONE 2026-12-26)* — `obstacleRoute` and its
   maze collect what a segment may meet once per row or column (`lineRules`)
   instead of asking every box, label and conductor for each candidate, and

@@ -6,15 +6,20 @@ schematic and interop lanes (oracles, gate, landing rules) is `AGENTS.md`;
 machine paths are in the gitignored `DEV.md`. Claim a lane here before you
 start; move it to `HISTORY.md` when it lands.
 
-## State (2026-12-22)
+## State (2026-12-26)
 
-- **Schematics:** 2,547 corpus sheets, about 190 readability defects after
-  stages 11j-11n (192 = 185 fixable + 7 structural at the gate, before the
-  ttl-clock-module fix; 257 after 11i, 1,976 on 2026-12-19), 2,475 sheets
-  defect-free. Truth audit clean, 50/50 goldens equivalent, O3 agreement
-  73 %. On the 50 golden circuits ours have 16 defects, the hand drawings
-  38. Per-stage ledger: `docs/SCHEMATIC-READABILITY-PLAN.md` (stages 1 to
-  11n). Full gates run on a Kaggle CPU kernel (`DEV.md` says how).
+- **Schematics:** 2,547 corpus sheets. Master (after #314) has 42
+  readability defects, all fixable, 2,530 sheets defect-free (257 before
+  stage 11j, 1,976 on 2026-12-19). Stage 11z (two round-3 lanes) is gating
+  toward about 18. Oracles on master b92cdb1, full gate 2026-12-26: truth
+  audit clean (only Q2, not a defect, 71 / 89 unchanged), 50 / 50 goldens
+  equivalent, O3 agreement 75 % (73 % on 12-22); on the 50 golden circuits
+  ours have 6 defects, the hand drawings 38 (16 vs 38 on 12-22); op-amp
+  idiom shape 26 / 34 (76.5 %, unchanged), corpus idiom shape 409 / 605
+  (67.6 %, first measured). Per-stage ledger:
+  `docs/SCHEMATIC-READABILITY-PLAN.md` (stages 1 to 11z). Full gates run on
+  a Kaggle CPU kernel in about 20 min since the line-rules router (`DEV.md`
+  says how).
 - **Interop:** every exporter round-trips the sample exactly (KiCad sch/net,
   EAGLE, EasyEDA, SPICE, LTspice, Wokwi, Circuit JSON); importers never drop
   an unknown part (`generic_ic`).
@@ -38,40 +43,41 @@ start; move it to `HISTORY.md` when it lands.
 
 Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
 
-1. **Machine sheets after 11q** (pc117 12, pc110 10, pc109 7, pc118 15).
-   - Most remaining label pairs are long control lines (100-1300 px), which
-     people label too; the fixable part is crossings on bundles between
-     stacked chips (pc109: pc.q0..q3 -> buf_pc on alternating sides) and two
-     chips driving one LED column.
-   - Use `scripts/schematic-probe.mjs` per sheet; judge with
-     `scripts/schematic-quick.mjs`, gate only the PR head.
-   - Done when: the gate shows fewer defects and no sheet worse.
-2. **Upright pendants beside a switch bank** (pc98 ra1, pc99): the
-   resistor's signal lead is at its top, so its leg passes the next switch
-   pin and is refused. Seat it with the signal lead facing the pin row.
-3. **Mid-size sheets (11–60 symbols).** Shunts still
-   placed away from their net (`board-prechin`: two dividers on adjacent ADC
-   pins), island/crossing trades. List them by class with
-   `scripts/schematic-sheets.mjs --from <rows> --where 'r.symbols > 10 && r.symbols <= 60'`.
-4. **Multi-unit chips: the rest (stage 11t landed the split).**
+1. **Watch counts: score what the defect count misses.** Three rounds
+   tuned one metric; the contact sheets show faults it cannot see. Count
+   them (`schematic-score.js` `WATCH_KEYS`, never in the layout cost) and
+   ratchet their corpus totals (`totals.watch`): `backtracks` (a wire
+   looping round its part), `longPairs` (a two-pin wire over 800 px: glue
+   far from its pin), `unitsApart` (a split chip's supply box over 400 px
+   from its units). Then fix by them, each a candidate judged on cost.
+2. **The last defects** (about 18 after 11z): glue outputs to other blocks
+   on pc117 / pc118 (inv2 -> buffer /OE, and3 / and4 -> register clocks),
+   pc118's carry wire between two adders in one column, pc110's inv3
+   overflow; z80-bench cpu.clk -> acia.e, i8086 ppi86.csb -> deci.y3b,
+   lab-astable-tone. Most are structural in the current placement; see the
+   "still open" notes of stages 11x-small-3 and 11x-machines-3.
+3. **Multi-unit chips: the rest (stage 11t landed the split).**
    `src/model/schematic-units.js` draws each fully wired section as its own
    triangle or gate (U1A, U1B), the supply on unit A of an op-amp or on a
    rest box `:P` of a gate chip, as a candidate the cost judges. Open:
-   - Machines keep their boxes (units scatter the glue gates: pc118 15 -> 28
-     when forced). Units placed near the pins they serve, then judge again.
+   - Machines over 100 symbols keep their boxes; 71-100 get one units
+     layout (11x), pc110 now wins with boxes (5 vs 6). A chip's supply box
+     stands apart from its units (`unitsApart`); a patch that seats it by
+     its first unit is in the lab (`unitsNear`: pc110 reads better, but
+     costs a defect on pc110's units drawing and two on pc109).
    - The goldens and both exporters still draw whole chips (`noUnits`);
      redraw the 10 goldens with multi-unit chips per unit, then drop it there.
-5. **Op-amp idioms: seat them during placement.** The inverting /
+4. **Op-amp idioms: seat them during placement.** The inverting /
    non-inverting templates (11t) work where there is room (lab-opamp-gain
    u1A); on a crowded sheet every offset collides (its u1B). Seat an
    idiom's parts as one cluster in the grid instead of moving them after;
    add follower and comparator-with-reference.
-6. **More idiom templates where the survey shows misses**: 555 astable
+5. **More idiom templates where the survey shows misses**: 555 astable
    without Rb or with a potentiometer as Ra (lab-hearing-sweep,
    lab-pitch-probe); the switch's load above the collector costs a defect
    on most sheets, so look at which route it costs first (contact sheet).
 
-7. **Found on the contact sheet, scored 0 by every metric** (visual review
+6. **Found on the contact sheet, scored 0 by every metric** (visual review
    of 8 random clean sheets, 2026-12-24):
    - `earth` now has its glyph (11t), but on the ground net it also gets a
      GND port on its own lead. Dropping that port needs the three read-back
