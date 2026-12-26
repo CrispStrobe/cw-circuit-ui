@@ -840,3 +840,55 @@ test('stage 11x: pc118 lays level pairs before trunks, and labels the multi-pin 
   const total = (s) => s.islands + s.brokenPairs + s.crossings;
   assert.ok(total(unwired) < total(level), `unwire: ${total(level)} -> ${total(unwired)}`);
 });
+
+// ── stage 11x-machines-2: final-drawing variants on the machine sheets ──
+
+test('stage 11x-machines-2: pc118 routes the two-pin nets of its crossings before any trunk (pairsFirst)', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'pc118-eight-bit-machine', 'circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { scoreSchematic } = await import('../scripts/schematic-readability.mjs');
+  const base = { noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, stagger: true, deferSort: true,
+    levelFirst: true, unwire: ['bb11:n-col-t31', 'bb12:n-col-t41', 'bb12:n-col-t43'] };
+  const draw = (extra) => {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, layout: { ...base, ...extra } }));
+  };
+  // rom_hi.d2 -> inv2.4a and rom_hi.d3 -> and4.2a each crossed the ROM
+  // address line beside them (a 3-pin trunk laid first); laid before it,
+  // they cross nothing and the address line goes to labels
+  const total = (s) => s.islands + s.brokenPairs + s.crossings + s.leaderEndNear + s.textOnCopper;
+  const plain = draw({}), first = draw({ pairsFirst: ['bb12:n-col-b59', 'bb12:n-col-t60'] });
+  assert.ok(first.crossings < plain.crossings, `pairsFirst: crossings ${plain.crossings} -> ${first.crossings}`);
+  assert.ok(total(first) < total(plain), `pairsFirst: ${total(plain)} -> ${total(first)}`);
+});
+
+// ── stage 11x-small-2: a glue part moved beside the pin it serves ────────
+
+test('stage 11x-small-2: a glue gate beside the chip select it drives (moveNear)', async (t) => {
+  const score = await corpusSheet(t, 'z80-bench/circuit.json');
+  if (!score) return;
+  // glue1D (ram.csb) sat below the ROM; its wire up to ram.csb crossed
+  // glue1C's to rom.ceb. Mirrored and moved beside ram.csb: no crossing.
+  const base = { above: true, nearEdge: true, noFlow: true, deferSort: true, upright: true };
+  // drawn per unit (the glue gates are units of 74hc00 chips)
+  const off = score({ noUnits: false, layout: base });
+  const on = score({ noUnits: false, layout: { ...base, toggleFlip: ['glue1:D'], moveNear: [['glue1:D', 'ram', 'csb', 60]] } });
+  assert.ok(off.crossings > 0, `glue1D as placed: ${off.crossings} crossing`);
+  assert.equal(on.crossings, 0, 'beside ram.csb: none');
+  assert.ok(on.islands + on.brokenPairs + on.crossings < off.islands + off.brokenPairs + off.crossings);
+});
+
+test('stage 11x-small-2: a carry out sent to the side of the gate it drives (pinSide)', async (t) => {
+  const score = await corpusSheet(t, 'pc99-bcd-two-digit-calculator/circuit.json');
+  if (!score) return;
+  // u1.cout faced left, its OR gate (u4B) a column away: the wire crossed
+  // s2's trunk. cout on the right, u4B beside it: no crossing.
+  const base = { multiPendant: true, noFlow: true, bank: true, deferSort: true, upright: true };
+  const off = score({ noUnits: false, layout: base });
+  const on = score({ noUnits: false, layout: { ...base, moveNear: [['u4:B', 'u1', 'cout', 60]], pinSide: [['u1', 'cout', 'right']] } });
+  assert.ok(off.crossings > 0, `cout facing left: ${off.crossings} crossing`);
+  assert.equal(on.crossings, 0, 'cout facing u4B: none');
+});
