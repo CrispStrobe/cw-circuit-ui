@@ -7,14 +7,15 @@
  * view exists so a learner can read the same circuit both ways at once.
  */
 
-import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
-import { projectSchematic } from '../model/schematic-projection.js';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { shapeFor, placedShape, portGlyph, opticalArrow, portShowsText, kindCaption } from '../model/schematic-symbols.js';
 import { classifyWheel } from '../interaction/transform.js';
-import { renderSchematicSvg } from '../model/schematic-svg.js';
+import { renderSchematicSvgFromProjection } from '../model/schematic-svg.js';
 import { downloadText, downloadBlob } from '../model/exporters/download.js';
 import { t } from '../i18n/strings.js';
 import { useTouch } from '../hooks/useTouch.js';
+import { useSchematicProjection } from '../hooks/useSchematicProjection.js';
+export { circuitKey } from '../hooks/useSchematicProjection.js';
 
 const STROKE = '#9ab0c4';
 const LABEL = '#6b8299';
@@ -111,18 +112,18 @@ function fmtFarads(v) {
   return `${sig(v * 1e12)}pF`;
 }
 
-// The projection is a pure function of the circuit's CONTENT, and the panel
-// re-renders on every pan, zoom and resize: projecting there each time cost a
-// full layout per frame (pc110: ~5 s per pan step). The key is the content,
-// not the array identity -- the designer hands in fresh arrays on each render.
-export function circuitKey(parts, nets) {
-  try { return JSON.stringify([parts, nets]); } catch { return null; }
+// The designer supplies the drawing it shares with the report. Hosts
+// importing this component directly can still supply parts and nets.
+export function SchematicPanel({ projection, parts, nets, lang = 'en' }) {
+  const job = useSchematicProjection(parts, nets, !projection);
+  const proj = projection ?? job?.projection;
+  if (!proj) return <div role={job?.error ? 'alert' : 'status'}>
+    {t(job?.error ? 'schematicFailed' : 'schematicDrawing', lang)}
+  </div>;
+  return <Drawing proj={proj} lang={lang} />;
 }
 
-export function SchematicPanel({ parts, nets, lang = 'en' }) {
-  const key = circuitKey(parts, nets);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by content
-  const proj = useMemo(() => projectSchematic(parts, nets), [key ?? parts, key ?? nets]);
+function Drawing({ proj, lang }) {
   // A read-only view still needs a CAMERA: wheel/two-finger pans, pinch or
   // ctrl+wheel zooms at the cursor, drag pans, double-click resets to fit.
   // cam = null means "fit the drawing", recomputed whenever the projection
@@ -256,24 +257,24 @@ export function SchematicPanel({ parts, nets, lang = 'en' }) {
     e.stopPropagation();
     setSaveNote('');
     try {
-      const { svg, generic, genericKinds } = renderSchematicSvg({ parts, nets });
+      const { svg, generic, genericKinds } = renderSchematicSvgFromProjection(proj);
       downloadText(svg, 'schematic.svg', 'image/svg+xml');
       setSaveNote(generic > 0
         ? t('schematicSavedGeneric', lang, { n: generic, kinds: [...new Set(genericKinds)].join(', ') })
         : t('schematicSaved', lang));
     } catch (err) { setSaveNote((err && err.message) || String(err)); }
-  }, [parts, nets, lang]);
+  }, [proj, lang]);
 
   const savePng = useCallback(async (e) => {
     e.stopPropagation();
     setSaveNote('');
     try {
-      const { svg, width, height } = renderSchematicSvg({ parts, nets });
+      const { svg, width, height } = renderSchematicSvgFromProjection(proj);
       const { svgStringToPngBlob } = await import('../model/export-png.js');
       downloadBlob(await svgStringToPngBlob(svg, { scale: 2, width, height }), 'schematic.png');
       setSaveNote(t('schematicSavedPng', lang, { w: width * 2, h: height * 2 }));
     } catch (err) { setSaveNote((err && err.message) || String(err)); }
-  }, [parts, nets, lang]);
+  }, [proj, lang]);
 
   if (proj.symbols.length === 0) {
     return (

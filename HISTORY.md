@@ -4,6 +4,15 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Schematic connections and validation (2026-12-26)
+
+- **SCHEM-PARITY** uses the full circuit connections in the panel, image
+  saves and design report. Browser tests cover a wire whose two terminals
+  are both absent from the simulation, and a late drawing after an edit.
+- **SCHEM-GATE** rejects incomplete scores, failed subprocesses and
+  regressions before installing a new readability ratchet. The ledger
+  includes the controls and distinguishes surveys from qualifying runs.
+
 ## Schematic readability and interop lanes (2026-12-19 .. 2026-12-22)
 
 - **Faster detour router** *(DONE 2026-12-26)* — `obstacleRoute` and its

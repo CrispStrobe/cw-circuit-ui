@@ -55,8 +55,10 @@
 //
 // The scorer lives in src/model/schematic-score.js (the projection's
 // candidate choice uses it too); this file is its CLI and corpus loop.
-import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
+import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { scoreSchematic, DEFECT_KEYS } from '../src/model/schematic-score.js';
 
@@ -71,6 +73,43 @@ function* circuitFiles(dir) {
     if (statSync(p).isDirectory()) yield* circuitFiles(p);
     else if (/^circuit(?:[.-][^/]*)?\.json$/i.test(name)) yield p;
   }
+}
+
+// A tarball need not have .git. Pin exactly the bytes the gate scores,
+// including filenames, rather than copying a revision from a different tree.
+// For a reviewed corpus upgrade, run this against the clean pinned examples
+// checkout: SHA-256 of sorted UTF-8 "relative path\0hex SHA-256 of file\n"
+// records (POSIX separators). A mismatch reports the computed digest.
+export function verifyCorpus(dir, revision) {
+  const sources = [...circuitFiles(dir)].map(f => path.relative(dir, f)).sort();
+  const hash = createHash('sha256');
+  for (const file of sources) {
+    const bytes = readFileSync(path.join(dir, file));
+    hash.update(file.split(path.sep).join('/') + '\0' + createHash('sha256').update(bytes).digest('hex') + '\n');
+  }
+  const digest = hash.digest('hex');
+  if (revision !== 'de3c53c83ba4df23478b35645b47ead76c43e2e6' ||
+      digest !== 'adfc40afe67776680cead25d6b103920e5467a17576215c62adeec30e108db35') {
+    throw new Error(`unverified corpus for ${revision}: ${sources.length} sheets, digest ${digest}`);
+  }
+  return new Set(sources);
+}
+
+export function ratchetFor(rows, corpusSha) {
+  const sheets = Object.fromEntries(rows.filter(r => r.defects > 0).sort((a, b) => a.file.localeCompare(b.file)).map(r => [r.file, r.defects]));
+  return { corpusSha, totals: totalsOf(rows), sheets };
+}
+
+// The CLI can also be used directly to lower the tracked ratchet. Apply
+// the same ceilings as the shell gate, even for an offline corpus copy.
+export function checkCeilings(rows, held) {
+  const after = totalsOf(rows);
+  assert.equal(after.circuits, held.totals.circuits, 'wrong corpus size');
+  for (const k of DEFECT_KEYS) {
+    assert(after[k] <= held.totals[k], `regressed class: ${k}`);
+  }
+  assert(after.defectFree >= held.totals.defectFree, 'fewer defect-free drawings');
+  for (const r of rows) assert(r.defects <= (held.sheets[r.file] ?? 0), `${r.file}: above reviewed ceiling`);
 }
 
 /**
@@ -90,7 +129,7 @@ export async function scoreCorpus(dir, files = null, onRow = null) {
       const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
       const n0 = P.layoutCount ?? 0;
       const proj = projectSchematic(c.parts, c.resolvedNets);
-      if (!proj.symbols.length) continue;
+      if (!proj.symbols.length) throw new Error('no projected symbols');
       const m = scoreSchematic(proj);
       m.defects = DEFECT_KEYS.reduce((a, k) => a + m[k], 0);
       m.structural = m.structCrossings + m.structPairs;
@@ -131,13 +170,26 @@ async function main() {
 
   await import(path.join(ROOT, 'test', '_setup.js'));
   const { rows, failed } = await scoreCorpus(dir);
+  if (failed.length || !rows.length) {
+    for (const f of failed) console.error(`FAILED ${f.file}: ${f.error}`);
+    throw new Error(`incomplete readability run: ${rows.length} scored, ${failed.length} failed`);
+  }
   if (out) writeFileSync(out, rows.map(r => JSON.stringify(r)).join('\n') + '\n');
   if (ratchetOut) {
     const corpusSha = JSON.parse(readFileSync(path.join(ROOT, 'docs', 'schematic-baselines', 'CORPUS.json'), 'utf8')).corpusSha;
-    // per-sheet ceilings: a sheet may not get worse even while the totals
-    // fall (absent = 0 defects)
-    const sheets = Object.fromEntries(rows.filter(r => r.defects > 0).sort((a, b) => a.file.localeCompare(b.file)).map(r => [r.file, r.defects]));
-    writeFileSync(ratchetOut, JSON.stringify({ corpusSha, totals: totalsOf(rows), sheets }, null, 2) + '\n');
+    const sources = verifyCorpus(dir, corpusSha);
+    assert.equal(rows.length, sources.size, 'incomplete corpus');
+    const tracked = path.join(ROOT, 'docs', 'schematic-readability-ratchet.json');
+    if (path.resolve(ratchetOut) === tracked) {
+      const held = JSON.parse(readFileSync(tracked, 'utf8'));
+      assert.equal(held.corpusSha, corpusSha, 'ratchet and baseline corpus revisions differ');
+      checkCeilings(rows, held);
+    }
+    const tmp = `${ratchetOut}.${process.pid}.tmp`;
+    try {
+      writeFileSync(tmp, JSON.stringify(ratchetFor(rows, corpusSha), null, 2) + '\n');
+      renameSync(tmp, ratchetOut);
+    } finally { rmSync(tmp, { force: true }); }
   }
 
   const sum = k => rows.reduce((a, r) => a + r[k], 0);
