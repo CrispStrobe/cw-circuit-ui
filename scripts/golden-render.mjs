@@ -30,7 +30,6 @@ import {
 } from './golden-check.mjs';
 
 const { shapeFor } = await import(path.join(ROOT, 'src', 'model', 'schematic-symbols.js'));
-const { unitLabel } = await import(path.join(ROOT, 'src', 'model', 'schematic-units.js'));
 
 const STROKE = '#1e293b', LABEL = '#64748b', NETLABEL = '#0f5132';
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -58,8 +57,7 @@ function transformAttr(g) {
  */
 function symbolTexts(g, ps, art, halfH) {
   const out = [];
-  // a unit of a multi-unit chip is named after its chip (u1A, U3B)
-  const name = ps.part ? unitLabel(ps.part, ps.unit) : ps.label || ps.id;
+  const name = ps.label || ps.id;
   const val = valueOf(art, ps.params || {});
   const vertical = (g.rot || 0) % 180 !== 0;
   const side = g.textSide || (ps.generic || !vertical ? 'above' : 'right');

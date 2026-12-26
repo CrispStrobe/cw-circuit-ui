@@ -53,8 +53,8 @@ const DEFAULT_EXAMPLES = path.join(ROOT, '..', 'lite-work', 'overlay', 'scratch-
 
 await import(path.join(ROOT, 'test', '_setup.js'));
 const { Circuit, resetIds } = await import(path.join(ROOT, 'src', 'model', 'circuit.js'));
-const { projectSchematic } = await import(path.join(ROOT, 'src', 'model', 'schematic-projection.js'));
-const { splitUnits, restoreUnits } = await import(path.join(ROOT, 'src', 'model', 'schematic-units.js'));
+const { projectSchematic, designatorsFor } = await import(path.join(ROOT, 'src', 'model', 'schematic-projection.js'));
+const { splitUnits, restoreUnits, unitLabel } = await import(path.join(ROOT, 'src', 'model', 'schematic-units.js'));
 const { shapeFor, artCopper } = await import(path.join(ROOT, 'src', 'model', 'schematic-symbols.js'));
 
 const EPS = 0.01;
@@ -89,6 +89,11 @@ export function loadCircuit(file, { app = false } = {}) {
   const proj = split
     ? restoreUnits(projectSchematic(split.parts, split.nets), split.units)
     : projectSchematic(c.parts, c.resolvedNets);
+  if (split) {
+    // units named after their chip, as the app names them (U1A, U1B)
+    const chips = designatorsFor(c.parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter' && p.kind !== 'light_path'));
+    for (const s of proj.symbols) if (s.part) s.label = unitLabel(chips.get(s.part) ?? s.part, s.unit);
+  }
   const electrical = c.parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter');
   const ids = new Set(electrical.map(p => p.id));
   const netSize = new Map();
