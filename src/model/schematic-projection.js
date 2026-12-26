@@ -21,7 +21,7 @@ import { shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShap
 import { scoreSchematic, DEFECT_KEYS } from './schematic-score.js';
 import { dist } from './exact-hypot.js';
 import { findIdioms } from './schematic-idioms.js';
-import { splitUnits, restoreUnits, unitLabel } from './schematic-units.js';
+import { splitUnits, restoreUnits, unitLabel, isGateKind } from './schematic-units.js';
 
 const COL_W = 150;
 const ROW_H = 110;
@@ -212,7 +212,7 @@ function projectSchematicUncached(parts, nets, options = {}) {
     // Stage 11x-small-2: the units drawing of a mid sheet gets the final
     // tries a small sheet's gets inside projectChosen (pc99: a glue gate
     // beside the pin it drives)
-    if (best !== boxes && !isBig(parts) && layoutCost(best) > 0) {
+    if (best !== boxes && (!isBig(parts) || nSymbols(parts) < MACHINE_MIN_SYMBOLS) && layoutCost(best) > 0) {
       const f = restoreUnits(nearMoved(unwired(crossFlipped(best, split.parts, split.nets), split.parts, split.nets, true), split.parts, split.nets), split.units);
       if (layoutCost(f) < layoutCost(best)) best = f;
     }
@@ -312,8 +312,14 @@ function finalTries(r, parts, nets) {
 const NEAR_TRIES = 6;
 const NEAR_ROUNDS = 2;
 const NEAR_DIST = 60;
+// Stage 11z: a big sheet short of a machine (61-69 symbols) gets them too,
+// and there a moved part brings the small parts hanging off its other pins
+// along (`chain`: pc106's or2:B beside and1:B.y, its LED beside or2:B.y and
+// the LED's resistor under the LED's cathode).
+const NEAR_FOLLOW_DEPTH = 2;
 function nearMoved(r, parts, nets) {
-  if (!r._layoutOpts || r.symbols.length > CROSS_FLIP_MAX_SYMBOLS || isBig(parts)) return r;
+  const mid = isBig(parts) && nSymbols(parts) < MACHINE_MIN_SYMBOLS;
+  if (!r._layoutOpts || (!mid && (r.symbols.length > CROSS_FLIP_MAX_SYMBOLS || isBig(parts)))) return r;
   for (let round = 0; round < NEAR_ROUNDS && layoutCost(r) > 0; round++) {
     const o = r._layoutOpts;
     const m = scoreSchematic(r, {details: true});
@@ -337,6 +343,11 @@ function nearMoved(r, parts, nets) {
       const key = `${s.id}|${t.id}|${name}`;
       if (tries.some(x => x.key === key)) return;
       tries.push({key, id: s.id, flip: own.side === q.side, near: [s.id, t.id, name, NEAR_DIST]});
+      if (mid) {
+        const chain = [];
+        follow(s, q.netId, NEAR_FOLLOW_DEPTH, new Set([s.id, t.id]), chain);
+        if (chain.length) tries.push({key: key + '|chain', id: s.id, flip: own.side === q.side, near: [s.id, t.id, name, NEAR_DIST], chain});
+      }
       // the partner's pin sent to its box's other side, the part beside it there
       if (t.generic && t.pins.length > 3) {
         const other = q.side === 'left' ? 'right' : 'left';
@@ -344,6 +355,20 @@ function nearMoved(r, parts, nets) {
       }
     };
     const sided = [];
+    const pinName = (s, q) => s.unit ? (q.display ?? q.name) : q.name;
+    const follow = (s, via, depth, seen, out) => {
+      if (depth <= 0) return;
+      for (const p of s.pins) {
+        if (!p.netId || p.netId === via) continue;
+        const ps = twoPin(p.netId);
+        const f = ps?.find(x => x.s !== s)?.s;
+        if (!f || seen.has(f.id) || PORT_KINDS.has(f.kind) || f.generic || f.pins.length > 3 || (f.pins.length === 3 && !/^gate_/.test(f.kind))) continue;
+        const fp = f.pins.find(x => x.netId === p.netId);
+        seen.add(f.id);
+        out.push([f.id, s.id, pinName(s, p), fp.side === 'top' || fp.side === 'bottom' ? NEAR_DIST / 2 : NEAR_DIST + 30]);
+        follow(f, p.netId, depth - 1, seen, out);
+      }
+    };
     const twoPin = (net) => { const ps = netPins.get(net) ?? []; return ps.length === 2 ? ps : null; };
     const pairEnds = (net) => {
       const ps = twoPin(net);
@@ -370,7 +395,7 @@ function nearMoved(r, parts, nets) {
     for (const t of tries.slice(0, NEAR_TRIES)) {
       const flips = new Set(o.toggleFlip ?? []);
       if (t.flip) { if (flips.has(t.id)) flips.delete(t.id); else flips.add(t.id); }
-      const a = layoutWithWidening(parts, nets, {...o, toggleFlip: flips.size ? [...flips].sort() : undefined, moveNear: [...(o.moveNear ?? []), t.near],
+      const a = layoutWithWidening(parts, nets, {...o, toggleFlip: flips.size ? [...flips].sort() : undefined, moveNear: [...(o.moveNear ?? []), t.near, ...(t.chain ?? [])],
         ...(t.side ? {pinSide: [...(o.pinSide ?? []), t.side]} : {})});
       if (layoutCost(a) < layoutCost(best)) best = a;
       if (layoutCost(best) === 0) break;
@@ -1657,6 +1682,17 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       return vals[vals.length - 1][0];
     };
     const GAP = MACHINE_GAP_Y;
+    // Stage 11z candidate `glueWeight`: a two-pin net with one end on a glue
+    // gate (a 74hc04/08/32... pin) pulls its two parts together this many
+    // times harder, so the gate's consumers (a buffer's /OE, a register's
+    // clock) sit beside it instead of 1,000 px down the column.
+    const glueW = (netPinsOf, stage) => {
+      if (netPinsOf.length !== 2) return 1;
+      if (opts.glueOnly && opts.glueOnly !== stage) return 1;
+      if (opts.chipWeight && netPinsOf.every(t => connectedTerms(partById.get(t.part) ?? {}).length > 3)) return opts.chipWeight;
+      if (!opts.glueWeight) return 1;
+      return netPinsOf.some(t => isGateKind(partById.get(t.part)?.kind)) ? opts.glueWeight : 1;
+    };
     const heightOf = (p) => halfHeight(p) * 2 + SYMBOL_GAP_Y;
     const half = new Map(electrical.map(p => [p.id, halfHeight(p)]));
     {
@@ -1673,7 +1709,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         if (isSupplyLike(netId)) continue;
         const ids = [...new Set(pins.map(t => t.part).filter(id => layoutCol.has(id)))];
         if (ids.length < 2) continue;
-        const w = ids.length === 2 ? 1 : 0.25 / (ids.length - 2);
+        const w = ids.length === 2 ? glueW(pins, 'col') : 0.25 / (ids.length - 2);
         for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
           cadj.get(ids[i]).push([ids[j], w]);
           cadj.get(ids[j]).push([ids[i], w]);
@@ -1725,7 +1761,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       if (isSupplyLike(netId)) continue;
       const ids = [...new Set(pins.map(t => t.part).filter(id => layoutCol.has(id)))];
       if (ids.length < 2) continue;
-      const w = ids.length === 2 ? 2 : 0.25 / (ids.length - 2);
+      const w = ids.length === 2 ? 2 * glueW(pins, 'row') : 0.25 / (ids.length - 2);
       for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
         const a = adj.get(ids[i]), b = adj.get(ids[j]);
         a.set(ids[j], (a.get(ids[j]) ?? 0) + w);
@@ -1829,7 +1865,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         uniq.push(t);
       }
       if (uniq.length < 2) continue;
-      const w = uniq.length === 2 ? 2 : 0.25 / (uniq.length - 2);
+      const w = uniq.length === 2 ? 2 * glueW(uniq, 'row') : 0.25 / (uniq.length - 2);
       for (let i = 0; i < uniq.length; i++) for (let j = 0; j < uniq.length; j++) {
         if (i === j) continue;
         const a = uniq[i], b = uniq[j];
@@ -2743,9 +2779,16 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const a = symbols.find(o => o.id === id), b = symbols.find(o => o.id === pid);
       const q = b?.pins.find(x => x.name === pin);
       const own = q && a?.pins.find(x => x.netId === q.netId);
-      if (!own || (q.side !== 'left' && q.side !== 'right') || own.side === q.side || (own.side !== 'left' && own.side !== 'right')) continue;
+      if (!own || (q.side !== 'left' && q.side !== 'right') || own.side === q.side) continue;
+      // stage 11z: an upright two-lead part (a LED's series resistor) hangs
+      // below (above) the spot, its top (bottom) lead under the stub's end
+      const upright = own.side === 'top' || own.side === 'bottom';
+      if (!upright && own.side !== 'left' && own.side !== 'right') continue;
+      if (upright && (a.generic || a.pins.length !== 2)) continue;
       const tx = q.x + (q.side === 'left' ? -dist : dist);
-      for (const dy of [0, -PIN_PITCH, PIN_PITCH, -2 * PIN_PITCH, 2 * PIN_PITCH]) {
+      const dys = !upright ? [0, -PIN_PITCH, PIN_PITCH, -2 * PIN_PITCH, 2 * PIN_PITCH]
+        : [2, 3, 4].map(k => (own.side === 'top' ? k : -k) * PIN_PITCH);
+      for (const dy of dys) {
         const dx0 = tx - own.x, dy0 = q.y + dy - own.y;
         const m = {...a, x: a.x + dx0, y: a.y + dy0, pins: a.pins.map(x => ({...x, x: x.x + dx0, y: x.y + dy0}))};
         const mb = extent(m);
