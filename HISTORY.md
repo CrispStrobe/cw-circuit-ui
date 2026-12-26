@@ -72,6 +72,10 @@ keeps the full per-stage schematic ledger.
   .net is unreadable by our own importer: pin names vs numbers), Wokwi 0 %, SPICE/LTspice 2 %.
 - **LANE-PR-SERVO-UNO** *(DONE 2026-12-19, #263)* — `feat/orange-servo-palette`
   and `feat/uno-kit-water-module` landed; their engine halves in cw-board #919.
+- **386DX-PC** *(DONE 2026-12-26, with cw-board #976)* — lessons
+  `?lesson=386dx-cga` and `?lesson=386dx-pc`: the wired 386DX draws on a color
+  graphics adapter and boots a diskette image in real time, with keyboard,
+  mouse and speaker. See `docs/I80386DX-WIRED-LESSON.md`.
 - **LAND-386-IRQ** *(DONE 2026-12-19, #263 + cw-board #919)* —
   `integrate/wired-386dx-irq-pico2` landed in both repos; `bw-board` pinned to
   cw-board `78719c94` (package now named `cw-board`, key kept). ENG-22 itself
