@@ -58,9 +58,9 @@
 import { readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scoreSchematic, DEFECT_KEYS } from '../src/model/schematic-score.js';
+import { scoreSchematic, DEFECT_KEYS, WATCH_KEYS } from '../src/model/schematic-score.js';
 
-export { scoreSchematic, DEFECT_KEYS };
+export { scoreSchematic, DEFECT_KEYS, WATCH_KEYS };
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(here, '..');
@@ -117,6 +117,8 @@ export function totalsOf(rows) {
   out.fixable = rows.reduce((a, r) => a + (r.fixable ?? r.defects), 0);
   out.defectFree = rows.filter(r => r.defects === 0).length;
   out.circuits = rows.length;
+  // watch counts (not defects): ratcheted apart, under `watch`
+  out.watch = Object.fromEntries(WATCH_KEYS.map(k => [k, rows.reduce((a, r) => a + (r[k] || 0), 0)]));
   return out;
 }
 
