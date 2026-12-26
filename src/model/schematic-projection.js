@@ -144,7 +144,35 @@ export function projectSchematic(parts, nets, options = {}) {
   return r;
 }
 
+// Stage 11x-machines-3: a machine (MACHINE_MIN_SYMBOLS+) whose drawing keeps a defect
+// is drawn again from other machine-sweep bases, the whole search each time
+// (candidates, units, final variants): chip-to-chip two-pin nets pulled
+// harder in the column balance and the row order (`chipWeight`: a carry,
+// a ROM line to a glue chip, a glue output to a buffer's /OE), so a chip
+// sits beside the chip its single wires go to. The cheapest final drawing
+// wins; the plain search wins ties. Judged on the final drawing, because a
+// base that is cheaper before the final variants need not be after them.
+// (pc117 7 -> 5 and pc110 5 -> 4 with 4, pc118 9 -> 5 with 3; each base is
+// a full search: `noMachineAlts` turns them off)
+const MACHINE_ALTS = [{chipWeight: 4}, {chipWeight: 3}];
+let machineBase = null;
 function projectSchematicUncached(parts, nets, options = {}) {
+  const r = projectFromBase(parts, nets, options, null);
+  if (options.layout || options.noMachineAlts || nSymbols(parts) < MACHINE_MIN_SYMBOLS || layoutCost(r) === 0) return r;
+  let best = r;
+  for (const alt of MACHINE_ALTS) {
+    const a = projectFromBase(parts, nets, options, alt);
+    if (layoutCost(a) < layoutCost(best)) best = a;
+    if (layoutCost(best) === 0) break;
+  }
+  return best;
+}
+function projectFromBase(parts, nets, options, base) {
+  const baseWas = machineBase;
+  machineBase = base;
+  try { return projectSchematicOnce(parts, nets, options); } finally { machineBase = baseWas; }
+}
+function projectSchematicOnce(parts, nets, options = {}) {
   // options.noMaze: the stage 11b maze fallback off (tests compare both)
   const mazeWas = mazeEnabled;
   mazeEnabled = !options.noMaze;
@@ -213,7 +241,7 @@ function projectSchematicUncached(parts, nets, options = {}) {
     // Stage 11x-small-2: the units drawing of a mid sheet gets the final
     // tries a small sheet's gets inside projectChosen (pc99: a glue gate
     // beside the pin it drives)
-    if (best !== boxes && !isBig(parts) && layoutCost(best) > 0) {
+    if (best !== boxes && (!isBig(parts) || nSymbols(parts) < MACHINE_MIN_SYMBOLS) && layoutCost(best) > 0) {
       const f = restoreUnits(smallVariants(nearMoved(unwired(crossFlipped(best, split.parts, split.nets), split.parts, split.nets, true), split.parts, split.nets), split.parts, split.nets), split.units);
       if (layoutCost(f) < layoutCost(best)) best = f;
     }
@@ -318,8 +346,14 @@ function smallVariants(r, parts, nets) {
 const NEAR_TRIES = 6;
 const NEAR_ROUNDS = 2;
 const NEAR_DIST = 60;
+// Stage 11x-machines-3: a big sheet short of a machine (61-69 symbols) gets them too,
+// and there a moved part brings the small parts hanging off its other pins
+// along (`chain`: pc106's or2:B beside and1:B.y, its LED beside or2:B.y and
+// the LED's resistor under the LED's cathode).
+const NEAR_FOLLOW_DEPTH = 2;
 function nearMoved(r, parts, nets) {
-  if (!r._layoutOpts || r.symbols.length > CROSS_FLIP_MAX_SYMBOLS || isBig(parts)) return r;
+  const mid = isBig(parts) && nSymbols(parts) < MACHINE_MIN_SYMBOLS;
+  if (!r._layoutOpts || (!mid && (r.symbols.length > CROSS_FLIP_MAX_SYMBOLS || isBig(parts)))) return r;
   for (let round = 0; round < NEAR_ROUNDS && layoutCost(r) > 0; round++) {
     const o = r._layoutOpts;
     const m = scoreSchematic(r, {details: true});
@@ -343,6 +377,11 @@ function nearMoved(r, parts, nets) {
       const key = `${s.id}|${t.id}|${name}`;
       if (tries.some(x => x.key === key)) return;
       tries.push({key, id: s.id, flip: own.side === q.side, near: [s.id, t.id, name, NEAR_DIST]});
+      if (mid) {
+        const chain = [];
+        follow(s, q.netId, NEAR_FOLLOW_DEPTH, new Set([s.id, t.id]), chain);
+        if (chain.length) tries.push({key: key + '|chain', id: s.id, flip: own.side === q.side, near: [s.id, t.id, name, NEAR_DIST], chain});
+      }
       // the partner's pin sent to its box's other side, the part beside it there
       if (t.generic && t.pins.length > 3) {
         const other = q.side === 'left' ? 'right' : 'left';
@@ -350,6 +389,20 @@ function nearMoved(r, parts, nets) {
       }
     };
     const sided = [];
+    const pinName = (s, q) => s.unit ? (q.display ?? q.name) : q.name;
+    const follow = (s, via, depth, seen, out) => {
+      if (depth <= 0) return;
+      for (const p of s.pins) {
+        if (!p.netId || p.netId === via) continue;
+        const ps = twoPin(p.netId);
+        const f = ps?.find(x => x.s !== s)?.s;
+        if (!f || seen.has(f.id) || PORT_KINDS.has(f.kind) || f.generic || f.pins.length > 3 || (f.pins.length === 3 && !/^gate_/.test(f.kind))) continue;
+        const fp = f.pins.find(x => x.netId === p.netId);
+        seen.add(f.id);
+        out.push([f.id, s.id, pinName(s, p), ...(fp.side === 'top' || fp.side === 'bottom' ? [NEAR_DIST / 2, 'hang'] : [NEAR_DIST + 30])]);
+        follow(f, p.netId, depth - 1, seen, out);
+      }
+    };
     const twoPin = (net) => { const ps = netPins.get(net) ?? []; return ps.length === 2 ? ps : null; };
     const pairEnds = (net) => {
       const ps = twoPin(net);
@@ -376,7 +429,7 @@ function nearMoved(r, parts, nets) {
     for (const t of tries.slice(0, NEAR_TRIES)) {
       const flips = new Set(o.toggleFlip ?? []);
       if (t.flip) { if (flips.has(t.id)) flips.delete(t.id); else flips.add(t.id); }
-      const to = {...o, toggleFlip: flips.size ? [...flips].sort() : undefined, moveNear: [...(o.moveNear ?? []), t.near],
+      const to = {...o, toggleFlip: flips.size ? [...flips].sort() : undefined, moveNear: [...(o.moveNear ?? []), t.near, ...(t.chain ?? [])],
         ...(t.side ? {pinSide: [...(o.pinSide ?? []), t.side]} : {})};
       let a = layoutWithWidening(parts, nets, to);
       // the part beside its partner, but the forest budget was spent before
@@ -569,12 +622,45 @@ function boxSwapped(r, parts, nets) {
 let bigVariants = true;
 function finalVariants(r, parts, nets) {
   if (!bigVariants || !isBig(parts)) return r;
-  const out = crossFlipped(laneVariants(crossPairsFirst(r, parts, nets), parts, nets, true), parts, nets, true);
+  const out = crossSwapped(crossFlipped(laneVariants(crossPairsFirst(r, parts, nets), parts, nets, true), parts, nets, true), parts, nets);
   // the options before these variants: a machine's units layout starts
   // from them (the variants name the boxes' parts and nets, and what helped
   // the boxes need not help the units: pc109 1 -> 2)
   if (out !== r && r._layoutOpts) Object.defineProperty(out, '_preFinal', {value: r._layoutOpts, enumerable: false, configurable: true});
   return out;
+}
+// Stage 11x-machines-3: two two-pin nets that join the same two boxes and cross each
+// other (rom_hi.d0 -> inv2.5a against rom_hi.d2 -> inv2.4a: the box's pin
+// order disagrees with its partner's) are tried with the two pins of either
+// box trading rows (`pinSwap`); kept if the cost falls.
+const PIN_SWAP_TRIES = 4;
+function crossSwapped(r, parts, nets) {
+  if (!r._layoutOpts || layoutCost(r) === 0) return r;
+  const xs = scoreSchematic(r, {details: true}).details?.crossings ?? [];
+  const ends = new Map();
+  for (const sym of r.symbols) for (const q of sym.pins || []) if (q.netId) {
+    if (!ends.has(q.netId)) ends.set(q.netId, []);
+    ends.get(q.netId).push({sym, q});
+  }
+  const tries = [];
+  for (const c of xs) {
+    const h = ends.get(c.h.net), v = ends.get(c.v.net);
+    if (h?.length !== 2 || v?.length !== 2) continue;
+    for (const a of h) {
+      const b = v.find(e => e.sym === a.sym);
+      if (!b || !a.sym.generic || a.sym.unit || a.q.side !== b.q.side) continue;
+      const key = [a.sym.id, ...[a.q.name, b.q.name].sort()].join('|');
+      if (tries.some(t => t.key === key)) continue;
+      tries.push({key, swap: [a.sym.id, a.q.name, b.q.name]});
+    }
+  }
+  let best = r;
+  for (const t of tries.slice(0, PIN_SWAP_TRIES)) {
+    const a = layoutWithWidening(parts, nets, {...r._layoutOpts, pinSwap: [...(r._layoutOpts.pinSwap ?? []), t.swap]});
+    if (layoutCost(a) < layoutCost(best)) best = a;
+    if (layoutCost(best) === 0) break;
+  }
+  return best;
 }
 // Stage 11x-machines-2 (`pairsFirst`): the two-pin nets of a crossing on a
 // big sheet's chosen drawing are routed before any trunk, crossing-free or
@@ -724,6 +810,7 @@ function bestFlatLayout(parts, nets) {
   const nSym = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length;
   const baseOpts = machine ? {noFlow: true, machineSweep: true, pairFirst: true, ...(nSym <= SHORT_FIRST_MAX_SYMBOLS ? {multiPendant: true} : {})}
     : small ? {} : {noFlow: true};
+  if (machine && machineBase) Object.assign(baseOpts, machineBase);
   const base = tryOne(baseOpts);
   if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: plain(baseOpts)};
   // Each candidate is a full layout. Every drawing the candidates made clean
@@ -1769,6 +1856,15 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     };
     const sortSide = (side, far = farOf(side)) => side.sort((a, b) => far(a) - far(b) || supplyRank(a) - supplyRank(b) || a.y - b.y || nest(a, b) || (a.gi ?? a.i) - (b.gi ?? b.i) || (a.gk ?? 0) - (b.gk ?? 0));
     sortSide(L); sortSide(R);
+    // Stage 11x-machines-3 (`pinSwap`, crossSwapped): two pins of one box trade rows
+    // where their two-pin nets to one other box cross each other
+    for (const [id, a, b] of opts.pinSwap ?? []) {
+      if (id !== p.id) continue;
+      const at = (n) => { for (const side of [L, R]) { const i = side.findIndex(u => u.name === n); if (i >= 0) return [side, i]; } return null; };
+      const x = at(a), y = at(b);
+      if (!x || !y) continue;
+      [x[0][x[1]], y[0][y[1]]] = [y[0][y[1]], x[0][x[1]]];
+    }
     // Stage 11n candidate `bank`: a switch bank whose lines each carry a
     // pull-down (a DIP switch feeding an adder) puts its pins on every other
     // row, 36 px apart, so each pull-down sits in its line's row as the
@@ -1807,6 +1903,13 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       return vals[vals.length - 1][0];
     };
     const GAP = MACHINE_GAP_Y;
+    // Stage 11x-machines-3 (`chipWeight`, a machine base, see MACHINE_ALTS): a two-pin
+    // net between two chips (more than three wired pins each: a carry, a
+    // ROM line into a glue chip, a glue output to a buffer's /OE) pulls its
+    // two chips together this many times harder in the column balance and
+    // the row order.
+    const pairW = (netPinsOf) => opts.chipWeight && netPinsOf.length === 2
+      && netPinsOf.every(t => connectedTerms(partById.get(t.part) ?? {}).length > 3) ? opts.chipWeight : 1;
     const heightOf = (p) => halfHeight(p) * 2 + SYMBOL_GAP_Y;
     const half = new Map(electrical.map(p => [p.id, halfHeight(p)]));
     {
@@ -1823,7 +1926,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         if (isSupplyLike(netId)) continue;
         const ids = [...new Set(pins.map(t => t.part).filter(id => layoutCol.has(id)))];
         if (ids.length < 2) continue;
-        const w = ids.length === 2 ? 1 : 0.25 / (ids.length - 2);
+        const w = ids.length === 2 ? pairW(pins) : 0.25 / (ids.length - 2);
         for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
           cadj.get(ids[i]).push([ids[j], w]);
           cadj.get(ids[j]).push([ids[i], w]);
@@ -1875,7 +1978,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       if (isSupplyLike(netId)) continue;
       const ids = [...new Set(pins.map(t => t.part).filter(id => layoutCol.has(id)))];
       if (ids.length < 2) continue;
-      const w = ids.length === 2 ? 2 : 0.25 / (ids.length - 2);
+      const w = ids.length === 2 ? 2 * pairW(pins) : 0.25 / (ids.length - 2);
       for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
         const a = adj.get(ids[i]), b = adj.get(ids[j]);
         a.set(ids[j], (a.get(ids[j]) ?? 0) + w);
@@ -1979,7 +2082,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         uniq.push(t);
       }
       if (uniq.length < 2) continue;
-      const w = uniq.length === 2 ? 2 : 0.25 / (uniq.length - 2);
+      const w = uniq.length === 2 ? 2 * pairW(uniq) : 0.25 / (uniq.length - 2);
       for (let i = 0; i < uniq.length; i++) for (let j = 0; j < uniq.length; j++) {
         if (i === j) continue;
         const a = uniq[i], b = uniq[j];
@@ -2889,13 +2992,21 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       return {l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys) - 14, b: Math.max(...ys) + 8};
     };
     const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-    for (const [id, pid, pin, dist] of opts.moveNear) {
+    for (const [id, pid, pin, dist, hang] of opts.moveNear) {
       const a = symbols.find(o => o.id === id), b = symbols.find(o => o.id === pid);
       const q = b?.pins.find(x => x.name === pin);
       const own = q && a?.pins.find(x => x.netId === q.netId);
-      if (!own || (q.side !== 'left' && q.side !== 'right') || own.side === q.side || (own.side !== 'left' && own.side !== 'right')) continue;
+      if (!own || (q.side !== 'left' && q.side !== 'right') || own.side === q.side) continue;
+      // stage 11x-machines-3: an upright two-lead part (a LED's series resistor) hangs
+      // below (above) the spot, its top (bottom) lead under the stub's end
+      // (only where the entry says 'hang': nearMoved's followers)
+      const upright = own.side === 'top' || own.side === 'bottom';
+      if (!upright && own.side !== 'left' && own.side !== 'right') continue;
+      if (upright && (hang !== 'hang' || a.generic || a.pins.length !== 2)) continue;
       const tx = q.x + (q.side === 'left' ? -dist : dist);
-      for (const dy of [0, -PIN_PITCH, PIN_PITCH, -2 * PIN_PITCH, 2 * PIN_PITCH]) {
+      const dys = !upright ? [0, -PIN_PITCH, PIN_PITCH, -2 * PIN_PITCH, 2 * PIN_PITCH]
+        : [2, 3, 4].map(k => (own.side === 'top' ? k : -k) * PIN_PITCH);
+      for (const dy of dys) {
         const dx0 = tx - own.x, dy0 = q.y + dy - own.y;
         const m = {...a, x: a.x + dx0, y: a.y + dy0, pins: a.pins.map(x => ({...x, x: x.x + dx0, y: x.y + dy0}))};
         const mb = extent(m);

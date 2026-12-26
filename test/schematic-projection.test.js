@@ -966,3 +966,33 @@ test('stage 11x-small-3: all lane variants with pairFirst (60-retro-console mega
   assert.ok(off.crossings > 0, `coms round the display: ${off.crossings} crossing`);
   assert.equal(sum(on), 0, 'coms on the MCU side: clean');
 });
+
+// ── stage 11x-machines-3: a moved part brings its LED and resistor along ────────────
+
+test('stage 11x-machines-3: a gate moved beside its driver brings its LED and the upright resistor (moveNear chain)', async (t) => {
+  const score = await corpusSheet(t, 'pc106-control-matrix/circuit.json');
+  if (!score) return;
+  // and1:B.2y -> or2:B.2b ran 550 px down the sheet as a label pair; or2:B
+  // beside and1:B alone moves the pair to its LED (or2:B.2y -> led_ce), the
+  // LED alone leaves its upright series resistor behind (a crossing)
+  const base = { multiPendant: true, noFlow: true, bank: true, stackSide: true, upright: true, farFirst: true };
+  const total = (s) => s.islands + s.brokenPairs + s.crossings;
+  const gate = [['or2:B', 'and1:B', 'y', 60]];
+  const off = score({ noUnits: false, layout: { ...base, moveNear: gate } });
+  const on = score({ noUnits: false, layout: { ...base, moveNear: [...gate, ['led_ce', 'or2:B', 'y', 90], ['rl_ce', 'led_ce', 'cathode', 30, 'hang']] } });
+  assert.ok(total(off) > 0, `gate alone: ${total(off)}`);
+  assert.equal(total(on), 0, 'with its LED and resistor: none');
+});
+
+test('stage 11x-machines-3: two crossing pairs between the same two boxes trade rows on one box (pinSwap)', async (t) => {
+  const score = await corpusSheet(t, 'pc118-eight-bit-machine/circuit.json');
+  if (!score) return;
+  // rom_hi.d0 -> inv2.5a crossed rom_hi.d2 -> inv2.4a: inv2's two pins in
+  // the other order than the ROM's; swapped, the two wires nest
+  const base = { noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, stagger: true, deferSort: true,
+    levelFirst: true, unwire: ['bb11:n-col-t31', 'bb12:n-col-t41', 'bb12:n-col-t43'], pairsFirst: ['bb12:n-col-b59', 'bb12:n-col-t60'] };
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, pinSwap: [['inv2', '4a', '5a']] } });
+  assert.ok(off.crossings > 0, `as sorted: ${off.crossings} crossing`);
+  assert.ok(on.crossings < off.crossings, `swapped: ${off.crossings} -> ${on.crossings}`);
+});
