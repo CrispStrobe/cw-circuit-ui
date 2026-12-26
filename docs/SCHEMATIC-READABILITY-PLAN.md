@@ -1488,3 +1488,9 @@ draw many more of them (pc109: 28 layouts, 15 s each; master 2-3), and the
   parts sharing a signal net, longest first, up to 4), then the ones that
   cost nothing together. pc98 1 -> 0 (led1 + rl1 turn); backtracks
   29 -> 23; sentinels <= 60 symbols 59 -> 58, 0 worse.
+- Rows-only gate on 84d9d46: 97 defects, 2,507 / 2,547 defect-free; the
+  only per-sheet change vs 11v is pc98 1 -> 0. Ratchet rebuilt (40 sheets).
+  Baseline pc114-alu-flags changed at equal cost, a trade: led_carry faces
+  its resistor (a loop gone), but sw0 -> r_sw0 became a label pair and
+  led_s0 gained a jog. Kept on cost <= means such trades pass; a
+  bends/backtrack tie-break would sort them (open).
