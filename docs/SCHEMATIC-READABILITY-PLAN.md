@@ -1799,3 +1799,102 @@ pc118 (pairsFirst). Looked at: no spur, no loop round a box.
 
 Test: `schematic-projection` "stage 11x-machines-2" (pc118: pairsFirst
 lowers the crossings and the total).
+
+### Stage 11x-small-3 (2026-12-26): boxes trade places, strict trees, stacked faces
+
+Lane: the 13 sheets of up to 60 symbols with defects in the head-11y-24d9d0c
+rows (20 defects). Every change is a try on the final drawing of a sheet of
+up to 60 symbols (`smallVariants`, after finalTries' passes, and on the
+units drawing of a 31-60 symbol sheet), flagged where it can change
+something and kept only if the cost falls; no sheet past
+FOREST_DIRECT_SYMBOLS can change. They run last, so a sheet they cannot
+improve keeps its drawing (run before unwired/nearMoved, the box swap took
+z80-bench's ROM/RAM at equal cost: the clock wired round the sheet, cpu.wrb
+-> ram.web a label pair instead).
+
+- `boxSwapped` (`swapPos`): two chip boxes of one height (pinsPerSide), or
+  two flat two-lead parts, one on each net of a crossing, trade places,
+  whatever their kind or pin count (crossFlipped's swaps need the same
+  kind and pins, and stop after one). One of them may be on both nets.
+  The nearest pairs first, up to 4; composes with the drawing's own swaps,
+  a second round on a win. i8086-blink: the two 74HC138s, then the RAM and
+  the ROM, so the two select lines nest (3 -> 1); eater6502-full-build: the
+  RAM below the ROM, its select under the last address stub (1 -> 0);
+  school-miniorgan: R1 and C2, R1's wire to the wipers above C2's trunk
+  (1 -> 0, the sheet accepted as worse in 11r).
+- `treeStrict` (`strictTrees`): a 3+-pin net's tree took one crossing
+  (TREE_MAX_CROSSINGS, stage 4e), which the cost counts while labels cost
+  nothing. Where a tree crossed (flag `treeCrossed`), the drawing is tried
+  with crossing-free trees (forest or labels). `unwire` there moved the
+  crossing to the next bus line (z80-pd-bench: a12, then a3, then d0 over
+  d2 on the memory chips' right side); strict trees leave none.
+- `pairSided`: a label pair between two chip boxes is tried with both pins,
+  then each alone, sent to the other side (`pinSide`), up to two pairs.
+  z80-pd-bench: ior1.1y -> latch1.clk faced the LED lines on the left;
+  on the right side the clock is one wire.
+- `stackFace` (flag `stackFaceable`): two boxes stacked in one column,
+  wired pin to pin (sr1 over the LED matrix it drives), had those pins
+  split over both sides by the side balance: label pairs and a loop round
+  the box. Such a pin faces the side the partner's pin is on (opposite the
+  partner's other partners), sorted before the single-pull pins; the lower
+  box runs in the reverse of the upper one's terminal order, so the U wires
+  nest. `farEnd` (flag `farPins`): a two-pin net's pin pushed to the side
+  facing away from its partner goes to the end of that side nearer the
+  partner, so its wire wraps round the box (sr1.oe over the top to j24).
+  board-prechin 4 -> 0 (the r_ntc island went with the new drawing).
+- `shortLegs`: nearMoved's moves found the forest budget (120 obstacle
+  routes) spent on the bus nets before the moved part's net came; a move
+  that does not lower the cost is retried with forest legs of up to 90 px
+  free of the budget, where the budget ran out (flag `forestStarved`).
+  aurora65: glue1D's A14 input joined to glue1B's, the island goes
+  (1 -> 0). (pc102's rd2 island went with `treeStrict`, 1 -> 0.)
+- `laneVariants` also tries all of its flagged variants with `pairFirst`,
+  last (small sheets only). 60-retro-console (mega): dis1's com lines on
+  the MCU's side, channelOrder keeping their trunks clear of the MCU's
+  labels (1 -> 0; 11x-small-2 thought it needed a router change).
+
+| sheet | before | after |
+|---|---|---|
+| board-prechin-a2-learning-board | 4 (isl 1, pairs 2, cross 1) | 0 (stackFace, farEnd) |
+| i8086-blink | 3 (pairs 2, cross 1) | 1 (swapPos x2; ppi86.csb -> deci.y3b stays a pair) |
+| z80-pd-bench (both) | 2 (pair, cross) | 0 (treeStrict, pinSide) |
+| eater6502-full-build (both) | 1 (cross) | 0 (swapPos ram/rom) |
+| aurora65-workstation | 1 (isl) | 0 (shortLegs) |
+| 60-retro-console mega | 1 (cross) | 0 (lane variants + pairFirst) |
+| pc102-ram-16x4 | 1 (isl) | 0 (treeStrict) |
+| school-miniorgan | 1 (cross) | 0 (swapPos R1/C2) |
+| z80-bench (both) | 1 (pair) | 1 (unchanged) |
+| lab-astable-tone | 1 (cross) | 1 (unchanged) |
+
+Quick check, sheets <= 60 symbols with defects + canaries (147 sheets)
+against head-11y-24d9d0c: defects 20 -> 4 (islands 3 -> 0, label pairs
+8 -> 3, crossings 9 -> 1), worse 0, better 10; no clean sheet's drawing
+changed (options identical). Layouts 4,623 -> 4,719 (+2.1%; only sheets
+with a defect left after the old passes draw them, z80-bench +17 each,
+i8086 +16).
+
+Tried and dropped:
+- `farReverse` (pins pushed to the side facing away from their partners in
+  the reverse of the partners' order, so wrapping wires nest): on
+  60-retro-console the com lines then split over and under the display
+  (1 -> 3); the lane variants with pairFirst fixed it instead.
+- Swapping the RAM with the ROM on z80-pd-bench (the data/address
+  crossing): rom.ceb becomes a pair (2 -> 3). `unwire` of d2 / a12 moved
+  the crossing to the next bus line; strict trees did not.
+- pinSide on ppi86.csb / deci.y3b (i8086, each, both): another pair
+  breaks (pb7 -> rl7) or the pair stays (1 -> 1).
+- pinSide cpu.clk on z80-bench: the CPU is the hub, its sides are fixed
+  by the hub planner (no-op); acia.e alone: 1 -> 1.
+- lab-astable-tone: SW1 swapped to the top of its column 1 -> 3.
+
+Open: z80-bench's clock (cpu.clk -> acia.e across the select trunks of
+glue1A/glue2A below the ACIA), i8086's ppi86.csb -> deci.y3b (the decoder
+at the bottom of the memory column, the PPI at the top), lab-astable-tone's
+V1 + rail into SW1 across the column's b12 trunk.
+
+Baselines that change: aurora65-workstation (glue1D wired to glue1B's
+A14), z80-pd-bench-flat (strict trees, clock on the boxes' right). Looked
+at: no spur, no loop round a box.
+
+Test: `schematic-projection` "stage 11x-small-3" (one per option, single
+layouts).
