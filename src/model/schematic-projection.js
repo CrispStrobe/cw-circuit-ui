@@ -1541,9 +1541,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       }
     }
     // Stage 11x-small-2 (`pinSide`, nearMoved): a pin sent to the other
-    // side, where the part it drives is moved beside it (a chip select
-    // facing away from the address trunks between it and its glue gate);
-    // the weakest plain pin there trades places if the side is full
+    // side, where the part it drives is moved beside it (pc99: u1.cout
+    // faced away from its OR gate, whose wire crossed s2's trunk); the
+    // weakest plain pin there trades places if the side is full
     for (const [id, name, want] of opts.pinSide ?? []) {
       if (id !== p.id) continue;
       const t = info.find(u => u.name === name);
