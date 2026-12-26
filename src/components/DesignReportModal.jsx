@@ -78,6 +78,7 @@ function sectionHasData(payload, sec) {
  * @param {{
  *   open?: boolean,
  *   payload?: object,
+ *   schematicStatus?: string,
  *   circuitJson?: object | string | null,
  *   baseUrl?: string,
  *   filename?: string,
@@ -90,6 +91,7 @@ function sectionHasData(payload, sec) {
 export function DesignReportModal({
   open = true,
   payload = {},
+  schematicStatus = '',
   circuitJson = null,
   baseUrl = '',
   filename = 'design-report.html',
@@ -121,6 +123,8 @@ export function DesignReportModal({
     [selected],
   );
 
+  const needsDrawing = selectedList.includes('schematicSvg') && Boolean(schematicStatus);
+  const canDownload = selectedList.length > 0 && !needsDrawing;
   const toggleSection = useCallback((sec) => {
     setSelected((prev) => ({ ...prev, [sec]: !prev[sec] }));
   }, []);
@@ -300,6 +304,8 @@ export function DesignReportModal({
         </div>
       </div>
 
+      {needsDrawing && <div role="status">{schematicStatus}</div>}
+
       {/* Progress Bar */}
       {progressPct > 0 && (
         <div
@@ -388,18 +394,18 @@ export function DesignReportModal({
           <button
             type="button"
             data-report-download-btn=""
-            disabled={selectedList.length === 0}
+            disabled={!canDownload}
             onClick={handleDownloadHtml}
             style={{
-              background: selectedList.length > 0 ? '#0369a1' : '#334155',
+              background: canDownload ? '#0369a1' : '#334155',
               color: '#ffffff',
-              border: `1px solid ${selectedList.length > 0 ? '#38bdf8' : '#475569'}`,
+              border: `1px solid ${canDownload ? '#38bdf8' : '#475569'}`,
               borderRadius: 5,
               padding: '5px 12px',
               fontFamily: 'inherit',
               fontSize: 10.5,
               fontWeight: 700,
-              cursor: selectedList.length > 0 ? 'pointer' : 'not-allowed',
+              cursor: canDownload ? 'pointer' : 'not-allowed',
             }}
           >
             ⬇ {L.downloadHtml}

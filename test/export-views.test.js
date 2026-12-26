@@ -68,3 +68,98 @@ describe('host export is independent of circuit view', () => {
     assert.deepEqual(errors, [], `zero page errors required: ${errors.join('; ')}`);
   });
 });
+
+// Both ends of this wire are deliberately outside the simulator. The
+// schematic must still draw it, including in files saved from the view.
+function schematicOnly(signal) {
+  return {
+    parts: [
+      { id: 'J1', kind: 'header', params: { pins: 12 }, x: 100, y: 100 },
+      { id: 'U1', kind: 'generic_ic', params: {
+        symbol: 'Test:Sensor', pins: ['vdd', 'rst', signal].map(t => ({ t })),
+      }, x: 300, y: 100 },
+    ],
+    wires: [{ from: { part: 'U1', terminal: signal }, to: { part: 'J1', terminal: 'p12' } }],
+  };
+}
+
+async function openSensor() {
+  await page.goto(`${server.url}/?examples=none`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => typeof window.__setCircuitData === 'function');
+  await page.evaluate(data => window.__setCircuitData(data), schematicOnly('sda'));
+  await page.waitForFunction(() => window.__circuit.resolvedNets.some(n =>
+    n.terminals.some(t => t.part === 'U1' && t.terminal === 'sda')));
+  assert.deepEqual(await page.evaluate(() => window.__circuit.board.getNets()), []);
+  await page.getByLabel('Schematic view', { exact: true }).first().click();
+}
+
+async function saveWith(selector) {
+  const [file] = await Promise.all([page.waitForEvent('download'), page.locator(selector).click()]);
+  return bytesOf(file);
+}
+
+it('keeps schematic-only pins on screen and in the SVG, PNG and HTML report', async () => {
+  await openSensor();
+  const drawing = page.locator('[data-schematic]');
+  await drawing.waitFor();
+  const pins = await drawing.locator('text').allTextContents();
+  assert.ok(pins.includes('sda') && pins.includes('p12'), JSON.stringify(pins));
+  const svg = (await saveWith('[data-testid=bw-schematic-save-svg]')).toString();
+  assert.match(svg, />sda<\/text>/);
+  assert.match(svg, />p12<\/text>/);
+  const png = await saveWith('[data-testid=bw-schematic-save-png]');
+  assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+  await page.getByLabel('Realistic view', { exact: true }).first().click();
+  await page.locator('[data-toolbar-more] > button').first().click();
+  await page.locator('[data-design-report-toggle]').click();
+  const report = (await saveWith('[data-report-download-btn]')).toString();
+  assert.match(report, />sda<\/text>/);
+  assert.match(report, />p12<\/text>/);
+  assert.deepEqual(errors, []);
+});
+
+it('cancels superseded drawings, keeps the camera local and supports hosts without workers', async () => {
+  // Hold the first real result after layout, then try to deliver it late.
+  await page.addInitScript(() => {
+    window.jobs = [];
+    const NativeWorker = window.Worker;
+    window.Worker = class extends NativeWorker {
+      constructor(url, options) {
+        super(url, options);
+        if (!String(url).includes('schematic-worker')) return;
+        const job = { stopped: false };
+        window.jobs.push(job);
+        const stop = this.terminate.bind(this);
+        this.terminate = () => { job.stopped = true; stop(); };
+        this.addEventListener('message', event => {
+          job.done = true;
+          if (job === window.jobs[0]) {
+            event.stopImmediatePropagation();
+            window.releaseDrawing = this.onmessage.bind(this, event);
+          }
+        });
+      }
+    };
+  });
+  await openSensor();
+  await page.waitForFunction(() => window.releaseDrawing);
+  assert.equal(await page.locator('[data-testid=bw-schematic-save-svg]').count(), 0);
+  await page.evaluate(data => window.__setCircuitData(data), schematicOnly('scl'));
+  const drawing = page.locator('[data-schematic]');
+  await drawing.waitFor();
+  await page.evaluate(() => window.releaseDrawing());
+  await drawing.dblclick();
+  const pins = await drawing.locator('text').allTextContents();
+  assert.ok(pins.includes('scl') && !pins.includes('sda'), JSON.stringify(pins));
+  const svg = await saveWith('[data-testid=bw-schematic-save-svg]');
+  assert.match(svg.toString(), />scl<\/text>/);
+  assert.deepEqual(await page.evaluate(() => window.jobs), [
+    { stopped: true, done: true }, { stopped: true, done: true },
+  ]);
+  await page.evaluate(data => {
+    window.Worker = undefined;
+    window.__setCircuitData(data);
+  }, schematicOnly('miso'));
+  await drawing.getByText('miso', { exact: true }).waitFor();
+  assert.deepEqual(errors, []);
+});

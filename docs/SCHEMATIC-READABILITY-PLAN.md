@@ -1799,3 +1799,41 @@ pc118 (pairsFirst). Looked at: no spur, no loop round a box.
 
 Test: `schematic-projection` "stage 11x-machines-2" (pc118: pairsFirst
 lowers the crossings and the total).
+
+### Designer connectivity and gate reliability (2026-12-26)
+
+The gallery scorer already used `Circuit.resolvedNets`. The panel used
+`board.getNets()`, after simulator filtering. A wire from a generic IC's
+SDA to a 12-pin header's p12 vanished completely. The old panel showed
+the first two pins of each box instead. Comparing terminal membership on
+2,547 gallery circuits did not expose this. The research panel did.
+
+On fresh imports of 58 KiCad sheets, 50 contained header or generic IC
+pins on multi-terminal nets. For each such endpoint, look for a drawn
+pin with the same part, terminal and resolved net. With board nets,
+1,052 of 1,666 endpoints failed this check across 42 sheets. With
+resolved nets, all 1,666 matched. A Chromium run on the 58 inputs also
+found all 1,666 in the worker projections and matched the on-screen
+symbol counts to all 744 projected symbols. These counts check the
+projection against the imported circuit. They do not prove source
+fidelity, visible copper continuity, simulation or physical behavior.
+
+The designer now projects on demand in a module worker. A replacement
+cancels the old job. Pending results cannot be downloaded for a different
+circuit. The SVG writer can serialize an existing projection, so image
+saves do not lay out the sheet again. Hosts without usable workers still
+run the same projection locally. Layout options, budgets, scores and
+reviewed drawings did not change. The 42 defects in stage 11y remain
+the last gallery measurement.
+
+The gate used to return the status of `tee` and overwrite the ratchet
+before checking regressions. It now checks the pinned corpus by content,
+compares each sheet and class with the base and reviewed ceilings, reads
+the audit JSON including the Q2 census, and publishes the ratchet only
+after the requested steps succeed. `--rows-only` is a survey and cannot
+update it. The quick runner also rejects missing results without a base.
+A historical 257 to 218 survey still reports one worse sheet. The gate
+rejects that comparison. Failure controls include bad JSON, an absent
+sheet, duplicate results, missing goldens and a failing command that
+prints a convincing success summary. Review O3 agreement and visual
+changes separately when changing layout.

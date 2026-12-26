@@ -121,8 +121,8 @@ const FUNCTION_NAME = /^(sda|scl|sck|sclk|mosi|miso|copi|cipo|cs|ss|ce|csn|nss|t
 /**
  * @param {Array<object>} parts - circuit parts (breadboards/meters are skipped)
  * @param {Array<{id: string, terminals: Array<{part: string, terminal: string}>}>} nets
- *   The ENGINE nets — wires and breadboard strips already merged, so the
- *   schematic shows electrical truth, not drawing artifacts.
+ *   Circuit.resolvedNets after merging wires and strips, before simulation
+ *   removes schematic-only pins.
  */
 // A projection is a pure function of (parts, nets, options): a host may
 // install a cache ({get(key), set(key, result)}; key = the inputs as JSON).

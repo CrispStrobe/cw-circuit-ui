@@ -6,28 +6,18 @@ schematic and interop lanes (oracles, gate, landing rules) is `AGENTS.md`;
 machine paths are in the gitignored `DEV.md`. Claim a lane here before you
 start; move it to `HISTORY.md` when it lands.
 
-## State (2026-12-22)
+## State (2026-12-26)
 
-- **Schematics:** 2,547 corpus sheets, about 190 readability defects after
-  stages 11j-11n (192 = 185 fixable + 7 structural at the gate, before the
-  ttl-clock-module fix; 257 after 11i, 1,976 on 2026-12-19), 2,475 sheets
-  defect-free. Truth audit clean, 50/50 goldens equivalent, O3 agreement
-  73 %. On the 50 golden circuits ours have 16 defects, the hand drawings
-  38. Per-stage ledger: `docs/SCHEMATIC-READABILITY-PLAN.md` (stages 1 to
-  11n). Full gates run on a Kaggle CPU kernel (`DEV.md` says how).
+- **Schematics.** Stage 11y records 42 readability defects on 17 of 2,547
+  sheets. There are 24 broken pairs, 12 crossings and 6 islands. See
+  `docs/SCHEMATIC-READABILITY-PLAN.md` for the stage results. These are
+  gallery layout counts. Check imported pins separately in the designer.
+  Full gates run on a Kaggle CPU kernel as described in `AGENTS.md`.
 - **Interop:** every exporter round-trips the sample exactly (KiCad sch/net,
   EAGLE, EasyEDA, SPICE, LTspice, Wokwi, Circuit JSON); importers never drop
   an unknown part (`generic_ic`).
 
 ## Lanes in progress
-
-- **SCHEM-PARITY** (Codex, 2026-12-26). Use the circuit's resolved
-  connections in the designer, image saves and design report. Check
-  imported chips and long headers against the panel and exported SVG.
-  Keep costly projection off the interaction thread and reuse its drawing.
-- **SCHEM-GATE** (Codex, 2026-12-26). Make failed or incomplete schematic
-  runs fail the gate and protect the reviewed ratchet. Exercise failure
-  paths without changing the scorer, ceilings or drawings.
 
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
@@ -38,17 +28,22 @@ start; move it to `HISTORY.md` when it lands.
 
 Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
 
-1. **Machine sheets after 11q** (pc117 12, pc110 10, pc109 7, pc118 15).
-   - Most remaining label pairs are long control lines (100-1300 px), which
-     people label too; the fixable part is crossings on bundles between
-     stacked chips (pc109: pc.q0..q3 -> buf_pc on alternating sides) and two
-     chips driving one LED column.
+1. **Machine sheets after 11y** (pc118 9, pc117 7, pc110 5, pc109 0).
+   - Together the first three account for half the remaining defects.
+     Measure long control pairs and single-gate islands first. Review
+     the final-variant experiments at the end of the ledger before
+     adding search. A worker keeps the editor responsive but each extra
+     candidate still delays the drawing.
    - Use `scripts/schematic-probe.mjs` per sheet; judge with
      `scripts/schematic-quick.mjs`, gate only the PR head.
    - Done when: the gate shows fewer defects and no sheet worse.
-2. **Upright pendants beside a switch bank** (pc98 ra1, pc99): the
-   resistor's signal lead is at its top, so its leg passes the next switch
-   pin and is refused. Seat it with the signal lead facing the pin row.
+2. **Check the exported drawing against the imported circuit.** Include
+   schematic-only pins and long headers. Compare visible connectivity
+   through copper, junctions and labels independently of pin net IDs.
+   Keep the private reference sheets outside the repository.
+   - Also review the upright resistors on pc98 (ra1) and pc99 visually.
+     Both now score zero. Check that the signal lead faces the switch
+     row without passing an adjacent pin before changing placement.
 3. **Mid-size sheets (11–60 symbols).** Shunts still
    placed away from their net (`board-prechin`: two dividers on adjacent ADC
    pins), island/crossing trades. List them by class with

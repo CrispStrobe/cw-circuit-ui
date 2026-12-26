@@ -69,7 +69,8 @@ import { CalculatorsModal } from './CalculatorsModal.jsx';
 import { DesignReportModal } from './DesignReportModal.jsx';
 import { computeEnergyLedger } from '../model/energy-view.js';
 import { generateBom } from '../model/bom.js';
-import { renderSchematicSvg } from '../model/schematic-svg.js';
+import { renderSchematicSvgFromProjection } from '../model/schematic-svg.js';
+import { useSchematicProjection } from '../hooks/useSchematicProjection.js';
 import BoardPanel from './BoardPanel.jsx';
 import { StudGridPanel } from './StudGridPanel.jsx';
 import { plateModuleFor } from '../model/studgrid/catalogue.js';
@@ -1700,16 +1701,19 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
     return { branchCurrents: bc, nodeVoltages: nv };
   }, [energyOverlayOpen, designReportOpen, hasSimulation, activeBoard, parts, effectiveNodeVoltages, renderState, rev]);
 
+  // The simulator drops generic ICs and header pins above p8. Both views
+  // need the resolved circuit before that filtering, even for a rejected board.
+  const drawing = useSchematicProjection(parts, circuit.resolvedNets ?? [], showSchematic || designReportOpen);
+  const schematicSvg = React.useMemo(() => {
+    if (!designReportOpen || !drawing?.projection || !parts.length) return '';
+    try { return renderSchematicSvgFromProjection(drawing.projection).svg; }
+    catch { return null; }
+  }, [designReportOpen, drawing, parts.length]);
+  const schematicStatus = !drawing ? t('schematicDrawing', lang)
+    : drawing.error || schematicSvg === null ? t('schematicFailed', lang) : '';
+
   const designReportData = React.useMemo(() => {
     if (!designReportOpen) return { payload: {}, circuitJson: null };
-    let schematicSvg = '';
-    try {
-      const nets = (activeBoard && activeBoard.getNets) ? activeBoard.getNets() : null;
-      if (parts.length > 0) {
-        schematicSvg = renderSchematicSvg({ parts, wires, nets });
-      }
-    } catch { schematicSvg = ''; }
-
     const bom = generateBom(parts).map(line => ({
       ref: (line.ids || []).join(', '),
       kind: line.kind,
@@ -1731,7 +1735,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
       },
       circuitJson,
     };
-  }, [designReportOpen, activeBoard, parts, wires, energyData, circuit, lang, drcWarningsMemo]);
+  }, [designReportOpen, schematicSvg, parts, energyData, circuit, lang, drcWarningsMemo]);
 
   let statusText = null;
   if (!hasSimulation && externalBoard) {
@@ -2266,8 +2270,9 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
             <div style={{ color: '#7f8c8d', fontFamily: 'monospace', fontSize: 10, marginBottom: 4 }}>
               {/^de/i.test(lang) ? 'Schaltplan — schreibgeschützte Darstellung der Schaltung oben. Bearbeiten in der realistischen Ansicht.' : 'Schematic — read-only projection of the circuit above. Edit in Realistic view.'}
             </div>
-            <SchematicPanel parts={parts} lang={lang}
-              nets={(circuit.board && circuit.board.getNets) ? circuit.board.getNets() : []} />
+            {drawing?.projection
+              ? <SchematicPanel projection={drawing.projection} lang={lang} />
+              : <div role={drawing?.error ? 'alert' : 'status'}>{schematicStatus}</div>}
           </div>
         )}
         </div>
@@ -2329,6 +2334,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
         >
           <DesignReportModal
             open={designReportOpen}
+            schematicStatus={parts.length ? schematicStatus : ''}
             payload={designReportData.payload}
             circuitJson={designReportData.circuitJson}
             onClose={() => setDesignReportOpen(false)}
