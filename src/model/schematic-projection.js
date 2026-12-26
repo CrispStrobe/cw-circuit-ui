@@ -245,6 +245,9 @@ function projectSchematicOnce(parts, nets, options = {}) {
       const f = restoreUnits(smallVariants(nearMoved(unwired(crossFlipped(best, split.parts, split.nets), split.parts, split.nets, true), split.parts, split.nets), split.parts, split.nets), split.units);
       if (layoutCost(f) < layoutCost(best)) best = f;
     }
+    // stage 11z-watch: the watch tries on a mid sheet's units drawing too
+    // (a small sheet's ran inside projectChosen)
+    if (best !== boxes) { const w = watchVariants(best, split.parts, split.nets); if (w !== best) best = restoreUnits(w, split.units); }
     return best;
   } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; designatorOverride = desWas; bigVariants = bigVarWas; }
 }
@@ -338,7 +341,28 @@ function finalTries(r, parts, nets) {
 const watchOf = (r) => { const m = scoreSchematic(r); return (m.backtracks ?? 0) + (m.longPairs ?? 0); };
 function watchVariants(r, parts, nets) {
   if (!r._layoutOpts || r.symbols.length > CROSS_FLIP_MAX_SYMBOLS) return r;
-  return nearWatched(facedTurns(r, parts, nets), parts, nets);
+  return nearWatched(nearUnits(facedTurns(r, parts, nets), parts, nets), parts, nets);
+}
+// `unitsNear`: a split chip's supply box beside its first unit (see the pass
+// before "Close empty bands"), kept if the cost does not rise and fewer
+// boxes stand apart
+function nearUnits(r, parts, nets) {
+  if (!r._flags?.unitsNear || r._layoutOpts.unitsNear) return r;
+  const a = layoutWithWidening(parts, nets, {...r._layoutOpts, unitsNear: true});
+  if (layoutCost(a) > layoutCost(r)) return r;
+  return unitsApart(a) < unitsApart(r) ? a : r;
+}
+// schematic-score's unitsApart on a drawing before restoreUnits (the units
+// are known by their ids there: <chip>:<letter>, the supply box <chip>:P)
+function unitsApart(r) {
+  const chip = (s) => { const i = s.id.lastIndexOf(':'); return i > 0 && /^[A-Z]$/.test(s.id.slice(i + 1)) ? s.id.slice(0, i) : null; };
+  let n = 0;
+  for (const pw of r.symbols) {
+    if (!pw.id.endsWith(':P') || !chip(pw)) continue;
+    const us = r.symbols.filter(s => s !== pw && chip(s) === chip(pw));
+    if (us.length && Math.min(...us.map(s => Math.abs(s.x - pw.x) + Math.abs(s.y - pw.y))) > UNIT_NEAR_PX) n++;
+  }
+  return n;
 }
 // `moveNear` for a watched net: a small part (a flat two-lead part, a gate
 // unit) at one end of a backtracking or long two-pin wire is moved beside
@@ -346,6 +370,7 @@ function watchVariants(r, parts, nets) {
 // lab-battery-threshold). Two rounds, a few tries each.
 const WATCH_NEAR_TRIES = 6;
 const STACK_DIST = 30;
+const UNIT_NEAR_PX = 400;
 function nearWatched(r, parts, nets) {
   for (let round = 0; round < NEAR_ROUNDS; round++) {
     const o = r._layoutOpts;
@@ -3179,6 +3204,39 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         if (symbols.some(o => o !== a && hit(mb, extent(o)))) continue;
         a.x = m.x; a.y = m.y;
         for (const x of a.pins) { x.x += dx0; x.y += dy0; }
+        break;
+      }
+    }
+  }
+
+  // Stage 11z-watch (`unitsNear`, nearUnits): a chip drawn per unit has its
+  // supply box (<chip>:P) wherever the placement had room, often a sheet
+  // away from every unit (schematic-score `unitsApart`). It moves to the
+  // nearest free spot beside its chip's first unit; nothing else moves.
+  {
+    const box = (o) => partById.get(o.id)?.powerUnit;
+    const extent = (o) => {
+      const halfH = o.generic ? Math.max(20, ((Math.max(1, o.pinsPerSide) - 1) * PIN_PITCH) / 2 + 16) : 22;
+      const xs = [o.x - 26, o.x + 26, ...o.pins.map(q => q.x)], ys = [o.y - halfH - 16, o.y + halfH, ...o.pins.map(q => q.y)];
+      return {l: Math.min(...xs) - 10, r: Math.max(...xs) + 10, t: Math.min(...ys) - 14, b: Math.max(...ys) + 14};
+    };
+    const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    for (const pw of symbols.filter(box)) {
+      const chip = partById.get(pw.id).unitOf;
+      const units = symbols.filter(o => o !== pw && partById.get(o.id)?.unitOf === chip);
+      if (!units.length || Math.min(...units.map(u => Math.abs(u.x - pw.x) + Math.abs(u.y - pw.y))) <= UNIT_NEAR_PX) continue;
+      flags.unitsNear = true;
+      if (!opts.unitsNear) continue;
+      const u = units[0];
+      const spots = [];
+      for (let dx = -2; dx <= 2; dx++) for (let dy = -10; dy <= 10; dy++) if (dx || dy) spots.push([dx * COL_W / 2, dy * PIN_PITCH]);
+      spots.sort((a, b) => Math.abs(a[0]) + Math.abs(a[1]) - Math.abs(b[0]) - Math.abs(b[1]) || a[1] - b[1] || a[0] - b[0]);
+      for (const [dx, dy] of spots) {
+        const dx0 = u.x + dx - pw.x, dy0 = u.y + dy - pw.y;
+        const m = {...pw, x: pw.x + dx0, y: pw.y + dy0, pins: pw.pins.map(q => ({...q, x: q.x + dx0, y: q.y + dy0}))};
+        if (symbols.some(o => o !== pw && hit(extent(m), extent(o)))) continue;
+        pw.x = m.x; pw.y = m.y;
+        for (const q of pw.pins) { q.x += dx0; q.y += dy0; }
         break;
       }
     }
