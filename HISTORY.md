@@ -75,7 +75,9 @@ keeps the full per-stage schematic ledger.
 - **386DX-PC** *(DONE 2026-12-26, with cw-board #976)* — lessons
   `?lesson=386dx-cga` and `?lesson=386dx-pc`: the wired 386DX draws on a color
   graphics adapter and boots a diskette or hard-disk image in real time,
-  with keyboard, mouse and speaker. See `docs/I80386DX-WIRED-LESSON.md`.
+  with keyboard, mouse and speaker. The follow-up (cw-board #977) adds 2 MB of
+  extended memory and an 80387DX, and keeps written diskettes when they are
+  changed. See `docs/I80386DX-WIRED-LESSON.md`.
 - **LAND-386-IRQ** *(DONE 2026-12-19, #263 + cw-board #919)* —
   `integrate/wired-386dx-irq-pico2` landed in both repos; `bw-board` pinned to
   cw-board `78719c94` (package now named `cw-board`, key kept). ENG-22 itself
