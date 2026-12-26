@@ -7,12 +7,19 @@
  * two-pin parts uses native circuitikz bipoles; every other projected part is
  * rendered completely as a labelled box with one labelled stub per pin.
  *
+ * Multi-unit chips are exported as the app draws them (stage 11t): each
+ * op-amp unit is a circuitikz `op amp` node and each gate unit a logic port
+ * node, named U1A, U1B (the projection's labels); a gate chip's supply and
+ * unused sections are the rest box `U1P`.  A short stub joins every node
+ * anchor to the projected pin, so the projection's wires land exactly where
+ * they do in the app whatever circuitikz's own anchor geometry is.
+ *
  * @module
  */
 
 import { projectSchematic } from '../schematic-projection.js';
 import { netsFromWires } from '../schematic-svg.js';
-import { portShowsText } from '../schematic-symbols.js';
+import { portShowsText, ALIASES } from '../schematic-symbols.js';
 
 const SCALE = 30;
 const INFRASTRUCTURE = new Set([
@@ -106,6 +113,91 @@ function emitBox(symbol, out) {
   }
 }
 
+// Op-amps and gates drawn as circuitikz nodes: the art each kind resolves to,
+// the node, and the pin role (the art's terminal name: a unit pin's
+// `display`, else its name) -> node anchor.
+const OPAMP_ROLES = {
+  inn: '-', inp: '+', out: 'out', '1_neg': '-', '1_pos': '+', '1_out': 'out', vcc: 'up', gnd: 'down',
+};
+const GATE_ROLES = {a: 'in 1', in0: 'in 1', b: 'in 2', in1: 'in 2', y: 'out', out: 'out'};
+const NODES = {
+  opamp: {node: 'op amp', roles: OPAMP_ROLES, first: '-'},
+  opamp_pwr: {node: 'op amp', roles: OPAMP_ROLES, first: '-'},
+  gate_and: {node: 'american and port', roles: GATE_ROLES, first: 'in 1'},
+  gate_nand: {node: 'american nand port', roles: GATE_ROLES, first: 'in 1'},
+  gate_or: {node: 'american or port', roles: GATE_ROLES, first: 'in 1'},
+  gate_nor: {node: 'american nor port', roles: GATE_ROLES, first: 'in 1'},
+  gate_xor: {node: 'american xor port', roles: GATE_ROLES, first: 'in 1'},
+  gate_not: {node: 'american not port', roles: {a: 'in', in: 'in', y: 'out', out: 'out'}, first: null},
+};
+// circuitikz's tripoles are wider than the projection's 60 px between leads;
+// scaled down, every anchor sits inside the pin span and the stubs run out
+const NODE_SCALE = 0.7;
+
+/**
+ * The node a symbol is drawn as, with each pin's anchor, or null when it is
+ * not an op-amp/gate the art reaches (it stays a labelled box).
+ */
+export function nativeNode(symbol) {
+  if (symbol.generic) return null;
+  const spec = NODES[ALIASES[symbol.kind] || symbol.kind];
+  if (!spec) return null;
+  const pins = (symbol.pins || []).map(pin => ({
+    pin, anchor: spec.roles[String(pin.display ?? pin.name).toLowerCase()],
+  }));
+  if (!pins.length || pins.some(p => !p.anchor)) return null;
+  if (new Set(pins.map(p => p.anchor)).size !== pins.length) return null;
+  const out = pins.find(p => p.anchor === 'out');
+  if (!out) return null;
+  return {spec, pins, out};
+}
+
+/** TikZ name of a symbol's node: letters and digits only (U1A, u1A). */
+function nodeName(symbol, used) {
+  const base = String(symbol.label || symbol.id).replace(/[^A-Za-z0-9]/g, '') || 'U';
+  let name = `bw${base}`;
+  for (let i = 2; used.has(name); i++) name = `bw${base}x${i}`;
+  used.add(name);
+  return name;
+}
+
+/**
+ * Draw an op-amp or gate as its circuitikz node, turned so its output faces
+ * the projected output pin, mirrored when the first input (inverting / in 1)
+ * lies on the other side, plus one orthogonal stub per pin.
+ */
+function emitNode(symbol, native, out, used) {
+  const name = nodeName(symbol, used);
+  // directions in TikZ coordinates (y up)
+  const dx = native.out.pin.x - symbol.x, dy = -(native.out.pin.y - symbol.y);
+  const horizontal = Math.abs(dx) >= Math.abs(dy);
+  const angle = horizontal ? (dx >= 0 ? 0 : 180) : (dy >= 0 ? 90 : 270);
+  const dir = {0: [1, 0], 90: [0, 1], 180: [-1, 0], 270: [0, -1]}[angle];
+  const up = [-dir[1], dir[0]];   // the node's local +y
+  const first = native.spec.first && native.pins.find(p => p.anchor === native.spec.first);
+  const mirror = first
+    && ((first.pin.x - symbol.x) * up[0] - (first.pin.y - symbol.y) * up[1]) < 0;
+  const opts = [native.spec.node, `scale=${NODE_SCALE}`];
+  if (angle) opts.push(`rotate=${angle}`);
+  if (mirror) opts.push('yscale=-1');
+  out.push(`\\draw ${point(symbol.x, symbol.y)} node[${opts.join(',')}] (${name}) {};`);
+  // a stub leaves the pin across its lead, then runs along it into the anchor
+  for (const {pin, anchor} of native.pins) {
+    const along = Math.abs(pin.x - symbol.x) >= Math.abs(pin.y - symbol.y) ? '|-' : '-|';
+    out.push(`\\draw ${point(pin.x, pin.y)} ${along} (${name}.${anchor});`);
+    // a unit's pin carries the chip's terminal name (1a, 2_neg): which
+    // section this unit is, as KiCad prints a unit's pin numbers
+    if (symbol.part && pin.display != null && pin.display !== pin.name) {
+      out.push(`\\node[font=\\tiny,anchor=${along === '|-' ? 'south' : 'west'}] at ${point(pin.x, pin.y)} `
+        + `{${escapeTex(pin.name)}};`);
+    }
+  }
+  const dyLabel = symbol.labelAt?.dy ?? -24;
+  const dxLabel = symbol.labelAt?.dx ?? 0;
+  out.push(`\\node[font=\\scriptsize] at ${point(symbol.x + dxLabel, symbol.y + dyLabel)} `
+    + `{${escapeTex(symbol.label || symbol.id)}};`);
+}
+
 /**
  * Export a complete, independently compileable LaTeX document.
  *
@@ -116,8 +208,10 @@ function emitBox(symbol, out) {
 export function toCircuitikz(circuit, opts = {}) {
   const parts = circuit.parts || [];
   const nets = selectedNets(circuit);
-  const projection = projectSchematic(normalizeParts(parts, nets), nets, { noUnits: true });
+  // the drawing the app shows, multi-unit chips per unit included
+  const projection = projectSchematic(normalizeParts(parts, nets), nets);
   const substituted = [];
+  const nodes = [];
   const unsupported = [];
   const omitted = parts.filter(p => INFRASTRUCTURE.has(p.kind))
     .map(p => `${p.id} (${p.kind})`).sort();
@@ -140,8 +234,15 @@ export function toCircuitikz(circuit, opts = {}) {
     body.push(`\\fill ${point(junction.x, junction.y)} circle[radius=0.07];`);
   }
 
+  const used = new Set();
   for (const symbol of projection.symbols || []) {
     const bipole = BIPOLES.get(symbol.kind);
+    const native = !bipole && nativeNode(symbol);
+    if (native) {
+      nodes.push(`${symbol.id} (${symbol.kind}): ${native.spec.node}`);
+      emitNode(symbol, native, body, used);
+      continue;
+    }
     if (bipole && symbol.pins.length === 2 && !symbol.generic) {
       const label = [symbol.label || symbol.id, partValue(symbol)].filter(Boolean)
         .map(escapeTex).join('\\\\');
@@ -155,7 +256,9 @@ export function toCircuitikz(circuit, opts = {}) {
 
   const comments = [
     '% Generated by BrickWright. Readable deterministic projection; not a hand-routed drawing.',
-    `% Native bipoles: ${projection.symbols.length - substituted.length}; labelled boxes: ${substituted.length}.`,
+    `% Native bipoles: ${projection.symbols.length - substituted.length - nodes.length}; `
+      + `op-amp/gate nodes: ${nodes.length}; labelled boxes: ${substituted.length}.`,
+    ...nodes.map(s => `% Node: ${s.replace(/[\r\n%]/g, ' ')}`),
     ...substituted.map(s => `% Substituted: ${s.replace(/[\r\n%]/g, ' ')}`),
     ...omitted.map(s => `% Omitted infrastructure: ${s.replace(/[\r\n%]/g, ' ')}`),
     ...unsupported.map(s => `% Unsupported: ${s.replace(/[\r\n%]/g, ' ')}`),
@@ -173,5 +276,5 @@ export function toCircuitikz(circuit, opts = {}) {
     '\\end{document}',
     '',
   ].join('\n');
-  return {text, warnings: [], substituted, unsupported, omitted, projection};
+  return {text, warnings: [], substituted, nodes, unsupported, omitted, projection};
 }
