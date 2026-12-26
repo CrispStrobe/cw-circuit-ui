@@ -282,9 +282,26 @@ function alignedParallel(r, parts, nets) {
 // part, so the turned drawing is kept unless the cost rises.
 function facedChains(r, parts, nets) {
   if (!r._flags?.chain || !r._layoutOpts || r._layoutOpts.faceChain) return r;
+  const cost = layoutCost(r);
   const a = layoutWithWidening(parts, nets, {...r._layoutOpts, faceChain: true});
-  return layoutCost(a) <= layoutCost(r) ? a : r;
+  if (layoutCost(a) <= cost) return a;
+  // all of them cost a defect (pc98: one turned pull-down crosses another):
+  // each alone, then the ones that cost nothing together
+  const groups = (r._flags.chainGroups ?? []).slice(0, CHAIN_TRIES);
+  if (groups.length < 2) return r;
+  const ok = [];
+  let best = r;
+  for (const g of groups) {
+    const b = layoutWithWidening(parts, nets, {...r._layoutOpts, faceChain: [...g].sort()});
+    if (layoutCost(b) <= cost) { if (!ok.length) best = b; ok.push(...g); }
+  }
+  if (ok.length > (groups.find(g => ok.includes(g[0]))?.length ?? 0)) {
+    const b = layoutWithWidening(parts, nets, {...r._layoutOpts, faceChain: [...ok].sort()});
+    if (layoutCost(b) <= cost) best = b;
+  }
+  return best;
 }
+const CHAIN_TRIES = 4;
 let idiomTemplates = true;
 const IDIOM_TRIES = 2; // runners-up a template is also tried on
 
@@ -2360,10 +2377,25 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const then = behind(p1, p2.x, p2.y, p2.side, o) + behind(p2, p1.x, p1.y, p1.side, o);
       if (then >= now) continue;
       flags.chain = true;
-      if (!opts.faceChain) continue;
+      (flags.chainIds ??= []).push(o.id);
+      if (!opts.faceChain || (Array.isArray(opts.faceChain) && !opts.faceChain.includes(o.id))) continue;
       [p1.x, p2.x, p1.y, p2.y, p1.side, p2.side] = [p2.x, p1.x, p2.y, p1.y, p2.side, p1.side];
       if (flat) { if (o.flipped) delete o.flipped; else o.flipped = true; }
       else o.rot = o.rot === 90 ? 270 : 90;
+    }
+    // chains: flagged parts sharing a signal net (an LED and its resistor)
+    // are tried together by facedChains, the longest first
+    if (flags.chainIds) {
+      const byId = new Map(symbols.map(o => [o.id, o]));
+      const sig = (id) => byId.get(id).pins.map(q => q.netId).filter(n => !isSupplyNet(n));
+      const groups = [];
+      for (const id of flags.chainIds) {
+        const mine = groups.filter(g => g.some(j => sig(j).some(n => sig(id).includes(n))));
+        const merged = [id, ...mine.flat()];
+        for (const g of mine) groups.splice(groups.indexOf(g), 1);
+        groups.push(merged);
+      }
+      flags.chainGroups = groups.sort((x, y) => y.length - x.length);
     }
   }
 

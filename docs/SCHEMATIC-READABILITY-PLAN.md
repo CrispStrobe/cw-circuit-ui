@@ -1484,3 +1484,7 @@ draw many more of them (pc109: 28 layouts, 15 s each; master 2-3), and the
   29 -> 25; sentinels <= 60 symbols 59 -> 59, 0 worse.
 - Mostly rejected for one extra defect: pc98 turned has 0 backtracks and
   12 fewer bends, but one new crossing (rb1's pull-down leg over rb3's).
+- When turning all costs a defect, chains are tried one at a time (flagged
+  parts sharing a signal net, longest first, up to 4), then the ones that
+  cost nothing together. pc98 1 -> 0 (led1 + rl1 turn); backtracks
+  29 -> 23; sentinels <= 60 symbols 59 -> 58, 0 worse.
