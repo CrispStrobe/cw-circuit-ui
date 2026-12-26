@@ -1499,6 +1499,17 @@ draw many more of them (pc109: 28 layouts, 15 s each; master 2-3), and the
   meets the swapped pins (a slide switch with one lead unused failed Q in
   CI). Gate on eff5a34: 97, per sheet identical to 84d9d46.
 
+### Stage 11x (2026-12-26): two lanes, gated together
+
+Two subagent lanes (sections below), merged and gated as one: 97 -> 56
+defects, 2,524 / 2,547 defect-free, worse 1 (school-miniorgan, accepted in
+11r), no sheet above its ceiling; ratchet rebuilt (23 sheets). On master
+after its lineRules router (66c7665): per sheet identical, and the gate
+took 1,810 s instead of 15,347 s. Baselines changed and looked at:
+76-multimeter (both; com lines wired, not labels), 78-a2-calculator,
+aurora65-workstation, pc110 (drawn per unit, 10 -> 6; the chips' supply
+boxes stand apart, PLAN task 4), pc117, pc118.
+
 ### Stage 11x-small: lane variants and crossing repair (2026-12-26)
 
 Lane: the 35 sheets of up to 60 symbols with defects in the 84d9d46 rows
