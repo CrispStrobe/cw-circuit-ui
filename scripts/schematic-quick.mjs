@@ -16,8 +16,9 @@
 // --shard i/n  only the i-th of n slices of the chosen set (1-based), for
 //              splitting a full run over several workers
 // --max-symbols skip sheets bigger than this in the base (the machines)
-// Exit status 1 when a sheet got worse than its base row.
-import { readFileSync, writeFileSync, readdirSync, statSync } from 'node:fs';
+// Exit status 1 on a regression, missing sheet, worker error or incomplete run.
+import { indexRows, readRows, sameSheets } from './schematic-gate.mjs';
+import { writeFileSync, readdirSync, statSync } from 'node:fs';
 import { fork } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
@@ -49,8 +50,7 @@ if (args.includes('--worker')) {
   const dir = opt('--dir', process.env.EXAMPLES_DIR);
   if (!dir) throw new Error('--dir <examples> or EXAMPLES_DIR is required');
   const basePath = opt('--base', null);
-  const base = new Map(basePath ? readFileSync(basePath, 'utf8').split('\n').filter(Boolean)
-    .map(l => JSON.parse(l)).map(r => [r.file, r]) : []);
+  const base = basePath ? readRows(basePath) : new Map();
   const maxSym = Number(opt('--max-symbols', Infinity));
   const all = () => {
     const out = [];
@@ -61,51 +61,67 @@ if (args.includes('--worker')) {
   };
   let files;
   if (opt('--files', null)) files = opt('--files').split(',');
-  else if (opt('--set', 'sentinels') === 'all') files = all();
-  else {
+  else if (opt('--set', 'sentinels') === 'all') {
+    files = all();
+    if (basePath) sameSheets(base, new Set(files));
+  } else {
     if (!base.size) throw new Error('--set sentinels needs --base');
     const rows = [...base.values()].sort((a, b) => a.file.localeCompare(b.file));
     const clean = rows.filter(r => !r.defects);
     files = [...new Set([...rows.filter(r => r.defects).map(r => r.file), ...REGRESSED.filter(f => base.has(f)),
       ...clean.filter((_, i) => i % CANARY_STRIDE === 0).map(r => r.file)])];
   }
+  if (new Set(files).size !== files.length) throw new Error('duplicate sheet requested');
+  if (basePath) for (const f of files) if (!base.has(f)) throw new Error(`no base row for ${f}`);
   files = files.filter(f => !(base.get(f)?.symbols > maxSym));
   const shard = opt('--shard', null);
   if (shard) { const [i, n] = shard.split('/').map(Number); files = files.filter((_, k) => k % n === i - 1); }
   // slow sheets first, so one machine does not finish last on its own
   files.sort((a, b) => (base.get(b)?.symbols ?? 0) - (base.get(a)?.symbols ?? 0));
 
-  const jobs = Math.max(1, Math.min(Number(opt('--jobs', 2)), files.length, os.cpus().length));
+  const jobs = Math.min(Number(opt('--jobs', 2)), files.length, os.cpus().length);
+  if (!Number.isInteger(jobs) || jobs < 1) throw new Error('need at least one sheet and one worker');
   const rows = [], failed = [];
   const t0 = Date.now();
-  await new Promise((resolve) => {
-    let next = 0, live = 0;
-    const spawn = () => {
-      if (next >= files.length) { if (!live) resolve(); return; }
-      const child = fork(SELF, ['--worker'], { execArgv: ['--max-old-space-size=3072'] });
-      live++;
-      const take = () => {
-        if (next >= files.length) { child.kill(); live--; if (!live) resolve(); return; }
-        child.send({ dir, files: [files[next++]] });
-      };
-      child.on('message', (m) => {
-        if (m.row) { rows.push(m.row); process.stderr.write(`\r${rows.length}/${files.length}`); }
-        if (m.done) { failed.push(...m.failed); take(); }
-      });
-      take();
+  let next = 0;
+  const children = new Set();
+  const worker = () => new Promise((resolve, reject) => {
+    const child = fork(SELF, ['--worker'], { execArgv: ['--max-old-space-size=3072'] });
+    children.add(child);
+    child.once('error', reject);
+    child.once('exit', (code, signal) => {
+      children.delete(child);
+      reject(new Error(`scorer exited before completion: ${signal ?? code}`));
+    });
+    const take = () => {
+      if (next >= files.length) { resolve(); return; }
+      child.send({ dir, files: [files[next++]] });
     };
-    for (let j = 0; j < jobs; j++) spawn();
+    child.on('message', (m) => {
+      if (m.row) { rows.push(m.row); process.stderr.write(`\r${rows.length}/${files.length}`); }
+      if (m.done) { failed.push(...m.failed); take(); }
+    });
+    take();
   });
+  try {
+    await Promise.all(Array.from({ length: jobs }, worker));
+  } finally {
+    for (const child of children) child.kill();
+  }
   process.stderr.write('\n');
+  if (failed.length) {
+    for (const f of failed) console.error(`FAILED ${f.file}: ${f.error}`);
+    throw new Error(`${failed.length} sheets failed`);
+  }
+  sameSheets(new Set(files), indexRows(rows));
   const out = opt('--out', null);
   if (out) writeFileSync(out, rows.map(r => JSON.stringify(r)).join('\n') + '\n');
 
   const sum = (rs, k) => rs.reduce((a, r) => a + (r?.[k] ?? 0), 0);
   const KEYS = ['defects', 'islands', 'brokenPairs', 'crossings', 'leaderEndNear', 'textOnCopper', 'textOnText', 'textOnBody'];
   console.log(`scored ${rows.length} sheets in ${Math.round((Date.now() - t0) / 1000)} s (${jobs} jobs), failed ${failed.length}`);
-  for (const f of failed) console.log(`  FAILED ${f.file}: ${f.error}`);
   if (base.size) {
-    const pairs = rows.map(r => [base.get(r.file), r]).filter(([b]) => b);
+    const pairs = rows.map(r => [base.get(r.file), r]);
     console.log(KEYS.map(k => `${k} ${sum(pairs.map(p => p[0]), k)}->${sum(pairs.map(p => p[1]), k)}`).join(', '));
     const worse = pairs.filter(([b, r]) => r.defects > b.defects), better = pairs.filter(([b, r]) => r.defects < b.defects);
     console.log(`worse ${worse.length} better ${better.length}`);
@@ -114,7 +130,7 @@ if (args.includes('--worker')) {
     for (const [b, r] of better) console.log(`  better ${r.file} ${b.defects}->${r.defects}`);
     const slow = [...rows].sort((a, b) => b.ms - a.ms).slice(0, 3);
     console.log('slowest: ' + slow.map(r => `${r.file} ${(r.ms / 1000).toFixed(1)} s`).join(', '));
-    process.exitCode = worse.length || failed.length ? 1 : 0;
+    process.exitCode = worse.length ? 1 : 0;
   } else {
     console.log(`defects ${sum(rows, 'defects')}`);
   }
