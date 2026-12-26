@@ -21,6 +21,14 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM-PARITY** (Codex, 2026-12-26). Use the circuit's resolved
+  connections in the designer, image saves and design report. Check
+  imported chips and long headers against the panel and exported SVG.
+  Keep costly projection off the interaction thread and reuse its drawing.
+- **SCHEM-GATE** (Codex, 2026-12-26). Make failed or incomplete schematic
+  runs fail the gate and protect the reviewed ratchet. Exercise failure
+  paths without changing the scorer, ceilings or drawings.
+
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
   repo). Use them as evidence for conventions, via

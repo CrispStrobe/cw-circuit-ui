@@ -1,3 +1,11 @@
+## Schematic connectivity, responsiveness and gate reliability — CLAIMED 2026-12-26
+
+Codex, branch `schem/dec26-coverage`. Scope covers schematic inputs in
+CircuitDesigner, panel projection and saves, schematic gate scripts and
+associated tests and docs. Verify real imported connections, browser
+interaction, projection parity and failure controls. Preserve the layout
+algorithm, simulation model, dependency pins and reviewed baselines.
+
 ## Register wired 386DX timer tests in Circuit UI CI — DONE CANDIDATE, 2026-12-14
 
 Owner: Codex. Branch: `integrate/wired-386dx-irq-pico2`. Base: `b5b714f2`.
