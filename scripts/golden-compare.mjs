@@ -38,10 +38,21 @@ const METRICS = ['h', 'v', 'copper', 'ports', 'orient'];
 const sgn = (d) => (Math.abs(d) <= LEVEL ? 0 : Math.sign(d));
 
 export function compareGolden(golden, examples) {
-  const { proj, netParts, kindOf, implicitGroundNet } = loadCircuit(path.join(examples, golden.source.path));
+  // the app's own drawing: a multi-unit chip per unit or as one box,
+  // whichever its cost picked on this sheet
+  const { proj, netParts, kindOf, implicitGroundNet } = loadCircuit(path.join(examples, golden.source.path), { app: true });
   const P = new Map(proj.symbols.map(s => [s.id, s]));
   const G = new Map(golden.symbols.map(s => [s.id, s]));
   const both = [...G.keys()].filter(id => P.has(id));
+  // a terminal -> the symbol drawing it, on either side: a unit (U1A) draws
+  // some of its chip's terminals, under the chip's terminal names
+  const byTerm = (syms) => {
+    const m = new Map();
+    for (const s of syms) for (const p of s.pins || []) m.set(`${s.part ?? s.id}|${String(p.name).toLowerCase()}`, s.id);
+    return (t) => m.get(`${t.part}|${String(t.terminal).toLowerCase()}`) ?? (syms === golden.symbols ? (G.has(t.part) ? t.part : undefined) : (P.has(t.part) ? t.part : undefined));
+  };
+  const gOf = byTerm(golden.symbols), pOf = byTerm(proj.symbols);
+  const drawnBoth = (t) => gOf(t) !== undefined && pOf(t) !== undefined;
 
   const supply = new Set();
   for (const p of golden.powerPorts || []) supply.add(p.netId);
@@ -52,16 +63,23 @@ export function compareGolden(golden, examples) {
   const tally = Object.fromEntries(METRICS.map(m => [m, {agree: 0, n: 0, miss: []}]));
   const count = (m, ok, what) => { tally[m].n++; if (ok) tally[m].agree++; else tally[m].miss.push(what); };
 
-  // h / v: pairs joined by a signal net
-  const pairs = new Set();
+  // h / v: pairs of drawn golden symbols joined by a signal net, each
+  // against the app's symbol drawing the same terminal (a golden unit
+  // against the app's chip box when the app keeps the box)
+  const pairs = new Map();
   for (const [netId, ts] of netParts) {
     if (supply.has(netId)) continue;
-    const ids = [...new Set(ts.map(t => t.part))].filter(id => G.has(id) && P.has(id)).sort();
-    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) pairs.add(`${ids[i]}|${ids[j]}`);
+    const at = new Map(); // golden symbol -> app symbol
+    for (const t of ts) if (drawnBoth(t) && !at.has(gOf(t))) at.set(gOf(t), pOf(t));
+    const ids = [...at.keys()].sort();
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const key = `${ids[i]}|${ids[j]}`;
+      if (!pairs.has(key)) pairs.set(key, [at.get(ids[i]), at.get(ids[j])]);
+    }
   }
-  for (const key of pairs) {
+  for (const [key, [pa_, pb_]] of pairs) {
     const [a, b] = key.split('|');
-    const ga = G.get(a), gb = G.get(b), pa = P.get(a), pb = P.get(b);
+    const ga = G.get(a), gb = G.get(b), pa = P.get(pa_), pb = P.get(pb_);
     count('h', sgn(gb.x - ga.x) === sgn(pb.x - pa.x), key);
     count('v', sgn(gb.y - ga.y) === sgn(pb.y - pa.y), key);
   }
@@ -71,7 +89,7 @@ export function compareGolden(golden, examples) {
   const pLabelled = new Set(proj.netLabels.filter(l => !l.port).map(l => l.netId));
   for (const [netId, ts] of netParts) {
     if (supply.has(netId)) continue;
-    const drawn = ts.filter(t => G.has(t.part) && P.has(t.part));
+    const drawn = ts.filter(drawnBoth);
     if (drawn.length < 2) continue;
     count('copper', gLabelled.has(netId) === pLabelled.has(netId), netId);
   }
@@ -80,7 +98,7 @@ export function compareGolden(golden, examples) {
   const gPorts = new Set((golden.powerPorts || []).map(p => p.netId));
   const pPorts = new Set(proj.netLabels.filter(l => l.port).map(l => l.netId));
   for (const netId of supply) {
-    if (!(netParts.get(netId) || []).some(t => G.has(t.part) && P.has(t.part))) continue;
+    if (!(netParts.get(netId) || []).some(drawnBoth)) continue;
     count('ports', gPorts.has(netId) === pPorts.has(netId), netId);
   }
 
@@ -113,7 +131,7 @@ export function goldenAsProjection(golden, c) {
   for (const n of c.resolvedNets) for (const t of n.terminals) netOf.set(`${t.part}|${t.terminal}`, n.id);
   const symbols = golden.symbols.map(s => ({
     id: s.id, kind: s.kind, x: s.x, y: s.y,
-    pins: (s.pins || []).map(p => ({ name: p.name, x: p.x, y: p.y, netId: netOf.get(`${s.id}|${p.name}`) ?? null })),
+    pins: (s.pins || []).map(p => ({ name: p.name, x: p.x, y: p.y, netId: netOf.get(`${s.part ?? s.id}|${p.name}`) ?? null })),
   }));
   const wires = (golden.wires || []).map(w => ({ netId: w.netId, segments: [w.points.map(([x, y]) => ({ x, y }))] }));
   const lab = (l, port) => ({ netId: l.netId, text: l.text ?? l.name, x: l.x, y: l.y, x1: l.x, y1: l.y, x2: l.x, y2: l.y, anchor: 'middle', port });
@@ -164,7 +182,7 @@ export function reachOf(proj) {
 
 /** Floor defects of the golden and of the projection, same scorer. */
 export function floorOf(golden, examples) {
-  const { c, proj } = loadCircuit(path.join(examples, golden.source.path));
+  const { c, proj } = loadCircuit(path.join(examples, golden.source.path), { app: true });
   const pick = (p) => { const m = scoreSchematic(p); return { ...Object.fromEntries(FLOOR_KEYS.map(k => [k, m[k]])), ...reachOf(p) }; };
   return { golden: pick(goldenAsProjection(golden, c)), proj: pick(proj) };
 }

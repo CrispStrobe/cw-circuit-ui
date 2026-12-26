@@ -11,7 +11,7 @@
   "x": 180,
   "y": 110,
   "width": 580,
-  "height": 410
+  "height": 470
  },
  "symbols": [
   {
@@ -54,67 +54,70 @@
    ]
   },
   {
-   "id": "u1",
+   "id": "u1:A",
    "kind": "lm358",
+   "part": "u1",
+   "unit": "A",
    "x": 400,
-   "y": 300,
+   "y": 289,
    "rot": 0,
-   "pinLayout": {
-    "left": [
-     "vcc",
-     "1_neg",
-     "1_pos",
-     null,
-     "gnd"
-    ],
-    "right": [
-     "1_out",
-     "2_neg",
-     "2_pos",
-     null,
-     "2_out"
-    ]
+   "textSide": {
+    "dx": 14,
+    "dy": -22,
+    "anchor": "start"
    },
    "pins": [
-    {
-     "name": "vcc",
-     "x": 370,
-     "y": 264
-    },
     {
      "name": "1_neg",
      "x": 370,
      "y": 282
     },
     {
+     "name": "1_out",
+     "x": 430,
+     "y": 289
+    },
+    {
      "name": "1_pos",
      "x": 370,
-     "y": 300
+     "y": 296
     },
     {
      "name": "gnd",
-     "x": 370,
-     "y": 336
+     "x": 400,
+     "y": 313
     },
     {
-     "name": "1_out",
-     "x": 430,
-     "y": 264
-    },
+     "name": "vcc",
+     "x": 400,
+     "y": 265
+    }
+   ]
+  },
+  {
+   "id": "u1:B",
+   "kind": "opamp",
+   "part": "u1",
+   "unit": "B",
+   "x": 600,
+   "y": 390,
+   "rot": 180,
+   "mirror": true,
+   "pins": [
     {
      "name": "2_neg",
-     "x": 430,
-     "y": 282
-    },
-    {
-     "name": "2_pos",
-     "x": 430,
-     "y": 300
+     "x": 570,
+     "y": 397
     },
     {
      "name": "2_out",
-     "x": 430,
-     "y": 336
+     "x": 630,
+     "y": 390
+    },
+    {
+     "name": "2_pos",
+     "x": 570,
+     "y": 383
     }
    ]
   },
@@ -189,38 +192,38 @@
   {
    "id": "r_led",
    "kind": "resistor",
-   "x": 470,
-   "y": 380,
+   "x": 660,
+   "y": 430,
    "rot": 90,
    "pins": [
     {
      "name": "a",
-     "x": 470,
-     "y": 350
+     "x": 660,
+     "y": 400
     },
     {
      "name": "b",
-     "x": 470,
-     "y": 410
+     "x": 660,
+     "y": 460
     }
    ]
   },
   {
    "id": "lamp",
    "kind": "led",
-   "x": 470,
-   "y": 450,
+   "x": 660,
+   "y": 500,
    "rot": 90,
    "pins": [
     {
      "name": "anode",
-     "x": 470,
-     "y": 420
+     "x": 660,
+     "y": 470
     },
     {
      "name": "cathode",
-     "x": 470,
-     "y": 480
+     "x": 660,
+     "y": 530
     }
    ]
   }
@@ -270,11 +273,11 @@
     ],
     [
      470,
-     282
+     289
     ],
     [
      430,
-     282
+     289
     ]
    ]
   },
@@ -282,12 +285,16 @@
    "netId": "bb1:n-col-b7",
    "points": [
     [
-     430,
-     264
+     470,
+     289
     ],
     [
      470,
-     264
+     397
+    ],
+    [
+     570,
+     397
     ]
    ]
   },
@@ -308,12 +315,20 @@
    "netId": "bb1:n-col-t12",
    "points": [
     [
-     430,
+     510,
      300
     ],
     [
-     510,
+     500,
      300
+    ],
+    [
+     500,
+     383
+    ],
+    [
+     570,
+     383
     ]
    ]
   },
@@ -321,16 +336,16 @@
    "netId": "bb1:n-col-t10",
    "points": [
     [
-     430,
-     336
+     630,
+     390
     ],
     [
-     470,
-     336
+     660,
+     390
     ],
     [
-     470,
-     350
+     660,
+     400
     ]
    ]
   },
@@ -338,12 +353,12 @@
    "netId": "bb1:n-col-b20",
    "points": [
     [
-     470,
-     410
+     660,
+     460
     ],
     [
-     470,
-     420
+     660,
+     470
     ]
    ]
   },
@@ -351,12 +366,12 @@
    "netId": "bb1:rail-b+",
    "points": [
     [
-     370,
-     264
+     400,
+     265
     ],
     [
-     350,
-     264
+     400,
+     255
     ]
    ]
   },
@@ -365,11 +380,11 @@
    "points": [
     [
      370,
-     300
+     296
     ],
     [
      350,
-     300
+     296
     ]
    ]
   },
@@ -377,12 +392,12 @@
    "netId": "bb1:rail-b-",
    "points": [
     [
-     370,
-     336
+     400,
+     313
     ],
     [
-     350,
-     336
+     400,
+     323
     ]
    ]
   },
@@ -413,7 +428,7 @@
   },
   {
    "x": 470,
-   "y": 264,
+   "y": 289,
    "netId": "bb1:n-col-b7"
   }
  ],
@@ -421,8 +436,8 @@
   {
    "kind": "vcc",
    "name": "VCC",
-   "x": 350,
-   "y": 264,
+   "x": 400,
+   "y": 255,
    "rot": 0,
    "netId": "bb1:rail-b+"
   },
@@ -430,15 +445,15 @@
    "kind": "gnd",
    "name": "GND",
    "x": 350,
-   "y": 300,
+   "y": 296,
    "rot": 0,
    "netId": "bb1:rail-b-"
   },
   {
    "kind": "gnd",
    "name": "GND",
-   "x": 350,
-   "y": 336,
+   "x": 400,
+   "y": 323,
    "rot": 0,
    "netId": "bb1:rail-b-"
   },
@@ -469,8 +484,8 @@
   {
    "kind": "gnd",
    "name": "GND",
-   "x": 470,
-   "y": 480,
+   "x": 660,
+   "y": 530,
    "rot": 0,
    "netId": "bb1:rail-b-"
   },
@@ -484,5 +499,5 @@
   }
  ],
  "netLabels": [],
- "notes": "The LM358 is a generic box re-pinned with pinLayout: stage 1 (inverting input, non-inverting input) on the left with VCC on top and GND at the bottom, the stage-1 output and the whole of stage 2 on the right so the output of stage 1 sits next to the inverting input of stage 2 (short loop, no wrap-around). The photodiode hangs vertically from the inverting input with its anode at GND; the feedback resistor runs over the top from the inverting input to the output. The 1-pin pos input is grounded by a stub. Stage 2: wiper of the pot divider (R_top over the pot, VCC at the top, GND at the bottom) to the non-inverting input, lamp driver R+LED drops vertically to GND. The meter hangs off the output rail, upright. Supply pins get short stubs so the port glyphs clear the box."
+ "notes": "The LM358 is drawn per unit (stage 11t). u1A, the transimpedance stage: the photodiode hangs vertically from the inverting input with its anode at GND, the feedback resistor runs over the top from the inverting input to the output, the non-inverting input is grounded by a stub, and the package supply sits on u1A as short stubs to VCC above and GND below the triangle. u1B, the comparator: drawn mirrored top-to-bottom (non-inverting input on top) so the pot wiper (R_top over the pot, VCC at the top, GND at the bottom) drops straight to + and the stage-1 output column comes in under it to - without a crossing. The comparator output drives R+LED (lamp) vertically to GND. The meter hangs off the stage-1 output rail, upright."
 }

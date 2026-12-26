@@ -54,6 +54,7 @@ const DEFAULT_EXAMPLES = path.join(ROOT, '..', 'lite-work', 'overlay', 'scratch-
 await import(path.join(ROOT, 'test', '_setup.js'));
 const { Circuit, resetIds } = await import(path.join(ROOT, 'src', 'model', 'circuit.js'));
 const { projectSchematic } = await import(path.join(ROOT, 'src', 'model', 'schematic-projection.js'));
+const { splitUnits, restoreUnits } = await import(path.join(ROOT, 'src', 'model', 'schematic-units.js'));
 const { shapeFor, artCopper } = await import(path.join(ROOT, 'src', 'model', 'schematic-symbols.js'));
 
 const EPS = 0.01;
@@ -69,13 +70,25 @@ export function sha256(file) {
   return createHash('sha256').update(readFileSync(file)).digest('hex');
 }
 
-/** Load a circuit exactly as scripts/schematic-readability.mjs does. */
-export function loadCircuit(file) {
+/**
+ * Load a circuit exactly as scripts/schematic-readability.mjs does.
+ *
+ * `proj` is the drawing whose pins a golden must draw: a multi-unit chip
+ * per unit (stage 11t: one triangle or gate per wired section, `<id>:A`..,
+ * a gate chip's supply and unused sections on the rest box `<id>:P`), as a
+ * person draws it, whether or not the app's cost picks the units on this
+ * sheet. With `{ app: true }` it is the app's own drawing (projectSchematic
+ * as the panel calls it), which golden-compare measures.
+ */
+export function loadCircuit(file, { app = false } = {}) {
   resetIds();
   const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
-  // the goldens draw a multi-unit chip as one box (drawn before stage 11t),
-  // so the comparison stays like for like
-  const proj = projectSchematic(c.parts, c.resolvedNets, { noUnits: true });
+  const split = app ? null : splitUnits(c.parts, c.resolvedNets);
+  // a split part list holds no chip that splits again, so the projection
+  // lays out exactly these units
+  const proj = split
+    ? restoreUnits(projectSchematic(split.parts, split.nets), split.units)
+    : projectSchematic(c.parts, c.resolvedNets);
   const electrical = c.parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter');
   const ids = new Set(electrical.map(p => p.id));
   const netSize = new Map();
@@ -265,6 +278,8 @@ export function checkGolden(golden, examples) {
     if (!ps && (proj.opticalLinks || []).some(l => l.id === g.id)) continue;
     if (!ps || g.id === '__implicit_gnd__') { err('sym', `golden symbol ${g.id} is not a projected part`); continue; }
     if (g.kind && g.kind !== ps.kind) err('sym', `${g.id}: golden says kind ${g.kind}, circuit says ${ps.kind}`);
+    if ((g.part ?? null) !== (ps.part ?? null)) err('sym', `${g.id}: golden says part ${g.part}, the unit belongs to ${ps.part}`);
+    if ((g.unit ?? null) !== (ps.unit ?? null)) err('sym', `${g.id}: golden says unit ${g.unit}, the projection says ${ps.unit}`);
     if (![0, 90, 180, 270].includes(g.rot || 0)) err('pin', `${g.id}: rot ${g.rot} not in 0/90/180/270`);
     if (g.pinLayout && !ps.generic) err('pin', `${g.id}: pinLayout only allowed on a generic box`);
     const local = localPins(ps, g);
