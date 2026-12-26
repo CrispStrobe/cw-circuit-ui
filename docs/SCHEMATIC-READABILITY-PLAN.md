@@ -1800,6 +1800,19 @@ pc118 (pairsFirst). Looked at: no spur, no loop round a box.
 Test: `schematic-projection` "stage 11x-machines-2" (pc118: pairsFirst
 lowers the crossings and the total).
 
+### Stage 11z (2026-12-26): round-3 lanes, gated together; watch counts
+
+Both lanes (a6e2f47e): 42 -> 18 defects, 2,540 / 2,547 defect-free, worse
+0 (school-miniorgan fixed), no sheet above its ceiling, 2,172 s; ratchet
+rebuilt (7 sheets). Watch counts recorded for the first time
+(`totals.watch`; not defects, never in the layout cost): backtracks 247
+(254 on master), longPairs 41 (40), unitsApart 45 (45). The new long pair
+is pc117's inv2 -> buf_pc /OE, a wire down the whole left edge since the
+glue chips moved beside the ROMs (7 -> 5 defects). Baselines changed and
+looked at: pc117 (that loop), pc110, pc118, aurora65, z80-pd-bench-flat.
+Oracles on master b92cdb1 before this stage: 50 / 50 goldens, O3 75 %,
+golden circuits 6 defects vs 38 hand-drawn, op-amp idiom shape 76.5 %.
+
 ### Stage 11x-small-3 (2026-12-26): boxes trade places, strict trees, stacked faces
 
 Lane: the 13 sheets of up to 60 symbols with defects in the head-11y-24d9d0c
