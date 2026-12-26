@@ -116,77 +116,11 @@ describe('rgb_light (RGB status indicator)', () => {
   });
 });
 
-// ── pump-gap regression ──────────────────────────────────────────────
-// The trap: a display type in isDisplay() only renders but never updates.
-// Both new types must appear in BOTH isDisplay AND pump's setter-dispatch.
-// This test verifies the lite-side binding by reading the source directly.
-
-describe('pump-gap regression (controller-binding.js)', () => {
-  let bindingSrc;
-  try {
-    bindingSrc = readFileSync(join(here,
-      '../../lego/brickwright-lite/overlay/scratch-gui/src/lib/cw-board/controller-binding.js'), 'utf8');
-  } catch { bindingSrc = null; }
-
-  const skip = !bindingSrc && 'lite checkout not available';
-
-  test('mono_lcd in isDisplay', { skip }, () => {
-    const displaySet = bindingSrc.slice(bindingSrc.indexOf('const DISPLAYS'), bindingSrc.indexOf('export function bindPanelToVariables'));
-    assert.ok(displaySet.includes("'mono_lcd'"), 'mono_lcd is a display kind');
-    assert.match(bindingSrc, /const isDisplay = \(w\) => DISPLAYS\.has\(w\.type\)/,
-      'isDisplay consumes the shared display-kind set');
-  });
-
-  test('mono_lcd in pump setter-dispatch', { skip }, () => {
-    assert.ok(bindingSrc.includes('setMonoLcdText'), 'pump calls the mono LCD text setter');
-  });
-
-  test('rgb_light in isDisplay', { skip }, () => {
-    const displaySet = bindingSrc.slice(bindingSrc.indexOf('const DISPLAYS'), bindingSrc.indexOf('export function bindPanelToVariables'));
-    assert.ok(displaySet.includes("'rgb_light'"), 'rgb_light is a display kind');
-    assert.match(bindingSrc, /const isDisplay = \(w\) => DISPLAYS\.has\(w\.type\)/,
-      'isDisplay consumes the shared display-kind set');
-  });
-
-  test('rgb_light in pump setter-dispatch', { skip }, () => {
-    assert.ok(bindingSrc.includes('setRgbLightColor'), 'pump calls setRgbLightColor');
-  });
-});
-
-// ── Widget type registration in controller.js ────────────────────────
-
-describe('controller.js widget types', () => {
-  let controllerSrc;
-  try {
-    controllerSrc = readFileSync(join(here,
-      '../../lego/brickwright-lite/overlay/scratch-gui/src/lib/cw-board/controller.js'), 'utf8');
-  } catch { controllerSrc = null; }
-
-  const skip = !controllerSrc && 'lite checkout not available';
-
-  test('MONO_LCD in WIDGET_TYPES', { skip }, () => {
-    assert.ok(controllerSrc.includes("MONO_LCD:"), 'MONO_LCD constant');
-    assert.ok(controllerSrc.includes("'mono_lcd'"), 'mono_lcd type string');
-  });
-
-  test('RGB_LIGHT in WIDGET_TYPES', { skip }, () => {
-    assert.ok(controllerSrc.includes("RGB_LIGHT:"), 'RGB_LIGHT constant');
-    assert.ok(controllerSrc.includes("'rgb_light'"), 'rgb_light type string');
-  });
-
-  test('mono_lcd has DEFAULTS entry', { skip }, () => {
-    assert.ok(controllerSrc.includes('mono_lcd:'), 'mono_lcd in DEFAULTS');
-  });
-
-  test('rgb_light has DEFAULTS entry', { skip }, () => {
-    assert.ok(controllerSrc.includes('rgb_light:'), 'rgb_light in DEFAULTS');
-  });
-
-  test('setMonoLcdText method exists', { skip }, () => {
-    assert.ok(controllerSrc.includes('setMonoLcdText('), 'setter method defined');
-  });
-
-  test('setRgbLightColor method exists', { skip }, () => {
-    assert.ok(controllerSrc.includes('setRgbLightColor('), 'setter method defined');
-  });
-});
+// ── pump-gap and widget registration: tested in cw-board, not here ──
+// Two blocks here read `../../lego/brickwright-lite/.../lib/cw-board/controller*.js`.
+// That path is gone (the files live in cw-board `src/`, and lite was renamed), and
+// this repo's CI never had lite checked out, so all ten tests skipped on every run.
+// cw-board covers the same claims by behaviour rather than by text search:
+// test/controller-new-widgets.test.js ("pump dispatches mono_lcd as string",
+// "pump dispatches rgb_light as number", "... is DISPLAY — does NOT drive board",
+// WIDGET_TYPES.MONO_LCD / RGB_LIGHT, setMonoLcdText / setRgbLightColor).
