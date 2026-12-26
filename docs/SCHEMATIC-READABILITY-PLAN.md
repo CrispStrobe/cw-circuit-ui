@@ -1804,9 +1804,13 @@ lowers the crossings and the total).
 
 Lane: the 13 sheets of up to 60 symbols with defects in the head-11y-24d9d0c
 rows (20 defects). Every change is a try on the final drawing of a sheet of
-up to 60 symbols (finalTries, and the units drawing of a 31-60 symbol
-sheet), flagged where it can change something and kept only if the cost
-falls; no sheet past FOREST_DIRECT_SYMBOLS can change.
+up to 60 symbols (`smallVariants`, after finalTries' passes, and on the
+units drawing of a 31-60 symbol sheet), flagged where it can change
+something and kept only if the cost falls; no sheet past
+FOREST_DIRECT_SYMBOLS can change. They run last, so a sheet they cannot
+improve keeps its drawing (run before unwired/nearMoved, the box swap took
+z80-bench's ROM/RAM at equal cost: the clock wired round the sheet, cpu.wrb
+-> ram.web a label pair instead).
 
 - `boxSwapped` (`swapPos`): two chip boxes of one height (pinsPerSide), or
   two flat two-lead parts, one on each net of a crossing, trade places,
@@ -1844,3 +1848,53 @@ falls; no sheet past FOREST_DIRECT_SYMBOLS can change.
   free of the budget, where the budget ran out (flag `forestStarved`).
   aurora65: glue1D's A14 input joined to glue1B's, the island goes
   (1 -> 0). (pc102's rd2 island went with `treeStrict`, 1 -> 0.)
+- `laneVariants` also tries all of its flagged variants with `pairFirst`,
+  last (small sheets only). 60-retro-console (mega): dis1's com lines on
+  the MCU's side, channelOrder keeping their trunks clear of the MCU's
+  labels (1 -> 0; 11x-small-2 thought it needed a router change).
+
+| sheet | before | after |
+|---|---|---|
+| board-prechin-a2-learning-board | 4 (isl 1, pairs 2, cross 1) | 0 (stackFace, farEnd) |
+| i8086-blink | 3 (pairs 2, cross 1) | 1 (swapPos x2; ppi86.csb -> deci.y3b stays a pair) |
+| z80-pd-bench (both) | 2 (pair, cross) | 0 (treeStrict, pinSide) |
+| eater6502-full-build (both) | 1 (cross) | 0 (swapPos ram/rom) |
+| aurora65-workstation | 1 (isl) | 0 (shortLegs) |
+| 60-retro-console mega | 1 (cross) | 0 (lane variants + pairFirst) |
+| pc102-ram-16x4 | 1 (isl) | 0 (treeStrict) |
+| school-miniorgan | 1 (cross) | 0 (swapPos R1/C2) |
+| z80-bench (both) | 1 (pair) | 1 (unchanged) |
+| lab-astable-tone | 1 (cross) | 1 (unchanged) |
+
+Quick check, sheets <= 60 symbols with defects + canaries (147 sheets)
+against head-11y-24d9d0c: defects 20 -> 4 (islands 3 -> 0, label pairs
+8 -> 3, crossings 9 -> 1), worse 0, better 10; no clean sheet's drawing
+changed (options identical). Layouts 4,623 -> 4,719 (+2.1%; only sheets
+with a defect left after the old passes draw them, z80-bench +17 each,
+i8086 +16).
+
+Tried and dropped:
+- `farReverse` (pins pushed to the side facing away from their partners in
+  the reverse of the partners' order, so wrapping wires nest): on
+  60-retro-console the com lines then split over and under the display
+  (1 -> 3); the lane variants with pairFirst fixed it instead.
+- Swapping the RAM with the ROM on z80-pd-bench (the data/address
+  crossing): rom.ceb becomes a pair (2 -> 3). `unwire` of d2 / a12 moved
+  the crossing to the next bus line; strict trees did not.
+- pinSide on ppi86.csb / deci.y3b (i8086, each, both): another pair
+  breaks (pb7 -> rl7) or the pair stays (1 -> 1).
+- pinSide cpu.clk on z80-bench: the CPU is the hub, its sides are fixed
+  by the hub planner (no-op); acia.e alone: 1 -> 1.
+- lab-astable-tone: SW1 swapped to the top of its column 1 -> 3.
+
+Open: z80-bench's clock (cpu.clk -> acia.e across the select trunks of
+glue1A/glue2A below the ACIA), i8086's ppi86.csb -> deci.y3b (the decoder
+at the bottom of the memory column, the PPI at the top), lab-astable-tone's
+V1 + rail into SW1 across the column's b12 trunk.
+
+Baselines that change: aurora65-workstation (glue1D wired to glue1B's
+A14), z80-pd-bench-flat (strict trees, clock on the boxes' right). Looked
+at: no spur, no loop round a box.
+
+Test: `schematic-projection` "stage 11x-small-3" (one per option, single
+layouts).

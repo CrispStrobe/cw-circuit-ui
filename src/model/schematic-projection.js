@@ -214,7 +214,7 @@ function projectSchematicUncached(parts, nets, options = {}) {
     // tries a small sheet's gets inside projectChosen (pc99: a glue gate
     // beside the pin it drives)
     if (best !== boxes && !isBig(parts) && layoutCost(best) > 0) {
-      const f = restoreUnits(nearMoved(unwired(pairSided(strictTrees(boxSwapped(crossFlipped(best, split.parts, split.nets), split.parts, split.nets), split.parts, split.nets), split.parts, split.nets), split.parts, split.nets, true), split.parts, split.nets), split.units);
+      const f = restoreUnits(smallVariants(nearMoved(unwired(crossFlipped(best, split.parts, split.nets), split.parts, split.nets, true), split.parts, split.nets), split.parts, split.nets), split.units);
       if (layoutCost(f) < layoutCost(best)) best = f;
     }
     return best;
@@ -298,11 +298,15 @@ function projectChosen(parts, nets) {
   return finalTries(chosen, parts, nets);
 }
 function finalTries(r, parts, nets) {
-  r = crossFlipped(stackFaced(laneVariants(facedChains(alignedParallel(r, parts, nets), parts, nets), parts, nets), parts, nets), parts, nets);
-  r = pairSided(strictTrees(boxSwapped(r, parts, nets), parts, nets), parts, nets);
+  r = crossFlipped(laneVariants(facedChains(alignedParallel(r, parts, nets), parts, nets), parts, nets), parts, nets);
   r = unwired(r, parts, nets, true);
   r = nearMoved(r, parts, nets);
-  return r;
+  return smallVariants(r, parts, nets);
+}
+// Stage 11x-small-3: the tries below run last, on the drawing the passes
+// above chose, so a sheet they cannot improve keeps its drawing
+function smallVariants(r, parts, nets) {
+  return pairSided(strictTrees(boxSwapped(stackFaced(r, parts, nets), parts, nets), parts, nets), parts, nets);
 }
 // Stage 11x-small-2: a small part (a gate unit, a two-lead part) at one end
 // of a label pair, a crossing's two-pin net or an island is moved beside
@@ -404,7 +408,10 @@ function laneVariants(r, parts, nets, big = false) {
   if (!vs.length) return r;
   const pairs = vs.flatMap((a, i) => vs.slice(i + 1).map(b => ({...a, ...b})));
   const tries = [...vs, ...(o.pairFirst ? [] : vs.map(v => ({...v, pairFirst: true}))), ...pairs,
-    ...(vs.length > 2 ? [Object.assign({}, ...vs)] : [])];
+    ...(vs.length > 2 ? [Object.assign({}, ...vs)] : []),
+    // stage 11x-small-3: and all of them with pairFirst, last (60-retro-
+    // console mega: dis1's com lines on the MCU's side, in row order, 1 -> 0)
+    ...(!big && vs.length > 1 && !o.pairFirst ? [Object.assign({}, ...vs, {pairFirst: true})] : [])];
   let best = r;
   for (const v of tries) {
     const a = layoutWithWidening(parts, nets, {...o, ...v});

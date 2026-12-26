@@ -953,3 +953,16 @@ test('stage 11x-small-3: a pair between two chip boxes sent to their other sides
   assert.ok(off.brokenPairs > 0, `facing left: ${off.brokenPairs} pair`);
   assert.equal(on.brokenPairs, 0, 'facing right: wired');
 });
+
+test('stage 11x-small-3: all lane variants with pairFirst (60-retro-console mega)', async (t) => {
+  const score = await corpusSheet(t, '60-retro-console/circuit-flat.arduino-mega.json');
+  if (!score) return;
+  // dis1's com1/com2 wrapped round the display and crossed; with pairFirst
+  // they face the MCU, and channelOrder keeps their trunks clear of its labels
+  const base = { upright: true, farFirst: true, fineGrid: true };
+  const sum = (s) => s.islands + s.brokenPairs + s.crossings + s.leaderEndNear;
+  const off = score({ layout: base });
+  const on = score({ layout: { ...base, channelOrder: true, pairFirst: true } });
+  assert.ok(off.crossings > 0, `coms round the display: ${off.crossings} crossing`);
+  assert.equal(sum(on), 0, 'coms on the MCU side: clean');
+});
