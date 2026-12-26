@@ -283,8 +283,16 @@ function alignedParallel(r, parts, nets) {
 function facedChains(r, parts, nets) {
   if (!r._flags?.chain || !r._layoutOpts || r._layoutOpts.faceChain) return r;
   const cost = layoutCost(r);
+  // stage 11x: at equal cost a turn must not add labels or bends (pc114
+  // traded a loop for a label pair: led_carry faced its resistor, sw0 lost
+  // its wire to r_sw0)
+  const m0 = scoreSchematic(r);
+  const keeps = (x) => layoutCost(x) < cost || (layoutCost(x) === cost && (() => {
+    const m = scoreSchematic(x);
+    return (m.labels ?? 0) <= (m0.labels ?? 0) && (m.bends ?? 0) <= (m0.bends ?? 0);
+  })());
   const a = layoutWithWidening(parts, nets, {...r._layoutOpts, faceChain: true});
-  if (layoutCost(a) <= cost) return a;
+  if (keeps(a)) return a;
   // all of them cost a defect (pc98: one turned pull-down crosses another):
   // each alone, then the ones that cost nothing together
   const groups = (r._flags.chainGroups ?? []).slice(0, CHAIN_TRIES);
@@ -293,11 +301,11 @@ function facedChains(r, parts, nets) {
   let best = r;
   for (const g of groups) {
     const b = layoutWithWidening(parts, nets, {...r._layoutOpts, faceChain: [...g].sort()});
-    if (layoutCost(b) <= cost) { if (!ok.length) best = b; ok.push(...g); }
+    if (keeps(b)) { if (!ok.length) best = b; ok.push(...g); }
   }
   if (ok.length > (groups.find(g => ok.includes(g[0]))?.length ?? 0)) {
     const b = layoutWithWidening(parts, nets, {...r._layoutOpts, faceChain: [...ok].sort()});
-    if (layoutCost(b) <= cost) best = b;
+    if (keeps(b)) best = b;
   }
   return best;
 }
@@ -2379,6 +2387,13 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       flags.chain = true;
       (flags.chainIds ??= []).push(o.id);
       if (!opts.faceChain || (Array.isArray(opts.faceChain) && !opts.faceChain.includes(o.id))) continue;
+      // the turned art must put its leads exactly where the swapped pins go
+      // (a slide switch with one lead unused has a and com at different
+      // heights: mirrored, its art missed both pins, Q in CI)
+      const turned = flat ? {...o, flipped: !o.flipped} : {...o, rot: o.rot === 90 ? 270 : 90};
+      const art = placedShape(turned);
+      const fits = (q, at) => { const an = art?.anchors?.[String(q.name).toLowerCase()]; return an ? Math.abs(o.x + an.x - at.x) < 1 && Math.abs(o.y + an.y - at.y) < 1 : !art?.anchors; };
+      if (!fits(p1, p2) || !fits(p2, p1)) continue;
       [p1.x, p2.x, p1.y, p2.y, p1.side, p2.side] = [p2.x, p1.x, p2.y, p1.y, p2.side, p1.side];
       if (flat) { if (o.flipped) delete o.flipped; else o.flipped = true; }
       else o.rot = o.rot === 90 ? 270 : 90;
