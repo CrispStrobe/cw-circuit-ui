@@ -49,7 +49,8 @@ existing `circuitData` prop or the circuit file picker. A marked lesson owns
 the editor's SIM toggle and host Run/Stop requests while no external emulator
 board is active. The run takes a fresh copy of the current topology and
 reports the POST byte or the solver fault beside the canvas. Build, Stop,
-document replacement, and edits cancel an in-progress run. Execution yields
+document replacement, and edits of the parts or wires cancel an in-progress
+run; moving or renaming a part does not. Execution yields
 between batches of at most 16 bus phases and stops at 512 phases if the ROM
 has yet to halt.
 

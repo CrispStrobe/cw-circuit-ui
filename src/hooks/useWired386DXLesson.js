@@ -2,7 +2,7 @@ import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {disketteGeometry, hardDiskGeometry, isI80386DXLesson, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_PC, wired386DXProfile} from '../model/i80386dx-wired-lesson.js';
 import {createDisketteBox} from '../model/diskette-box.js';
 import {updateBuzzerAudio} from '../audio/buzzer-audio.js';
-import {startI80386DXLessonExecution} from '../model/i80386dx-lesson-execution.js';
+import {startI80386DXLessonExecution, wired386DXCircuitKey} from '../model/i80386dx-lesson-execution.js';
 
 export function useWired386DXLesson(circuit, revision, externalBoard, createBoard, createEchoROM, createInterruptROM,
   createCircuitBoard, createCGAROM) {
@@ -13,6 +13,8 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
   const [diskettes] = useState(createDisketteBox);
   const hardDisk = useRef({name: null, image: null});
   const [receipt, setReceipt] = useState(null);
+  // A part which only moves does not end the run.
+  const key = useMemo(() => ownsRun ? wired386DXCircuitKey(circuit) : null, [circuit, circuit.parts, circuit.wires, revision, ownsRun]);
   const session = useMemo(() => {
     // A diskette which was not chosen is only the engine's empty one.
     const keepDiskette = () => diskettes.inserted !== null && diskettes.keep(current.stop?.exportDiskette?.());
@@ -82,7 +84,7 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
       })
     } : null;
     return current;
-  }, [circuit, circuit.parts, circuit.wires, revision, ownsRun, com1, cga, pc, createBoard, createEchoROM,
+  }, [circuit, key, ownsRun, com1, cga, pc, createBoard, createEchoROM,
     createInterruptROM, createCircuitBoard, createCGAROM, diskettes]);
 
   // What a run wrote stays on the disks.

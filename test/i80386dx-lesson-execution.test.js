@@ -7,7 +7,7 @@ import {Circuit} from '../src/model/circuit.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {startI80386DXLessonExecution} from '../src/model/i80386dx-lesson-execution.js';
+import {startI80386DXLessonExecution, wired386DXCircuitKey} from '../src/model/i80386dx-lesson-execution.js';
 import {
   createI80386DXLesson, isI80386DXLesson, WIRED_386DX_COM1, WIRED_386DX_IRQ
 } from '../src/model/i80386dx-wired-lesson.js';
@@ -98,6 +98,21 @@ test('a bare PGA package keeps normal Run ownership, and an incomplete lesson ke
   assert.equal(isI80386DXLesson([{kind: 'i80386dx_pga'}]), false);
   assert.equal(isI80386DXLesson(document.parts), true);
   assert.equal(isI80386DXLesson(document.parts.slice(1)), true);
+});
+
+test('only a change of the circuit itself ends a run', () => {
+  const lesson = createI80386DXLesson(createI80386DXMemoryBoard);
+  const key = edit => {
+    const document = structuredClone(lesson);
+    edit?.(document);
+    return wired386DXCircuitKey(document);
+  };
+  const same = key();
+  assert.equal(key(({parts}) => Object.assign(parts[0], {x: 5, y: 6, rotation: 90, declName: 'Mine'})), same);
+  assert.equal(key(({wires}) => { wires[0].color = '#fff'; }), same);
+  assert.notEqual(key(({wires}) => wires.pop()), same);
+  assert.notEqual(key(({parts}) => { parts[0].params = {...parts[0].params, role: 'other'}; }), same);
+  assert.notEqual(key(({parts}) => { parts[0].seat = {board: 'bb'}; }), same);
 });
 
 test('the editor routes the canvas, host Run tokens and global controls through the wired hook', () => {
