@@ -137,3 +137,28 @@ test('the PC boots from its hard disk without a diskette and keeps what it write
   assert.deepEqual(written.subarray(512, 1024), hardDisk.subarray(0, 512));
   assert.equal(hardDisk[512], 0);
 });
+
+test('the PC reaches the memory above 1 MiB through its A20 gate and the drawn chips', needsPC, () => {
+  const document = createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC});
+  assert.deepEqual(document.parts.filter(({kind}) => kind === 'as6c4008').map(({id}) => id), ['xram0', 'xram1', 'xram2', 'xram3']);
+  const image = new Uint8Array(368640);
+  image.set([
+    0xb8, 0x01, 0x24,               // MOV AX,2401h
+    0xcd, 0x15,                     // INT 15h opens the gate
+    0xb8, 0xff, 0xff, 0x8e, 0xd8,   // MOV AX,FFFFh; MOV DS,AX
+    0xc6, 0x06, 0x10, 0x00, 0x5a,   // MOV BYTE [10h],5Ah at 100000h
+    0xa0, 0x10, 0x00,               // MOV AL,[10h]
+    0xe6, 0x80,                     // OUT 80h,AL
+    0xfa, 0xf4                      // CLI; HLT
+  ]);
+  image.set([0x55, 0xaa], 510);
+  const run = launch(document, {diskette: image});
+  run.until(() => run.receipts.at(-1).status === 'halted');
+  assert.equal(run.receipts.at(-1).postByte, 0x5a);
+  // The chips hold 1 to 3 MiB, and A20 is the top line of their address.
+  assert.equal(run.board.inspectMemory('xram0').bytes[0x40000], 0x5a);
+  const cut = launch({...document, wires: document.wires.filter(({from, to}) =>
+    ![from, to].some(({part, terminal}) => part === 'xram0' && terminal === 'd1'))}, {diskette: image});
+  cut.until(() => cut.receipts.at(-1).status !== 'running');
+  assert.equal(cut.receipts.at(-1).status, 'faulted');
+});

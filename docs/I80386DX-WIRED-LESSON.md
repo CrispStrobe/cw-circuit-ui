@@ -94,8 +94,8 @@ revisions lack the card, and the lesson says so.
 
 ## PC that boots a diskette or a hard disk
 
-`/?lesson=386dx-pc` draws a whole PC: 61 parts and about 2,200 wires, with
-640 KB of memory, two interrupt and two DMA controllers, timer, clock,
+`/?lesson=386dx-pc` draws a whole PC: 67 parts and about 2,400 wires, with
+640 KB of memory and 2 MB more above 1 MB, two interrupt and two DMA controllers, timer, clock,
 keyboard controller with keyboard and mouse, floppy controller, hard disk, speaker
 and the graphics card. Choose a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette image,
 press Run and click the screen to type. Shift+Tab leaves the screen. The `pc-v1` profile needs
@@ -112,6 +112,10 @@ image has 1 to 1,024 cylinders with 16 heads and 63 sectors, without a header.
 It can be changed while the PC is stopped, keeps its contents between runs
 like the diskette, and **Save hard disk** downloads it. Without an image the PC
 has an empty disk of about 20 MB, which `FDISK` and `FORMAT` can prepare.
+
+The four AS6C4008 chips hold the memory above 1 MB, behind the A20 gate and port 92h.
+Programs reach it as on an AT, through a driver such as `HIMEMX`. FreeDOS can
+then load high and give its own drivers upper memory.
 
 The mouse moves in the PC while the screen has the focus; DOS programs need a
 mouse driver, as on a real PC. The speaker plays the tone of

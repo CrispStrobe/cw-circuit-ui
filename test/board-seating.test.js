@@ -222,3 +222,4 @@ verifyDIP('w65c22', 5.0, 'pa0');
 verifyDIP('w65c51', 5.0, 'd0');
 verifyDIP('28c256', 5.0, 'a0');
 verifyDIP('62256', 5.0, 'a0');
+verifyDIP('as6c4008', 5.0, 'a0');
