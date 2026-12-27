@@ -21,11 +21,12 @@ export function useSchematicProjection(parts, nets, enabled) {
       setResult(null);
       return;
     }
-    let worker;
+    let worker, previewTimer;
     let active = true;
     const stop = () => {
       if (!active) return;
       active = false;
+      clearTimeout(previewTimer);
       worker?.terminate();
     };
     const finish = outcome => {
@@ -37,8 +38,12 @@ export function useSchematicProjection(parts, nets, enabled) {
       worker = new Worker(new URL('../model/schematic-worker.js', import.meta.url), { type: 'module' });
       worker.onmessage = ({ data }) => {
         if (!active) return;
-        if (data.preview) setResult({ request, preview: data.preview });
-        else finish(data);
+        if (!data.preview) return finish(data);
+        // Even a small circuit can need many routing attempts. Give a
+        // fast final result a chance to arrive without flashing a draft.
+        previewTimer = setTimeout(() => {
+          if (active) setResult({ request, preview: data.preview });
+        }, 160);
       };
       worker.onerror = event => {
         event.preventDefault();

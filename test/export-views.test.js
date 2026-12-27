@@ -118,10 +118,11 @@ it('keeps schematic-only pins on screen and in the SVG, PNG and HTML report', as
   assert.deepEqual(errors, []);
 });
 
-it('previews a dense drawing while keeping both saves and the report on the final result', async () => {
+for (const count of [21, 27]) it(`previews a pending ${count * 2}-pin drawing and saves only the final result`, async () => {
+  const last = 'p' + (count - 1);
   await page.goto(`${server.url}/?examples=none`, { waitUntil: 'networkidle' });
   await page.waitForFunction(() => typeof window.__setCircuitData === 'function');
-  await page.evaluate(() => {
+  await page.evaluate(count => {
     const NativeWorker = window.Worker;
     window.renders = [];
     window.Worker = class extends NativeWorker {
@@ -142,23 +143,23 @@ it('previews a dense drawing while keeping both saves and the report on the fina
         });
       }
     };
-    const pins = Array.from({length: 27}, (_, i) => ({t: 'p' + i}));
+    const pins = Array.from({length: count}, (_, i) => ({t: 'p' + i}));
     const parts = ['A', 'B'].map((id, i) => ({
       id, kind: 'generic_ic', params: {symbol: 'Test:Socket', pins}, x: 100 + i * 200, y: 120,
     }));
     const wires = pins.map(({t}) => ({from: {part: 'A', terminal: t}, to: {part: 'B', terminal: t}}));
     window.__setCircuitData({parts, wires, fileOnly: true});
-  });
+  }, count);
   await page.getByLabel('Schematic view', { exact: true }).first().click();
   const preview = page.locator('[data-schematic-preview]');
   await preview.waitFor();
-  assert.ok((await preview.locator('text').allTextContents()).includes('p26'));
+  assert.ok((await preview.locator('text').allTextContents()).includes(last));
   assert.equal(await page.locator('[data-schematic], [data-testid^=bw-schematic-save-]').count(), 0);
   await page.waitForFunction(() => window.finishDrawing);
   assert.deepEqual(await page.evaluate(() => window.renders), ['preview', 'final']);
   await page.evaluate(() => { window.finishDrawing(); window.replayPreview(); });
   await preview.waitFor({state: 'detached'});
-  assert.match((await saveWith('[data-testid=bw-schematic-save-svg]')).toString(), />p26<\/text>/);
+  assert.match((await saveWith('[data-testid=bw-schematic-save-svg]')).toString(), new RegExp('>' + last + '</text>'));
 
   // The report opens from Realistic view and starts a second request.
   await page.getByLabel('Realistic view', { exact: true }).first().click();
@@ -171,7 +172,7 @@ it('previews a dense drawing while keeping both saves and the report on the fina
   assert.deepEqual(await page.evaluate(() => window.renders), ['preview', 'final', 'preview', 'final']);
   assert.ok(await download.isDisabled());
   await page.evaluate(() => window.finishDrawing());
-  assert.match((await saveWith('[data-report-download-btn]')).toString(), />p26<\/text>/);
+  assert.match((await saveWith('[data-report-download-btn]')).toString(), new RegExp('>' + last + '</text>'));
   assert.deepEqual(errors, []);
 });
 
@@ -189,6 +190,13 @@ it('cancels superseded drawings, keeps the camera local and supports hosts witho
         const stop = this.terminate.bind(this);
         this.terminate = () => { job.stopped = true; stop(); };
         this.addEventListener('message', event => {
+          if (event.data.preview) {
+            if (job === window.jobs[0]) {
+              event.stopImmediatePropagation();
+              window.releasePreview = this.onmessage.bind(this, event);
+            }
+            return;
+          }
           job.done = true;
           if (job === window.jobs[0]) {
             event.stopImmediatePropagation();
@@ -204,7 +212,7 @@ it('cancels superseded drawings, keeps the camera local and supports hosts witho
   await page.evaluate(data => window.__setCircuitData(data), schematicOnly('scl'));
   const drawing = page.locator('[data-schematic]');
   await drawing.waitFor();
-  await page.evaluate(() => window.releaseDrawing());
+  await page.evaluate(() => { window.releaseDrawing(); window.releasePreview(); });
   await drawing.dblclick();
   const pins = await drawing.locator('text').allTextContents();
   assert.ok(pins.includes('scl') && !pins.includes('sda'), JSON.stringify(pins));
