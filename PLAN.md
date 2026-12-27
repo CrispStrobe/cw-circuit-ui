@@ -131,9 +131,6 @@ Known structural limits (do not chase them):
 
 ## Other lanes of this repo (owned elsewhere; read their docs first)
 
-- **UI-20 wired 386DX IRQ7** (Codex, 2026-12-27). Add a guest-driven
-  interrupt printing lesson to Controller and bwc, with acknowledgement
-  and interrupt wiring faults on saved drawings.
 - **Breadboard computers:** `docs/BREADBOARD-ROADMAP.md` UI-01..UI-20.
   Start with DIP-16 seating and the missing stack lessons.
 - **Circuit/instrument campaign:** `docs/CIRCUIT-INSTRUMENT-NEXT.md`, five

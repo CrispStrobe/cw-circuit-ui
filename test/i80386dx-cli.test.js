@@ -93,3 +93,52 @@ test('bad flags, ambiguous media and unbounded work fail before executing', () =
   assert.throws(() => run('pc-v1', {keys: 'Space', phases: '7'}), /before/);
   assert.throws(() => run('pc-v1', {solver: 'reference'}), /compiled/);
 });
+
+const irqSource = fileURLToPath(new URL('../docs/lessons/irq7.asm', import.meta.url));
+
+test('the IRQ7 demo boots exactly the editable assembly and checks the printed line', async () => {
+  const {assembleRaw} = await import('cw-board/i8086-asm.js');
+  const {createIRQ7Diskette, createBootDiskette} = await import('../src/model/i80386dx-printer.js');
+  const bytes = assembleRaw(readFileSync(irqSource, 'utf8'), 0x7c00);
+  assert.deepEqual(createIRQ7Diskette(), createBootDiskette(bytes));
+  const demo = bwc(0, 'pc-v1', '--printer-irq7');
+  assert.equal(demo.status, 'halted');
+  assert.equal(demo.postByte, 0x77);
+  assert.equal(demo.lastVector, 15);
+  assert.deepEqual(demo.printed, [...Buffer.from('IRQ7\r\n')]);
+  const rebuilt = bwc(0, 'pc-v1', '--boot-asm', irqSource, '--expect-post', '119');
+  assert.deepEqual(rebuilt, demo);
+});
+
+test('boot assembly uses the supplied program and rejects missing, empty and oversized input', t => {
+  const file = join(directory(t), 'boot.asm');
+  writeFileSync(file, 'cli\nmov al,0abh\nout 80h,al\nhlt\n');
+  const result = bwc(0, 'pc-vga-v1', '--boot-asm', file, '--expect-post', '0xab');
+  assert.equal(result.status, 'halted');
+  assert.equal(result.postByte, 0xab);
+  writeFileSync(file, '; empty\n');
+  assert.match(bwc(2, 'pc-v1', '--boot-asm', file), /1 to 510 bytes/);
+  writeFileSync(file, 'db ' + Array(511).fill('1').join(','));
+  assert.match(bwc(2, 'pc-v1', '--boot-asm', file), /1 to 510 bytes/);
+  writeFileSync(file, ' '.repeat(65537));
+  assert.match(bwc(2, 'pc-v1', '--boot-asm', file), /64 KiB/);
+  assert.match(bwc(2, 'pc-v1', '--boot-asm'), /needs a value/);
+});
+
+test('printer demos and user media are mutually exclusive', () => {
+  for (const other of [{'printer-demo': true}, {diskette: 'a.img'}, {'boot-asm': irqSource}]) {
+    assert.throws(() => run('pc-v1', {'printer-irq7': true, ...other}), /one diskette/);
+  }
+  assert.throws(() => run('memory-v1', {'printer-irq7': true}), /PC lesson/);
+  assert.deepEqual(run('pc-vga-v1', {'printer-irq7': true, phases: '25'}).errors, []);
+});
+
+test('the guest reports unavailable paper and an offline printer on the PC screen', () => {
+  for (const printer of ['offline', 'empty']) {
+    const result = run('pc-v1', {printer, 'printer-irq7': true, 'expect-post': '0xe2', 'expect-print': ''});
+    assert.equal(result.status, 'halted');
+    assert.deepEqual(result.errors, []);
+    assert.match(Buffer.from(result.serial).toString(), /Printer busy/);
+  }
+  assert.throws(() => run('pc-v1', {printer: 'off'}), /online, offline or empty/);
+});

@@ -19,7 +19,12 @@ function PrinterPanel({display, de, saveImage, insert}) {
         {!paper && (de ? ' · Papier fehlt' : ' · Out of paper')}
       </summary>
       <div style={{display: 'flex', alignItems: 'center', gap: 8, overflowX: 'auto', whiteSpace: 'nowrap'}}>
-        <button type="button" onClick={insert}>{de ? 'Demodiskette einlegen' : 'Insert demo disk'}</button>
+        <button type="button" onClick={() => insert(display.insertPrinterDemo)}
+          title={de ? 'Tastatureingaben über INT 17h drucken' : 'Print typed keys through INT 17h'}>
+          {de ? 'Tastaturdemo' : 'Typing demo'}</button>
+        {display.insertIRQ7Demo && <button type="button" onClick={() => insert(display.insertIRQ7Demo)}
+          title={de ? 'Drucken per Interrupt. ACK# und IRQ7 prüfen.' : 'Print by interrupt. Test ACK# and IRQ7.'}>
+          {de ? 'IRQ7-Demo' : 'IRQ7 demo'}</button>}
         <label><input type="checkbox" checked={online}
           onChange={event => display.setPrinter({online: event.target.checked})} /> Online</label>
         <label><input type="checkbox" checked={paper}
@@ -32,8 +37,8 @@ function PrinterPanel({display, de, saveImage, insert}) {
       {dropped > 0 && <div role="status">{de ? 'Nur die letzten 64 KiB sind gespeichert.' : 'Only the last 64 KiB are retained.'}</div>}
       {total ? <pre ref={preview} style={{margin: '4px 0', padding: 6, maxHeight: '7em', overflow: 'auto',
         color: '#202632', background: '#fffdf5'}}>{sheet.preview}</pre> :
-        <div>{de ? 'Demo einlegen, Start drücken und ins Bild klicken. Eingaben werden gedruckt. Esc hält an.' :
-          'Insert the demo disk, press Run and click the screen. Type to print. Esc halts.'}</div>}
+        <div>{de ? 'Demo wählen und starten. Zum Tippen ins Bild klicken. Esc hält an. IRQ7 druckt eine Zeile automatisch.' :
+          'Choose a demo and press Run. Click the screen to type or Esc to halt. IRQ7 prints one line automatically.'}</div>}
     </details>
   );
 }
@@ -162,8 +167,8 @@ export function Wired386DXPicture({display, lang, fit = false}) {
         </>}
       </div>}
       {display.onPaper && <PrinterPanel display={display} de={de} saveImage={saveImage}
-        insert={() => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
-          'Stop the PC before inserting the demo.', display.insertPrinterDemo)} />}
+        insert={action => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
+          'Stop the PC before inserting the demo.', action)} />}
       {demo && <div style={{marginBottom: 4}}>{de ?
         'VGA-Farbbalken · Start drücken, ins Bild klicken und eine Taste für neue Farben drücken. Esc hält an.' :
         'VGA color bars · Run, click the screen and press a key to change colors. Esc halts.'}</div>}

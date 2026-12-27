@@ -166,7 +166,7 @@ The built-in demos use original boot sectors. Bring your own OS image.
 ## Print from the CGA or VGA PC
 
 1. Stop the PC. Expand **LPT1 · Printer** in Controller and select
-   **Insert demo disk**. The diskette box keeps your previous image.
+   **Typing demo**. The diskette box keeps your previous image.
 2. Press **Run** and click the screen. The guest prints `LPT1`, then
    sends each typed character to the printer using BIOS INT 17h.
    Enter prints a carriage return and line feed. Esc halts the guest.
@@ -185,6 +185,44 @@ Run `node scripts/verify-i80386dx-printer.mjs` to boot saved drawings in
 the CLI. Cutting STROBE# prevents the printer from accepting bytes. Swapping
 PD0 and PD1 changes the printed header to `LPT2` and changes the control
 bytes too. The guest runs the same code in all three cases.
+
+## Print by interrupt
+
+Stop either PC, open **LPT1 · Printer**, choose **IRQ7 demo**, then press
+**Run**. Clear old paper first if you want to inspect just this run. The PC
+prints `IRQ7` followed by CR and LF. The interrupt handler sends a byte at a
+time. Enabling interrupts at port 37Ah requests the first byte. Each rising
+edge on ACK# requests the next one. Only the seventh interrupt, after the
+line feed, reports success. The guest shows a message and halts even if a
+wire is missing.
+
+Change one connection at a time, then restart with the same diskette.
+
+| Wiring or setting | POST | New paper | What the guest observed |
+| --- | --- | --- | --- |
+| Stock PC, online with paper | 77h | One complete line | Final acknowledgement arrived |
+| Connect PIC IR7 to ground instead of LPT IRQ7 | E0h | Empty | No first interrupt |
+| Disconnect STROBE# | E1h | Empty | No second interrupt |
+| Disconnect ACK# | E1h | `I` | First byte printed, no second interrupt |
+| Switch off Online or Paper | E2h | Empty | Printer busy |
+
+The two E1h cases show why the paper matters. The CPU sees the same timeout
+in both cases. The paper tells you whether the byte reached the printer.
+
+Run the same guest from the terminal or edit [irq7.asm](lessons/irq7.asm)
+and try another line. Use 16-bit assembly at 0000:7C00. The command accepts
+up to 64 KiB of UTF-8 source and 1 to 510 bytes of code, adds the boot
+signature and places the sector on a blank 360 KiB diskette in memory.
+
+```sh
+node bin/bwc.mjs wired386 pc-v1 --printer-irq7
+node bin/bwc.mjs wired386 pc-vga-v1 --boot-asm docs/lessons/irq7.asm --expect-post 0x77
+node bin/bwc.mjs wired386 pc-v1 --printer-irq7 --printer empty --expect-post 0xe2 --expect-print ''
+```
+
+A completed `--printer-irq7` run checks both the success byte and the exact
+line by default. To test a fault, give the expected POST and paper bytes
+explicitly. A partial `--phases` capture checks only explicit expectations.
 
 ## Run a drawing from the terminal
 

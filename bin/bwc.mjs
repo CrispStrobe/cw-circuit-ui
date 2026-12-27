@@ -126,7 +126,7 @@ const valueFlags = new Set(['-o', '--to', '--render', '--profile', '--observatio
 const wired386 = cmd === 'wired386' ? await import('./wired386.mjs') : null;
 if (wired386) {
   valueFlags.clear();
-  for (const flag of wired386.wired386Options) if (flag !== 'printer-demo') valueFlags.add('--' + flag);
+  for (const flag of wired386.wired386Options) if (!wired386.wired386Switches.includes(flag)) valueFlags.add('--' + flag);
 }
 const repeatFlags = new Set(['scope', 'meter', 'observe', 'current', 'ac-couple']);
 for (let i = 1; i < args.length; i++) {
@@ -207,8 +207,8 @@ const usage = () => {
   console.log('bwc — circuit workshop CLI\n'
     + '  bwc info    <file>\n'
     + '  bwc wired386 <lesson|drawing.json> [--save drawing.json] [--phases n] [--trace n] [--solver compiled|reference]\n'
-    + '              [--serial text] [--diskette raw.img | --printer-demo] [--hard-disk raw.img]\n'
-    + '              [--keys KeyA,Enter,Escape] [--key-phase n] [--frame out.ppm] [--expect-post 0x5a] [--expect-print text]\n'
+    + '              [--serial text] [--diskette raw.img | --boot-asm boot.asm | --printer-demo | --printer-irq7] [--hard-disk raw.img]\n'
+    + '              [--keys KeyA,Enter,Escape] [--key-phase n] [--frame out.ppm] [--expect-post 0x5a] [--printer online|offline|empty] [--expect-print text]\n'
     + '              lessons: memory-v1, com1-echo-v1, timer-irq-v1, cga-rings-v1, pc-v1, pc-vga-v1\n'
     + '  bwc op      <file> [--kcl [--json]] [--derive-junctions]\n'
     + '  bwc dc-sweep <file> --source V1 --from -1 --to 1 --points 201\n'
@@ -323,7 +323,8 @@ switch (cmd) {
     try {
       if (positional.length !== 1) die('wired386 needs one lesson name or drawing.json');
       const engine = await import(join(engineDir(), 'src/experimental/i80386dx-memory-board.js'));
-      const result = wired386.runWired386(file, opts, engine);
+      const assembler = opts['boot-asm'] ? await import(join(engineDir(), 'src/i8086-asm.js')) : null;
+      const result = wired386.runWired386(file, opts, engine, assembler?.assembleRaw);
       console.log(JSON.stringify(result));
       if (result.errors?.length) process.exitCode = 1;
     } catch (error) { die(error.message); }

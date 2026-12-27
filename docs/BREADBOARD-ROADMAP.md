@@ -230,7 +230,10 @@ can use the existing meters and scopes before the P4 extensions.
   The [wired386 command](I80386DX-WIRED-LESSON.md#run-a-drawing-from-the-terminal)
   boots saved drawings, checks POST and peripheral bytes, and records the
   first bus events and final screen for comparisons across wiring edits.
-  **Next** — exercise IRQ7-driven printing, byte lanes, ISA arbitration, LOCK# and pipelining
+  The [IRQ7 boot lesson](I80386DX-WIRED-LESSON.md#print-by-interrupt)
+  checks the printer handshake on both PC drawings. Run its assembly with
+  `bwc wired386 pc-v1 --boot-asm docs/lessons/irq7.asm`.
+  **Next** — exercise byte lanes, ISA arbitration, LOCK# and pipelining
   with editable examples and trace checks for W386-08–09.
   **Done when** the editor reproduces ordered ownership transitions and
   identifies a missing acknowledgement for each supported profile. W386-10–12

@@ -1,14 +1,16 @@
 import {readFileSync, statSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {pcScanCodes} from '../src/model/pc-scan-codes.js';
-import {createPrinterDiskette} from '../src/model/i80386dx-printer.js';
+import {createBootDiskette, createIRQ7Diskette, createPrinterDiskette} from '../src/model/i80386dx-printer.js';
 import {
   createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, hardDiskGeometry, hasWired386DXPrinter, isWired386DXPCProfile,
   wired386DXProfile, WIRED_386DX_MEMORY, WIRED_386DX_COM1, WIRED_386DX_IRQ, WIRED_386DX_CGA, WIRED_386DX_PC, WIRED_386DX_VGA_PC
 } from '../src/model/i80386dx-wired-lesson.js';
 
 const profiles = [WIRED_386DX_MEMORY, WIRED_386DX_COM1, WIRED_386DX_IRQ, WIRED_386DX_CGA, WIRED_386DX_PC, WIRED_386DX_VGA_PC];
-const pcFlags = ['diskette', 'hard-disk', 'keys', 'key-phase', 'printer-demo', 'expect-print'];
+const diskSources = ['diskette', 'boot-asm', 'printer-demo', 'printer-irq7'];
+export const wired386Switches = ['printer-demo', 'printer-irq7'];
+const pcFlags = [...diskSources, 'printer', 'hard-disk', 'keys', 'key-phase', 'expect-print'];
 export const wired386Options = [...pcFlags, 'save', 'phases', 'trace', 'solver', 'serial', 'frame', 'expect-post'];
 
 function number(value, name, max, min = 1) {
@@ -41,10 +43,18 @@ function frameInfo(picture, path) {
   return {width, height, sha256};
 }
 
-export function runWired386(source, opts, engine) {
+function assembleDisk(file, assembleRaw) {
+  const bytes = read(file, stat => {
+    if (stat.size > 65536) throw new Error('Boot assembly exceeds 64 KiB');
+  });
+  const source = new TextDecoder('utf-8', {fatal: true}).decode(bytes);
+  return createBootDiskette(assembleRaw(source, 0x7c00));
+}
+
+export function runWired386(source, opts, engine, assembleRaw) {
   for (const key of Object.keys(opts)) {
     if (!wired386Options.includes(key)) throw new Error('Unknown wired386 option --' + key);
-    if (key !== 'printer-demo' && ((!opts[key] && key !== 'expect-print') || opts[key].startsWith('--'))) throw new Error('--' + key + ' needs a value');
+    if (!wired386Switches.includes(key) && ((!opts[key] && key !== 'expect-print') || opts[key].startsWith('--'))) throw new Error('--' + key + ' needs a value');
   }
   const make = engine.createI80386DXMemoryBoard;
   const stock = profiles.includes(source);
@@ -67,8 +77,11 @@ export function runWired386(source, opts, engine) {
   if (!pc && pcFlags.some(key => opts[key] !== undefined)) throw new Error('Disk, printer and keyboard options need a PC lesson');
   if (opts.serial && !uart) throw new Error('--serial needs the COM1 lesson');
   if (opts.frame && !video) throw new Error('--frame needs a video lesson');
-  if (opts['printer-demo'] && opts.diskette) throw new Error('Choose one diskette or the printer demo');
-  if ((opts['printer-demo'] || opts['expect-print'] !== undefined) && !printer) throw new Error('The PC has no wired printer');
+  const disks = diskSources.filter(key => opts[key]);
+  if (disks.length > 1) throw new Error('Choose one diskette, boot assembly or printer demo');
+  const irq7 = opts['printer-irq7'];
+  if (opts.printer && !['online', 'offline', 'empty'].includes(opts.printer)) throw new Error('--printer needs online, offline or empty');
+  if ((opts.printer || irq7 || opts['printer-demo'] || opts['expect-print'] !== undefined) && !printer) throw new Error('The PC has no wired printer');
   const solver = opts.solver ?? 'compiled';
   if (!['compiled', 'reference'].includes(solver) || (video && solver !== 'compiled')) {
     throw new Error('Choose compiled or reference for a short lesson. Video requires compiled wiring.');
@@ -94,15 +107,19 @@ export function runWired386(source, opts, engine) {
   // The built-in VGA disk waits for INT 16h after each frame. It has no
   // terminal halt until Escape. A caller requesting an exact window can
   // still run straight through this input wait.
-  const colorBars = profile === WIRED_386DX_VGA_PC && !opts.diskette && !opts['printer-demo'] && !opts['hard-disk'];
+  const colorBars = profile === WIRED_386DX_VGA_PC && !disks.length && !opts['hard-disk'];
   const board = createI80386DXLessonRunner(doc, make, {
     netBackend: solver, createCircuitBoard: engine.createI80386DXCircuitBoard,
     createEchoROM: engine.createI80386DXCOM1EchoROM, createInterruptROM: engine.createI80386DXTimerInterruptROM,
     createCGAROM: engine.createI80386DXCGARingsROM,
-    diskette: opts['printer-demo'] ? createPrinterDiskette() : opts.diskette ? read(opts.diskette, disketteGeometry) : undefined,
+    diskette: irq7 ? createIRQ7Diskette() : opts['boot-asm'] ? assembleDisk(opts['boot-asm'], assembleRaw) :
+      opts['printer-demo'] ? createPrinterDiskette() : opts.diskette ? read(opts.diskette, disketteGeometry) : undefined,
     hardDisk: opts['hard-disk'] ? read(opts['hard-disk'], hardDiskGeometry) : undefined
   });
   board.stepPhase({reset: true});
+  if (opts.printer && !board.setPrinter({online: opts.printer !== 'offline', paper: opts.printer !== 'empty'})) {
+    throw new Error('Unable to set printer switches');
+  }
   let state = board.snapshot();
   let sent = 0, status = 'limit';
   const serial = [], printed = [], trace = [], errors = [];
@@ -137,8 +154,12 @@ export function runWired386(source, opts, engine) {
   if (!opts.phases && status === 'limit') errors.push('Phase limit reached');
   if (scans.length) errors.push('Keyboard input still pending');
   if (input.length && !input.equals(Buffer.from(serial))) errors.push('COM1 echo mismatch');
-  if (opts['expect-print'] !== undefined && !Buffer.from(opts['expect-print']).equals(Buffer.from(printed))) errors.push('LPT1 output mismatch');
-  if (opts['expect-post'] && Number(opts['expect-post']) !== state.postByte) errors.push('POST byte mismatch');
+  // A deliberately short capture can stop before the first interrupt.
+  const checkDemo = irq7 && status === 'halted';
+  const post = opts['expect-post'] ?? (checkDemo ? 0x77 : undefined);
+  const line = opts['expect-print'] ?? (checkDemo && Number(post) === 0x77 ? 'IRQ7\r\n' : undefined);
+  if (line !== undefined && !Buffer.from(line).equals(Buffer.from(printed))) errors.push('LPT1 output mismatch');
+  if (post !== undefined && Number(post) !== state.postByte) errors.push('POST byte mismatch');
   const {cs, eip, retired, interruptCount, lastVector} = state.cpu;
   return {...info, solver, status, phases: state.phases, postByte: state.postByte, cs, eip, retired, interruptCount, lastVector,
     serial, printed, trace, frame: video ? frameInfo(board.renderDisplay(), opts.frame) : null, errors};

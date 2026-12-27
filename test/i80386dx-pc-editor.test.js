@@ -540,3 +540,40 @@ test('disk geometry can be checked before reading an entire File', () => {
   assert.throws(() => hardDiskGeometry({size: 2 ** 32}), /cylinders/);
   assert.throws(() => disketteGeometry({size: 516096}), /diskette/);
 });
+
+test('printer demos survive a wiring edit without replacing a user disk or duplicating a demo', () => {
+  const box = createDisketteBox();
+  const connect = () => createWired386DXSession(WIRED_386DX_PC, box, {current: {}}, true);
+  const own = diskette(88);
+  const {display} = connect();
+  assert.ok(display.insertDiskette(own, 'IRQ7.img'));
+  assert.ok(display.insertIRQ7Demo());
+  assert.equal(box.inserted, 'IRQ7.img (2)');
+  assert.ok(display.insertPrinterDemo());
+  const next = connect();
+  assert.ok(next.display.insertIRQ7Demo());
+  assert.equal(box.inserted, 'IRQ7.img (2)');
+  assert.ok(next.display.insertPrinterDemo());
+  assert.deepEqual(box.names, ['IRQ7.img', 'IRQ7.img (2)', 'LPT1.img']);
+  assert.deepEqual(box.imageOf('IRQ7.img'), own);
+});
+
+for (const profile of [WIRED_386DX_PC, WIRED_386DX_VGA_PC]) {
+  test(profile + ' prints by IRQ7 and waits for the last ACK before reporting success', () => {
+    const doc = createI80386DXLesson(createBoard, {profile});
+    const box = createDisketteBox();
+    const session = createWired386DXSession(profile, box, {current: {}}, true);
+    assert.ok(session.display.insertIRQ7Demo());
+    assert.equal(session.display.disks().demo, false);
+    const run = launch(doc, {diskette: box.image, ...session.printerOptions()});
+    session.stop = run.stop;
+    assert.equal(session.display.insertIRQ7Demo(), false);
+    run.until(() => run.receipts.at(-1)?.status === 'halted');
+    const state = run.board.snapshot();
+    assert.equal(state.cpu.lastVector, 15);
+    assert.equal(state.postByte, 0x77);
+    assert.equal(state.pic.isr, 0);
+    assert.equal(state.printer.printed, 6);
+    assert.deepEqual([...session.display.exportPaper()], [...Buffer.from('IRQ7\r\n')]);
+  });
+}

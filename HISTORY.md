@@ -4,6 +4,18 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX printer interrupts (2026-12-27)
+
+- **UI-20** added [IRQ7 printing](docs/I80386DX-WIRED-LESSON.md#print-by-interrupt)
+  to both PC displays and `bwc wired386`. The guest distinguishes a missing
+  interrupt, a missing acknowledgement and an unavailable printer. Rewiring
+  keeps both demo disks and any user images in the drive box.
+- The CLI assembles an editable boot sector with `--boot-asm`. The printer
+  demo test compares the Controller disk with the assembled lesson. The
+  wiring probe checks the accepted bytes and POST on edited drawings.
+- This lesson needs the cw-board fix for a pending LPT1 edge when a 387
+  is present. Adopt the fixed engine before shipping the lesson.
+
 ## Wired 386DX from the terminal (2026-12-27)
 
 - **UI-20** added [bwc wired386](docs/I80386DX-WIRED-LESSON.md#run-a-drawing-from-the-terminal)

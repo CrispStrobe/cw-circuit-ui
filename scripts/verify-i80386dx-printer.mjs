@@ -5,7 +5,7 @@ import {createI80386DXMemoryBoard, createI80386DXCircuitBoard} from 'cw-board/ex
 import {Circuit} from '../src/model/circuit.js';
 import {createI80386DXLesson, WIRED_386DX_PC} from '../src/model/i80386dx-wired-lesson.js';
 import {startI80386DXLessonExecution} from '../src/model/i80386dx-lesson-execution.js';
-import {createPrinterDiskette} from '../src/model/i80386dx-printer.js';
+import {createIRQ7Diskette, createPrinterDiskette} from '../src/model/i80386dx-printer.js';
 
 const expected = [...Buffer.from('LPT1\r\na\r\n')];
 for (const mode of ['stock', 'cut', 'crossed']) {
@@ -40,4 +40,29 @@ for (const mode of ['stock', 'cut', 'crossed']) {
   const cross = byte => (byte & 0xfc) | ((byte & 1) << 1) | ((byte & 2) >> 1);
   assert.deepEqual(output, mode === 'cut' ? [] : mode === 'crossed' ? expected.map(cross) : expected);
   console.log(mode, receipt.phases, 'phases, printer bytes', JSON.stringify(output));
+}
+
+// The interrupt handler waits for the next ACK before sending another byte.
+// Keep the disk identical and change only one connection in each drawing.
+for (const [signal, post, line] of [
+  ['irq7', 0xe0, ''], ['strobe_n', 0xe1, ''], ['ack_n', 0xe1, 'I']
+]) {
+  const drawing = createI80386DXLesson(createI80386DXMemoryBoard, {profile: WIRED_386DX_PC});
+  const wire = drawing.wires.find(({from}) => from.terminal === signal);
+  assert.ok(wire);
+  if (signal === 'irq7') wire.from = {part: 'inputs', terminal: 'gnd'};
+  else drawing.wires.splice(drawing.wires.indexOf(wire), 1);
+  const doc = Circuit.fromJSON(JSON.parse(JSON.stringify(drawing))).toJSON();
+  const frames = [], bytes = [];
+  let time = 0, receipt;
+  const control = startI80386DXLessonExecution(doc, createI80386DXMemoryBoard, r => { receipt = r; }, {
+    createCircuitBoard: createI80386DXCircuitBoard,
+    diskette: createIRQ7Diskette(), onPrint: chunk => bytes.push(...chunk),
+    now: () => time += 50, schedule: fn => frames.push(fn), cancel: () => {}
+  });
+  for (let frame = 0; frame < 16 && control.isRunning(); frame++) frames.shift()();
+  assert.equal(receipt.status, 'halted', JSON.stringify(receipt));
+  assert.equal(receipt.postByte, post, signal);
+  assert.deepEqual(bytes, [...Buffer.from(line)], signal);
+  console.log(signal, 'POST', post.toString(16), 'printer bytes', JSON.stringify(bytes));
 }
