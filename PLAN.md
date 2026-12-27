@@ -6,32 +6,23 @@ schematic and interop lanes (oracles, gate, landing rules) is `AGENTS.md`;
 machine paths are in the gitignored `DEV.md`. Claim a lane here before you
 start; move it to `HISTORY.md` when it lands.
 
-## State (2026-12-26)
+## State (2026-12-27)
 
-- **Schematics:** 2,547 corpus sheets. Master (after #314) has 42
-  readability defects, all fixable, 2,530 sheets defect-free (257 before
-  stage 11j, 1,976 on 2026-12-19). Stage 11z (two round-3 lanes) is gating
-  toward about 18. Oracles on master b92cdb1, full gate 2026-12-26: truth
-  audit clean (only Q2, not a defect, 71 / 89 unchanged), 50 / 50 goldens
-  equivalent, O3 agreement 75 % (73 % on 12-22); on the 50 golden circuits
-  ours have 6 defects, the hand drawings 38 (16 vs 38 on 12-22); op-amp
-  idiom shape 26 / 34 (76.5 %, unchanged), corpus idiom shape 409 / 605
-  (67.6 %, first measured). Per-stage ledger:
-  `docs/SCHEMATIC-READABILITY-PLAN.md` (stages 1 to 11z). Full gates run on
-  a Kaggle CPU kernel in about 20 min since the line-rules router (`DEV.md`
-  says how). Gallery counts only: check imported pins separately in the
-  designer (SCHEM-PARITY, 2026-12-26).
+- **Schematics** on 2,547 corpus sheets have 15 readability defects
+  (13 broken pairs, two crossings), all fixable. 2,540 sheets are clear.
+  The full gate on `54d395ae` passed the truth audit with the same Q2
+  census (89 leads on 71 sheets) and all 50 electrical comparisons.
+  O3 agreement was 75%. The floor comparison counted two defects on the
+  generated drawings and 40 on the hand drawings. The #322 survey with
+  follower and comparator counted found 52 / 55 op-amp shapes and
+  435 / 626 shapes overall. See the [ledger](docs/SCHEMATIC-READABILITY-PLAN.md)
+  for measurements and the [SVG readback](docs/SCHEMATIC-AUDIT.md#saved-svg-readback)
+  for checking imports separately.
 - **Interop:** every exporter round-trips the sample exactly (KiCad sch/net,
   EAGLE, EasyEDA, SPICE, LTspice, Wokwi, Circuit JSON); importers never drop
   an unknown part (`generic_ic`).
 
 ## Lanes in progress
-
-- **SCHEM-VISIBLE** (Codex, 2026-12-27). Check connectivity in saved SVGs
-  independently of pin net IDs, including imported chips and long headers.
-  Improve machine wiring on sheets above 60 symbols and visually review
-  switch banks and awkward routes. Coordinate with the separate watch
-  work on smaller sheets. Keep the existing scores and electrical checks.
 
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
@@ -49,25 +40,22 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    looping round its part), `longPairs` (a two-pin wire over 800 px: glue
    far from its pin), `unitsApart` (a split chip's supply box over 400 px
    from its units). Then fix by them, each a candidate judged on cost.
-   Stage 11x-watch (branch lane/watch-counts, gating): faceTurn, nearWatched,
+   Stage 11x-watch (#319): faceTurn, nearWatched,
    unitsNear as final-drawing tries kept on cost <= and a falling watch
    count; on the 182 sheets <= 60 symbols with a watch count backtracks
    239 -> 106, longPairs 38 -> 20, unitsApart 37 -> 7, defects unchanged.
    Left: loops that are the circuit (followers, latches), whole chips, the
    6502/Z80 glue gates, the machines (> 60 symbols get no tries).
-2. **The last defects** (about 18 after 11z): glue outputs to other blocks
-   on pc117 / pc118 (inv2 -> buffer /OE, and3 / and4 -> register clocks),
-   pc118's carry wire between two adders in one column, pc110's inv3
-   overflow; z80-bench cpu.clk -> acia.e, i8086 ppi86.csb -> deci.y3b,
-   lab-astable-tone. Most are structural in the current placement; see the
-   "still open" notes of stages 11x-small-3 and 11x-machines-3.
-3. **Check the exported drawing against the imported circuit.** Include
-   schematic-only pins and long headers. Compare visible connectivity
-   through copper, junctions and labels independently of pin net IDs.
-   Keep the private reference sheets outside the repository.
-   - Also review the upright resistors on pc98 (ra1) and pc99 visually.
-     Both now score zero. Check that the signal lead faces the switch
-     row without passing an adjacent pin before changing placement.
+2. **The last 15 defects.** Eleven are on pc110 (3), pc117 (4) and
+   pc118 (4). Inspect the remaining glue outputs and the carry between
+   stacked adders. The other four are on both z80-bench drawings,
+   i8086-blink and lab-astable-tone. See stages 11x-small-3,
+   11x-machines-3 and the machine pin follow-up. Separately, review
+   the two optical arrows crossing on lab-led-heat-light.
+3. **Dense imports.** Check the cost of many pins on a few chips. A
+   schematic with four large connectors can take longer to draw than a
+   much larger sheet. Measure variants per sheet and keep checking saved
+   connections with the [SVG readback](docs/SCHEMATIC-AUDIT.md#saved-svg-readback).
 4. **Multi-unit chips: the rest (stage 11t landed the split).**
    `src/model/schematic-units.js` draws each fully wired section as its own
    triangle or gate (U1A, U1B), the supply on unit A of an op-amp or on a
@@ -118,8 +106,9 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
      chain when all at once costs a defect): 29 -> 23. Left: 23 on 16
      sheets, mostly gate -> gate inside a package (a gate unit is a box,
      not a two-lead part) and wipers (three pins).
-   - The optical arrow crosses bodies when emitter and receiver sit apart
-     (lab-colour-sensor): pull them together in placement.
+   - On lab-led-heat-light two dashed arrows cross each other. Check
+     conflicts between optical paths as well as intervening bodies.
+     On lab-lens-focus check the short arrow beside the sensor name.
    - Measure each with a new scorer class first (count per sheet), then fix.
 
 Known structural limits (do not chase them):

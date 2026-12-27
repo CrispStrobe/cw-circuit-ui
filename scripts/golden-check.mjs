@@ -172,18 +172,27 @@ export function localPins(projSym, gSym) {
     place(R, 'right');
     return out;
   }
-  // A placement-flipped two-terminal part (stage 4) is the same part turned
-  // 180 degrees; the golden's model is the unflipped pinout. An upright part
-  // (stage 6b, `rot` 90/270) is turned back first: the golden applies its
-  // own `rot` to the flat pinout.
-  const m = projSym.flipped ? -1 : 1;
-  const unflip = { left: 'right', right: 'left' };
-  const back = (x, y) => projSym.rot === 90 ? [y, -x] : projSym.rot === 270 ? [-y, x] : [x, y];
-  const unturn = { top: projSym.rot === 90 ? 'left' : 'right', bottom: projSym.rot === 90 ? 'right' : 'left' };
+  // Recover the unplaced symbol before applying the reference drawing's
+  // own transform. Placement mirrors on both axes before the quarter-turn,
+  // so undo the turn first, for the pin and its outward normal alike.
+  const sides = ['right', 'bottom', 'left', 'top'];
+  const turns = (projSym.rot || 0) / 90;
   return projSym.pins.map(p => {
-    const [lx, ly] = back(p.x - projSym.x, p.y - projSym.y);
-    const side0 = projSym.rot ? (unturn[p.side] ?? p.side) : p.side;
-    return { name: p.name, side: projSym.flipped ? (unflip[side0] ?? side0) : side0, x: m * lx, y: ly };
+    let x = p.x - projSym.x, y = p.y - projSym.y;
+    let side = p.side;
+    for (let i = 0; i < turns; i++) {
+      [x, y] = [y, -x];
+      side = sides[(sides.indexOf(side) + 3) % 4];
+    }
+    if (projSym.flipped) {
+      x = -x;
+      side = ({left: 'right', right: 'left'})[side] ?? side;
+    }
+    if (projSym.vflipped) {
+      y = -y;
+      side = ({top: 'bottom', bottom: 'top'})[side] ?? side;
+    }
+    return {name: p.name, side, x, y};
   });
 }
 

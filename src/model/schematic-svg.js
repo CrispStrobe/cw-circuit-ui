@@ -15,7 +15,8 @@
 import { wireEndpoint, isBoardEndpoint } from './wire-endpoints.js';
 
 import { projectSchematic } from './schematic-projection.js';
-import { shapeFor, placedShape, portGlyph, opticalArrow, portShowsText, kindCaption } from './schematic-symbols.js';
+import { opticalRoute } from './schematic-optical.js';
+import { shapeFor, placedShape, portGlyph, portShowsText, kindCaption } from './schematic-symbols.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -152,12 +153,12 @@ export function renderSchematicSvgFromProjection(p, opts = {}) {
     out.push('<circle cx="' + j.x + '" cy="' + j.y + '" r="2.4" fill="' + STROKE + '"/>');
   }
   for (const link of p.opticalLinks || []) {
-    const sym = (id) => (p.symbols || []).find(s => s.id === id);
-    const arrow = sym(link.from) && sym(link.to) && opticalArrow(sym(link.from), sym(link.to));
+    const arrow = opticalRoute(p, link, opts);
     if (!arrow) continue;
-    const [x1, y1, x2, y2] = arrow.shaft;
-    out.push('<g stroke="' + LABEL + '" stroke-width="1.2" fill="none"><line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2
-      + '" stroke-dasharray="5 3"/>' + arrow.head.map(([a, b, c, d]) => '<line x1="' + a + '" y1="' + b + '" x2="' + c + '" y2="' + d + '"/>').join('') + '</g>');
+    const line = ([x1, y1, x2, y2], dash) => '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2
+      + '" y2="' + y2 + '"' + (dash ? ' stroke-dasharray="5 3"' : '') + '/>';
+    out.push('<g stroke="' + LABEL + '" stroke-width="1.2" fill="none">'
+      + arrow.shafts.map(seg => line(seg, true)).join('') + arrow.head.map(seg => line(seg, false)).join('') + '</g>');
   }
   for (const label of p.netLabels || []) {
     const glyph = portGlyph(label).map(([x1, y1, x2, y2]) => '<line x1="' + x1 + '" y1="' + y1

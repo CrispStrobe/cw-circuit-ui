@@ -2226,3 +2226,70 @@ change can reach) against the master rows (head-11xw drawings):
 - Left: lab-precision-rectifier's follower (its output joins the other
   unit's input and a diode: the load stays left); lab-opamp-blinker's
   divider and lab-window-comparator's switch (no op-amp template).
+
+### Machine pins and optical paths (2026-12-27)
+
+Two different faults called for different checks.
+
+* When a bus has more signals for one face than there are pin rows,
+  assigning all the pins before placement can send the last pair around
+  the package. Wait until shunts have moved and the machine search has
+  selected a drawing. Add just the missing rows in available space,
+  keeping the order of the opposite pins. In a vertical stack a clock
+  can instead trade rows with a corner power port. Try at most two
+  layouts, only on machines of at least 70 symbols with a remaining
+  defect. Require a strictly cheaper drawing and guard each defect
+  class, backtracks and long pairs. Split units are excluded.
+  `noMachinePins` disables the pass. Explicit layouts stay single unless
+  the probe opts in.
+* A dashed light path can pass through several parts on a sheet with a
+  zero defect score. For the 13 links on 12 optical sheets, testing the
+  actual SVG lines (including arrowheads) against other bodies found
+  five blocked paths through seven bodies. The panel and export now use
+  the same one-bend search around bodies, names, net labels and power
+  glyphs. The same check found zero blocked paths. Clear links keep their
+  straight shafts. If a sheet has no clear candidate the old arrow remains.
+  `noOpticalDetour` gives the original geometry. There is no electrical
+  routing or scoring change for these links.
+
+| Machine | Broken pairs | Crossings | Extra layouts | Restored connection |
+| --- | ---: | ---: | ---: | --- |
+| pc110 | 3 → 2 | 1 | 1 | ram.o3 to inv3.4a |
+| pc117 | 5 → 4 | 0 | 2 | and4.2y to oreg.clk |
+| pc118 | 5 → 4 | 0 | 1 | breg_h.q3 to xorb_h.4a |
+
+The three reviewed exports have no symbol overlaps or through-body wires.
+The fourth RAM line jogs around a shunt label, the clock comes around the
+right of the stack and all four register lines run straight. Both machine
+tests fail with the pass off. The optical test fails with detours off.
+
+A review of ten zero-defect optical sheets found a remaining interaction
+between two light paths on lab-led-heat-light. On the landed watch layout,
+pc98 led1 to rl1 runs straight and the pc98 and pc99 ra1 leads face the
+switch rows. No switch-bank override was needed.
+
+The complete default searches on pc110, pc117 and pc118 reproduced the
+reviewed SVGs byte for byte in 310, 235 and 557 seconds respectively
+(single low-priority CPU, shared load). The independent SVG readback
+matched all 474, 461 and 675 connected non-port pins.
+
+The first full run stopped at 46 / 50 electrical comparisons. For a
+generic meter the projection kept the exchanged leads but dropped the
+mirror flag. The reference reader also missed vertical reflection and
+undid rotation and reflection in the wrong order. Preserve the mirror
+and map pins and directions back into the symbol's local frame. Both
+regressions have tests. The four saved drawings also passed independent
+SVG readback. The reference files are unchanged.
+
+Full gate on `54d395ae` against the post-#322 rows (2,547 sheets):
+
+- Three sheets improved, none worsened. Just four extra layouts across
+  the gallery. The other 2,544 score rows are identical.
+- Broken pairs 16 → 13, crossings 2 → 2, all other classes zero.
+  Fixable defects 18 → 15, structural defects zero, 2,540 sheets clear.
+  Backtracks 113, long pairs 23 and separated units 15, all unchanged.
+- Truth audit clean with the same Q2 census (89 leads on 71 sheets).
+  Electrical comparison 50 / 50, O3 agreement 75%. The floor comparison
+  counted 40 defects on the hand drawings and two on the generated ones.
+- All regenerated baselines matched the reviewed files byte for byte.
+  The schematic suite passed 219 tests with zero skips.
