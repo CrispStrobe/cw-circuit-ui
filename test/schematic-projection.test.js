@@ -4,11 +4,45 @@ import './_setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Circuit, resetIds, terminalsForKind } from '../src/model/circuit.js';
-import { projectSchematic } from '../src/model/schematic-projection.js';
+import { projectSchematic, layoutCount, routeCount } from '../src/model/schematic-projection.js';
 import { FOOTPRINTS, computeLeadMap } from '../src/model/footprints.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
+
+test('dense candidates share routing work without pruning the search or reusing an old drawing', () => {
+  const parts = [0, 1, 2].map(i => ({
+    id: 'U' + i, kind: 'generic_ic', params: {},
+    terminals: [...Array.from({ length: 24 }, (_, j) => 'p' + j), 'gnd'],
+  }));
+  const nets = [0, 1, 2].map(j => ({
+    id: 'bus' + j, terminals: parts.map((p, i) => ({ part: p.id, terminal: 'p' + (j * (i + 1) + i) })),
+  }));
+  nets.push({ id: 'G', terminals: parts.flatMap(p =>
+    p.terminals.slice(9).map(terminal => ({ part: p.id, terminal }))) });
+
+  function run(noRouteReuse) {
+    const layouts = layoutCount, routes = routeCount;
+    const previews = [];
+    const result = projectSchematic(parts, nets, {
+      noRouteReuse, onFirstLayout: p => previews.push(structuredClone(p)),
+    });
+    assert.equal(previews.length, 1);
+    assert.equal(previews[0].symbols.flatMap(s => s.pins).length, 57);
+    return { result, previews, layouts: layoutCount - layouts, routes: routeCount - routes };
+  }
+  const plain = run(true), shared = run(false);
+  assert.ok(shared.routes * 2 < plain.routes, JSON.stringify([shared.routes, plain.routes]));
+  assert.equal(shared.layouts, plain.layouts);
+  assert.deepEqual(shared.result, plain.result);
+  assert.deepEqual(shared.result._flags, plain.result._flags);
+  assert.deepEqual(shared.result._layoutOpts, plain.result._layoutOpts);
+  assert.deepEqual(shared.previews, plain.previews);
+  parts[0].declName = 'NewSocket';
+  const next = run(false);
+  assert.equal(next.result.symbols[0].label, 'NewSocket');
+  assert.equal(next.routes, shared.routes);
+});
 
 const buildSeated = () => {
   resetIds();

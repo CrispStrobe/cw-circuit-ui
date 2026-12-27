@@ -79,6 +79,21 @@ describe('schematic symbol table', () => {
 });
 
 describe('headless SVG', () => {
+    test('wire and symbol clearances turn with the resistor in both directions', () => {
+        for (const rot of [0, 90, 270]) {
+            const r = {id: 'R', kind: 'resistor', x: 100, y: 100, rot, pins: []};
+            const h = [{x: 65, y: 124}, {x: 135, y: 124}];
+            const v = [{x: 78, y: 65}, {x: 78, y: 135}];
+            const p = {width: 250, height: 250, symbols: [r,
+                {...r, id: 'right', x: 148, rot: 0}, {...r, id: 'below', y: 148, rot: 90}],
+                wires: [{netId: 'H', segments: [h]}, {netId: 'V', segments: [v]}]};
+            const svg = renderSchematicSvgFromProjection(p);
+            const hits = svg.wireSymbolCrossings.filter(c => c.symbol === r.id);
+            assert.deepEqual(hits.map(c => c.netId), [rot ? 'H' : 'V']);
+            assert.deepEqual(svg.symbolOverlaps, [['R', rot ? 'below' : 'right']]);
+        }
+    });
+
     const circ = importEagle(FIXTURE);
     const r = renderSchematicSvg({ parts: circ.parts, wires: circ.wires });
 
@@ -183,6 +198,21 @@ describe('optical paths', () => {
         assert.equal(opticalRoute(drawing, link).shafts.length, 1);
         assert.equal(opticalRoute(drawing, {...link, to: 'absent'}), null);
         assert.equal(opticalRoute(drawing, {...link, to: from.id}), null);
+    });
+
+    test('a narrow gap between two rows keeps the lower light path clear of the upper one', () => {
+        const symbols = [
+            [288, 449, 'led'], [204, 99, 'phototransistor'],
+            [288, 519, 'led'], [372, 309, 'phototransistor'],
+            [372, 449, 'resistor'], [288, 309, 'resistor'],
+        ].map(([x, y, kind], id) => ({id, x, y, kind, pins: []}));
+        const p = {width: 600, height: 600, symbols};
+        const upper = opticalRoute(p, {from: 0, to: 1});
+        const lower = opticalRoute(p, {from: 2, to: 3});
+        assert.equal(upper.shafts.length, 1);
+        assert.equal(lower.shafts.length, 2);
+        // The entire lower path stays to the right of the upper emitter.
+        for (const [x1, , x2] of lower.shafts) assert.ok(Math.min(x1, x2) > symbols[0].x);
     });
 
     test('bend the light around a tall chip, keeping both legs dashed and the head at the receiver', () => {

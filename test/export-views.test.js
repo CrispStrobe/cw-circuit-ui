@@ -118,6 +118,63 @@ it('keeps schematic-only pins on screen and in the SVG, PNG and HTML report', as
   assert.deepEqual(errors, []);
 });
 
+it('previews a dense drawing while keeping both saves and the report on the final result', async () => {
+  await page.goto(`${server.url}/?examples=none`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => typeof window.__setCircuitData === 'function');
+  await page.evaluate(() => {
+    const NativeWorker = window.Worker;
+    window.renders = [];
+    window.Worker = class extends NativeWorker {
+      constructor(url, options) {
+        super(url, options);
+        if (!String(url).includes('schematic-worker')) return;
+        // Hold the real final drawing so that even a fast runner can
+        // inspect the preview. Never supply an invented layout.
+        this.addEventListener('message', event => {
+          if (event.data.preview) {
+            window.renders.push('preview');
+            window.replayPreview = this.onmessage.bind(this, event);
+          } else if (event.data.projection) {
+            event.stopImmediatePropagation();
+            window.renders.push('final');
+            window.finishDrawing = this.onmessage.bind(this, event);
+          }
+        });
+      }
+    };
+    const pins = Array.from({length: 27}, (_, i) => ({t: 'p' + i}));
+    const parts = ['A', 'B'].map((id, i) => ({
+      id, kind: 'generic_ic', params: {symbol: 'Test:Socket', pins}, x: 100 + i * 200, y: 120,
+    }));
+    const wires = pins.map(({t}) => ({from: {part: 'A', terminal: t}, to: {part: 'B', terminal: t}}));
+    window.__setCircuitData({parts, wires, fileOnly: true});
+  });
+  await page.getByLabel('Schematic view', { exact: true }).first().click();
+  const preview = page.locator('[data-schematic-preview]');
+  await preview.waitFor();
+  assert.ok((await preview.locator('text').allTextContents()).includes('p26'));
+  assert.equal(await page.locator('[data-schematic], [data-testid^=bw-schematic-save-]').count(), 0);
+  await page.waitForFunction(() => window.finishDrawing);
+  assert.deepEqual(await page.evaluate(() => window.renders), ['preview', 'final']);
+  await page.evaluate(() => { window.finishDrawing(); window.replayPreview(); });
+  await preview.waitFor({state: 'detached'});
+  assert.match((await saveWith('[data-testid=bw-schematic-save-svg]')).toString(), />p26<\/text>/);
+
+  // The report opens from Realistic view and starts a second request.
+  await page.getByLabel('Realistic view', { exact: true }).first().click();
+  await page.evaluate(() => { window.finishDrawing = null; });
+  await page.locator('[data-toolbar-more] > button').first().click();
+  await page.locator('[data-design-report-toggle]').click();
+  const download = page.locator('[data-report-download-btn]');
+  await download.waitFor();
+  await page.waitForFunction(() => window.finishDrawing);
+  assert.deepEqual(await page.evaluate(() => window.renders), ['preview', 'final', 'preview', 'final']);
+  assert.ok(await download.isDisabled());
+  await page.evaluate(() => window.finishDrawing());
+  assert.match((await saveWith('[data-report-download-btn]')).toString(), />p26<\/text>/);
+  assert.deepEqual(errors, []);
+});
+
 it('cancels superseded drawings, keeps the camera local and supports hosts without workers', async () => {
   // Hold the first real result after layout, then try to deliver it late.
   await page.addInitScript(() => {

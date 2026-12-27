@@ -1,5 +1,5 @@
 import { dist } from './exact-hypot.js';
-import { opticalArrow, portGlyph, portShowsText } from './schematic-symbols.js';
+import { PIN_PITCH, symbolBodyBounds, opticalArrow, portGlyph, portShowsText } from './schematic-symbols.js';
 import { symbolGeometry, textBox } from './schematic-score.js';
 
 // Clip against both slabs of the box. Optical paths, unlike copper, may
@@ -28,10 +28,11 @@ export function opticalRoute(proj, link, {noOpticalDetour = false} = {}) {
   if (noOpticalDetour) return direct;
   const bodies = [], labels = [];
   for (const s of proj.symbols) {
-    const {body, texts} = symbolGeometry(s);
+    const {texts} = symbolGeometry(s);
     if (s !== from && s !== to) {
       // Include the artwork outside the scorer's central rectangle.
-      bodies.push(s.generic ? body : {x1:s.x-25, x2:s.x+25, y1:s.y-22, y2:s.y+22});
+      const {left, top, right, bottom} = symbolBodyBounds(s);
+      bodies.push({x1:left, y1:top, x2:right, y2:bottom});
     }
     for (const t of texts) if (!t.inBody) labels.push(t.box);
   }
@@ -45,7 +46,8 @@ export function opticalRoute(proj, link, {noOpticalDetour = false} = {}) {
   // Try a single bend on either side of the sight line. Short, clear
   // detours first. A crowded sheet with no clear route retains its arrow.
   const dx = to.x - from.x, dy = to.y - from.y, len = dist(dx, dy);
-  for (let offset = 36; offset <= 180; offset += 18) {
+  // One pitch can thread a narrow gap between two adjacent rows.
+  for (let offset = PIN_PITCH; offset <= 180; offset += PIN_PITCH) {
     for (const t of [0.5, 0.25, 0.75]) for (const side of [1, -1]) {
       const x = from.x + t * dx - side * offset * dy / len;
       const y = from.y + t * dy + side * offset * dx / len;

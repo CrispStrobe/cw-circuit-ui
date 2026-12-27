@@ -16,7 +16,7 @@ import { wireEndpoint, isBoardEndpoint } from './wire-endpoints.js';
 
 import { projectSchematic } from './schematic-projection.js';
 import { opticalRoute } from './schematic-optical.js';
-import { shapeFor, placedShape, portGlyph, portShowsText, kindCaption } from './schematic-symbols.js';
+import { symbolBodyBounds, placedShape, portGlyph, portShowsText, kindCaption } from './schematic-symbols.js';
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
   .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -101,13 +101,7 @@ export function renderSchematicSvg({ parts = [], wires = [], nets = null }, opts
 // Panel saves and reports already have the complete drawing. Serialize it
 // directly, without running a second layout or capturing the viewport.
 export function renderSchematicSvgFromProjection(p, opts = {}) {
-  const boundsFor = s => {
-    if (!s.generic && shapeFor(s.kind, s.params || {})) {
-      return {left: s.x - 25, right: s.x + 25, top: s.y - 22, bottom: s.y + 22};
-    }
-    const halfH = Math.max(20, ((Math.max(1, s.pinsPerSide || 1) - 1) * 18) / 2 + 16);
-    return {left: s.x - 26, right: s.x + 26, top: s.y - halfH, bottom: s.y + halfH};
-  };
+  const bounds = new Map((p.symbols || []).map(s => [s, symbolBodyBounds(s)]));
   const crosses = (a, b, box) => a.y === b.y
     ? a.y > box.top && a.y < box.bottom && Math.max(a.x, b.x) > box.left && Math.min(a.x, b.x) < box.right
     : a.x === b.x && a.x > box.left && a.x < box.right && Math.max(a.y, b.y) > box.top && Math.min(a.y, b.y) < box.bottom;
@@ -115,16 +109,16 @@ export function renderSchematicSvgFromProjection(p, opts = {}) {
   for (const wire of p.wires || []) {
     const segments = wire.segments || [[{x: wire.trunk.x, y: wire.trunk.y1}, {x: wire.trunk.x, y: wire.trunk.y2}], ...(wire.stubs || [])];
     for (const symbol of p.symbols || []) {
-      if (segments.some(([a, b]) => crosses(a, b, boundsFor(symbol)))) {
+      if (segments.some(([a, b]) => crosses(a, b, bounds.get(symbol)))) {
         wireSymbolCrossings.push({netId: wire.netId, symbol: symbol.id});
       }
     }
   }
   const symbolOverlaps = [];
   for (let i = 0; i < (p.symbols || []).length; i++) {
-    const a = p.symbols[i], ab = boundsFor(a);
+    const a = p.symbols[i], ab = bounds.get(a);
     for (let j = i + 1; j < p.symbols.length; j++) {
-      const b = p.symbols[j], bb = boundsFor(b);
+      const b = p.symbols[j], bb = bounds.get(b);
       if (ab.left < bb.right && ab.right > bb.left && ab.top < bb.bottom && ab.bottom > bb.top) {
         symbolOverlaps.push([a.id, b.id]);
       }

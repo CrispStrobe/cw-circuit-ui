@@ -716,6 +716,23 @@ export function mirrorShapeY (art) {
   return art && rotateShape(rotateShape(mirrorShape(art), 90), 90);
 }
 
+export const PIN_PITCH = 18;
+
+// The same keep-out rectangle for the router, optical links and SVG
+// diagnostics. Upright two-lead artwork turns a quarter turn, including
+// the clearance around it. A generic box keeps its actual pin height.
+export function symbolBodyBounds(s) {
+  let dx = 25, dy = 22;
+  if (s.generic || !shapeFor(s.kind, s.params || {})) {
+    const rows = Math.max(1, s.pinsPerSide || Math.ceil((s.pins || []).length / 2));
+    dx = 26;
+    dy = Math.max(20, (rows - 1) * PIN_PITCH / 2 + 16);
+  } else if (s.rot) {
+    [dx, dy] = [dy, dx];
+  }
+  return {left: s.x - dx, right: s.x + dx, top: s.y - dy, bottom: s.y + dy};
+}
+
 /**
  * The artwork a PLACED symbol draws: its kind's shape, mirrored if flipped,
  * mirrored top to bottom if vflipped, then turned by `rot` (90 or 270, an

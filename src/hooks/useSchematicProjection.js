@@ -35,7 +35,11 @@ export function useSchematicProjection(parts, nets, enabled) {
     };
     try {
       worker = new Worker(new URL('../model/schematic-worker.js', import.meta.url), { type: 'module' });
-      worker.onmessage = ({ data }) => finish(data);
+      worker.onmessage = ({ data }) => {
+        if (!active) return;
+        if (data.preview) setResult({ request, preview: data.preview });
+        else finish(data);
+      };
       worker.onerror = event => {
         event.preventDefault();
         finish({ fallback: true });

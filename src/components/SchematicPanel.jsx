@@ -115,16 +115,19 @@ function fmtFarads(v) {
 
 // The designer supplies the drawing it shares with the report. Hosts
 // importing this component directly can still supply parts and nets.
-export function SchematicPanel({ projection, parts, nets, lang = 'en' }) {
-  const job = useSchematicProjection(parts, nets, !projection);
-  const proj = projection ?? job?.projection;
+export function SchematicPanel({ projection, preview, parts, nets, lang = 'en' }) {
+  const job = useSchematicProjection(parts, nets, !projection && !preview);
+  const draft = preview ?? job?.preview;
+  const proj = projection ?? job?.projection ?? draft;
   if (!proj) return <div role={job?.error ? 'alert' : 'status'}>
     {t(job?.error ? 'schematicFailed' : 'schematicDrawing', lang)}
   </div>;
-  return <Drawing proj={proj} lang={lang} />;
+  // A new layout can move every symbol. Fit it afresh when it replaces
+  // the preview, even if the user panned the preview in the meantime.
+  return <Drawing key={draft ? 'preview' : 'final'} proj={proj} preview={!!draft} lang={lang} />;
 }
 
-function Drawing({ proj, lang }) {
+function Drawing({ proj, preview, lang }) {
   // A read-only view still needs a CAMERA: wheel/two-finger pans, pinch or
   // ctrl+wheel zooms at the cursor, drag pans, double-click resets to fit.
   // cam = null means "fit the drawing", recomputed whenever the projection
@@ -293,14 +296,18 @@ function Drawing({ proj, lang }) {
     <div style={{ position: 'relative', height: '100%', minHeight: 240 }}>
       <div style={{ position: 'absolute', zIndex: 2, top: 4, right: 4, display: 'flex', gap: 4 }}
         onPointerDown={e => e.stopPropagation()}>
-        <button type="button" style={saveBtn} data-testid="bw-schematic-save-svg"
-          onClick={saveSvg} title={t('schematicSaveSvgTitle', lang)}>
-          {t('schematicSaveSvg', lang)}
-        </button>
-        <button type="button" style={saveBtn} data-testid="bw-schematic-save-png"
-          onClick={savePng} title={t('schematicSavePngTitle', lang)}>
-          {t('schematicSavePng', lang)}
-        </button>
+        {preview ? (
+          <span role="status" style={{ ...saveBtn, cursor: 'default' }}>{t('schematicPreview', lang)}</span>
+        ) : <>
+          <button type="button" style={saveBtn} data-testid="bw-schematic-save-svg"
+            onClick={saveSvg} title={t('schematicSaveSvgTitle', lang)}>
+            {t('schematicSaveSvg', lang)}
+          </button>
+          <button type="button" style={saveBtn} data-testid="bw-schematic-save-png"
+            onClick={savePng} title={t('schematicSavePngTitle', lang)}>
+            {t('schematicSavePng', lang)}
+          </button>
+        </>}
       </div>
       {saveNote && (
         <div data-testid="bw-schematic-save-note" style={{
@@ -309,12 +316,12 @@ function Drawing({ proj, lang }) {
           color: '#f39c12', fontFamily: 'monospace', fontSize: 8, padding: '2px 6px',
         }}>{saveNote}</div>
       )}
-    <svg data-schematic width="100%" height="100%" ref={hostRef}
+    <svg data-schematic={preview ? undefined : true} data-schematic-preview={preview || undefined} width="100%" height="100%" ref={hostRef}
       /* NAMED, the way BoardCanvas names data-canvas-svg and
          data-wokwi-layer and for the same reason: a probe that finds this by
          "the first svg with a viewBox" finds a toolbar icon, because inline
          icons carry viewBoxes too. */
-      data-schematic-svg
+      data-schematic-svg={preview ? undefined : true}
       viewBox={`${view.x} ${view.y} ${vw} ${vh}`}
       preserveAspectRatio="xMidYMid meet"
       onPointerDown={(e) => {
