@@ -9,9 +9,9 @@
  "why": "Discrete logic: NOT, AND and OR built only from 74HC00 NAND gates, two DIP-switch inputs with pull-downs and three LED indicators. Two 14-pin quad-NAND boxes with unused-gate inputs grounded; the classic NAND-is-universal gate chain.",
  "sheet": {
   "x": 90,
-  "y": 130,
-  "width": 1100,
-  "height": 310
+  "y": 110,
+  "width": 1040,
+  "height": 400
  },
  "symbols": [
   {
@@ -20,6 +20,16 @@
    "x": 230,
    "y": 200,
    "rot": 0,
+   "pinLayout": {
+    "left": [
+     "1a",
+     "2a"
+    ],
+    "right": [
+     "1b",
+     "2b"
+    ]
+   },
    "pins": [
     {
      "name": "1a",
@@ -82,55 +92,54 @@
    ]
   },
   {
-   "id": "u1",
-   "kind": "74hc00",
+   "id": "u1:A",
+   "kind": "gate_nand",
+   "part": "u1",
+   "unit": "A",
    "x": 500,
-   "y": 300,
+   "y": 191,
    "rot": 0,
-   "pinLayout": {
-    "left": [
-     "vcc",
-     "1a",
-     "1b",
-     "3a",
-     null,
-     "2a",
-     "2b",
-     "3b"
-    ],
-    "right": [
-     null,
-     null,
-     "1y",
-     "3y",
-     "4a",
-     "4b",
-     "2y",
-     "4y",
-     null,
-     "gnd"
-    ]
+   "textSide": {
+    "dx": 0,
+    "dy": -24,
+    "anchor": "middle"
    },
    "pins": [
     {
-     "name": "vcc",
-     "x": 470,
-     "y": 219
+     "name": "1y",
+     "x": 530,
+     "y": 191
     },
     {
      "name": "1a",
      "x": 470,
-     "y": 237
+     "y": 183
     },
     {
      "name": "1b",
      "x": 470,
-     "y": 255
-    },
+     "y": 199
+    }
+   ]
+  },
+  {
+   "id": "u1:B",
+   "kind": "gate_nand",
+   "part": "u1",
+   "unit": "B",
+   "x": 500,
+   "y": 317,
+   "rot": 0,
+   "textSide": {
+    "dx": 0,
+    "dy": -24,
+    "anchor": "middle"
+   },
+   "pins": [
     {
-     "name": "3a",
-     "x": 470,
-     "y": 273
+     "name": "2y",
+     "x": 530,
+     "y": 317
     },
     {
      "name": "2a",
@@ -140,47 +149,90 @@
     {
      "name": "2b",
      "x": 470,
-     "y": 327
+     "y": 325
+    }
+   ]
+  },
+  {
+   "id": "u1:C",
+   "kind": "gate_nand",
+   "part": "u1",
+   "unit": "C",
+   "x": 500,
+   "y": 260,
+   "rot": 0,
+   "textSide": {
+    "dx": 0,
+    "dy": -24,
+    "anchor": "middle"
+   },
+   "pins": [
+    {
+     "name": "3a",
+     "x": 470,
+     "y": 252
     },
     {
      "name": "3b",
      "x": 470,
-     "y": 345
-    },
-    {
-     "name": "1y",
-     "x": 530,
-     "y": 255
+     "y": 268
     },
     {
      "name": "3y",
      "x": 530,
-     "y": 273
+     "y": 260
+    }
+   ]
+  },
+  {
+   "id": "u1:D",
+   "kind": "gate_nand",
+   "part": "u1",
+   "unit": "D",
+   "x": 600,
+   "y": 260,
+   "rot": 0,
+   "textSide": {
+    "dx": 0,
+    "dy": -24,
+    "anchor": "middle"
+   },
+   "pins": [
+    {
+     "name": "4y",
+     "x": 630,
+     "y": 260
     },
     {
      "name": "4a",
-     "x": 530,
-     "y": 291
+     "x": 570,
+     "y": 252
     },
     {
      "name": "4b",
-     "x": 530,
-     "y": 309
-    },
-    {
-     "name": "2y",
-     "x": 530,
-     "y": 327
-    },
-    {
-     "name": "4y",
-     "x": 530,
-     "y": 345
-    },
+     "x": 570,
+     "y": 268
+    }
+   ]
+  },
+  {
+   "id": "u1:P",
+   "kind": "74hc00",
+   "part": "u1",
+   "unit": "P",
+   "x": 500,
+   "y": 400,
+   "rot": 0,
+   "pins": [
     {
      "name": "gnd",
+     "x": 470,
+     "y": 400
+    },
+    {
+     "name": "vcc",
      "x": 530,
-     "y": 381
+     "y": 400
     }
    ]
   },
@@ -188,18 +240,18 @@
    "id": "led_not",
    "kind": "led",
    "x": 660,
-   "y": 205,
+   "y": 150,
    "rot": 0,
    "pins": [
     {
      "name": "anode",
      "x": 630,
-     "y": 205
+     "y": 150
     },
     {
      "name": "cathode",
      "x": 690,
-     "y": 205
+     "y": 150
     }
    ]
   },
@@ -207,37 +259,37 @@
    "id": "r_not",
    "kind": "resistor",
    "x": 730,
-   "y": 205,
+   "y": 150,
    "rot": 0,
    "pins": [
     {
      "name": "a",
      "x": 700,
-     "y": 205
+     "y": 150
     },
     {
      "name": "b",
      "x": 760,
-     "y": 205
+     "y": 150
     }
    ]
   },
   {
    "id": "led_and",
    "kind": "led",
-   "x": 650,
-   "y": 345,
+   "x": 660,
+   "y": 260,
    "rot": 0,
    "pins": [
     {
      "name": "anode",
-     "x": 620,
-     "y": 345
+     "x": 630,
+     "y": 260
     },
     {
      "name": "cathode",
-     "x": 680,
-     "y": 345
+     "x": 690,
+     "y": 260
     }
    ]
   },
@@ -245,32 +297,62 @@
    "id": "r_and",
    "kind": "resistor",
    "x": 720,
-   "y": 345,
+   "y": 260,
    "rot": 0,
    "pins": [
     {
      "name": "a",
      "x": 690,
-     "y": 345
+     "y": 260
     },
     {
      "name": "b",
      "x": 750,
-     "y": 345
+     "y": 260
     }
    ]
   },
   {
-   "id": "u2",
+   "id": "u2:A",
+   "kind": "gate_nand",
+   "part": "u2",
+   "unit": "A",
+   "x": 870,
+   "y": 260,
+   "rot": 0,
+   "textSide": {
+    "dx": 0,
+    "dy": -24,
+    "anchor": "middle"
+   },
+   "pins": [
+    {
+     "name": "1a",
+     "x": 840,
+     "y": 252
+    },
+    {
+     "name": "1b",
+     "x": 840,
+     "y": 268
+    },
+    {
+     "name": "1y",
+     "x": 900,
+     "y": 260
+    }
+   ]
+  },
+  {
+   "id": "u2:P",
    "kind": "74hc00",
-   "x": 900,
-   "y": 309,
+   "part": "u2",
+   "unit": "P",
+   "x": 870,
+   "y": 420,
    "rot": 0,
    "pinLayout": {
     "left": [
-     "vcc",
-     "1a",
-     "1b",
      "2a",
      "2b",
      "3a",
@@ -279,10 +361,7 @@
      "4b"
     ],
     "right": [
-     null,
-     "1y",
-     null,
-     null,
+     "vcc",
      null,
      null,
      null,
@@ -292,97 +371,82 @@
    },
    "pins": [
     {
-     "name": "vcc",
-     "x": 870,
-     "y": 237
-    },
-    {
-     "name": "1a",
-     "x": 870,
-     "y": 255
-    },
-    {
-     "name": "1b",
-     "x": 870,
-     "y": 273
-    },
-    {
      "name": "2a",
-     "x": 870,
-     "y": 291
+     "x": 840,
+     "y": 375
     },
     {
      "name": "2b",
-     "x": 870,
-     "y": 309
+     "x": 840,
+     "y": 393
     },
     {
      "name": "3a",
-     "x": 870,
-     "y": 327
+     "x": 840,
+     "y": 411
     },
     {
      "name": "3b",
-     "x": 870,
-     "y": 345
+     "x": 840,
+     "y": 429
     },
     {
      "name": "4a",
-     "x": 870,
-     "y": 363
+     "x": 840,
+     "y": 447
     },
     {
      "name": "4b",
-     "x": 870,
-     "y": 381
+     "x": 840,
+     "y": 465
     },
     {
-     "name": "1y",
-     "x": 930,
-     "y": 255
+     "name": "vcc",
+     "x": 900,
+     "y": 375
     },
     {
      "name": "gnd",
-     "x": 930,
-     "y": 381
+     "x": 900,
+     "y": 465
     }
    ]
   },
   {
    "id": "led_or",
    "kind": "led",
-   "x": 1010,
-   "y": 255,
+   "x": 930,
+   "y": 260,
    "rot": 0,
    "pins": [
     {
      "name": "anode",
-     "x": 980,
-     "y": 255
+     "x": 900,
+     "y": 260
     },
     {
      "name": "cathode",
-     "x": 1040,
-     "y": 255
+     "x": 960,
+     "y": 260
     }
    ]
   },
   {
    "id": "r_or",
    "kind": "resistor",
-   "x": 1080,
-   "y": 255,
+   "x": 1000,
+   "y": 260,
    "rot": 0,
    "pins": [
     {
      "name": "a",
-     "x": 1050,
-     "y": 255
+     "x": 970,
+     "y": 260
     },
     {
      "name": "b",
-     "x": 1110,
-     "y": 255
+     "x": 1030,
+     "y": 260
     }
    ]
   }
@@ -431,51 +495,50 @@
      191
     ],
     [
+     450,
+     191
+    ],
+    [
+     450,
+     183
+    ],
+    [
+     470,
+     183
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b18",
+   "points": [
+    [
+     450,
+     191
+    ],
+    [
+     450,
+     199
+    ],
+    [
+     470,
+     199
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b18",
+   "points": [
+    [
      420,
      191
     ],
     [
      420,
-     273
-    ]
-   ]
-  },
-  {
-   "netId": "bb1:n-col-b18",
-   "points": [
-    [
-     470,
-     237
+     252
     ],
     [
-     420,
-     237
-    ]
-   ]
-  },
-  {
-   "netId": "bb1:n-col-b18",
-   "points": [
-    [
      470,
-     255
-    ],
-    [
-     420,
-     255
-    ]
-   ]
-  },
-  {
-   "netId": "bb1:n-col-b18",
-   "points": [
-    [
-     470,
-     273
-    ],
-    [
-     420,
-     273
+     252
     ]
    ]
   },
@@ -508,24 +571,7 @@
      309
     ],
     [
-     420,
-     309
-    ],
-    [
-     420,
-     345
-    ]
-   ]
-  },
-  {
-   "netId": "bb1:n-col-b19",
-   "points": [
-    [
      470,
-     309
-    ],
-    [
-     420,
      309
     ]
    ]
@@ -534,12 +580,16 @@
    "netId": "bb1:n-col-b19",
    "points": [
     [
-     470,
-     327
+     430,
+     309
     ],
     [
-     420,
-     327
+     430,
+     268
+    ],
+    [
+     470,
+     268
     ]
    ]
   },
@@ -547,25 +597,16 @@
    "netId": "bb1:n-col-b19",
    "points": [
     [
-     470,
-     345
-    ],
-    [
-     420,
-     345
-    ]
-   ]
-  },
-  {
-   "netId": "bb1:n-col-t10",
-   "points": [
-    [
-     470,
-     219
+     450,
+     309
     ],
     [
      450,
-     219
+     325
+    ],
+    [
+     470,
+     325
     ]
    ]
   },
@@ -574,11 +615,19 @@
    "points": [
     [
      530,
-     255
+     191
     ],
     [
-     870,
-     255
+     820,
+     191
+    ],
+    [
+     820,
+     252
+    ],
+    [
+     840,
+     252
     ]
    ]
   },
@@ -586,16 +635,16 @@
    "netId": "bb1:n-col-b10",
    "points": [
     [
+     580,
+     191
+    ],
+    [
+     580,
+     150
+    ],
+    [
      630,
-     205
-    ],
-    [
-     600,
-     205
-    ],
-    [
-     600,
-     255
+     150
     ]
    ]
   },
@@ -604,11 +653,11 @@
    "points": [
     [
      690,
-     205
+     150
     ],
     [
      700,
-     205
+     150
     ]
    ]
   },
@@ -617,19 +666,19 @@
    "points": [
     [
      530,
-     273
+     260
     ],
     [
-     560,
-     273
+     550,
+     260
     ],
     [
-     560,
-     309
+     550,
+     252
     ],
     [
-     530,
-     309
+     570,
+     252
     ]
    ]
   },
@@ -637,12 +686,16 @@
    "netId": "bb1:n-col-t3",
    "points": [
     [
-     530,
-     291
+     550,
+     260
     ],
     [
-     560,
-     291
+     550,
+     268
+    ],
+    [
+     570,
+     268
     ]
    ]
   },
@@ -651,45 +704,32 @@
    "points": [
     [
      530,
-     327
+     317
     ],
     [
-     600,
-     327
+     830,
+     317
     ],
     [
-     600,
-     273
+     830,
+     268
     ],
     [
-     870,
-     273
+     840,
+     268
     ]
    ]
   },
   {
-   "netId": "bb1:n-col-t23",
+   "netId": "bb1:n-col-t30",
    "points": [
     [
-     530,
-     345
+     960,
+     260
     ],
     [
-     620,
-     345
-    ]
-   ]
-  },
-  {
-   "netId": "bb1:n-col-t24",
-   "points": [
-    [
-     680,
-     345
-    ],
-    [
-     690,
-     345
+     970,
+     260
     ]
    ]
   },
@@ -697,12 +737,12 @@
    "netId": "bb1:n-col-b13",
    "points": [
     [
-     530,
-     381
+     470,
+     400
     ],
     [
-     550,
-     381
+     455,
+     400
     ]
    ]
   },
@@ -710,28 +750,11 @@
    "netId": "bb1:n-col-t10",
    "points": [
     [
-     870,
-     237
+     530,
+     400
     ],
     [
-     850,
-     237
-    ]
-   ]
-  },
-  {
-   "netId": "bb1:n-col-b13",
-   "points": [
-    [
-     870,
-     291
-    ],
-    [
-     840,
-     291
-    ],
-    [
-     840,
+     545,
      400
     ]
    ]
@@ -740,12 +763,16 @@
    "netId": "bb1:n-col-b13",
    "points": [
     [
-     870,
-     309
+     840,
+     375
     ],
     [
-     840,
-     309
+     825,
+     375
+    ],
+    [
+     825,
+     480
     ]
    ]
   },
@@ -753,12 +780,12 @@
    "netId": "bb1:n-col-b13",
    "points": [
     [
-     870,
-     327
+     840,
+     393
     ],
     [
-     840,
-     327
+     825,
+     393
     ]
    ]
   },
@@ -766,12 +793,12 @@
    "netId": "bb1:n-col-b13",
    "points": [
     [
-     870,
-     345
+     840,
+     411
     ],
     [
-     840,
-     345
+     825,
+     411
     ]
    ]
   },
@@ -779,12 +806,12 @@
    "netId": "bb1:n-col-b13",
    "points": [
     [
-     870,
-     363
+     840,
+     429
     ],
     [
-     840,
-     363
+     825,
+     429
     ]
    ]
   },
@@ -792,38 +819,12 @@
    "netId": "bb1:n-col-b13",
    "points": [
     [
-     870,
-     381
-    ],
-    [
      840,
-     381
-    ]
-   ]
-  },
-  {
-   "netId": "bb1:n-col-b12",
-   "points": [
-    [
-     930,
-     255
+     447
     ],
     [
-     980,
-     255
-    ]
-   ]
-  },
-  {
-   "netId": "bb1:n-col-t30",
-   "points": [
-    [
-     1040,
-     255
-    ],
-    [
-     1050,
-     255
+     825,
+     447
     ]
    ]
   },
@@ -831,12 +832,38 @@
    "netId": "bb1:n-col-b13",
    "points": [
     [
-     930,
-     381
+     840,
+     465
     ],
     [
-     950,
-     381
+     825,
+     465
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-t10",
+   "points": [
+    [
+     900,
+     375
+    ],
+    [
+     915,
+     375
+    ]
+   ]
+  },
+  {
+   "netId": "bb1:n-col-b13",
+   "points": [
+    [
+     900,
+     465
+    ],
+    [
+     915,
+     465
     ]
    ]
   }
@@ -854,12 +881,12 @@
   },
   {
    "x": 420,
-   "y": 237,
+   "y": 191,
    "netId": "bb1:n-col-b18"
   },
   {
-   "x": 420,
-   "y": 255,
+   "x": 450,
+   "y": 191,
    "netId": "bb1:n-col-b18"
   },
   {
@@ -868,48 +895,48 @@
    "netId": "bb1:n-col-b19"
   },
   {
-   "x": 420,
+   "x": 430,
    "y": 309,
    "netId": "bb1:n-col-b19"
   },
   {
-   "x": 420,
-   "y": 327,
+   "x": 450,
+   "y": 309,
    "netId": "bb1:n-col-b19"
   },
   {
-   "x": 600,
-   "y": 255,
+   "x": 580,
+   "y": 191,
    "netId": "bb1:n-col-b10"
   },
   {
-   "x": 560,
-   "y": 291,
+   "x": 550,
+   "y": 260,
    "netId": "bb1:n-col-t3"
   },
   {
-   "x": 840,
-   "y": 309,
+   "x": 825,
+   "y": 393,
    "netId": "bb1:n-col-b13"
   },
   {
-   "x": 840,
-   "y": 327,
+   "x": 825,
+   "y": 411,
    "netId": "bb1:n-col-b13"
   },
   {
-   "x": 840,
-   "y": 345,
+   "x": 825,
+   "y": 429,
    "netId": "bb1:n-col-b13"
   },
   {
-   "x": 840,
-   "y": 363,
+   "x": 825,
+   "y": 447,
    "netId": "bb1:n-col-b13"
   },
   {
-   "x": 840,
-   "y": 381,
+   "x": 825,
+   "y": 465,
    "netId": "bb1:n-col-b13"
   }
  ],
@@ -919,22 +946,6 @@
    "name": "VCC",
    "x": 180,
    "y": 191,
-   "rot": 0,
-   "netId": "bb1:n-col-t10"
-  },
-  {
-   "kind": "vcc",
-   "name": "VCC",
-   "x": 450,
-   "y": 219,
-   "rot": 0,
-   "netId": "bb1:n-col-t10"
-  },
-  {
-   "kind": "vcc",
-   "name": "VCC",
-   "x": 850,
-   "y": 237,
    "rot": 0,
    "netId": "bb1:n-col-t10"
   },
@@ -957,16 +968,8 @@
   {
    "kind": "gnd",
    "name": "GND",
-   "x": 550,
-   "y": 381,
-   "rot": 0,
-   "netId": "bb1:n-col-b13"
-  },
-  {
-   "kind": "gnd",
-   "name": "GND",
    "x": 760,
-   "y": 205,
+   "y": 150,
    "rot": 0,
    "netId": "bb1:n-col-b13"
   },
@@ -974,35 +977,59 @@
    "kind": "gnd",
    "name": "GND",
    "x": 750,
-   "y": 345,
+   "y": 260,
    "rot": 0,
    "netId": "bb1:n-col-b13"
   },
   {
    "kind": "gnd",
    "name": "GND",
-   "x": 840,
+   "x": 1030,
+   "y": 260,
+   "rot": 0,
+   "netId": "bb1:n-col-b13"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 455,
    "y": 400,
    "rot": 0,
    "netId": "bb1:n-col-b13"
   },
   {
-   "kind": "gnd",
-   "name": "GND",
-   "x": 950,
-   "y": 381,
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 545,
+   "y": 400,
    "rot": 0,
-   "netId": "bb1:n-col-b13"
+   "netId": "bb1:n-col-t10"
   },
   {
    "kind": "gnd",
    "name": "GND",
-   "x": 1110,
-   "y": 255,
+   "x": 825,
+   "y": 480,
+   "rot": 0,
+   "netId": "bb1:n-col-b13"
+  },
+  {
+   "kind": "vcc",
+   "name": "VCC",
+   "x": 915,
+   "y": 375,
+   "rot": 0,
+   "netId": "bb1:n-col-t10"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 915,
+   "y": 465,
    "rot": 0,
    "netId": "bb1:n-col-b13"
   }
  ],
  "netLabels": [],
- "notes": "Inputs left, outputs right, VCC/GND as local ports. Both quad-NAND boxes are re-pinned so each input net owns a contiguous block of pins: A feeds gate 1 (both inputs, NOT A) and gate 3, B feeds gate 2 and gate 3, so the two input buses are disjoint vertical runs and nothing crosses; the switch pull-downs (10k, upright) hang off the feeds. NAND3 drives the two tied inputs of gate 4 (inverter = AND) via a vertical tie on the right of the box. u2 (OR: NAND of NOT A and NOT B) sits right: its second-gate..fourth-gate inputs are all grounded on one vertical bus with a single GND port. Each output ends in a horizontal LED + 330 chain to a GND port. Unused outputs have no pins in the app and are not drawn. The 2y wire jogs once so the two OR inputs keep the order of their sources."
+ "notes": "The two 74HC00 are drawn per unit (stage 11t), so the drawing shows what the sheet teaches: NOT, AND and OR built from NANDs. The DIP switch (both inputs to VCC) drives input A (top row) and input B (bottom row), each with its pull-down hanging to GND. Row A: u1A, a NAND with both inputs on A, is NOT A; its LED (led_not, with series resistor) hangs above the row, and the row continues right to u2A. Middle row: u1C NANDs A and B and u1D inverts it: AND, into led_and. Row B: u1B is NOT B. u2A NANDs NOT A and NOT B: OR, into led_or; the two inverted rows meet it from above and below the AND chain without crossing it. The package supplies sit on the rest boxes: u1P (GND, VCC) below u1, and u2P with u2's three unused gates, re-pinned with pinLayout so the six unused inputs run down one grounded column on the left and VCC/GND are the right side's top and bottom pins."
 }

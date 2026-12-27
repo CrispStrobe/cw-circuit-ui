@@ -81,86 +81,91 @@
    "id": "resistor_17",
    "kind": "resistor",
    "x": 350,
-   "y": 282,
+   "y": 278,
    "rot": 0,
    "pins": [
     {
      "name": "a",
      "x": 320,
-     "y": 282
+     "y": 278
     },
     {
      "name": "b",
      "x": 380,
-     "y": 282
+     "y": 278
     }
    ]
   },
   {
-   "id": "lm358_16",
+   "id": "lm358_16:A",
    "kind": "lm358",
+   "part": "lm358_16",
+   "unit": "A",
    "x": 500,
-   "y": 300,
-   "rot": 0,
-   "pinLayout": {
-    "left": [
-     null,
-     null,
-     "1_pos",
-     "1_neg"
-    ],
-    "right": [
-     "vcc",
-     null,
-     null,
-     "1_out",
-     null,
-     "2_neg",
-     "2_pos",
-     "2_out",
-     "gnd"
-    ]
+   "y": 271,
+   "rot": 180,
+   "mirror": true,
+   "textSide": {
+    "dx": 18,
+    "dy": -22,
+    "anchor": "start"
    },
    "pins": [
+    {
+     "name": "1_out",
+     "x": 530,
+     "y": 271
+    },
+    {
+     "name": "1_neg",
+     "x": 470,
+     "y": 278
+    },
     {
      "name": "1_pos",
      "x": 470,
      "y": 264
     },
     {
-     "name": "1_neg",
-     "x": 470,
-     "y": 282
+     "name": "gnd",
+     "x": 500,
+     "y": 247
     },
     {
      "name": "vcc",
-     "x": 530,
-     "y": 228
-    },
-    {
-     "name": "1_out",
-     "x": 530,
-     "y": 282
-    },
+     "x": 500,
+     "y": 295
+    }
+   ]
+  },
+  {
+   "id": "lm358_16:B",
+   "kind": "opamp",
+   "part": "lm358_16",
+   "unit": "B",
+   "x": 500,
+   "y": 350,
+   "rot": 0,
+   "textSide": {
+    "dx": 0,
+    "dy": 30,
+    "anchor": "middle"
+   },
+   "pins": [
     {
      "name": "2_neg",
-     "x": 530,
-     "y": 318
-    },
-    {
-     "name": "2_pos",
-     "x": 530,
-     "y": 336
+     "x": 470,
+     "y": 343
     },
     {
      "name": "2_out",
      "x": 530,
-     "y": 354
+     "y": 350
     },
     {
-     "name": "gnd",
-     "x": 530,
-     "y": 372
+     "name": "2_pos",
+     "x": 470,
+     "y": 357
     }
    ]
   },
@@ -602,49 +607,6 @@
    ]
   },
   {
-   "netId": "breadboard_1:n-col-b37",
-   "points": [
-    [
-     230,
-     264
-    ],
-    [
-     470,
-     264
-    ]
-   ]
-  },
-  {
-   "netId": "breadboard_1:n-col-b36",
-   "points": [
-    [
-     380,
-     282
-    ],
-    [
-     470,
-     282
-    ]
-   ]
-  },
-  {
-   "netId": "breadboard_1:n-col-b36",
-   "points": [
-    [
-     450,
-     420
-    ],
-    [
-     420,
-     420
-    ],
-    [
-     420,
-     282
-    ]
-   ]
-  },
-  {
    "netId": "breadboard_1:n-col-b40",
    "points": [
     [
@@ -654,32 +616,6 @@
     [
      540,
      420
-    ]
-   ]
-  },
-  {
-   "netId": "breadboard_1:n-col-b35",
-   "points": [
-    [
-     600,
-     420
-    ],
-    [
-     600,
-     282
-    ]
-   ]
-  },
-  {
-   "netId": "breadboard_1:n-col-b35",
-   "points": [
-    [
-     530,
-     282
-    ],
-    [
-     670,
-     282
     ]
    ]
   },
@@ -749,83 +685,6 @@
     [
      910,
      318
-    ]
-   ]
-  },
-  {
-   "netId": "breadboard_1:rail-b+",
-   "points": [
-    [
-     530,
-     228
-    ],
-    [
-     550,
-     228
-    ]
-   ]
-  },
-  {
-   "netId": "breadboard_1:rail-b-",
-   "points": [
-    [
-     530,
-     318
-    ],
-    [
-     560,
-     318
-    ],
-    [
-     560,
-     372
-    ],
-    [
-     530,
-     372
-    ]
-   ]
-  },
-  {
-   "netId": "breadboard_1:rail-b-",
-   "points": [
-    [
-     530,
-     336
-    ],
-    [
-     560,
-     336
-    ]
-   ]
-  },
-  {
-   "netId": "breadboard_1:rail-b-",
-   "points": [
-    [
-     530,
-     354
-    ],
-    [
-     560,
-     354
-    ]
-   ]
-  },
-  {
-   "netId": "breadboard_1:n-col-b23",
-   "points": [
-    [
-     320,
-     282
-    ],
-    [
-     300,
-     282
-    ],
-    [
-     300,
-     640
     ]
    ]
   },
@@ -1000,38 +859,184 @@
      640
     ]
    ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b37",
+   "points": [
+    [
+     230,
+     264
+    ],
+    [
+     470,
+     264
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b36",
+   "points": [
+    [
+     380,
+     278
+    ],
+    [
+     470,
+     278
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b36",
+   "points": [
+    [
+     450,
+     420
+    ],
+    [
+     420,
+     420
+    ],
+    [
+     420,
+     278
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b35",
+   "points": [
+    [
+     600,
+     420
+    ],
+    [
+     600,
+     271
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b35",
+   "points": [
+    [
+     530,
+     271
+    ],
+    [
+     650,
+     271
+    ],
+    [
+     650,
+     282
+    ],
+    [
+     670,
+     282
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:n-col-b23",
+   "points": [
+    [
+     320,
+     278
+    ],
+    [
+     300,
+     278
+    ],
+    [
+     300,
+     640
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:rail-b+",
+   "points": [
+    [
+     500,
+     295
+    ],
+    [
+     500,
+     305
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:rail-b-",
+   "points": [
+    [
+     500,
+     247
+    ],
+    [
+     500,
+     237
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:rail-b-",
+   "points": [
+    [
+     470,
+     343
+    ],
+    [
+     455,
+     343
+    ],
+    [
+     455,
+     357
+    ],
+    [
+     470,
+     357
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:rail-b-",
+   "points": [
+    [
+     455,
+     357
+    ],
+    [
+     455,
+     372
+    ]
+   ]
+  },
+  {
+   "netId": "breadboard_1:rail-b-",
+   "points": [
+    [
+     530,
+     350
+    ],
+    [
+     545,
+     350
+    ],
+    [
+     545,
+     372
+    ]
+   ]
   }
  ],
  "junctions": [
   {
-   "x": 420,
-   "y": 282,
-   "netId": "breadboard_1:n-col-b36"
-  },
-  {
-   "x": 600,
-   "y": 282,
-   "netId": "breadboard_1:n-col-b35"
-  },
-  {
    "x": 880,
    "y": 302,
    "netId": "breadboard_1:n-col-b50"
-  },
-  {
-   "x": 560,
-   "y": 372,
-   "netId": "breadboard_1:rail-b-"
-  },
-  {
-   "x": 560,
-   "y": 336,
-   "netId": "breadboard_1:rail-b-"
-  },
-  {
-   "x": 560,
-   "y": 354,
-   "netId": "breadboard_1:rail-b-"
   },
   {
    "x": 300,
@@ -1057,6 +1062,21 @@
    "x": 750,
    "y": 478,
    "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "x": 420,
+   "y": 278,
+   "netId": "breadboard_1:n-col-b36"
+  },
+  {
+   "x": 600,
+   "y": 271,
+   "netId": "breadboard_1:n-col-b35"
+  },
+  {
+   "x": 455,
+   "y": 357,
+   "netId": "breadboard_1:rail-b-"
   }
  ],
  "powerPorts": [
@@ -1089,22 +1109,6 @@
    "name": "GND",
    "x": 200,
    "y": 294,
-   "rot": 0,
-   "netId": "breadboard_1:rail-b-"
-  },
-  {
-   "kind": "vcc",
-   "name": "+9V",
-   "x": 550,
-   "y": 228,
-   "rot": 0,
-   "netId": "breadboard_1:rail-b+"
-  },
-  {
-   "kind": "gnd",
-   "name": "GND",
-   "x": 560,
-   "y": 372,
    "rot": 0,
    "netId": "breadboard_1:rail-b-"
   },
@@ -1219,8 +1223,40 @@
    "y": 700,
    "rot": 0,
    "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "vcc",
+   "name": "+9V",
+   "x": 500,
+   "y": 305,
+   "rot": 180,
+   "netId": "breadboard_1:rail-b+"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 500,
+   "y": 237,
+   "rot": 180,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 455,
+   "y": 372,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
+  },
+  {
+   "kind": "gnd",
+   "name": "GND",
+   "x": 545,
+   "y": 372,
+   "rot": 0,
+   "netId": "breadboard_1:rail-b-"
   }
  ],
  "netLabels": [],
- "notes": "The loop is drawn as a loop. Top row, left to right: setpoint (33k over a 10k pot, wiper straight into the op-amp + input), LM358 section 1, the auto/manual slide switch (manual pot hangs below it), the emitter-follower NPN (collector to a +9V port) and the motor, with the flyback diode standing under the emitter node. The PI feedback (1 uF in series with 47k) is the one wire around the bottom of the amplifier, from the - input back to the output, drawn under the box so it does not cross the unused section; that section (second op-amp, all pins on GND) shares one bus and one GND port on the right side of the re-pinned box. The speed measurement runs back along the bottom from right to left: encoder -> 10 nF -> 555 (monostable: 22k + 100 nF timing at the left, 10k/10k trigger bias on the right, control cap, reset tied to VCC) -> 10k -> the filter/meter node, which climbs the left side to the 47k input resistor. The lone crossing-free left-hand wire (the Vs riser at x=300) passes under the setpoint wire, never through it. Battery drawn at the top left with +9V / GND ports (the + rail has many pins)."
+ "notes": "The loop is drawn as a loop. Top row, left to right: setpoint (33k over a 10k pot, wiper straight into the op-amp + input), LM358 unit U3A (drawn per unit, stage 11t; mirrored top-to-bottom so + is on top and the setpoint wire does not cross the 47k riser, which puts its supply pins +9V below and GND above the triangle), the auto/manual slide switch (manual pot hangs below it), the emitter-follower NPN (collector to a +9V port) and the motor, with the flyback diode standing under the emitter node. The PI feedback (1 uF in series with 47k) is the one wire around the bottom of the amplifier, from the - input back to the output, drawn under the amplifier; the unused second section (all pins on GND) is the unit U3B inside that loop, its inputs joined to one GND port and its output to another. The speed measurement runs back along the bottom from right to left: encoder -> 10 nF -> 555 (monostable: 22k + 100 nF timing at the left, 10k/10k trigger bias on the right, control cap, reset tied to VCC) -> 10k -> the filter/meter node, which climbs the left side to the 47k input resistor. The lone crossing-free left-hand wire (the Vs riser at x=300) passes under the setpoint wire, never through it. Battery drawn at the top left with +9V / GND ports (the + rail has many pins)."
 }
