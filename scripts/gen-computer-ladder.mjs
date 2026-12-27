@@ -1,5 +1,5 @@
 /**
- * Generate the COMPUTER ladder — gallery/c0..c10, the pieces a
+ * Generate the COMPUTER ladder — gallery/c0..c18, the pieces a
  * stored-program machine is made of, each one running on its own.
  *
  * The logic ladder (l0..l9) ends at arithmetic that is entirely
@@ -15,11 +15,8 @@
  *                          itself: the first circuit here that computes
  *                          over time rather than all at once
  *
- * What this ladder deliberately stops short of is the CONTROL UNIT — the
- * ring counter and instruction decoder that turn c1..c3 into a machine
- * that runs a program. That needs its own design pass and its own
- * verification; half of a sequencer is worse than none, because it looks
- * like a computer and is not one.
+ * Later rungs add sequencing, control stores and complete data paths.
+ * C18 reuses the C15 sequencer to run a nested subroutine program.
  *
  * One real-hardware fact this ladder cannot avoid and should not hide:
  * THE 74LS189'S OUTPUTS ARE INVERTED. Write 5 and read back 10. That is
@@ -1350,7 +1347,6 @@ function activeLowLed(driver, terminal, lid, rid, color = 'red') {
   }));
 }
 
-for (const line of done) console.log(line);
 // ── C11: the control ROM — a control word you can PROGRAM ──────────
 
 {
@@ -1827,12 +1823,12 @@ for (const line of done) console.log(line);
   const lo = new Array(512).fill(0);
   const hi = new Array(512).fill(0);
   const at = (op, stp, z, c) => (c << 8) | (z << 7) | (op << 3) | stp;
-  const put = (a, lines) => {
+  const put = (a, lines, low = lo, high = hi) => {
     for (const l of lines) {
       const i = CTRL_LO.indexOf(l);
-      if (i >= 0) lo[a] |= 1 << i;
+      if (i >= 0) low[a] |= 1 << i;
       const j = CTRL_HI.indexOf(l);
-      if (j >= 0) hi[a] |= 1 << j;
+      if (j >= 0) high[a] |= 1 << j;
     }
   };
   for (let op = 0; op < 16; op++) {
@@ -1927,6 +1923,91 @@ for (const line of done) console.log(line);
       + 'property of the microcode\'s timing instead of a finger on a button.',
     _category: 'computer', _difficulty: 5, _stage: 'C15',
   }));
+  // C18 reuses the C15 control store and pointer. Replace the opcode
+  // switches with a ROM addressed by the latched instruction address.
+  // Leave the original lesson (including its clock phase) intact.
+  const opcodeSwitch = id => id === 'swi' || id.startsWith('r_swi');
+  const cpu = parts.filter(p => !opcodeSwitch(p.id));
+  const links = wires.filter(w => !opcodeSwitch(w.from) && !opcodeSwitch(w.to)
+    && !(w.to === 'step' && ['clk', 'clrb'].includes(w.toTerminal)));
+
+  // CALL 4 / CALL 8 / CALL C. Each RET picks up the address just
+  // AFTER a call. At 1 and 2, Z and C can hold the machine in a loop.
+  // JMP 0 at 3 starts another round regardless of the switches.
+  const program = [0x54, 0x31, 0x42, 0x70, 0x58, 0x60, 0, 0,
+    0x5C, 0x60, 0, 0, 0x60, 0, 0, 0];
+  const jumpLo = lo.slice();
+  const jumpHi = hi.slice();
+  for (const z of [0, 1]) for (const c of [0, 1]) {
+    put(at(7, 3, z, c), ['ei', 'lp'], jumpLo, jumpHi);
+  }
+  for (const [id, contents] of [['rom_lo', jumpLo], ['rom_hi', jumpHi]]) {
+    cpu[cpu.findIndex(p => p.id === id)] = part(id, '28c256', { readOnly: true, contents });
+  }
+  cpu.push(part('program', '28c256', { readOnly: true, contents: program }),
+    part('mar', '74ls173'), part('pc', '74ls161'), part('ram', '74ls189'),
+    part('restore', '74hc04'), part('next', '74ls157'), part('gate', '74hc08'));
+  for (const id of ['program', 'mar', 'pc', 'ram', 'restore', 'next', 'gate']) {
+    links.push(...powerChip(id));
+  }
+
+  // Clock the data path on press and advance the control store on release.
+  // The reset switch clears all counters even in the middle of a call.
+  links.push(wire('swc', '1b', 'inv', '3a'), wire('inv', '3y', 'step', 'clk'),
+    wire('swc', '1b', 'pc', 'clk'), wire('swc', '1b', 'mar', 'clk'),
+    wire('swf', '3b', 'mar', 'mr'), wire('swf', '3b', 'inv', '4a'),
+    wire('inv', '4y', 'pc', 'clrb'), wire('inv', '4y', 'gate', '1a'),
+    wire('wrap', '1y', 'gate', '1b'), wire('gate', '1y', 'step', 'clrb'));
+
+  // Bias the spare gate inputs too. No floating CMOS inputs.
+  for (const [chip, pins] of [['gate', ['3a', '3b', '4a', '4b']],
+    ['wrap', ['4a', '4b']], ['restore', ['5a', '6a']]]) {
+    for (const pin of pins) links.push(wire('gnd1', 'gnd', chip, pin));
+  }
+
+  // Only EP + LM captures the PC (T1). The address stays put through
+  // T2's increment and the jump, keeping both nibbles stable until T1.
+  links.push(wire('rom_lo', 'd0', 'wrap', '2a'), wire('rom_lo', 'd1', 'wrap', '2b'),
+    wire('wrap', '2y', 'mar', 'g1b'), wire('rom_lo', 'd2', 'pc', 'enp'),
+    wire('vcc1', 'vcc', 'pc', 'ent'), wire('rom_hi', 'd4', 'inv', '5a'),
+    wire('inv', '5y', 'pc', 'loadb'), wire('vcc1', 'vcc', 'program', 'web'));
+  for (const pin of ['g2b', 'oe1b', 'oe2b']) links.push(wire('gnd1', 'gnd', 'mar', pin));
+  for (const pin of ['ceb', 'oeb']) links.push(wire('gnd1', 'gnd', 'program', pin));
+  for (let i = 4; i <= 14; i++) links.push(wire('gnd1', 'gnd', 'program', `a${i}`));
+
+  // Only CALL T5 drives EP without LM. Qualify /WE with the high half
+  // clock so the RAM is closed before the pointer or PC can change.
+  links.push(wire('rom_lo', 'd1', 'inv', '6a'), wire('inv', '6y', 'gate', '2a'),
+    wire('rom_lo', 'd0', 'gate', '2b'), wire('gate', '2y', 'wrap', '3a'),
+    wire('swc', '1b', 'wrap', '3b'), wire('wrap', '3y', 'ram', 'web'),
+    wire('gnd1', 'gnd', 'ram', 'csb'), wire('gnd1', 'gnd', 'next', 'gb'),
+    wire('rom_lo', 'd5', 'next', 's'));
+
+  for (let i = 0; i < 4; i++) {
+    for (const rom of ['rom_lo', 'rom_hi']) {
+      links.push(wire('program', `d${i + 4}`, rom, `a${i + 3}`));
+    }
+    // EI chooses the immediate operand. RET takes the other path,
+    // undoing the LS189's inversion before loading the PC.
+    links.push(wire('pc', `q${i}`, 'mar', `d${i}`), wire('mar', `q${i}`, 'program', `a${i}`),
+      wire('pc', `q${i}`, 'ram', `d${i}`), wire('sp', `q${i}`, 'ram', `a${i}`),
+      wire('ram', `o${i}`, 'restore', `${i + 1}a`), wire('restore', `${i + 1}y`, 'next', `${i + 1}a`),
+      wire('program', `d${i}`, 'next', `${i + 1}b`), wire('next', `${i + 1}y`, 'pc', `d${i}`));
+    const led = outputLed('pc', `q${i}`, `led_pc${i}`, `rlpc${i}`, 'green');
+    cpu.push(...led.parts);
+    links.push(...led.wires);
+  }
+
+  done.push(emit('c18-nested-returns', {
+    vcc: 5, parts: cpu, wires: links,
+    _title: 'Three nested calls and the way back',
+    _description: 'With the clock off, turn swf 3 on and off to reset. Pulse swc 1 six times per instruction. '
+      + 'Read the green PC and red SP lamps in hex, bit 0 first. Watch the PC go 0 → 4 → 8 → C, then '
+      + '9 → 5 → 1 as the three returns unwind. The stack stores the next PC each time. '
+      + 'Turn swf 1 on to loop at 1 or swf 2 to loop at 2. Clear both to restart via address 3.',
+    _category: 'computer', _difficulty: 5, _stage: 'C18',
+  }));
 }
 
+for (const line of done) console.log(line);
 console.log(`\n${done.length} computer examples written to gallery/`);

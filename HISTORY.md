@@ -4,6 +4,14 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Computer ladder C18 (2026-12-27)
+
+- The nested-return bench runs three calls from a program ROM. Each
+  return reads an incremented PC from a wired 74LS189. The gallery and
+  seated pc119 tests read the PC and stack-pointer LEDs. Changing the
+  program, grounding D0 and removing the RET increment bit distinguish
+  the instruction, data and control paths. See [Ladders](docs/LADDERS.md).
+
 ## KiCad placement and saved connectivity (2026-12-27)
 
 - **SCHEM-IMPORT** separates repeated placements while retaining distinct

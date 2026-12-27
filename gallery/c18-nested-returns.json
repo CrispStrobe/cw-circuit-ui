@@ -1,0 +1,3278 @@
+{
+  "vcc": 5,
+  "parts": [
+    {
+      "id": "vcc1",
+      "kind": "vcc",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "gnd1",
+      "kind": "gnd",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "swc",
+      "kind": "dip_switch_spst",
+      "params": {
+        "switches": 0
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "swf",
+      "kind": "dip_switch_spst",
+      "params": {
+        "switches": 0
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "step",
+      "kind": "74ls161",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "wrap",
+      "kind": "74hc00",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rom_lo",
+      "kind": "28c256",
+      "params": {
+        "readOnly": true,
+        "contents": [
+          3,
+          4,
+          24,
+          34,
+          72,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          34,
+          136,
+          64,
+          0,
+          0,
+          3,
+          4,
+          24,
+          34,
+          136,
+          64,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          2,
+          1,
+          32,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          2,
+          8,
+          0,
+          0,
+          3,
+          4,
+          24,
+          32,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          34,
+          72,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          34,
+          136,
+          64,
+          0,
+          0,
+          3,
+          4,
+          24,
+          34,
+          136,
+          64,
+          0,
+          0,
+          3,
+          4,
+          24,
+          32,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          2,
+          1,
+          32,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          2,
+          8,
+          0,
+          0,
+          3,
+          4,
+          24,
+          32,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          34,
+          72,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          34,
+          136,
+          64,
+          0,
+          0,
+          3,
+          4,
+          24,
+          34,
+          136,
+          64,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          32,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          2,
+          1,
+          32,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          2,
+          8,
+          0,
+          0,
+          3,
+          4,
+          24,
+          32,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          34,
+          72,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          34,
+          136,
+          64,
+          0,
+          0,
+          3,
+          4,
+          24,
+          34,
+          136,
+          64,
+          0,
+          0,
+          3,
+          4,
+          24,
+          32,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          32,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          2,
+          1,
+          32,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          2,
+          8,
+          0,
+          0,
+          3,
+          4,
+          24,
+          32,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          4,
+          24,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rom_hi",
+      "kind": "28c256",
+      "params": {
+        "readOnly": true,
+        "contents": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          128,
+          0,
+          48,
+          0,
+          0,
+          0,
+          0,
+          0,
+          64,
+          128,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          12,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          128,
+          0,
+          48,
+          0,
+          0,
+          0,
+          0,
+          0,
+          64,
+          128,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          12,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          128,
+          0,
+          48,
+          0,
+          0,
+          0,
+          0,
+          0,
+          64,
+          128,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          12,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          3,
+          0,
+          0,
+          0,
+          0,
+          0,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          128,
+          0,
+          48,
+          0,
+          0,
+          0,
+          0,
+          0,
+          64,
+          128,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          16,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          12,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "sp",
+      "kind": "74ls193",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "inv",
+      "kind": "74hc04",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "r_swc",
+      "kind": "resistor",
+      "params": {
+        "ohms": 10000
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "r_swf0",
+      "kind": "resistor",
+      "params": {
+        "ohms": 10000
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "r_swf1",
+      "kind": "resistor",
+      "params": {
+        "ohms": 10000
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "r_spclr",
+      "kind": "resistor",
+      "params": {
+        "ohms": 10000
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_ep",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_ep",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_lm",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_lm",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_cp",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_cp",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_ce",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_ce",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_li",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_li",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_ei",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_ei",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_la",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_la",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_lb",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_lb",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_eu",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "red"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_eu",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_su",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "red"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_su",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_ea",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "red"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_ea",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_lo",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "red"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_lo",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_lp",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "red"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_lp",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_spd",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "yellow"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_spd",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_spu",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "yellow"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_spu",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_esp",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "red"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rl_esp",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_s0",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "yellow"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rls0",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_s1",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "yellow"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rls1",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_s2",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "yellow"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rls2",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_sp0",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "red"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rlsp0",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_sp1",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "red"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rlsp1",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_sp2",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "red"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rlsp2",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_sp3",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "red"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rlsp3",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "program",
+      "kind": "28c256",
+      "params": {
+        "readOnly": true,
+        "contents": [
+          84,
+          49,
+          66,
+          112,
+          88,
+          96,
+          0,
+          0,
+          92,
+          96,
+          0,
+          0,
+          96,
+          0,
+          0,
+          0
+        ]
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "mar",
+      "kind": "74ls173",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "pc",
+      "kind": "74ls161",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "ram",
+      "kind": "74ls189",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "restore",
+      "kind": "74hc04",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "next",
+      "kind": "74ls157",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "gate",
+      "kind": "74hc08",
+      "params": {},
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_pc0",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rlpc0",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_pc1",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rlpc1",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_pc2",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rlpc2",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "led_pc3",
+      "kind": "led",
+      "params": {
+        "vf": 2,
+        "color": "green"
+      },
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": "rlpc3",
+      "kind": "resistor",
+      "params": {
+        "ohms": 330
+      },
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "wires": [
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "step",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "step",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "wrap",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "wrap",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "rom_lo",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_lo",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "rom_hi",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_hi",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "sp",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "sp",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "inv",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "inv",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "swc",
+      "toTerminal": "1a"
+    },
+    {
+      "from": "swc",
+      "fromTerminal": "1b",
+      "to": "r_swc",
+      "toTerminal": "a"
+    },
+    {
+      "from": "r_swc",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "step",
+      "fromTerminal": "q1",
+      "to": "wrap",
+      "toTerminal": "1a"
+    },
+    {
+      "from": "step",
+      "fromTerminal": "q2",
+      "to": "wrap",
+      "toTerminal": "1b"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "step",
+      "toTerminal": "enp"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "step",
+      "toTerminal": "ent"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "step",
+      "toTerminal": "loadb"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "step",
+      "toTerminal": "d0"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "step",
+      "toTerminal": "d1"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "step",
+      "toTerminal": "d2"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "step",
+      "toTerminal": "d3"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "swf",
+      "toTerminal": "1a"
+    },
+    {
+      "from": "swf",
+      "fromTerminal": "1b",
+      "to": "r_swf0",
+      "toTerminal": "a"
+    },
+    {
+      "from": "r_swf0",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "swf",
+      "toTerminal": "2a"
+    },
+    {
+      "from": "swf",
+      "fromTerminal": "2b",
+      "to": "r_swf1",
+      "toTerminal": "a"
+    },
+    {
+      "from": "r_swf1",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "swf",
+      "toTerminal": "3a"
+    },
+    {
+      "from": "swf",
+      "fromTerminal": "3b",
+      "to": "r_spclr",
+      "toTerminal": "a"
+    },
+    {
+      "from": "r_spclr",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "swf",
+      "fromTerminal": "3b",
+      "to": "sp",
+      "toTerminal": "clr"
+    },
+    {
+      "from": "step",
+      "fromTerminal": "q0",
+      "to": "rom_lo",
+      "toTerminal": "a0"
+    },
+    {
+      "from": "step",
+      "fromTerminal": "q1",
+      "to": "rom_lo",
+      "toTerminal": "a1"
+    },
+    {
+      "from": "step",
+      "fromTerminal": "q2",
+      "to": "rom_lo",
+      "toTerminal": "a2"
+    },
+    {
+      "from": "swf",
+      "fromTerminal": "1b",
+      "to": "rom_lo",
+      "toTerminal": "a7"
+    },
+    {
+      "from": "swf",
+      "fromTerminal": "2b",
+      "to": "rom_lo",
+      "toTerminal": "a8"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_lo",
+      "toTerminal": "a9"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_lo",
+      "toTerminal": "a10"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_lo",
+      "toTerminal": "a11"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_lo",
+      "toTerminal": "a12"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_lo",
+      "toTerminal": "a13"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_lo",
+      "toTerminal": "a14"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_lo",
+      "toTerminal": "ceb"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_lo",
+      "toTerminal": "oeb"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "rom_lo",
+      "toTerminal": "web"
+    },
+    {
+      "from": "step",
+      "fromTerminal": "q0",
+      "to": "rom_hi",
+      "toTerminal": "a0"
+    },
+    {
+      "from": "step",
+      "fromTerminal": "q1",
+      "to": "rom_hi",
+      "toTerminal": "a1"
+    },
+    {
+      "from": "step",
+      "fromTerminal": "q2",
+      "to": "rom_hi",
+      "toTerminal": "a2"
+    },
+    {
+      "from": "swf",
+      "fromTerminal": "1b",
+      "to": "rom_hi",
+      "toTerminal": "a7"
+    },
+    {
+      "from": "swf",
+      "fromTerminal": "2b",
+      "to": "rom_hi",
+      "toTerminal": "a8"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_hi",
+      "toTerminal": "a9"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_hi",
+      "toTerminal": "a10"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_hi",
+      "toTerminal": "a11"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_hi",
+      "toTerminal": "a12"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_hi",
+      "toTerminal": "a13"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_hi",
+      "toTerminal": "a14"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_hi",
+      "toTerminal": "ceb"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "rom_hi",
+      "toTerminal": "oeb"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "rom_hi",
+      "toTerminal": "web"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d0",
+      "to": "led_ep",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_ep",
+      "fromTerminal": "cathode",
+      "to": "rl_ep",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_ep",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d1",
+      "to": "led_lm",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_lm",
+      "fromTerminal": "cathode",
+      "to": "rl_lm",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_lm",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d2",
+      "to": "led_cp",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_cp",
+      "fromTerminal": "cathode",
+      "to": "rl_cp",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_cp",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d3",
+      "to": "led_ce",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_ce",
+      "fromTerminal": "cathode",
+      "to": "rl_ce",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_ce",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d4",
+      "to": "led_li",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_li",
+      "fromTerminal": "cathode",
+      "to": "rl_li",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_li",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d5",
+      "to": "led_ei",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_ei",
+      "fromTerminal": "cathode",
+      "to": "rl_ei",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_ei",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d6",
+      "to": "led_la",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_la",
+      "fromTerminal": "cathode",
+      "to": "rl_la",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_la",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d7",
+      "to": "led_lb",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_lb",
+      "fromTerminal": "cathode",
+      "to": "rl_lb",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_lb",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_hi",
+      "fromTerminal": "d0",
+      "to": "led_eu",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_eu",
+      "fromTerminal": "cathode",
+      "to": "rl_eu",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_eu",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_hi",
+      "fromTerminal": "d1",
+      "to": "led_su",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_su",
+      "fromTerminal": "cathode",
+      "to": "rl_su",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_su",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_hi",
+      "fromTerminal": "d2",
+      "to": "led_ea",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_ea",
+      "fromTerminal": "cathode",
+      "to": "rl_ea",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_ea",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_hi",
+      "fromTerminal": "d3",
+      "to": "led_lo",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_lo",
+      "fromTerminal": "cathode",
+      "to": "rl_lo",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_lo",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_hi",
+      "fromTerminal": "d4",
+      "to": "led_lp",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_lp",
+      "fromTerminal": "cathode",
+      "to": "rl_lp",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_lp",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_hi",
+      "fromTerminal": "d5",
+      "to": "led_spd",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_spd",
+      "fromTerminal": "cathode",
+      "to": "rl_spd",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_spd",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_hi",
+      "fromTerminal": "d6",
+      "to": "led_spu",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_spu",
+      "fromTerminal": "cathode",
+      "to": "rl_spu",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_spu",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_hi",
+      "fromTerminal": "d7",
+      "to": "led_esp",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_esp",
+      "fromTerminal": "cathode",
+      "to": "rl_esp",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rl_esp",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "rom_hi",
+      "fromTerminal": "d5",
+      "to": "inv",
+      "toTerminal": "1a"
+    },
+    {
+      "from": "inv",
+      "fromTerminal": "1y",
+      "to": "sp",
+      "toTerminal": "down"
+    },
+    {
+      "from": "rom_hi",
+      "fromTerminal": "d6",
+      "to": "inv",
+      "toTerminal": "2a"
+    },
+    {
+      "from": "inv",
+      "fromTerminal": "2y",
+      "to": "sp",
+      "toTerminal": "up"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "sp",
+      "toTerminal": "loadb"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "sp",
+      "toTerminal": "d0"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "sp",
+      "toTerminal": "d1"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "sp",
+      "toTerminal": "d2"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "sp",
+      "toTerminal": "d3"
+    },
+    {
+      "from": "step",
+      "fromTerminal": "q0",
+      "to": "led_s0",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_s0",
+      "fromTerminal": "cathode",
+      "to": "rls0",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rls0",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "step",
+      "fromTerminal": "q1",
+      "to": "led_s1",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_s1",
+      "fromTerminal": "cathode",
+      "to": "rls1",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rls1",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "step",
+      "fromTerminal": "q2",
+      "to": "led_s2",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_s2",
+      "fromTerminal": "cathode",
+      "to": "rls2",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rls2",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "sp",
+      "fromTerminal": "q0",
+      "to": "led_sp0",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_sp0",
+      "fromTerminal": "cathode",
+      "to": "rlsp0",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rlsp0",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "sp",
+      "fromTerminal": "q1",
+      "to": "led_sp1",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_sp1",
+      "fromTerminal": "cathode",
+      "to": "rlsp1",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rlsp1",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "sp",
+      "fromTerminal": "q2",
+      "to": "led_sp2",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_sp2",
+      "fromTerminal": "cathode",
+      "to": "rlsp2",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rlsp2",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "sp",
+      "fromTerminal": "q3",
+      "to": "led_sp3",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_sp3",
+      "fromTerminal": "cathode",
+      "to": "rlsp3",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rlsp3",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "program",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "mar",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "mar",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "pc",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "pc",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "ram",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "ram",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "restore",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "restore",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "next",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "next",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "gate",
+      "toTerminal": "vcc"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "gate",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "swc",
+      "fromTerminal": "1b",
+      "to": "inv",
+      "toTerminal": "3a"
+    },
+    {
+      "from": "inv",
+      "fromTerminal": "3y",
+      "to": "step",
+      "toTerminal": "clk"
+    },
+    {
+      "from": "swc",
+      "fromTerminal": "1b",
+      "to": "pc",
+      "toTerminal": "clk"
+    },
+    {
+      "from": "swc",
+      "fromTerminal": "1b",
+      "to": "mar",
+      "toTerminal": "clk"
+    },
+    {
+      "from": "swf",
+      "fromTerminal": "3b",
+      "to": "mar",
+      "toTerminal": "mr"
+    },
+    {
+      "from": "swf",
+      "fromTerminal": "3b",
+      "to": "inv",
+      "toTerminal": "4a"
+    },
+    {
+      "from": "inv",
+      "fromTerminal": "4y",
+      "to": "pc",
+      "toTerminal": "clrb"
+    },
+    {
+      "from": "inv",
+      "fromTerminal": "4y",
+      "to": "gate",
+      "toTerminal": "1a"
+    },
+    {
+      "from": "wrap",
+      "fromTerminal": "1y",
+      "to": "gate",
+      "toTerminal": "1b"
+    },
+    {
+      "from": "gate",
+      "fromTerminal": "1y",
+      "to": "step",
+      "toTerminal": "clrb"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "gate",
+      "toTerminal": "3a"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "gate",
+      "toTerminal": "3b"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "gate",
+      "toTerminal": "4a"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "gate",
+      "toTerminal": "4b"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "wrap",
+      "toTerminal": "4a"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "wrap",
+      "toTerminal": "4b"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "restore",
+      "toTerminal": "5a"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "restore",
+      "toTerminal": "6a"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d0",
+      "to": "wrap",
+      "toTerminal": "2a"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d1",
+      "to": "wrap",
+      "toTerminal": "2b"
+    },
+    {
+      "from": "wrap",
+      "fromTerminal": "2y",
+      "to": "mar",
+      "toTerminal": "g1b"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d2",
+      "to": "pc",
+      "toTerminal": "enp"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "pc",
+      "toTerminal": "ent"
+    },
+    {
+      "from": "rom_hi",
+      "fromTerminal": "d4",
+      "to": "inv",
+      "toTerminal": "5a"
+    },
+    {
+      "from": "inv",
+      "fromTerminal": "5y",
+      "to": "pc",
+      "toTerminal": "loadb"
+    },
+    {
+      "from": "vcc1",
+      "fromTerminal": "vcc",
+      "to": "program",
+      "toTerminal": "web"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "mar",
+      "toTerminal": "g2b"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "mar",
+      "toTerminal": "oe1b"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "mar",
+      "toTerminal": "oe2b"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "ceb"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "oeb"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "a4"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "a5"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "a6"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "a7"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "a8"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "a9"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "a10"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "a11"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "a12"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "a13"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "program",
+      "toTerminal": "a14"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d1",
+      "to": "inv",
+      "toTerminal": "6a"
+    },
+    {
+      "from": "inv",
+      "fromTerminal": "6y",
+      "to": "gate",
+      "toTerminal": "2a"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d0",
+      "to": "gate",
+      "toTerminal": "2b"
+    },
+    {
+      "from": "gate",
+      "fromTerminal": "2y",
+      "to": "wrap",
+      "toTerminal": "3a"
+    },
+    {
+      "from": "swc",
+      "fromTerminal": "1b",
+      "to": "wrap",
+      "toTerminal": "3b"
+    },
+    {
+      "from": "wrap",
+      "fromTerminal": "3y",
+      "to": "ram",
+      "toTerminal": "web"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "ram",
+      "toTerminal": "csb"
+    },
+    {
+      "from": "gnd1",
+      "fromTerminal": "gnd",
+      "to": "next",
+      "toTerminal": "gb"
+    },
+    {
+      "from": "rom_lo",
+      "fromTerminal": "d5",
+      "to": "next",
+      "toTerminal": "s"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d4",
+      "to": "rom_lo",
+      "toTerminal": "a3"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d4",
+      "to": "rom_hi",
+      "toTerminal": "a3"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q0",
+      "to": "mar",
+      "toTerminal": "d0"
+    },
+    {
+      "from": "mar",
+      "fromTerminal": "q0",
+      "to": "program",
+      "toTerminal": "a0"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q0",
+      "to": "ram",
+      "toTerminal": "d0"
+    },
+    {
+      "from": "sp",
+      "fromTerminal": "q0",
+      "to": "ram",
+      "toTerminal": "a0"
+    },
+    {
+      "from": "ram",
+      "fromTerminal": "o0",
+      "to": "restore",
+      "toTerminal": "1a"
+    },
+    {
+      "from": "restore",
+      "fromTerminal": "1y",
+      "to": "next",
+      "toTerminal": "1a"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d0",
+      "to": "next",
+      "toTerminal": "1b"
+    },
+    {
+      "from": "next",
+      "fromTerminal": "1y",
+      "to": "pc",
+      "toTerminal": "d0"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q0",
+      "to": "led_pc0",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_pc0",
+      "fromTerminal": "cathode",
+      "to": "rlpc0",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rlpc0",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d5",
+      "to": "rom_lo",
+      "toTerminal": "a4"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d5",
+      "to": "rom_hi",
+      "toTerminal": "a4"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q1",
+      "to": "mar",
+      "toTerminal": "d1"
+    },
+    {
+      "from": "mar",
+      "fromTerminal": "q1",
+      "to": "program",
+      "toTerminal": "a1"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q1",
+      "to": "ram",
+      "toTerminal": "d1"
+    },
+    {
+      "from": "sp",
+      "fromTerminal": "q1",
+      "to": "ram",
+      "toTerminal": "a1"
+    },
+    {
+      "from": "ram",
+      "fromTerminal": "o1",
+      "to": "restore",
+      "toTerminal": "2a"
+    },
+    {
+      "from": "restore",
+      "fromTerminal": "2y",
+      "to": "next",
+      "toTerminal": "2a"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d1",
+      "to": "next",
+      "toTerminal": "2b"
+    },
+    {
+      "from": "next",
+      "fromTerminal": "2y",
+      "to": "pc",
+      "toTerminal": "d1"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q1",
+      "to": "led_pc1",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_pc1",
+      "fromTerminal": "cathode",
+      "to": "rlpc1",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rlpc1",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d6",
+      "to": "rom_lo",
+      "toTerminal": "a5"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d6",
+      "to": "rom_hi",
+      "toTerminal": "a5"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q2",
+      "to": "mar",
+      "toTerminal": "d2"
+    },
+    {
+      "from": "mar",
+      "fromTerminal": "q2",
+      "to": "program",
+      "toTerminal": "a2"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q2",
+      "to": "ram",
+      "toTerminal": "d2"
+    },
+    {
+      "from": "sp",
+      "fromTerminal": "q2",
+      "to": "ram",
+      "toTerminal": "a2"
+    },
+    {
+      "from": "ram",
+      "fromTerminal": "o2",
+      "to": "restore",
+      "toTerminal": "3a"
+    },
+    {
+      "from": "restore",
+      "fromTerminal": "3y",
+      "to": "next",
+      "toTerminal": "3a"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d2",
+      "to": "next",
+      "toTerminal": "3b"
+    },
+    {
+      "from": "next",
+      "fromTerminal": "3y",
+      "to": "pc",
+      "toTerminal": "d2"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q2",
+      "to": "led_pc2",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_pc2",
+      "fromTerminal": "cathode",
+      "to": "rlpc2",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rlpc2",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d7",
+      "to": "rom_lo",
+      "toTerminal": "a6"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d7",
+      "to": "rom_hi",
+      "toTerminal": "a6"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q3",
+      "to": "mar",
+      "toTerminal": "d3"
+    },
+    {
+      "from": "mar",
+      "fromTerminal": "q3",
+      "to": "program",
+      "toTerminal": "a3"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q3",
+      "to": "ram",
+      "toTerminal": "d3"
+    },
+    {
+      "from": "sp",
+      "fromTerminal": "q3",
+      "to": "ram",
+      "toTerminal": "a3"
+    },
+    {
+      "from": "ram",
+      "fromTerminal": "o3",
+      "to": "restore",
+      "toTerminal": "4a"
+    },
+    {
+      "from": "restore",
+      "fromTerminal": "4y",
+      "to": "next",
+      "toTerminal": "4a"
+    },
+    {
+      "from": "program",
+      "fromTerminal": "d3",
+      "to": "next",
+      "toTerminal": "4b"
+    },
+    {
+      "from": "next",
+      "fromTerminal": "4y",
+      "to": "pc",
+      "toTerminal": "d3"
+    },
+    {
+      "from": "pc",
+      "fromTerminal": "q3",
+      "to": "led_pc3",
+      "toTerminal": "anode"
+    },
+    {
+      "from": "led_pc3",
+      "fromTerminal": "cathode",
+      "to": "rlpc3",
+      "toTerminal": "a"
+    },
+    {
+      "from": "rlpc3",
+      "fromTerminal": "b",
+      "to": "gnd1",
+      "toTerminal": "gnd"
+    }
+  ],
+  "_title": "Three nested calls and the way back",
+  "_description": "With the clock off, turn swf 3 on and off to reset. Pulse swc 1 six times per instruction. Read the green PC and red SP lamps in hex, bit 0 first. Watch the PC go 0 → 4 → 8 → C, then 9 → 5 → 1 as the three returns unwind. The stack stores the next PC each time. Turn swf 1 on to loop at 1 or swf 2 to loop at 2. Clear both to restart via address 3.",
+  "_category": "computer",
+  "_difficulty": 5,
+  "_stage": "C18"
+}
