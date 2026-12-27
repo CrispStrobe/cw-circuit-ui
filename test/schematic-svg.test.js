@@ -200,6 +200,18 @@ describe('optical paths', () => {
         assert.equal(opticalRoute(drawing, {...link, to: from.id}), null);
     });
 
+    test('a light arrow approaches the receiver clear of its electrical lead', () => {
+        const receiver = {...to, pins: [{x: 340, y: 120}]};
+        const p = {...drawing, symbols: [from, receiver]};
+        const straight = opticalRoute(p, link, {noOpticalDetour: true});
+        assert.deepEqual(straight.shafts[0].slice(2), [342, 120]);
+        const {shafts, head} = opticalRoute(p, link);
+        assert.equal(shafts.length, 2);
+        for (const [, y1, , y2] of head) {
+            assert.ok(Math.min(Math.abs(y1 - 120), Math.abs(y2 - 120)) > 6);
+        }
+    });
+
     test('a narrow gap between two rows keeps the lower light path clear of the upper one', () => {
         const symbols = [
             [288, 449, 'led'], [204, 99, 'phototransistor'],

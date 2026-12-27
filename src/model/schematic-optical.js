@@ -36,7 +36,14 @@ export function opticalRoute(proj, link, {noOpticalDetour = false} = {}) {
     }
     for (const t of texts) if (!t.inBody) labels.push(t.box);
   }
-  if (!bodies.some(b => hits(arrow.shaft, b))) return direct;
+  // The receiving pin can sit just beyond the arrow tip. A shallow
+  // approach then paints the dashed line along the electrical lead.
+  const pins = [from, to].flatMap(s => (s.pins || []).map(({x, y}) =>
+    ({x1:x-4, x2:x+4, y1:y-4, y2:y+4})));
+  const onPin = lines => lines.some(line => pins.some(pin => hits(line, pin)));
+  const blocked = bodies.some(b => hits(arrow.shaft, b));
+  if (!blocked && !onPin([arrow.shaft, ...arrow.head])) return direct;
+  let fallback = blocked ? null : direct;
   for (const l of proj.netLabels || []) {
     for (const [x1, y1, x2, y2] of portGlyph(l)) {
       labels.push({x1, x2, y1: Math.min(y1, y2), y2: Math.max(y1, y2)});
@@ -58,8 +65,10 @@ export function opticalRoute(proj, link, {noOpticalDetour = false} = {}) {
       const shafts = [[...first.shaft.slice(0, 2), x, y], [x, y, ...last.shaft.slice(2)]];
       const lines = [...shafts, ...last.head];
       if (lines.some(l => bodies.some(b => hits(l,b)) || labels.some(b => hits(l,b)))) continue;
-      return {shafts, head: last.head};
+      const route = {shafts, head: last.head};
+      if (!onPin(lines)) return route;
+      fallback ??= route;
     }
   }
-  return direct;
+  return fallback ?? direct;
 }
