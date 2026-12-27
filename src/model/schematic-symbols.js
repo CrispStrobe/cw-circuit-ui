@@ -708,11 +708,22 @@ export function rotateShape (art, r) {
 }
 
 /**
+ * A shape mirrored about y = 0 (top and bottom trade places): mirrored about
+ * x = 0, then turned half round. A potentiometer's wiper points down, an
+ * op-amp's inverting input moves below the other one.
+ */
+export function mirrorShapeY (art) {
+  return art && rotateShape(rotateShape(mirrorShape(art), 90), 90);
+}
+
+/**
  * The artwork a PLACED symbol draws: its kind's shape, mirrored if flipped,
- * then turned by `rot` (90 or 270, an upright two-lead part).
+ * mirrored top to bottom if vflipped, then turned by `rot` (90 or 270, an
+ * upright two-lead part).
  */
 export function placedShape (sym) {
   const art = shapeFor(sym.kind, sym.params || {});
-  const m = sym.flipped ? mirrorShape(art) : art;
+  const m0 = sym.flipped ? mirrorShape(art) : art;
+  const m = sym.vflipped ? mirrorShapeY(m0) : m0;
   return sym.rot ? rotateShape(m, sym.rot) : m;
 }

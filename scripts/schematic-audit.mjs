@@ -530,13 +530,14 @@ function dSegments (d) {
 
 /**
  * A point of a symbol's TABLE art, in page coordinates: mirrored if the part
- * is flipped, then turned clockwise (y down) by `rot` 90 or 270 for an
+ * is flipped, mirrored top to bottom (about its own y = 0) if vflipped, then
+ * turned clockwise (y down) by `rot` 90 or 270 for an
  * upright two-lead part. Written here, not taken from the fix's
  * rotateShape, so a turning bug cannot be shared by the drawing and its
  * check.
  */
 function artToPage (sym, x, y) {
-    let lx = sym.flipped ? -x : x, ly = y;
+    let lx = sym.flipped ? -x : x, ly = sym.vflipped ? -y : y;
     if (sym.rot === 90) [lx, ly] = [-ly, lx];
     else if (sym.rot === 270) [lx, ly] = [ly, -lx];
     return {x: sym.x + lx, y: sym.y + ly};

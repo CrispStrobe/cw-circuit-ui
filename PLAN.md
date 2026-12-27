@@ -52,6 +52,12 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    looping round its part), `longPairs` (a two-pin wire over 800 px: glue
    far from its pin), `unitsApart` (a split chip's supply box over 400 px
    from its units). Then fix by them, each a candidate judged on cost.
+   Stage 11x-watch (branch lane/watch-counts, gating): faceTurn, nearWatched,
+   unitsNear as final-drawing tries kept on cost <= and a falling watch
+   count; on the 182 sheets <= 60 symbols with a watch count backtracks
+   239 -> 106, longPairs 38 -> 20, unitsApart 37 -> 7, defects unchanged.
+   Left: loops that are the circuit (followers, latches), whole chips, the
+   6502/Z80 glue gates, the machines (> 60 symbols get no tries).
 2. **The last defects** (about 18 after 11z): glue outputs to other blocks
    on pc117 / pc118 (inv2 -> buffer /OE, and3 / and4 -> register clocks),
    pc118's carry wire between two adders in one column, pc110's inv3

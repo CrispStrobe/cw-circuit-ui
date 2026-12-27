@@ -18,7 +18,7 @@
  */
 
 import { shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShape } from './schematic-symbols.js';
-import { scoreSchematic, DEFECT_KEYS } from './schematic-score.js';
+import { scoreSchematic, watchNets, DEFECT_KEYS } from './schematic-score.js';
 import { dist } from './exact-hypot.js';
 import { findIdioms } from './schematic-idioms.js';
 import { splitUnits, restoreUnits, unitLabel } from './schematic-units.js';
@@ -245,6 +245,9 @@ function projectSchematicOnce(parts, nets, options = {}) {
       const f = restoreUnits(smallVariants(nearMoved(unwired(crossFlipped(best, split.parts, split.nets), split.parts, split.nets, true), split.parts, split.nets), split.parts, split.nets), split.units);
       if (layoutCost(f) < layoutCost(best)) best = f;
     }
+    // stage 11z-watch: the watch tries on a mid sheet's units drawing too
+    // (a small sheet's ran inside projectChosen)
+    if (best !== boxes) { const w = watchVariants(best, split.parts, split.nets); if (w !== best) best = restoreUnits(w, split.units); }
     return best;
   } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; designatorOverride = desWas; bigVariants = bigVarWas; }
 }
@@ -329,7 +332,152 @@ function finalTries(r, parts, nets) {
   r = crossFlipped(laneVariants(facedChains(alignedParallel(r, parts, nets), parts, nets), parts, nets), parts, nets);
   r = unwired(r, parts, nets, true);
   r = nearMoved(r, parts, nets);
-  return smallVariants(r, parts, nets);
+  return watchVariants(smallVariants(r, parts, nets), parts, nets);
+}
+// Stage 11z-watch: the watch counts (backtracks, longPairs; schematic-score
+// WATCH_KEYS) are no defects and never in the cost. Tries that lower them
+// run last, on the final drawing, and a try is kept only if the defect cost
+// does not rise AND the watch count falls (a tie-break, not a cost).
+const watchOf = (r) => { const m = scoreSchematic(r); return (m.backtracks ?? 0) + (m.longPairs ?? 0); };
+function watchVariants(r, parts, nets) {
+  if (!r._layoutOpts || r.symbols.length > CROSS_FLIP_MAX_SYMBOLS) return r;
+  return nearWatched(nearUnits(facedTurns(r, parts, nets), parts, nets), parts, nets);
+}
+// `unitsNear`: a split chip's supply box beside its first unit (see the pass
+// before "Close empty bands"), kept if the cost does not rise and fewer
+// boxes stand apart
+// (all boxes, then where that costs a defect each alone, up to
+// UNITS_NEAR_TRIES, and the ones that cost nothing together: lab-2bit-adc's
+// four boxes moved at once put one across two wires)
+const UNITS_NEAR_TRIES = 4;
+function nearUnits(r, parts, nets) {
+  if (!r._flags?.unitsNear || r._layoutOpts.unitsNear) return r;
+  const cost = layoutCost(r);
+  const keeps = (a, than) => layoutCost(a) <= cost && unitsApart(a) < unitsApart(than);
+  // in the unit's column first (lab-2bit-adc: all four boxes, where the
+  // nearest spot anywhere put one across two wires)
+  for (const v of [{unitsNear: true, unitsNearCol: true}, {unitsNear: true}]) {
+    const a = layoutWithWidening(parts, nets, {...r._layoutOpts, ...v});
+    if (keeps(a, r)) return a;
+  }
+  const ids = (r._flags.unitsNearIds ?? []).slice(0, UNITS_NEAR_TRIES);
+  if (ids.length < 2) return r;
+  const ok = [];
+  let best = r;
+  for (const id of ids) {
+    const b = layoutWithWidening(parts, nets, {...r._layoutOpts, unitsNear: [id]});
+    if (keeps(b, r)) { ok.push(id); if (ok.length === 1) best = b; }
+  }
+  if (ok.length > 1) {
+    const b = layoutWithWidening(parts, nets, {...r._layoutOpts, unitsNear: ok});
+    if (keeps(b, best)) best = b;
+  }
+  return best;
+}
+// schematic-score's unitsApart on a drawing before restoreUnits (the units
+// are known by their ids there: <chip>:<letter>, the supply box <chip>:P)
+function unitsApart(r) {
+  const chip = (s) => { const i = s.id.lastIndexOf(':'); return i > 0 && /^[A-Z]$/.test(s.id.slice(i + 1)) ? s.id.slice(0, i) : null; };
+  let n = 0;
+  for (const pw of r.symbols) {
+    if (!pw.id.endsWith(':P') || !chip(pw)) continue;
+    const us = r.symbols.filter(s => s !== pw && chip(s) === chip(pw));
+    if (us.length && Math.min(...us.map(s => Math.abs(s.x - pw.x) + Math.abs(s.y - pw.y))) > UNIT_NEAR_PX) n++;
+  }
+  return n;
+}
+// `moveNear` for a watched net: a small part (a flat two-lead part, a gate
+// unit) at one end of a backtracking or long two-pin wire is moved beside
+// its partner's pin, facing it (the LED's series resistor a column away,
+// lab-battery-threshold). Two rounds, a few tries each.
+const WATCH_NEAR_TRIES = 8;
+const STACK_DIST = 30;
+const UNIT_NEAR_PX = 400;
+function nearWatched(r, parts, nets) {
+  for (let round = 0; round < NEAR_ROUNDS; round++) {
+    const o = r._layoutOpts;
+    const w = watchNets(r);
+    const watched = [...new Set([...w.backtracks, ...w.longPairs])];
+    if (!watched.length) break;
+    const netPins = new Map();
+    for (const s of r.symbols) for (const q of s.pins || []) if (q.netId) {
+      if (!netPins.has(q.netId)) netPins.set(q.netId, []);
+      netPins.get(q.netId).push({s, q});
+    }
+    const small = (s) => !PORT_KINDS.has(s.kind) && !s.pendant && (s.pins.length === 2 ? !s.generic && !s.rot : /^gate_/.test(s.kind) && s.pins.length <= 3);
+    const sideways = (q) => q.side === 'left' || q.side === 'right';
+    const done = new Set(o.moveNear?.map(([id]) => id) ?? []);
+    const tries = [];
+    const pinName = (s, q) => s.unit ? (q.display ?? q.name) : q.name;
+    // (not through a supply: two parts on one rail port are no chain)
+    const ports = new Set(r.netLabels.filter(l => l.port).map(l => l.netId));
+    const follow = (s, via, depth, seen, out) => {
+      if (depth <= 0) return;
+      for (const p of s.pins) {
+        if (!p.netId || p.netId === via || ports.has(p.netId)) continue;
+        const ps = netPins.get(p.netId);
+        const f = ps?.length === 2 ? ps.find(x => x.s !== s)?.s : null;
+        if (!f || seen.has(f.id) || PORT_KINDS.has(f.kind) || f.generic || f.pins.length > 3 || (f.pins.length === 3 && !/^gate_/.test(f.kind))) continue;
+        const fp = f.pins.find(x => x.netId === p.netId);
+        seen.add(f.id);
+        out.push([f.id, s.id, pinName(s, p), ...(fp.side === 'top' || fp.side === 'bottom' ? [NEAR_DIST / 2, 'hang'] : [NEAR_DIST + 30])]);
+        follow(f, p.netId, depth - 1, seen, out);
+      }
+    };
+    for (const net of watched) {
+      const ps = netPins.get(net);
+      if (ps?.length !== 2) continue;
+      for (const [u, v] of [[ps[0], ps[1]], [ps[1], ps[0]]]) {
+        if (done.has(u.s.id)) continue;
+        // an upright two-lead part in line with a pin facing up or down
+        if (!sideways(v.q) && !u.s.generic && u.s.pins.length === 2 && (u.s.rot === 90 || u.s.rot === 270) && !PORT_KINDS.has(u.s.kind)) {
+          const name = v.s.unit ? (v.q.display ?? v.q.name) : v.q.name;
+          tries.push({id: u.s.id, near: [u.s.id, v.s.id, name, STACK_DIST, 'stack']});
+          continue;
+        }
+        if (!small(u.s) || !sideways(u.q) || !sideways(v.q)) continue;
+        const name = v.s.unit ? (v.q.display ?? v.q.name) : v.q.name;
+        tries.push({id: u.s.id, flip: u.q.side === v.q.side, near: [u.s.id, v.s.id, name, NEAR_DIST]});
+        // with the small parts hanging off its other pins (the LED's series
+        // resistor follows the LED to the transistor's collector)
+        const chain = [];
+        follow(u.s, net, NEAR_FOLLOW_DEPTH, new Set([u.s.id, v.s.id]), chain);
+        if (chain.length) tries.push({id: u.s.id, flip: u.q.side === v.q.side, near: [u.s.id, v.s.id, name, NEAR_DIST], chain});
+      }
+    }
+    if (!tries.length) break;
+    const cost = layoutCost(r);
+    let best = r, bestW = watchOf(r);
+    for (const t of tries.slice(0, WATCH_NEAR_TRIES)) {
+      const flips = new Set(o.toggleFlip ?? []);
+      if (t.flip) { if (flips.has(t.id)) flips.delete(t.id); else flips.add(t.id); }
+      const a = layoutWithWidening(parts, nets, {...o, toggleFlip: flips.size ? [...flips].sort() : undefined, moveNear: [...(o.moveNear ?? []), t.near, ...(t.chain ?? [])]});
+      if (layoutCost(a) > cost) continue;
+      const wa = watchOf(a);
+      if (wa < bestW) { best = a; bestW = wa; }
+    }
+    if (best === r) break;
+    r = best;
+  }
+  return r;
+}
+// `faceTurn`: the flagged parts mirrored (see the pass after faceChain),
+// all together, then one at a time
+const TURN_TRIES = 4;
+function facedTurns(r, parts, nets) {
+  const ids = r._flags?.faceTurnIds;
+  // (a drawing with no watch count left cannot win: no layouts there)
+  if (!ids?.length || r._layoutOpts.faceTurn || !watchOf(r)) return r;
+  const cost = layoutCost(r);
+  let best = r, bestW = watchOf(r);
+  const tries = [ids, ...(ids.length > 1 ? ids.slice(0, TURN_TRIES).map(t => [t]) : [])];
+  for (const t of tries) {
+    const a = layoutWithWidening(parts, nets, {...r._layoutOpts, faceTurn: t});
+    if (layoutCost(a) > cost) continue;
+    const w = watchOf(a);
+    if (w < bestW) { best = a; bestW = w; }
+  }
+  return best;
 }
 // Stage 11x-small-3: the tries below run last, on the drawing the passes
 // above chose, so a sheet they cannot improve keeps its drawing
@@ -2966,6 +3114,71 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     }
   }
 
+  // Stage 11z-watch (`faceTurn`, facedTurns): a part of three or more leads
+  // drawn from its art (a potentiometer, an op-amp unit, a gate, a
+  // transistor) whose pins face away from their partners is mirrored left to
+  // right, top to bottom or both, whichever leaves the fewest partner pins
+  // behind a pin's facing (a wiper pointing up at a pin below it loops over
+  // the part). Only where every pin has an anchor in the turned art.
+  {
+    const DIR = {left: [-1, 0], right: [1, 0], top: [0, -1], bottom: [0, 1]};
+    const behind = (q, at, self) => {
+      if (!q.netId || isSupplyNet(q.netId)) return 0;
+      const [dx, dy] = DIR[at.side] ?? [0, 0];
+      let n = 0;
+      for (const o of symbols) {
+        if (o === self) continue;
+        for (const r of o.pins) if (r.netId === q.netId && ((r.x - at.x) * dx + (r.y - at.y) * dy) < -30) n++;
+      }
+      return n;
+    };
+    const want = Array.isArray(opts.faceTurn) ? new Map(opts.faceTurn.map(([id, t]) => [id, t])) : null;
+    // a labelled box of one or two leads (an ammeter, an antenna, an
+    // earphone: kinds without art) mirrors by trading its pins' sides
+    const box2 = (o) => o.generic && o.pins.length <= 2 && !o.pinLayout && o.pins.every(q => q.side === 'left' || q.side === 'right');
+    for (const o of symbols) {
+      if ((o.generic && !box2(o)) || (!o.generic && o.pins.length < 3) || o.rot || PORT_KINDS.has(o.kind)) continue;
+      const placeAt = (v) => {
+        if (o.generic) {
+          if (v.vflipped !== o.vflipped) return null;
+          if (v.flipped === o.flipped) return o.pins.map(q => ({x: q.x, y: q.y, side: q.side}));
+          return o.pins.map(q => ({x: 2 * o.x - q.x, y: q.y, side: q.side === 'left' ? 'right' : 'left'}));
+        }
+        const art = placedShape(v);
+        const at = o.pins.map(q => {
+          const an = art?.anchors?.[String(q.name).toLowerCase()];
+          return an ? {x: o.x + an.x, y: o.y + an.y, side: an.side} : null;
+        });
+        return at.every(Boolean) ? at : null;
+      };
+      const cost = (at) => o.pins.reduce((a, q, i) => a + behind(q, at[i], o), 0);
+      const here = placeAt(o);
+      if (!here || here.some((a, i) => Math.abs(a.x - o.pins[i].x) > 0.5 || Math.abs(a.y - o.pins[i].y) > 0.5)) continue;
+      const now = cost(here);
+      if (!now) continue;
+      let best = null;
+      for (const t of ['x', 'y', 'xy']) {
+        const v = {...o, flipped: t !== 'y' ? !o.flipped : o.flipped, vflipped: t !== 'x' ? !o.vflipped : o.vflipped};
+        const at = placeAt(v);
+        if (!at) continue;
+        const c = cost(at);
+        if (c < now && (!best || c < best.c)) best = {t, c, at, v};
+      }
+      if (!best) continue;
+      flags.faceTurn = true;
+      (flags.faceTurnIds ??= []).push([o.id, best.t]);
+      if (!want?.has(o.id)) continue;
+      const t = want.get(o.id);
+      const v = {...o, flipped: t !== 'y' ? !o.flipped : o.flipped, vflipped: t !== 'x' ? !o.vflipped : o.vflipped};
+      const at = placeAt(v);
+      if (!at) continue;
+      o.pins.forEach((q, i) => { q.x = at[i].x; q.y = at[i].y; q.side = at[i].side; });
+      if (o.generic) continue;
+      if (v.flipped) o.flipped = true; else delete o.flipped;
+      if (v.vflipped) o.vflipped = true; else delete o.vflipped;
+    }
+  }
+
   // Stage 11x: two like parts trade places (crossFlipped): two gate units
   // whose outputs cross on their way to two chip selects (z80-bench)
   if (Array.isArray(opts.swapPos)) {
@@ -2996,6 +3209,37 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const a = symbols.find(o => o.id === id), b = symbols.find(o => o.id === pid);
       const q = b?.pins.find(x => x.name === pin);
       const own = q && a?.pins.find(x => x.netId === q.netId);
+      // stage 11z-watch ('stack', nearWatched): an upright two-lead part
+      // stands in line above (below) a pin facing up (down), the lead on the
+      // pin's net facing it, turned end for end where it faced away (a LED's
+      // series resistor over its anode, not a column away)
+      if (hang === 'stack') {
+        if (!own || (q.side !== 'top' && q.side !== 'bottom') || a.generic || a.pins.length !== 2 || (a.rot !== 90 && a.rot !== 270)) continue;
+        const up = q.side === 'top';
+        let turn = null;
+        if (own.side === q.side) {
+          const [p1, p2] = a.pins;
+          const art = placedShape({...a, rot: a.rot === 90 ? 270 : 90});
+          const fits = (x, at) => { const an = art?.anchors?.[String(x.name).toLowerCase()]; return an ? Math.abs(a.x + an.x - at.x) < 1 && Math.abs(a.y + an.y - at.y) < 1 : !art?.anchors; };
+          if (!fits(p1, p2) || !fits(p2, p1)) continue;
+          turn = [p1, p2];
+        }
+        const ownAt = turn ? (own === turn[0] ? turn[1] : turn[0]) : own;
+        for (const d of [dist, dist + PIN_PITCH, dist + 2 * PIN_PITCH]) {
+          const dx0 = q.x - ownAt.x, dy0 = q.y + (up ? -d : d) - ownAt.y;
+          const m = {...a, x: a.x + dx0, y: a.y + dy0, pins: a.pins.map(x => ({...x, x: x.x + dx0, y: x.y + dy0}))};
+          if (symbols.some(o => o !== a && o !== b && hit(extent(m), extent(o)))) continue;
+          if (turn) {
+            const [p1, p2] = turn;
+            [p1.x, p2.x, p1.y, p2.y, p1.side, p2.side] = [p2.x, p1.x, p2.y, p1.y, p2.side, p1.side];
+            a.rot = a.rot === 90 ? 270 : 90;
+          }
+          a.x += dx0; a.y += dy0;
+          for (const x of a.pins) { x.x += dx0; x.y += dy0; }
+          break;
+        }
+        continue;
+      }
       if (!own || (q.side !== 'left' && q.side !== 'right') || own.side === q.side) continue;
       // stage 11x-machines-3: an upright two-lead part (a LED's series resistor) hangs
       // below (above) the spot, its top (bottom) lead under the stub's end
@@ -3013,6 +3257,42 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         if (symbols.some(o => o !== a && hit(mb, extent(o)))) continue;
         a.x = m.x; a.y = m.y;
         for (const x of a.pins) { x.x += dx0; x.y += dy0; }
+        break;
+      }
+    }
+  }
+
+  // Stage 11z-watch (`unitsNear`, nearUnits): a chip drawn per unit has its
+  // supply box (<chip>:P) wherever the placement had room, often a sheet
+  // away from every unit (schematic-score `unitsApart`). It moves to the
+  // nearest free spot beside its chip's first unit; nothing else moves.
+  {
+    const box = (o) => partById.get(o.id)?.powerUnit;
+    const extent = (o) => {
+      const halfH = o.generic ? Math.max(20, ((Math.max(1, o.pinsPerSide) - 1) * PIN_PITCH) / 2 + 16) : 22;
+      const xs = [o.x - 26, o.x + 26, ...o.pins.map(q => q.x)], ys = [o.y - halfH - 16, o.y + halfH, ...o.pins.map(q => q.y)];
+      return {l: Math.min(...xs) - 10, r: Math.max(...xs) + 10, t: Math.min(...ys) - 14, b: Math.max(...ys) + 14};
+    };
+    const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+    for (const pw of symbols.filter(box)) {
+      const chip = partById.get(pw.id).unitOf;
+      const units = symbols.filter(o => o !== pw && partById.get(o.id)?.unitOf === chip);
+      if (!units.length || Math.min(...units.map(u => Math.abs(u.x - pw.x) + Math.abs(u.y - pw.y))) <= UNIT_NEAR_PX) continue;
+      flags.unitsNear = true;
+      (flags.unitsNearIds ??= []).push(pw.id);
+      if (!opts.unitsNear || (Array.isArray(opts.unitsNear) && !opts.unitsNear.includes(pw.id))) continue;
+      const u = units[0];
+      const spots = [];
+      // (unitsNearCol: in the unit's own column only, above or below it)
+      const reach = opts.unitsNearCol ? 0 : 2;
+      for (let dx = -reach; dx <= reach; dx++) for (let dy = -16; dy <= 16; dy++) if (dx || dy) spots.push([dx * COL_W / 2, dy * PIN_PITCH]);
+      spots.sort((a, b) => Math.abs(a[0]) + Math.abs(a[1]) - Math.abs(b[0]) - Math.abs(b[1]) || a[1] - b[1] || a[0] - b[0]);
+      for (const [dx, dy] of spots) {
+        const dx0 = u.x + dx - pw.x, dy0 = u.y + dy - pw.y;
+        const m = {...pw, x: pw.x + dx0, y: pw.y + dy0, pins: pw.pins.map(q => ({...q, x: q.x + dx0, y: q.y + dy0}))};
+        if (symbols.some(o => o !== pw && hit(extent(m), extent(o)))) continue;
+        pw.x = m.x; pw.y = m.y;
+        for (const q of pw.pins) { q.x += dx0; q.y += dy0; }
         break;
       }
     }
