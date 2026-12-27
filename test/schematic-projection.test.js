@@ -996,3 +996,33 @@ test('stage 11x-machines-3: two crossing pairs between the same two boxes trade 
   assert.ok(off.crossings > 0, `as sorted: ${off.crossings} crossing`);
   assert.ok(on.crossings < off.crossings, `swapped: ${off.crossings} -> ${on.crossings}`);
 });
+
+// Stage 11z-watch: a potentiometer whose wiper points up at a pin below it
+// (the wire looped over the part, a `backtracks` watch count) is mirrored
+// top to bottom (`faceTurn`), kept because the defect cost does not rise
+// and the watch count falls; the art's wiper lead goes with the pin.
+test('faceTurn: a wiper pointing away from its partner is turned to face it', async () => {
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const { placedShape } = await import('../src/model/schematic-symbols.js');
+  const parts = [{id: 'VCC', kind: 'vcc', terminals: ['vcc']}, {id: 'GND', kind: 'gnd', terminals: ['gnd']},
+    {id: 'mcu', kind: 'mcu', terminals: ['a0', 'a1', 'd2', 'vcc', 'gnd']},
+    {id: 'pot1', kind: 'potentiometer', terminals: ['a', 'b', 'wiper']}, {id: 'pot2', kind: 'potentiometer', terminals: ['a', 'b', 'wiper']},
+    {id: 'btn', kind: 'button', terminals: ['a', 'b']}, {id: 'r1', kind: 'resistor', terminals: ['a', 'b']}];
+  const t = (part, terminal) => ({part, terminal});
+  const nets = [
+    {id: 'vcc', terminals: [t('VCC', 'vcc'), t('pot1', 'a'), t('pot2', 'a'), t('mcu', 'vcc'), t('btn', 'a')]},
+    {id: 'gnd', terminals: [t('GND', 'gnd'), t('pot1', 'b'), t('pot2', 'b'), t('mcu', 'gnd'), t('r1', 'b')]},
+    {id: 'w1', terminals: [t('pot1', 'wiper'), t('mcu', 'a0')]},
+    {id: 'w2', terminals: [t('pot2', 'wiper'), t('mcu', 'a1')]},
+    {id: 'd2', terminals: [t('mcu', 'd2'), t('btn', 'b'), t('r1', 'a')]}];
+  const p = projectSchematic(parts, nets);
+  const plain = projectSchematic(parts, nets, {layout: {...p._layoutOpts, faceTurn: undefined}});
+  assert.equal(scoreSchematic(plain).backtracks, 1, 'the plain drawing loops a wiper wire');
+  assert.equal(scoreSchematic(p).backtracks, 0);
+  const pot = p.symbols.find(s => s.vflipped);
+  assert.ok(pot, 'a potentiometer is mirrored top to bottom');
+  const w = pot.pins.find(q => q.name === 'wiper');
+  const an = placedShape(pot).anchors.wiper;
+  assert.equal(w.side, 'bottom');
+  assert.deepEqual([pot.x + an.x, pot.y + an.y, an.side], [w.x, w.y, w.side], 'the art meets the pin');
+});
