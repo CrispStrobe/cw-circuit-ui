@@ -1995,6 +1995,81 @@ Open on these sheets (cause classes, not fixed):
 Test: `schematic-projection` "stage 11x-machines-3" (pc106: the gate with
 its LED and resistor moved; pc118: pinSwap removes the ROM/inv2 crossing).
 
+### Stage 11x-watch (2026-12-27): fixing by the watch counts
+
+Lane: the watch counts of stage 11z (`backtracks`, `longPairs`,
+`unitsApart`; no defects, never in the layout cost). Every change is a try
+on the final drawing of a sheet of up to 60 drawn symbols (`watchVariants`,
+after smallVariants; on a mid sheet's units drawing as well), flagged where
+it can change something, and kept only if the defect cost does not rise AND
+the watch count falls (backtracks + longPairs, or unitsApart): a tie-break,
+not a cost. A drawing without a watch count draws no extra layout, so no
+clean sheet's drawing changes.
+
+Survey of the 301 backtracking pin ends on the 182 sheets of up to 60
+symbols with a watch count (head-11z rows): wipers 47 (a wiper pointing up
+at a pin below it), LED/resistor chains 27 + 22 + 10 + 9 (the series
+resistor a column away from its LED), transistor collectors 17 (the load
+left of the transistor), labelled one- and two-lead boxes 16 (ammeter,
+antenna, earphone: no art, so faceChain skipped them), whole chips 14,
+gate units 12 + 12 + 8, op-amp feedback 8 + 7.
+
+- `faceTurn` (facedTurns): a part of three or more leads drawn from its art
+  (potentiometer, op-amp unit, gate, transistor) whose pins face away from
+  their partners is mirrored left to right, top to bottom (new:
+  `vflipped`, `mirrorShapeY` in schematic-symbols; placedShape applies it,
+  so the panel, the SVG and every art check see it) or both, whichever
+  leaves the fewest partner pins behind a pin's facing; only where every
+  pin has an anchor in the turned art. A labelled box of one or two leads
+  trades its pins' sides. All flagged parts together, then each alone (up
+  to 4). arduino-04: pot1's wiper points down to a0 instead of looping
+  over the pot.
+- `nearWatched` (moveNear on a watched net): a small part (a flat two-lead
+  part, a gate unit) at one end of a backtracking or long two-pin wire is
+  moved beside its partner's pin, facing it, alone and with the small parts
+  hanging off its other pins (`chain`, not through a supply rail); an
+  upright two-lead part stands in line above (below) a pin facing up
+  (down), turned end for end where needed (moveNear mode `stack`).
+  38-npn-switch: r1 over the LED's anode; pc24-light-gate: the LED and its
+  resistor at q1's collector; lab-battery-threshold: two of the three
+  resistors beside their LEDs. Up to 8 tries, two rounds.
+- `unitsNear` (nearUnits): a split chip's supply box (`<chip>:P`) more than
+  400 px from every unit moves to the nearest free spot by the chip's first
+  unit, in the unit's own column first (`unitsNearCol`), then anywhere
+  within two half columns; all boxes at once, then box by box (up to 4) and
+  the ones that cost nothing together. lab-2bit-adc: all four boxes above
+  their units (anywhere: one box across two wires, 0 -> 2 defects); pc90:
+  u1P beside u1A, not a sheet's width away. (The lab patch did this in the
+  machine sweep's placement; as a post-pass kept on cost it costs nothing.)
+- schematic-quick prints the watch totals and layouts of base and run.
+
+Watch counts on the 182 sheets of up to 60 symbols with one (vs head-11z
+rows): backtracks 239 -> 106 (<= 20 symbols 210 -> 89, 21-60 29 -> 17),
+longPairs 38 -> 20, unitsApart 37 -> 7; defects 4 -> 4, worse 0, no
+sheet's watch count rose. Backtracking pin ends by class: wipers 47 -> 5,
+LED anode 27 -> 6, resistor 32 -> 18, collector 17 -> 9, labelled boxes
+16 -> 4, diode cathode 5 -> 0; chips 14 -> 14, op-amp feedback 15 -> 14.
+Sentinels <= 60 symbols (139 sheets): defects 4 -> 4, worse 0, backtracks
+22 -> 13, unitsApart 5 -> 0. Layouts 10,328 -> 10,882 on the 182 sheets
+(+5.4 %; about +2 % of the corpus's 26,081), none on sheets without a
+watch count.
+
+Left, and why:
+- Loops that are the circuit, not the drawing: an op-amp follower's or
+  integrator's feedback (out -> its own inverting input), a cross-coupled
+  NAND latch (pc71), a D flip-flop's q_bar -> d (ttl-clock-module): about
+  12 of the 106. The scorer could skip a net whose two pins are on one
+  symbol; not changed here (the ratchet's definition is the coordinator's).
+- Whole chips (14 pin ends: an MCU's analog pin on the side away from its
+  pot, a latch's clock): the hub planner fixes their sides.
+- The glue gates of the 6502/Z80 benches (gate -> gate inside one package,
+  900 px apart): moving one costs a defect; those sheets also take 100 s+
+  each.
+- A collector whose LED sits a column left (lab-two-band-light-organ): a
+  flat LED cannot hang under a pin facing sideways; the move would need the
+  LED stood upright.
+- Machines (> 60 drawn symbols) get none of these tries (layout budget).
+
 ### Designer connectivity and gate reliability (2026-12-26)
 
 The gallery scorer already used `Circuit.resolvedNets`. The panel used
