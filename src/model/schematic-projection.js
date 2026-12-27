@@ -466,7 +466,8 @@ function nearWatched(r, parts, nets) {
 const TURN_TRIES = 4;
 function facedTurns(r, parts, nets) {
   const ids = r._flags?.faceTurnIds;
-  if (!ids?.length || r._layoutOpts.faceTurn) return r;
+  // (a drawing with no watch count left cannot win: no layouts there)
+  if (!ids?.length || r._layoutOpts.faceTurn || !watchOf(r)) return r;
   const cost = layoutCost(r);
   let best = r, bestW = watchOf(r);
   const tries = [ids, ...(ids.length > 1 ? ids.slice(0, TURN_TRIES).map(t => [t]) : [])];
