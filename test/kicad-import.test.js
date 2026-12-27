@@ -914,6 +914,17 @@ describe('placement identity survives conversion to model terminals', () => {
     assert.deepEqual(partition(mapped.wires), ['C1 a|RN1 p16']);
   });
 
+  test('a floating logic alias can neither cause nor hide a short', () => {
+    const logic = `(symbol "Logic:74HC595" ${pin(1, 'Q0', 0)} ${pin(2, 'Q0', 10)} ${pin(3, 'Q0', 20)})`;
+    const placements = part('Logic:74HC595', 'U1', 0) + part('Device:C', 'C1', 0);
+    const one = importKicadSch(sheet(logic, placements));
+    assert.equal(one.parts[0].kind, '74hc595');
+    assert.deepEqual(partition(one.wires), ['C1 a|U1 q0']);
+    const two = importKicadSch(sheet(logic, placements + part('Device:C', 'C2', 20)));
+    assert.equal(two.parts[0].kind, 'generic_ic');
+    assert.deepEqual(partition(two.wires), ['C1 a|U1 q0', 'C2 a|U1 q0_3']);
+  });
+
   test('an inferred logic family needs a matching device and pin names', () => {
     const logic = (kind, name) => importKicadSch(sheet(`(symbol "Logic:${kind}" ${pin(1, name, 0)})`,
       part('Logic:' + kind, 'U1', 0) + part('Device:C', 'C1', 0)));

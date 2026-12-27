@@ -464,7 +464,10 @@ function pinConflict(hit, pl, {net, live, sharedSites}) {
       const named = hit.pins[p.name.toUpperCase()];
       if (!term || (named && named !== term)) return 'regulator pinout differs from the model';
     }
-    if (!term) continue;
+    // A logic model may expose case aliases (74HC595 q0 / Q0).
+    // Both print as Q0. An unused alias with no connection cannot
+    // bridge nets. Keep checking every wired occurrence, in any order.
+    if (!term || (logic && !live.has(root) && !sharedSites.has(ptKey(p.x, p.y)))) continue;
     const previous = occupied.get(term);
     if (previous && previous.num !== p.num && previous.root !== root) return `distinct nets would share ${term}`;
     occupied.set(term, {num: p.num, root});
