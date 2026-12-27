@@ -87,6 +87,13 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    u1A); on a crowded sheet every offset collides (its u1B). Seat an
    idiom's parts as one cluster in the grid instead of moving them after;
    add follower and comparator-with-reference.
+   Stage 11x-idioms landed the cluster (`idiomCluster`) and the follower and
+   comparator idioms: op-amp shape 26/34 -> 32/34 (with the new idioms
+   41/55 -> 52/55), full gate 18 defects, worse 0, backtracks 114 -> 113.
+   Left: lab-precision-rectifier's follower load; lab-crossfade's LED
+   chains now hang off a `u1A.-` label pair instead of the feedback loop
+   (0 defects either way, but the label reads worse: count label pairs
+   that a short wire could replace).
 6. **More idiom templates where the survey shows misses**: 555 astable
    without Rb or with a potentiometer as Ra (lab-hearing-sweep,
    lab-pitch-probe); the switch's load above the collector costs a defect

@@ -13,7 +13,8 @@
  *
  * Each idiom names its parts by role, and IDIOM_SHAPES says where each role
  * sits relative to the others in the textbook drawing (dx, dy signs:
- * -1 left/above, 0 level, +1 right/below). A part is in one idiom at most;
+ * -1 left/above, 0 level, +1 right/below). A part is in one idiom at most
+ * (a follower's source and load are only referred to, see 'follower');
  * idioms are tried in the order of IDIOMS, larger first.
  */
 
@@ -21,6 +22,7 @@ const BJT = new Set(['npn', 'pnp', 'phototransistor']);
 const CAP = new Set(['capacitor', 'polarized_cap']);
 const RES = new Set(['resistor', 'potentiometer']);
 const OPAMP = new Set(['opamp', 'lm358', 'lm324', 'lm339', 'lm393']);
+const METER = new Set(['voltmeter', 'ammeter', 'analog_meter', 'oscilloscope', 'meter']);
 const LOAD = new Set(['led', 'light_bulb', 'relay', 'buzzer', 'piezo', 'dc_motor', 'motor', 'speaker', 'resistor']);
 
 function index(parts, nets) {
@@ -137,6 +139,55 @@ const IDIOMS = [
     }
     return out;
   }],
+  // Stage 11x-idioms: a voltage follower (OUT tied to its own - input, the
+  // signal on +): the source comes in from the left, the load leaves on the
+  // right, the feedback is a short loop over the triangle. A unit whose +
+  // sits on a supply is an unused section, not a follower. The source and
+  // the load are shared roles: they may belong to another idiom as well
+  // (a buffered divider), so they are not taken.
+  ['follower', (x, used, supply) => {
+    const out = [];
+    for (const [u, k] of x.kind) {
+      if (!OPAMP.has(k) || used.has(u)) continue;
+      const nInn = x.pin(u, 'inn'), nOut = x.pin(u, 'out'), nInp = x.pin(u, 'inp');
+      if (!nInn || nInn !== nOut || !nInp || nInp === nInn || supply(nInp)) continue;
+      const pick = (n) => (x.on.get(n) || []).map(t => t.part).find(p => p !== u && !METER.has(x.kind.get(p)));
+      const src = pick(nInp);
+      if (!src) continue;
+      const roles = {u, src};
+      const load = pick(nOut);
+      if (load && load !== src) roles.load = load;
+      out.push(roles);
+      used.add(u);
+    }
+    return out;
+  }],
+  // Stage 11x-idioms: a comparator against a reference divider (an
+  // amplifier without feedback, one input fed by two resistors from VCC
+  // and to GND): the divider stands left of the triangle, beside the input
+  // it feeds, its tap level with it.
+  ['comparator', (x, used, supply) => {
+    const out = [];
+    for (const [u, k] of x.kind) {
+      if (!OPAMP.has(k) || used.has(u)) continue;
+      const nInn = x.pin(u, 'inn'), nOut = x.pin(u, 'out'), nInp = x.pin(u, 'inp');
+      if (!nInn || !nOut || !nInp || new Set([nInn, nOut, nInp]).size !== 3) continue;
+      // no feedback: nothing joins OUT to an input
+      const ins = new Set([nInn, nInp]);
+      if ((x.on.get(nOut) || []).some(t => t.part !== u && ins.has(x.other(t.part, nOut)))) continue;
+      for (const n of [nInn, nInp]) {
+        if (supply(n)) continue;
+        const res = (x.on.get(n) || []).filter(t => x.kind.get(t.part) === 'resistor' && !used.has(t.part));
+        const top = res.find(t => supply(x.other(t.part, n)) === 'vcc')?.part;
+        const bot = res.find(t => supply(x.other(t.part, n)) === 'gnd')?.part;
+        if (!top || !bot) continue;
+        out.push({u, top, bot});
+        for (const p of [u, top, bot]) used.add(p);
+        break;
+      }
+    }
+    return out;
+  }],
   ['divider', (x, used, supply) => {
     const out = [];
     for (const [id, k] of x.kind) {
@@ -168,6 +219,8 @@ export const IDIOM_SHAPES = {
   divider: [['top', 'bot', 0, 1]],
   inverting: [['u', 'rf', 0, -1], ['u', 'rin', -1, 0]],
   noninverting: [['u', 'rf', 0, -1], ['rf', 'rg', -1, 0]],
+  follower: [['u', 'src', -1, null], ['u', 'load', 1, null]],
+  comparator: [['top', 'bot', 0, 1], ['u', 'top', -1, null]],
 };
 
 export function findIdioms(parts, nets, supply) {
