@@ -1,4 +1,4 @@
-## Dense schematic imports and remaining routes — QUALIFIED #326
+## Dense schematic imports and remaining routes — MERGED #326
 
 The gate on `c06cfa4c` restored two pairs with no sheet regressions.
 See the dense imports entry in `docs/SCHEMATIC-READABILITY-PLAN.md`.

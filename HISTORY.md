@@ -6,6 +6,11 @@ keeps the full per-stage schematic ledger.
 
 ## Visible schematic connections (2026-12-27)
 
+- **SCHEM-DENSITY** (#326) shows a worker preview during slow layouts
+  and reserves downloads and reports for the final drawing. It reuses
+  identical routing work, separates the two light paths on
+  lab-led-heat-light and restores two machine pairs. Thirteen gallery
+  defects remain. See [measurements](docs/SCHEMATIC-READABILITY-PLAN.md#dense-imports-machine-rows-and-optical-leads-2026-12-27).
 - **SCHEM-VISIBLE** restored one wired pair each on pc110, pc117 and
   pc118. The panel and SVG now route obstructed optical links around
   symbols. Generic meters retain their reflection, and the reference

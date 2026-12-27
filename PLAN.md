@@ -8,9 +8,9 @@ start; move it to `HISTORY.md` when it lands.
 
 ## State (2026-12-27)
 
-- **Schematics** on 2,547 corpus sheets have 15 readability defects
-  (13 broken pairs, two crossings), all fixable. 2,540 sheets are clear.
-  The full gate on `54d395ae` passed the truth audit with the same Q2
+- **Schematics** on 2,547 corpus sheets have 13 readability defects
+  (11 broken pairs, two crossings), all fixable. 2,540 sheets are clear.
+  The full gate on `c06cfa4c` passed the truth audit with the same Q2
   census (89 leads on 71 sheets) and all 50 electrical comparisons.
   O3 agreement was 75%. The floor comparison counted two defects on the
   generated drawings and 40 on the hand drawings. The #322 survey with
@@ -23,10 +23,6 @@ start; move it to `HISTORY.md` when it lands.
   an unknown part (`generic_ic`).
 
 ## Lanes in progress
-
-- **SCHEM-LEADS** (Codex, 2026-12-27). Check saved SVG pin endpoints
-  against the gallery, distinguish relay windings from contacts and
-  catch connections to the wrong lead. Keep the gallery and Q2 gates.
 
 - **UI-20 wired 386DX printer** (Codex, 2026-12-27). Adopt the Board
   LPT1 circuit, connect its paper and status pins to Controller, and
@@ -49,6 +45,10 @@ start; move it to `HISTORY.md` when it lands.
 - **UI-20 wired 386DX CLI** (Codex, 2026-12-27). Run and inspect
   saved lesson wiring and guest I/O with bounded phases in bwc.
 
+- **SCHEM-LEADS** (Codex, 2026-12-27). Check saved SVG pin endpoints
+  against the gallery, distinguish relay windings from contacts and
+  catch connections to the wrong lead. Keep the gallery and Q2 gates.
+
 ## Next schematic tasks, in order
 
 Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
@@ -66,16 +66,15 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    239 -> 106, longPairs 38 -> 20, unitsApart 37 -> 7, defects unchanged.
    Left: loops that are the circuit (followers, latches), whole chips, the
    6502/Z80 glue gates, the machines (> 60 symbols get no tries).
-2. **The last 15 defects.** Eleven are on pc110 (3), pc117 (4) and
-   pc118 (4). Inspect the remaining glue outputs and the carry between
-   stacked adders. The other four are on both z80-bench drawings,
-   i8086-blink and lab-astable-tone. See stages 11x-small-3,
-   11x-machines-3 and the machine pin follow-up. Separately, review
-   the two optical arrows crossing on lab-led-heat-light.
-3. **Dense imports.** Check the cost of many pins on a few chips. A
-   schematic with four large connectors can take longer to draw than a
-   much larger sheet. Measure variants per sheet and keep checking saved
-   connections with the [SVG readback](docs/SCHEMATIC-AUDIT.md#saved-svg-readback).
+2. **The last 13 defects.** Nine are on pc110 (2), pc117 (3) and
+   pc118 (4). Inspect the remaining glue outputs and stacked adders.
+   Keep the shared control wires intact when recovering a pair. The
+   other four are on both z80-bench drawings, i8086-blink and
+   lab-astable-tone. See stages 11x-small-3, 11x-machines-3 and the
+   machine routing follow-ups.
+3. **Dense imports.** Worker previews are live. Reduce time to the
+   final drawing for wide connectors. Compare median and tail latency
+   separately and keep checking [saved connections](docs/SCHEMATIC-AUDIT.md#saved-svg-readback).
 4. **Multi-unit chips: the rest (stage 11t landed the split).**
    `src/model/schematic-units.js` draws each fully wired section as its own
    triangle or gate (U1A, U1B), the supply on unit A of an op-amp or on a
