@@ -997,6 +997,34 @@ test('stage 11x-machines-3: two crossing pairs between the same two boxes trade 
   assert.ok(on.crossings < off.crossings, `swapped: ${off.crossings} -> ${on.crossings}`);
 });
 
+// Exercise only the winning base options, avoiding another full machine search.
+test('machine pins: seat the overflow pair with its bundle after shunts move', async (t) => {
+  const score = await corpusSheet(t, 'pc110-the-machine/circuit.json');
+  if (!score) return;
+  const layout = {noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, chipWeight: 4,
+    noTreeRetry: true, stagger: true, stackSide: true, unwire: ['bb1:n-col-b13'], channelOrder: true};
+  const off = score({layout, noMachinePins: true}), on = score({layout, noMachinePins: false});
+  assert.equal(off.brokenPairs, 3, 'two pins of the fourth inverter overflow to the back');
+  assert.equal(on.brokenPairs, 2, 'the fourth RAM line now reaches its inverter');
+  assert.equal(on.crossings, off.crossings);
+  assert.equal(on.backtracks, 0);
+  assert.equal(on.longPairs, off.longPairs);
+});
+
+test('machine pins: a clock in a stack uses the power port’s corner', async (t) => {
+  const score = await corpusSheet(t, 'pc117-microcoded-machine/circuit.json');
+  if (!score) return;
+  const layout = {noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, chipWeight: 4,
+    noTreeRetry: true, stagger: true, stackSide: true, unwire: ['bb1:n-col-b34'], channelOrder: true,
+    swapPos: [['ir', 'oreg']], pinSwap: [['rom_hi', 'd2', 'd0']]};
+  const off = score({layout, noMachinePins: true}), on = score({layout, noMachinePins: false});
+  assert.equal(off.brokenPairs, 5);
+  assert.equal(on.brokenPairs, 4, 'and4.2y and oreg.clk face the same side');
+  assert.equal(on.crossings, 0);
+  assert.equal(on.backtracks, off.backtracks);
+  assert.equal(on.longPairs, off.longPairs);
+});
+
 // Stage 11z-watch: a potentiometer whose wiper points up at a pin below it
 // (the wire looped over the part, a `backtracks` watch count) is mirrored
 // top to bottom (`faceTurn`), kept because the defect cost does not rise

@@ -8,7 +8,8 @@
  */
 
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { shapeFor, placedShape, portGlyph, opticalArrow, portShowsText, kindCaption } from '../model/schematic-symbols.js';
+import { opticalRoute } from '../model/schematic-optical.js';
+import { shapeFor, placedShape, portGlyph, portShowsText, kindCaption } from '../model/schematic-symbols.js';
 import { classifyWheel } from '../interaction/transform.js';
 import { renderSchematicSvgFromProjection } from '../model/schematic-svg.js';
 import { downloadText, downloadBlob } from '../model/exporters/download.js';
@@ -351,13 +352,13 @@ function Drawing({ proj, lang }) {
         <circle key={i} cx={j.x} cy={j.y} r={2.4} fill="#3d5a75" />
       ))}
       {(proj.opticalLinks || []).map(link => {
-        const from = proj.symbols.find(s => s.id === link.from), to = proj.symbols.find(s => s.id === link.to);
-        const arrow = from && to && opticalArrow(from, to);
+        const arrow = opticalRoute(proj, link);
         if (!arrow) return null;
-        const [x1, y1, x2, y2] = arrow.shaft;
         return (
           <g key={link.id} stroke={LABEL} strokeWidth={1.2} fill="none">
-            <line x1={x1} y1={y1} x2={x2} y2={y2} strokeDasharray="5 3" />
+            {arrow.shafts.map(([x1, y1, x2, y2], k) => (
+              <line key={k} x1={x1} y1={y1} x2={x2} y2={y2} strokeDasharray="5 3" />
+            ))}
             {arrow.head.map(([a, b, c, d], k) => <line key={k} x1={a} y1={b} x2={c} y2={d} />)}
           </g>
         );

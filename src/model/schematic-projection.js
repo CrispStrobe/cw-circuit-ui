@@ -158,12 +158,57 @@ const MACHINE_ALTS = [{chipWeight: 4}, {chipWeight: 3}];
 let machineBase = null;
 function projectSchematicUncached(parts, nets, options = {}) {
   const r = projectFromBase(parts, nets, options, null);
-  if (options.layout || options.noMachineAlts || nSymbols(parts) < MACHINE_MIN_SYMBOLS || layoutCost(r) === 0) return r;
+  if (nSymbols(parts) < MACHINE_MIN_SYMBOLS || layoutCost(r) === 0) return r;
   let best = r;
-  for (const alt of MACHINE_ALTS) {
-    const a = projectFromBase(parts, nets, options, alt);
-    if (layoutCost(a) < layoutCost(best)) best = a;
-    if (layoutCost(best) === 0) break;
+  if (!options.layout && !options.noMachineAlts) {
+    for (const alt of MACHINE_ALTS) {
+      const a = projectFromBase(parts, nets, options, alt);
+      if (layoutCost(a) < layoutCost(best)) best = a;
+      if (layoutCost(best) === 0) break;
+    }
+  }
+  // An explicit layout stays a single drawing unless a probe asks to try
+  // the pin pass on it. Run this once on the final winner, not per base.
+  if (options.noMachinePins ?? !!options.layout) return best;
+  return machinePins(best, parts, nets, options);
+}
+
+// A two-pin net left as labels may have its pin on the wrong side of
+// the package. Across columns, try seating the whole bundle on one face.
+// In a stack, both pins should face the same way: a power port on the
+// adjacent corner can trade places with a signal without moving its rail.
+const MACHINE_PIN_TRIES = 2;
+function machinePins(r, parts, nets, options) {
+  const o = r._layoutOpts;
+  if (!o || !o.machineSweep || layoutCost(r) === 0 || r.symbols.some(s => s.unit)) return r;
+  const before = scoreSchematic(r, {details: true});
+  const byId = new Map(r.symbols.map(s => [s.id, s]));
+  const rails = new Set(r.netLabels.filter(l => l.port).map(l => l.netId));
+  const bundles = new Map(), swaps = [];
+  for (const {a, b} of before.details.brokenPairs) {
+    for (const [end, mate] of [[a, b], [b, a]]) {
+      const s = byId.get(end.symbol), t = byId.get(mate.symbol);
+      if (s === t || !s.generic || !t.generic || !s.pinLayout || s.bank) continue;
+      if (s.x !== t.x) {
+        const side = t.x < s.x ? 'left' : 'right';
+        if (end.side !== side) bundles.set(s.id, {alignBundle: [s.id, side]});
+      } else if (end.side !== mate.side) {
+        const edge = s.pins.find(q => q.side === mate.side && rails.has(q.netId) &&
+          q.y === s.y + Math.sign(t.y - s.y) * (s.pinsPerSide - 1) * PIN_PITCH / 2);
+        if (edge) swaps.push({dy: Math.abs(end.y - edge.y), pins: [s.id, end.pin, edge.name]});
+      }
+    }
+  }
+  // Spend the remaining tries on the shortest changes of pin row.
+  const tries = [...bundles.values()];
+  for (const {pins} of swaps.sort((a, b) => a.dy - b.dy)) tries.push({pinSwap: [...(o.pinSwap ?? []), pins]});
+  let best = r;
+  for (const patch of tries.slice(0, MACHINE_PIN_TRIES)) {
+    const a = projectFromBase(parts, nets, {...options, noUnits: true, layout: {...o, ...patch}}, null);
+    if (layoutCost(a) >= layoutCost(best)) continue;
+    const m = scoreSchematic(a);
+    if (m.backtracks > before.backtracks || m.longPairs > before.longPairs || DEFECT_KEYS.some(k => m[k] > before[k])) continue;
+    best = a;
   }
   return best;
 }
@@ -3356,6 +3401,38 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         u.y += d; for (const p of u.pins) p.y += d;
         v.y -= d; for (const p of v.pins) p.y -= d;
         [group[i], group[i + 1]] = [v, u];
+      }
+    }
+  }
+
+  // Only after placement: growing the package during the machine sweep
+  // reshuffles the whole column. If more point-to-point pins want one
+  // side than fit there, add just the missing rows in the space vacated
+  // by pendants. Match the first peer row and preserve the peers' order.
+  if (opts.alignBundle) {
+    const [id, side] = opts.alignBundle;
+    const s = symbols.find(o => o.id === id);
+    if (s?.generic && s.pinLayout && !s.bank) {
+      const peers = new Map();
+      for (const t of symbols) if (t !== s && (side === 'left' ? t.x < s.x : t.x > s.x)) {
+        for (const q of t.pins) if (netPins.get(q.netId)?.length === 2 && !isSupplyNet(q.netId)) peers.set(q.netId, q);
+      }
+      const facing = s.pins.filter(q => peers.has(q.netId)).sort((a, b) => peers.get(a.netId).y - peers.get(b.netId).y);
+      const rest = s.pins.filter(q => !peers.has(q.netId)).sort((a, b) => a.y - b.y);
+      const n = facing.length;
+      if (n > s.pinsPerSide && rest.every(q => q.side !== side)) {
+        const first = peers.get(facing[0].netId).y;
+        const y = first + (n - 1) * PIN_PITCH / 2;
+        const half = (rows) => Math.max(28, (rows - 1) * PIN_PITCH / 2 + 16);
+        const occupied = symbols.some(t => t !== s && Math.abs(t.x - s.x) < 2 * PIN_HALF + SYMBOL_GAP_Y &&
+          Math.abs(t.y - y) < half(n) + half(t.pinsPerSide || 1) + SYMBOL_GAP_Y);
+        if (!occupied) {
+          s.y = y;
+          s.pinsPerSide = n;
+          for (const q of facing) { q.side = side; q.x = s.x + (side === 'left' ? -PIN_HALF : PIN_HALF); }
+          for (const pins of [facing, rest]) pins.forEach((q, i) => { q.y = first + i * PIN_PITCH; });
+          s.pinNameSize = pinNameSize(s.pins);
+        }
       }
     }
   }

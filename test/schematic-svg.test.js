@@ -11,7 +11,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { SYMBOLS, DRAWN_KINDS, ALIASES, shapeFor, mirrorPath, mirrorShape, placedShape, artCopper } from '../src/model/schematic-symbols.js';
-import { renderSchematicSvg, netsFromWires } from '../src/model/schematic-svg.js';
+import { opticalRoute } from '../src/model/schematic-optical.js';
+import { renderSchematicSvgFromProjection, renderSchematicSvg, netsFromWires } from '../src/model/schematic-svg.js';
 import { importEagle } from '../src/importers/eagle.js';
 
 const HERE = import.meta.dirname;
@@ -169,5 +170,37 @@ describe('mirrored placement (stage 4)', () => {
         for (const [name, src] of [['panel', panel], ['svg', svg]]) {
             assert.match(src, /const art = s\.generic \? null : placedShape\(s\);/, `${name} must honour s.flipped`);
         }
+    });
+});
+
+describe('optical paths', () => {
+    const from = {id: 'led', x: 70, y: 120, kind: 'led', pins: []};
+    const to = {id: 'sensor', x: 370, y: 120, kind: 'phototransistor', pins: [], generic: true};
+    const link = {id: 'light', from: from.id, to: to.id};
+    const drawing = {width: 440, height: 240, symbols: [from, to], opticalLinks: [link]};
+
+    test('a clear line of sight stays straight and nearby or missing ends draw nothing', () => {
+        assert.equal(opticalRoute(drawing, link).shafts.length, 1);
+        assert.equal(opticalRoute(drawing, {...link, to: 'absent'}), null);
+        assert.equal(opticalRoute(drawing, {...link, to: from.id}), null);
+    });
+
+    test('bend the light around a tall chip, keeping both legs dashed and the head at the receiver', () => {
+        const p = {...drawing, symbols: [from, to,
+            {id: 'chip', x: 220, y: 120, generic: true, pinsPerSide: 5, pins: []}]};
+        const straight = opticalRoute(p, link, {noOpticalDetour: true});
+        assert.deepEqual(straight.shafts, [[98, 120, 342, 120]]);
+        for (const l of [link, {...link, from: to.id, to: from.id}]) {
+            const {shafts, head} = opticalRoute(p, l);
+            assert.equal(shafts.length, 2);
+            assert.deepEqual(shafts[0].slice(2), shafts[1].slice(0, 2));
+            assert.ok(Math.abs(shafts[0][3] - 120) > 52);
+            assert.ok(head.every(h => h[0] === shafts[1][2] && h[1] === shafts[1][3]));
+        }
+        const {svg, wires} = renderSchematicSvgFromProjection(p);
+        assert.equal(svg.match(/stroke-dasharray="5 3"/g).length, 2);
+        assert.equal(wires, 0);
+        const wall = {...p.symbols[2], pinsPerSide: 20};
+        assert.deepEqual(opticalRoute({...p, symbols:[from, to, wall]}, link), straight);
     });
 });

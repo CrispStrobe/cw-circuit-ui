@@ -106,14 +106,14 @@ function segBox(s, pad = 0.6) {
   };
 }
 
-function textBox(x, y, s, size, anchor) {
+export function textBox(x, y, s, size, anchor) {
   const w = String(s).length * size * CHAR_W;
   const x1 = anchor === 'start' ? x : anchor === 'end' ? x - w : x - w / 2;
   return { x1, x2: x1 + w, y1: y - size * 0.75, y2: y + size * 0.2 };
 }
 
 /** Symbol body box and every text it draws, in sheet coordinates. */
-function symbolGeometry(s) {
+export function symbolGeometry(s) {
   const generic = !!s.generic;
   let halfH = 14, labelY = -24;
   if (generic) {
