@@ -4,12 +4,30 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Computer ladder C18 (2026-12-27)
+
+- The nested-return bench runs three calls from a program ROM. Each
+  return reads an incremented PC from a wired 74LS189. The gallery and
+  seated pc119 tests read the PC and stack-pointer LEDs. Changing the
+  program, grounding D0 and removing the RET increment bit distinguish
+  the instruction, data and control paths. See [Ladders](docs/LADDERS.md).
+
 ## KiCad placement and saved connectivity (2026-12-27)
 
 - **SCHEM-IMPORT** separates repeated placements while retaining distinct
   units of an annotated package. Incompatible pin mappings use a
   schematic-only part. See the [SVG readback](docs/SCHEMATIC-AUDIT.md#saved-svg-readback)
   for what was measured and how to repeat it.
+
+## Wired VGA PC (2026-12-27)
+
+- Adopted cw-board #986 for the editable VGA PC alongside the existing
+  CGA PC. A guest boot sector draws eight bands and reads the keyboard.
+  A saved circuit boots again and cutting W/R# faults the guest.
+- Hosts can put the display in Controller. The screen restores its last
+  frame on remount and releases keys and mouse buttons when detached.
+  Diskette eject preserves edits. Restarting keeps user media and skips
+  the untouched placeholder hard drive on the VGA PC.
 
 ## Schematic connections and validation (2026-12-26)
 

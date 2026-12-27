@@ -160,14 +160,14 @@ describe('seated pc98/pc99 (skips without the sb3-creator checkout)', { skip: !E
   });
 });
 
-describe('seated pc115/pc116 — the stack and CALL/RET', { skip: !EXAMPLES || !existsSync(join(EXAMPLES, 'pc115-the-stack', 'circuit.json')) }, () => {
-  function seatBench(id, mutate) {
+describe('seated pc115/pc116/pc119 — the stack and CALL/RET', { skip: !EXAMPLES || !existsSync(join(EXAMPLES, 'pc115-the-stack', 'circuit.json')) }, () => {
+  function seatBench(id, mutate, settleNs = SETTLE_NS) {
     const data = JSON.parse(readFileSync(join(EXAMPLES, id, 'circuit.json'), 'utf8'));
     if (mutate) mutate(data);
     const circuit = Circuit.fromJSON(data);
     const { board } = circuit;
     let now = 0n;
-    const settle = () => { now += SETTLE_NS; board.advanceTo(now); now += SETTLE_NS; board.advanceTo(now); };
+    const settle = () => { now += settleNs; board.advanceTo(now); now += settleNs; board.advanceTo(now); };
     const api = {
       settle,
       set(p, mask) { board.setPartParam(p, 'switches', mask); },
@@ -201,6 +201,21 @@ describe('seated pc115/pc116 — the stack and CALL/RET', { skip: !EXAMPLES || !
   it('pc115/pc116 seats do not short: no two parts share a breadboard hole', () => {
     for (const id of ['pc115-the-stack', 'pc116-call-and-return']) {
       assertNoSharedHoles(id);
+    }
+  });
+
+  it('pc119 reads three distinct stacked return addresses after seating', {
+    skip: !EXAMPLES || !existsSync(join(EXAMPLES, 'pc119-nested-returns', 'circuit.json')),
+  }, () => {
+    const id = 'pc119-nested-returns';
+    assertNoSharedHoles(id);
+    const b = seatBench(id, null, 100_000n);
+    b.set('swf', 4); b.settle();
+    b.set('swf', 0); b.settle();
+    for (const [pc, sp] of [[4, 15], [8, 14], [12, 13], [9, 14], [5, 15], [1, 0]]) {
+      for (let i = 0; i < 6; i++) b.tick();
+      assert.equal(b.nibble('led_pc'), pc);
+      assert.equal(b.nibble('led_sp'), sp);
     }
   });
 

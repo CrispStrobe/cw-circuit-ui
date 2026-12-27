@@ -4,8 +4,9 @@ import assert from 'node:assert/strict';
 import * as wiredBoard from 'cw-board/experimental/i80386dx-memory-board.js';
 import {partBounds} from '../src/interaction/hittest.js';
 import {Circuit} from '../src/model/circuit.js';
-import {createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, hardDiskGeometry, WIRED_386DX_PC} from '../src/model/i80386dx-wired-lesson.js';
+import {createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, hardDiskGeometry, WIRED_386DX_PC, WIRED_386DX_VGA_PC} from '../src/model/i80386dx-wired-lesson.js';
 import {startI80386DXLessonExecution} from '../src/model/i80386dx-lesson-execution.js';
+import {createWired386DXSession} from '../src/model/i80386dx-session.js';
 import {createDisketteBox} from '../src/model/diskette-box.js';
 import {createPCKeyboard} from '../src/model/pc-keyboard.js';
 import {pcScanCodes} from '../src/model/pc-scan-codes.js';
@@ -249,4 +250,109 @@ test('the drawn 387 calculates over its own wires', needsPC, () => {
     ![from, to].some(({part, terminal}) => part === 'npx' && terminal === 'd1'))}, {diskette: image});
   cut.until(() => cut.receipts.at(-1).status !== 'running');
   assert.equal(cut.receipts.at(-1).status, 'faulted');
+});
+
+test('the VGA PC boots its color bars after reload, takes a key and stops on Esc', () => {
+  const original = createI80386DXLesson(createBoard, {profile: WIRED_386DX_VGA_PC});
+  const circuit = Circuit.fromJSON(JSON.parse(JSON.stringify(original)));
+  assert.equal(circuit.netlistError, null);
+  const document = circuit.toJSON();
+  assert.ok(document.parts.some(p => p.id === 'vga'));
+  assert.ok(!document.parts.some(p => p.id === 'cga' || /^text[0-3]$/.test(p.id)));
+  const run = launch(document, {diskette: null});
+  run.until(() => run.receipts.at(-1).postByte === 1 && run.picture?.width === 320);
+  assert.equal(run.picture.height, 200);
+  const pixel = (x, y) => Array.from(run.picture.rgba.slice(4 * (y * 320 + x), 4 * (y * 320 + x + 1)));
+  const colors = Array.from({length: 8}, (_, i) => pixel(0, 25 * i));
+  assert.equal(new Set(colors.map(String)).size, 8);
+  for (let i = 0; i < 8; i++) assert.deepEqual(pixel(319, 25 * i + 24), colors[i]);
+  for (const up of [false, true]) assert.ok(run.stop.sendKey(pcScanCodes('KeyA', up)));
+  run.until(() => run.receipts.at(-1).postByte === 2);
+  assert.deepEqual(pixel(0, 0), colors[1]);
+  assert.ok(run.stop.sendKey(pcScanCodes('Escape')));
+  run.until(() => run.receipts.at(-1).status === 'halted');
+  assert.equal(run.stop.sendKey(pcScanCodes('KeyA')), false);
+});
+
+test('the VGA PC must have a wired, functioning graphics adapter', () => {
+  const profile = WIRED_386DX_VGA_PC;
+  assert.throws(() => createI80386DXLesson(options => createBoard({...options, vga: false}), {profile}), /VGA/);
+  const document = createI80386DXLesson(createBoard, {profile});
+  const without = terminal => document.wires.filter(({from, to}) => ![from, to].some(pin =>
+    pin.part === 'vga' && (!terminal || pin.terminal === terminal)));
+  const missing = {...document, parts: document.parts.filter(part => part.id !== 'vga'), wires: without()};
+  assert.throws(() => createI80386DXLessonRunner(missing, createBoard, {createCircuitBoard}), /VGA/i);
+  const cut = launch({...document, wires: without('w_r')}, {diskette: null});
+  cut.until(() => cut.receipts.at(-1).status !== 'running');
+  assert.equal(cut.receipts.at(-1).status, 'faulted');
+  assert.match(cut.receipts.at(-1).error, /vga/i);
+});
+
+test('VGA PC boots a supplied diskette first, then the hard drive when ejected', () => {
+  const document = createI80386DXLesson(createBoard, {profile: WIRED_386DX_VGA_PC});
+  const hardDisk = new Uint8Array(16 * 63 * 512);
+  hardDisk.set(diskette(0x48).subarray(0, 512));
+  for (const floppy of [diskette(0x46), null]) {
+    const run = launch(document, {diskette: floppy, hardDisk});
+    run.until(() => run.receipts.at(-1).postByte === (floppy ? 0x46 : 0x48));
+    assert.deepEqual([run.picture.width, run.picture.height], [720, 400]);
+    run.stop();
+  }
+});
+
+test('a VGA demo survives panel remount and Stop followed by Run', () => {
+  const document = createI80386DXLesson(createBoard, {profile: WIRED_386DX_VGA_PC});
+  const box = createDisketteBox();
+  const drive = {current: {image: null, name: null}};
+  const session = createWired386DXSession(WIRED_386DX_VGA_PC, box, drive);
+  for (let i = 0; i < 2; i++) {
+    session.publishPicture(null);
+    const frames = [];
+    const detach = session.display.onPicture(frame => frames.push(frame));
+    assert.equal(frames.length, 0);
+    const run = launch(document, {diskette: box.image, hardDisk: drive.current.image, onPicture: session.publishPicture});
+    session.stop = run.stop;
+    run.until(() => run.receipts.at(-1).postByte === 1 && frames.at(-1)?.width === 320);
+    detach();
+    const replay = [];
+    const close = session.display.onPicture(frame => replay.push(frame));
+    assert.equal(replay.length, 1);
+    assert.equal(replay[0], frames.at(-1));
+    close();
+    run.stop();
+    session.keepDisks();
+    assert.equal(drive.current.image, null);
+    assert.equal(session.display.disks().demo, true);
+    assert.deepEqual(box.names, []);
+  }
+});
+
+test('diskette eject keeps edits and only retains a generated hard drive if written', () => {
+  const box = createDisketteBox();
+  const drive = {current: {image: null, name: null}};
+  const session = createWired386DXSession(WIRED_386DX_VGA_PC, box, drive);
+  const {display} = session;
+  const image = diskette(0x41);
+  assert.ok(display.insertDiskette(image, 'A.img'));
+  const written = image.slice();
+  written[513] = 123;
+  const blank = new Uint8Array(16 * 63 * 512);
+  let running = true;
+  const stop = {isRunning: () => running, exportDiskette: () => written, exportHardDisk: () => blank};
+  session.stop = stop;
+  assert.equal(display.ejectDiskette(), false);
+  assert.equal(box.inserted, 'A.img');
+  running = false;
+  assert.ok(display.ejectDiskette());
+  assert.equal(display.disks().demo, true);
+  assert.ok(display.reinsertDiskette('A.img'));
+  assert.equal(box.image[513], 123);
+  session.stop = stop;
+  blank[blank.length - 1] = 1;
+  assert.ok(display.ejectDiskette());
+  assert.equal(display.disks().demo, false);
+  assert.equal(display.exportHardDisk().at(-1), 1);
+  assert.ok(display.installHardDisk(new Uint8Array(blank.length), 'empty.img'));
+  assert.equal(display.disks().demo, false);
+  assert.equal(display.disks().hardDisk, 'empty.img');
 });

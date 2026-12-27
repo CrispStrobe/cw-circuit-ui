@@ -571,6 +571,22 @@ const LADDER = [
       ['microcode', 'the same table as pc117']],
     cols: ['what', 'value'],
   },
+  {
+    src: 'c18-nested-returns', id: 'pc119-nested-returns', difficulty: 5,
+    en: { title: 'Three nested calls and the way back',
+      teaches: 'each call saves the next address in RAM and each return reads the most recent one' },
+    de: { title: 'Drei verschachtelte Aufrufe und der Weg zurück',
+      desc: 'Schalte bei offenem Takt swf 3 kurz ein und wieder aus. Schalte swc 1 pro Befehl '
+        + 'sechsmal ein und aus. Lies den grünen PC und den roten SP hexadezimal ab. '
+        + 'Der PC springt von 0 über 4 und 8 nach C und kehrt über 9 und 5 zu 1 zurück. '
+        + 'Mit swf 1 bleibt er in der Schleife bei 1, mit swf 2 bei 2. '
+        + 'Sind beide offen, beginnt das Programm über Adresse 3 von vorn.',
+      teaches: 'Jeder Aufruf legt die nächste Adresse im RAM ab. RET holt die zuletzt gespeicherte zurück.' },
+    cols: ['PC', 'SP', 'next instruction / nächster Befehl'],
+    table: [['0', '0', 'CALL 4'], ['4', 'F', 'CALL 8'], ['8', 'E', 'CALL C'],
+      ['C', 'D', 'RET'], ['9', 'E', 'RET'], ['5', 'F', 'RET'],
+      ['1', '0', 'JZ 1'], ['2', '0', 'JC 2'], ['3', '0', 'JMP 0']],
+  },
 ];
 
 const mdTable = (cols, rows) => [
@@ -655,7 +671,7 @@ for (const rung of LADDER) {
   ].join('\n');
   // decade_counter IS the CD4017, so a prefix test on the slug alone
   // undercounts it — and the count is quoted in docs/LADDERS.md.
-  const isChip = (k) => /^(74|cd4|555|lm|ne5)/.test(k) || k === 'decade_counter';
+  const isChip = (k) => /^(74|28c256|cd4|555|lm|ne5)/.test(k) || k === 'decade_counter';
   const chipCount = circuit.parts.filter((p) => isChip(p.kind)).length;
 
   writeFileSync(join(dir, 'intro.md'),
@@ -678,10 +694,11 @@ for (const rung of LADDER) {
     + `## Was du brauchst\n\n${bomTable}\n\n`
     + `${chipCount} integrierte Schaltkreis(e), ${boardCount} Steckbrett(er), 5 V.\n`);
 
+  const suite = rung.src.startsWith('c') ? 'computer' : 'logic';
   writeFileSync(join(dir, 'EXPECTED.md'),
     `# Expected behaviour — ${rung.en.title}\n\n`
     + `${mdTable(rung.cols, rung.table)}\n\n`
-    + `Asserted by simulation in bw-circuit-ui's test/logic-ladder.test.js `
+    + `Asserted by simulation in bw-circuit-ui's test/${suite}-ladder.test.js `
     + `(the same circuit, wire for wire) and re-checked seated in test/logic-examples.test.js.\n\n`
     + `Parts on a board: ${seatedCount}. Off board (rails and parts with no breadboard footprint): ${offBoard}.\n\n`
     + `## To build it\n\n${bomTable}\n\n`

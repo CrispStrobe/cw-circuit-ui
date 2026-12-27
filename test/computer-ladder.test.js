@@ -24,11 +24,13 @@ import { Circuit } from '../src/model/circuit.js';
 const GALLERY = join(import.meta.dirname, '..', 'gallery');
 const SETTLE_NS = 25_000_000n;
 
-function bench(name) {
-  const circuit = Circuit.fromJSON(JSON.parse(readFileSync(join(GALLERY, `${name}.json`), 'utf8')));
+function bench(name, mutate, settleNs = SETTLE_NS) {
+  const data = JSON.parse(readFileSync(join(GALLERY, `${name}.json`), 'utf8'));
+  if (mutate) mutate(data);
+  const circuit = Circuit.fromJSON(data);
   const { board } = circuit;
   let now = 0n;
-  const settle = () => { now += SETTLE_NS; board.advanceTo(now); now += SETTLE_NS; board.advanceTo(now); };
+  const settle = () => { now += settleNs; board.advanceTo(now); now += settleNs; board.advanceTo(now); };
   return {
     circuit, board, settle,
     set(p, mask) { board.setPartParam(p, 'switches', mask); },
@@ -47,8 +49,8 @@ function bench(name) {
 describe('the computer ladder — state, and a clock that moves it', () => {
   const files = readdirSync(GALLERY).filter((f) => /^c\d+-.*\.json$/.test(f));
 
-  it('is present: eighteen rungs, c0 through c17', () => {
-    assert.equal(files.length, 18, `found ${files.join(', ')}`);
+  it('is present: nineteen rungs, c0 through c18', () => {
+    assert.equal(files.length, 19, `found ${files.join(', ')}`);
   });
 
   it('the README names the ranges the gallery actually holds', () => {
@@ -91,6 +93,7 @@ describe('the computer ladder — state, and a clock that moves it', () => {
         'the whole point of the rung is that the control MATRIX became a control STORE; the two '
         + 'EEPROMs are the ten chips they replaced.'],
       ['c17-eight-bit-machine.json', 'as c16, widened — the control store is still the subject.'],
+      ['c18-nested-returns.json', 'two control stores and the program ROM that drives the stack.'],
     ]);
     const MEMORY = new Set(['28c256', '62256']);
 
@@ -1112,5 +1115,80 @@ describe('C10 — the whole machine', () => {
       `only cell 1 differs between these runs, so the results must differ (${withAdd} vs ${withSub})`);
     assert.equal(withAdd, 10);
     assert.equal(withSub, 0);
+  });
+});
+
+describe('C18 — nested returns through the stack RAM', () => {
+  function machine(mutate) {
+    // All clocks are manual. Two 100 µs advances per edge give the
+    // digital chain time to settle without waiting for a 555 period.
+    const b = bench('c18-nested-returns', mutate, 100_000n);
+    const flags = value => { b.set('swf', value); b.settle(); };
+    const reset = () => { flags(4); flags(0); };
+    const state = () => [b.nibble('led_pc'), b.nibble('led_sp')];
+    const instruction = () => {
+      for (let i = 0; i < 6; i++) b.tick();
+      return state();
+    };
+    reset();
+    return { b, flags, reset, state, instruction };
+  }
+
+  it('saves three distinct post-increment addresses and can branch, hold and repeat', () => {
+    const { state, instruction, flags } = machine();
+    assert.deepEqual(state(), [0, 0]);
+    for (const expected of [[4, 15], [8, 14], [12, 13], [9, 14], [5, 15], [1, 0]]) {
+      assert.deepEqual(instruction(), expected);
+    }
+    flags(1);
+    assert.deepEqual(instruction(), [1, 0]);
+    flags(2);
+    assert.deepEqual(instruction(), [2, 0]);
+    assert.deepEqual(instruction(), [2, 0]);
+    flags(0);
+    assert.deepEqual(instruction(), [3, 0]);
+    assert.deepEqual(instruction(), [0, 0]);
+    assert.deepEqual(instruction(), [4, 15]);
+  });
+
+  it('resets the sequencer, PC and stack together halfway through a nested call', () => {
+    const { b, state, instruction, reset } = machine();
+    instruction();
+    for (let i = 0; i < 4; i++) b.tick();
+    assert.deepEqual(state(), [5, 15]);
+    assert.ok(b.lit('led_ep') && !b.lit('led_lm'));
+    reset();
+    assert.deepEqual(state(), [0, 0]);
+    assert.ok(b.lit('led_ep') && b.lit('led_lm'));
+    assert.deepEqual(instruction(), [4, 15]);
+  });
+
+  it('takes its destination and return from edited program bytes', () => {
+    const { instruction } = machine(({ parts }) => {
+      const rom = parts.find(p => p.id === 'program').params.contents;
+      rom[0] = 0x5F;
+      rom[15] = 0x60;
+    });
+    assert.deepEqual(instruction(), [15, 15]);
+    assert.deepEqual(instruction(), [1, 0]);
+  });
+
+  it('loses the low bit of the saved PC if the RAM data input is grounded', () => {
+    const { instruction } = machine(({ wires }) => {
+      const d0 = wires.find(w => w.to === 'ram' && w.toTerminal === 'd0');
+      Object.assign(d0, { from: 'gnd1', fromTerminal: 'gnd' });
+    });
+    for (const expected of [[4, 15], [8, 14], [12, 13], [8, 14]]) {
+      assert.deepEqual(instruction(), expected);
+    }
+  });
+
+  it('cannot recover the saved PC when RET loses its SP-up microcode bit', () => {
+    const { instruction } = machine(({ parts }) => {
+      parts.find(p => p.id === 'rom_hi').params.contents[(6 << 3) | 3] &= ~0x40;
+    });
+    instruction(); instruction();
+    assert.deepEqual(instruction(), [12, 13]);
+    assert.deepEqual(instruction(), [0, 13]);
   });
 });

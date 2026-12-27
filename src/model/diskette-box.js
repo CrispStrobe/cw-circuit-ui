@@ -16,6 +16,7 @@ export function createDisketteBox() {
       images.set(label, image);
       inserted = label;
     },
+    eject() { inserted = null; },
     insert(name) {
       if (!images.has(name)) throw new RangeError(`No diskette "${name}"`);
       inserted = name;
