@@ -224,7 +224,10 @@ can use the existing meters and scopes before the P4 extensions.
   when available. Resume clears the trace because batched execution skips
   intermediate reports. The memory, IRQ0 and COM1 lessons offer both net
   solvers. The CGA drawing and both PC profiles use compiled wiring.
-  **Next** — exercise byte lanes, ISA arbitration, LOCK# and pipelining
+  The [LPT1 lesson](I80386DX-WIRED-LESSON.md#print-from-the-cga-or-vga-pc)
+  covers BIOS printing, the status switches, an open strobe and swapped
+  printer data lines on the wired PC.
+  **Next** — exercise IRQ7-driven printing, byte lanes, ISA arbitration, LOCK# and pipelining
   with editable examples and trace checks for W386-08–09.
   **Done when** the editor reproduces ordered ownership transitions and
   identifies a missing acknowledgement for each supported profile. W386-10–12

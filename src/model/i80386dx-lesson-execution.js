@@ -28,7 +28,7 @@ export function startI80386DXLessonExecution(document, createBoard, publish, opt
 
 function startLesson(document, createBoard, publish, {
   schedule = callback => setTimeout(callback, 0), cancel = clearTimeout, createEchoROM, createInterruptROM, createCGAROM,
-  createCircuitBoard, onSerial, onPicture, startPaused = false, netBackend = 'compiled'
+  createCircuitBoard, onSerial, onPicture, workNow, startPaused = false, netBackend = 'compiled'
 }) {
   let runner;
   // The runner advances only here. Reuse its last phase count instead of
@@ -73,7 +73,7 @@ function startLesson(document, createBoard, publish, {
     // A learner can step the idle UART before sending the first byte.
     const deadline = com1 ? receiveDeadline : maxPhases;
     const budget = Math.min(manualBudget || slicePhases, deadline === null ? Infinity : deadline - now);
-    const event = advanceWired386DX(runner, manualBudget, budget);
+    const event = advanceWired386DX(runner, manualBudget, budget, workNow);
     const snapshot = event.state;
     phases = snapshot.phases;
     showPicture();

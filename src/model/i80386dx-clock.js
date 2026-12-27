@@ -3,8 +3,30 @@
 const EVENT_LIMIT = 4096;
 const TRACE_LENGTH = 16;
 
-export function advanceWired386DX(runner, manualBudget, batchBudget) {
-  if (!manualBudget) return {state: runner.runPhases(batchBudget)};
+// The displayed PC can lose its optimized bus path after a single edit.
+// Start each frame small, then grow the chunks only while they are cheap.
+// A simulated clock in a CLI has no host paint deadline. Manual steps
+// always keep their exact phase/event semantics.
+function runFrame(runner, budget, workNow) {
+  if (!workNow) return runner.runPhases(budget);
+  const started = workNow();
+  let time = started;
+  let chunk = 1024;
+  while (true) {
+    const count = Math.min(chunk, budget);
+    const state = runner.runPhases(count);
+    budget -= count;
+    if (!budget || (state.cpu.status === 'halted' && !(state.cpu.eflags & 0x200))) return state;
+    const end = workNow();
+    if (end - started >= 12) return state;
+    if (end - time < 2) chunk = Math.min(32768, chunk * 2);
+    else if (end - time > 4) chunk = Math.max(256, chunk / 2);
+    time = end;
+  }
+}
+
+export function advanceWired386DX(runner, manualBudget, batchBudget, workNow) {
+  if (!manualBudget) return {state: runFrame(runner, batchBudget, workNow)};
   const budget = Math.min(manualBudget, batchBudget);
   if (runner.runUntilEvent) return runner.runUntilEvent(budget);
   // A board from before the event interface can still expose a single phase.

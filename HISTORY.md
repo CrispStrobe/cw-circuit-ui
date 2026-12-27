@@ -4,6 +4,16 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX parallel printer (2026-12-27)
+
+- **UI-20** added the Board #989 LPT1 adapter and printer to both new
+  PC drawings. Controller exposes paper, online, raw export and a boot
+  disk that prints keyboard input. Saved PCs without LPT1 still run.
+- The guest sent nine bytes. Cutting STROBE# produced none. Exchanging
+  PD0 and PD1 changed the header and control bytes on the printer.
+  The editor now bounds work between yields when wiring changes take the
+  PC off its optimized bus path. See the [lesson and CLI check](docs/I80386DX-WIRED-LESSON.md#print-from-the-cga-or-vga-pc).
+
 ## Wired 386DX phase controls (2026-12-27)
 
 - **UI-20** added Pause, Resume, single-phase stepping and Next event

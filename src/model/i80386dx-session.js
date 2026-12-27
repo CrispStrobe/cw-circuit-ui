@@ -1,10 +1,13 @@
+import {createPrinterDiskette, createPrinterPaper} from './i80386dx-printer.js';
 import {
   disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
 } from './i80386dx-wired-lesson.js';
 
 // Drives belong to the editor. Its run, listeners and last frame belong to the wiring.
-export function createWired386DXSession(profile, diskettes, hardDisk) {
+export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter = false) {
   const pc = isWired386DXPCProfile(profile);
+  const printer = pc && hasPrinter ? createPrinterPaper() : null;
+  let printerDisk = null;
   const vga = profile === WIRED_386DX_VGA_PC;
   const com1 = profile === WIRED_386DX_COM1;
   const hasDisplay = pc || profile === WIRED_386DX_CGA;
@@ -44,6 +47,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk) {
   let lastPicture = null;
   const current = {
     stop: null,
+    printerOptions: printer ? () => ({printer: printer.settings(), onPrint: printer.append}) : () => ({}),
     keepDisks() {
       keepDiskette();
       keepHardDisk();
@@ -70,6 +74,21 @@ export function createWired386DXSession(profile, diskettes, hardDisk) {
       viewers.add(viewer);
       return () => viewers.delete(viewer);
     },
+    ...(printer && {
+      onPaper: printer.subscribe,
+      setPrinter: settings => printer.set(settings, current.stop),
+      clearPaper: printer.clear,
+      exportPaper: printer.exportBytes,
+      insertPrinterDemo() {
+        if (ownsDrives()) return false;
+        if (printerDisk) return current.display.reinsertDiskette(printerDisk);
+        const image = createPrinterDiskette();
+        return changeDiskette(image, () => {
+          diskettes.add('LPT1.img', image);
+          printerDisk = diskettes.inserted;
+        });
+      }
+    }),
     ...(pc && {
       sendKey: (codes, repeated) => current.stop?.sendKey?.(codes, repeated) ?? false,
       moveMouse: motion => current.stop?.moveMouse?.(motion) ?? false,

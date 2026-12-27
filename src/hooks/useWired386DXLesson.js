@@ -1,5 +1,5 @@
 import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {isI80386DXLesson, wired386DXProfile, isWired386DXPCProfile, WIRED_386DX_CGA} from '../model/i80386dx-wired-lesson.js';
+import {hasWired386DXPrinter, isI80386DXLesson, wired386DXProfile, isWired386DXPCProfile, WIRED_386DX_CGA} from '../model/i80386dx-wired-lesson.js';
 import {createWired386DXSession} from '../model/i80386dx-session.js';
 import {createDisketteBox} from '../model/diskette-box.js';
 import {updateBuzzerAudio} from '../audio/buzzer-audio.js';
@@ -19,8 +19,9 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
   const [receipt, setReceipt] = useState(null);
   // A part which only moves does not end the run.
   const key = useMemo(() => ownsRun ? wired386DXCircuitKey(circuit) : null, [circuit, circuit.parts, circuit.wires, circuit.vcc, revision, ownsRun]);
-  const session = useMemo(() => createWired386DXSession(profile, diskettes, hardDisk),
-    [circuit, key, profile, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM, diskettes]);
+  const hasPrinter = isWired386DXPCProfile(profile) && hasWired386DXPrinter(circuit.parts);
+  const session = useMemo(() => createWired386DXSession(profile, diskettes, hardDisk, hasPrinter),
+    [circuit, key, profile, hasPrinter, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM, diskettes]);
 
   // What a run wrote stays on the disks.
   const removeRun = useCallback(() => {
@@ -42,7 +43,8 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
       return;
     }
     session.stop = startI80386DXLessonExecution(circuit.toJSON(), createBoard, setReceipt, {
-      startPaused, netBackend, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM,
+      workNow: () => performance.now(), startPaused, netBackend, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM,
+      ...session.printerOptions(),
       onSerial: session.publishSerial, onPicture: session.publishPicture,
       diskette: diskettes.image, hardDisk: hardDisk.current.image,
       onTone: tone => updateBuzzerAudio('wired-386dx-speaker', tone)
