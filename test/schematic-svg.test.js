@@ -212,6 +212,18 @@ describe('optical paths', () => {
         }
     });
 
+    test('an arrowhead clears a wire corner and the diagonal edge of a boxed sensor', () => {
+        const wires = [{trunk: {x: 340, y1: 110, y2: 145}, stubs: []}];
+        const bent = opticalRoute({...drawing, wires}, link);
+        assert.equal(bent.shafts.length, 2);
+        for (const [, y1, , y2] of bent.head) assert.ok(Math.max(y1, y2) < 108 || Math.min(y1, y2) > 147);
+
+        const diagonal = {...drawing, symbols: [from, {...to, x: 190, y: 200}]};
+        const arrow = opticalRoute(diagonal, link);
+        assert.equal(arrow.shafts.length, 1);
+        assert.ok(arrow.head.every(([x, y]) => x <= 162 || y <= 178));
+    });
+
     test('a narrow gap between two rows keeps the lower light path clear of the upper one', () => {
         const symbols = [
             [288, 449, 'led'], [204, 99, 'phototransistor'],

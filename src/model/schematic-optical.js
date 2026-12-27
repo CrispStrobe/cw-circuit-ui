@@ -41,8 +41,18 @@ export function opticalRoute(proj, link, {noOpticalDetour = false} = {}) {
   const pins = [from, to].flatMap(s => (s.pins || []).map(({x, y}) =>
     ({x1:x-4, x2:x+4, y1:y-4, y2:y+4})));
   const onPin = lines => lines.some(line => pins.some(pin => hits(line, pin)));
+  // The wire can turn immediately outside the pin. The arrowhead must
+  // clear the whole corner even when the shaft crosses other wires.
+  const copper = [];
+  for (const w of proj.wires || []) {
+    const segments = w.segments ?? [[{x:w.trunk.x, y:w.trunk.y1}, {x:w.trunk.x, y:w.trunk.y2}], ...(w.stubs || [])];
+    for (const [a, b] of segments) copper.push({
+      x1:Math.min(a.x, b.x), x2:Math.max(a.x, b.x), y1:Math.min(a.y, b.y), y2:Math.max(a.y, b.y),
+    });
+  }
+  const onWire = head => head.some(line => copper.some(box => hits(line, box)));
   const blocked = bodies.some(b => hits(arrow.shaft, b));
-  if (!blocked && !onPin([arrow.shaft, ...arrow.head])) return direct;
+  if (!blocked && !onPin([arrow.shaft, ...arrow.head]) && !onWire(arrow.head)) return direct;
   let fallback = blocked ? null : direct;
   for (const l of proj.netLabels || []) {
     for (const [x1, y1, x2, y2] of portGlyph(l)) {
@@ -66,7 +76,7 @@ export function opticalRoute(proj, link, {noOpticalDetour = false} = {}) {
       const lines = [...shafts, ...last.head];
       if (lines.some(l => bodies.some(b => hits(l,b)) || labels.some(b => hits(l,b)))) continue;
       const route = {shafts, head: last.head};
-      if (!onPin(lines)) return route;
+      if (!onPin(lines) && !onWire(last.head)) return route;
       fallback ??= route;
     }
   }

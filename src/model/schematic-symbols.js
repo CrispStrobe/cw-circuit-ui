@@ -535,9 +535,19 @@ export function opticalArrow(from, to) {
   const dx = to.x - from.x, dy = to.y - from.y;
   const len = dist(dx, dy);
   if (len < 60) return null;
-  const ux = dx / len, uy = dy / len, cut = 28;
-  const a = {x: from.x + ux * cut, y: from.y + uy * cut};
-  const b = {x: to.x - ux * cut, y: to.y - uy * cut};
+  const ux = dx / len, uy = dy / len;
+  // A diagonal can reach inside a rectangular sensor even 28 pixels
+  // from its centre. Clip against the first edge it meets from inside.
+  const clearance = s => {
+    if (!s.generic) return 28;
+    const box = symbolBodyBounds(s);
+    return Math.max(28, Math.min((box.right - s.x + 2) / Math.abs(ux),
+      (box.bottom - s.y + 2) / Math.abs(uy)));
+  };
+  const start = clearance(from), end = clearance(to);
+  if (len <= start + end) return null;
+  const a = {x: from.x + ux * start, y: from.y + uy * start};
+  const b = {x: to.x - ux * end, y: to.y - uy * end};
   const back = (k, side) => [b.x, b.y, b.x - ux * k - uy * side * 4, b.y - uy * k + ux * side * 4];
   return {shaft: [a.x, a.y, b.x, b.y], head: [back(7, 1), back(7, -1)]};
 }
