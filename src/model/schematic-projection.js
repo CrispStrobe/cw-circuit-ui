@@ -357,9 +357,10 @@ function projectChosen(parts, nets) {
   // on the chosen candidate, then the plain upright one and the runners-up:
   // the winner's options can leave no room for a template that ties or wins
   // from another base (lab-counter-timer 4 -> 1, pc82-mini-roulette 3 -> 0)
+  let best = chosen;
+  const bases = isBig(parts) ? [upOpts] : [upOpts, {upright: true}, ...runnersUp.slice(0, IDIOM_TRIES).map(o => ({...o, upright: true}))];
   if (idiomTemplates && (chosen._flags?.idioms || up._flags?.idioms)) {
-    let best = chosen, bestT = null;
-    const bases = isBig(parts) ? [upOpts] : [upOpts, {upright: true}, ...runnersUp.slice(0, IDIOM_TRIES).map(o => ({...o, upright: true}))];
+    let bestT = null;
     const seen = new Set();
     for (const base of bases) {
       const key = JSON.stringify(base, Object.keys(base).sort());
@@ -369,9 +370,25 @@ function projectChosen(parts, nets) {
       if (layoutCost(t) < layoutCost(best) || (!bestT && layoutCost(t) <= layoutCost(best))) { best = t; bestT = t; }
       if (bestT && layoutCost(best) === 0) break;
     }
-    return finalTries(best, parts, nets);
   }
-  return finalTries(chosen, parts, nets);
+  // Stage 11x-idioms: op-amp idioms seated as clusters in the grid
+  // (`idiomCluster`), on the same bases. It wins a tie on the cost only
+  // where the watch count does not rise (owner ruling 2026-12-25: a
+  // template wins ties, and never at a defect's or a watch count's price).
+  if (idiomTemplates && (chosen._flags?.opampIdiom || up._flags?.opampIdiom)) {
+    const seen = new Set();
+    for (const base of bases) {
+      const key = JSON.stringify(base, Object.keys(base).sort());
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const t = layoutWithWidening(parts, nets, {...base, idioms: true, idiomCluster: true});
+      if (layoutCost(t) < layoutCost(best) || (layoutCost(t) === layoutCost(best) && watchOf(t) <= watchOf(best))) {
+        best = t;
+        if (layoutCost(best) === 0) break;
+      }
+    }
+  }
+  return finalTries(best, parts, nets);
 }
 function finalTries(r, parts, nets) {
   r = crossFlipped(laneVariants(facedChains(alignedParallel(r, parts, nets), parts, nets), parts, nets), parts, nets);
@@ -1645,6 +1662,105 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     pinSides.set(h.id, m);
   };
 
+  // Implicit ground: if there is no explicit GND post, the negative terminal
+  // of the first voltage source is the reference node. The schematic must show
+  // that fact instead of silently dropping the ground symbol.
+  const hasExplicitGround = electrical.some(p => p.kind === 'gnd');
+  let implicitGroundNetId = null;
+  if (!hasExplicitGround) {
+    for (const net of nets) {
+      if (net.terminals.some(t => t.terminal === 'neg' &&
+          electrical.some(p => p.id === t.part && p.kind === 'vsource'))) {
+        implicitGroundNetId = net.id;
+        break;
+      }
+    }
+  }
+
+  // A DC source's + terminal is a supply rail, drawn as ports named for its
+  // voltage (+9V), as its - terminal already is ground. A battery-powered
+  // bench without a VCC post drew its rail as N08 labels: 25 sheets, 407
+  // defects (lab-astable-blinker). Not an AC or signal source: its +
+  // terminal is a signal.
+  const sourceRailName = (netId) => {
+    // A + net joining the source to ONE part is a wire, not a rail: a
+    // battery-LED loop is drawn as a loop (golden 47-battery-led).
+    if ((netPins.get(netId) ?? []).length < 3) return null;
+    for (const t of netPins.get(netId) ?? []) {
+      const part = partById.get(t.part);
+      if (!part || !['vsource', 'battery'].includes(part.kind)) continue;
+      if (!/^(pos|plus|\+|p)$/i.test(t.terminal)) continue;
+      const wave = part.params?.wave;
+      let v = Number(part.params?.volts);
+      // A piecewise-linear source that rises and holds its peak is a power-on
+      // ramp, i.e. a supply (school-miniorgan: 0 -> 9 V in 10 us); one that
+      // falls back is a signal (lab-phase-shift).
+      if (wave === 'spice-pwl') {
+        const pts = part.params?.points ?? [];
+        const last = Number(pts.at(-1)?.[1]);
+        if (!(last > 0) || pts.some(q => Number(q[1]) > last)) continue;
+        v = last;
+      } else if (wave && wave !== 'dc') continue;
+      return Number.isFinite(v) && v > 0 ? `+${v}V` : 'VCC';
+    }
+    return null;
+  };
+  const supplyKindOf = (netId) => {
+    if (netId === implicitGroundNetId) return 'gnd';
+    const terms = netPins.get(netId) || [];
+    if (terms.some(t => partById.get(t.part)?.kind === 'gnd' || /^gnd$/i.test(t.terminal))) return 'gnd';
+    if (terms.some(t => partById.get(t.part)?.kind === 'vcc' || /^(vcc|5v|3v3)$/i.test(t.terminal))) return 'vcc';
+    if (sourceRailName(netId)) return 'vcc';
+    return null;
+  };
+  const isSupplyNet = (netId) => supplyKindOf(netId) !== null;
+
+  // Stage 11x-idioms (PLAN task 5): with the idiom templates on, an op-amp
+  // stage (the unit, its feedback resistor, its input or ground resistor)
+  // is seated in the grid as ONE cluster: the unit's slot reaches up over
+  // the feedback row, and the two resistors take their template places
+  // beside it instead of slots of their own. The stage 11t template below
+  // then finds its room on a crowded sheet too (lab-opamp-gain: u1A had
+  // it, u1B collided at every offset). A candidate of its own
+  // (`idiomCluster`, tried in projectChosen after the plain templates).
+  const clusterOf = new Map(); // member id -> {u, members: Map(id -> {dx, dy})}
+  const idiomUnits = new Set(); // op-amp units of any idiom (see the hub's pin sides)
+  if (opts.idioms && opts.idiomCluster && !opts.machineSweep) {
+    for (const {idiom, roles} of findIdioms(electrical, nets, supplyKindOf)) {
+      if (['inverting', 'noninverting', 'follower', 'comparator'].includes(idiom)) idiomUnits.add(roles.u);
+      if (idiom === 'comparator') {
+        // the reference divider stands beside the input it feeds (the
+        // template's first spot, see 'divider' below), the tap level with it
+        const u = partById.get(roles.u), t = partById.get(roles.top), b = partById.get(roles.bot);
+        const a = u && boundAnchors(u);
+        if (!a || !t || !b || [u, t, b].some(p => clusterOf.has(p.id))) continue;
+        if (connectedTerms(t).length !== 2 || connectedTerms(b).length !== 2) continue;
+        const tap = findPinNet(nets, t.id, connectedTerms(t).find(n => !isSupplyLike(findPinNet(nets, t.id, n))) ?? '');
+        const fed = connectedTerms(u).find(n => findPinNet(nets, u.id, n) === tap);
+        const q = fed && a[String(fed).toLowerCase()];
+        if (!q || q.side !== 'left') continue;
+        // (a mirrored unit has its inputs on the right: the divider follows)
+        const c = {u: u.id, top: 0, mirror: true, members: new Map([[t.id, {dx: q.x - 40, dy: q.y - PIN_HALF}], [b.id, {dx: q.x - 40, dy: q.y + PIN_HALF}]])};
+        for (const id of [u.id, t.id, b.id]) clusterOf.set(id, c);
+        continue;
+      }
+      if (idiom !== 'inverting' && idiom !== 'noninverting') continue;
+      const u = partById.get(roles.u), rf = partById.get(roles.rf), rx = partById.get(roles.rin ?? roles.rg);
+      if (!u || !rf || !rx || [u, rf, rx].some(p => clusterOf.has(p.id))) continue;
+      const a = boundAnchors(u);
+      if (!a?.inn || !a?.out || connectedTerms(rf).length !== 2 || connectedTerms(rx).length !== 2) continue;
+      // the template's own offsets (see 'inverting' below): the feedback
+      // resistor over the triangle, the input resistor level with -, the
+      // ground resistor continuing the feedback row
+      const hasTop = connectedTerms(u).some(t => a[String(t).toLowerCase()]?.side === 'top');
+      const fy = -(hasTop ? 60 : 40);
+      const c = {u: u.id, top: -fy + 30, members: new Map([[rf.id, {dx: (a.inn.x + a.out.x) / 2, dy: fy}],
+        [rx.id, idiom === 'inverting' ? {dx: a.inn.x - 20 - PIN_HALF, dy: a.inn.y} : {dx: a.inn.x - PIN_HALF, dy: fy}]])};
+      for (const id of [u.id, rf.id, rx.id]) clusterOf.set(id, c);
+    }
+  }
+  const xShift = new Map(); // id -> dx from its column (a cluster member)
+
   // ── Placement by topology: hub and spokes ────────────────────────────────
   // Most shipped circuits are one MCU (or one big IC) with peripherals hung
   // off its pins. The rank grid above cannot spread that star: every
@@ -1690,12 +1806,29 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const h = hub.p;
       const terms = connectedTerms(h);
       if (!hub.src && terms.length > 2 && !shapeFor(h.kind, h.params ?? {})) assignHubSides(h, terms);
-      const hubY = MARGIN_Y + halfHeight(h);
+      // a cluster whose resistor is the hub is drawn the old way
+      if (clusterOf.has(h.id) && clusterOf.get(h.id).u !== h.id) {
+        const c = clusterOf.get(h.id);
+        for (const id of [c.u, ...c.members.keys()]) clusterOf.delete(id);
+      }
+      // a cluster's unit reaches up over its feedback row
+      const topOf = (p) => (clusterOf.get(p.id)?.u === p.id ? Math.max(halfHeight(p), clusterOf.get(p.id).top) : halfHeight(p));
+      const hubY = MARGIN_Y + topOf(h);
       const pinOf = new Map(); // net -> {side, y} of the hub's first pin on it
-      terms.forEach((name, i) => {
+      // Stage 11x-idioms (cluster candidate): an op-amp idiom's unit as the
+      // hub hangs its parts off the sides its art puts the pins on, OUT's
+      // first (a follower's OUT and - share a net: its load goes right),
+      // not off the generic box's halves (lab-led-threshold: the follower's
+      // four loads stood left of it)
+      const unitArt = opts.idiomCluster && idiomUnits.has(h.id) ? boundAnchors(h) : null;
+      const artSide = (name) => { const a = unitArt?.[String(name).toLowerCase()]; return a && (a.side === 'left' || a.side === 'right') ? a : null; };
+      const termOrder = terms.map((name, i) => [name, i]);
+      if (unitArt) termOrder.sort((a, b) => (artSide(b[0])?.side === 'right') - (artSide(a[0])?.side === 'right'));
+      termOrder.forEach(([name, i]) => {
         const netId = findPinNet(nets, h.id, name);
         if (!netId || pinOf.has(netId)) return;
-        const slot = terms.length <= 2 ? {side: i === 0 ? 'left' : 'right', offset: 0} : boxSlot(h, name, i, terms);
+        const slot = artSide(name) ? {side: artSide(name).side, offset: artSide(name).y / PIN_PITCH}
+          : terms.length <= 2 ? {side: i === 0 ? 'left' : 'right', offset: 0} : boxSlot(h, name, i, terms);
         const {side, offset} = slot;
         // A source hub keeps the textbook convention: source on the left,
         // everything to its right. Measured cost against no source rule:
@@ -1766,41 +1899,64 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         if (!used.has(col)) used.set(col, []);
         used.get(col).push([top, bottom]);
       };
-      occupy(hubCol, hubY - halfHeight(h) - SYMBOL_GAP_Y / 2, hubY + halfHeight(h) + SYMBOL_GAP_Y / 2);
-      const freeAt = (col, y, half) => (used.get(col) ?? []).every(([t, b]) =>
-        y + half + SYMBOL_GAP_Y / 2 <= t || y - half - SYMBOL_GAP_Y / 2 >= b);
+      occupy(hubCol, hubY - topOf(h) - SYMBOL_GAP_Y / 2, hubY + halfHeight(h) + SYMBOL_GAP_Y / 2);
+      // `top`: the reach above the centre (a cluster's unit), else `half`
+      const freeAt = (col, y, half, top = half) => (used.get(col) ?? []).every(([t, b]) =>
+        y + half + SYMBOL_GAP_Y / 2 <= t || y - top - SYMBOL_GAP_Y / 2 >= b);
       const place = (p, col, target) => {
-        const half = halfHeight(p);
-        const lo = opts.above ? -Infinity : MARGIN_Y + half;
+        const half = halfHeight(p), top = topOf(p);
+        const lo = opts.above ? -Infinity : MARGIN_Y + top;
         const want = Math.max(lo, target);
         let y = want;
-        if (!freeAt(col, y, half)) {
+        if (!freeAt(col, y, half, top)) {
           // candidates: just above or just below each occupied span
           const cands = [];
           for (const [t, b] of used.get(col) ?? []) {
-            cands.push(t - SYMBOL_GAP_Y / 2 - half, b + SYMBOL_GAP_Y / 2 + half);
+            cands.push(t - SYMBOL_GAP_Y / 2 - half, b + SYMBOL_GAP_Y / 2 + top);
           }
-          y = cands.filter(c => c >= lo && freeAt(col, c, half))
+          y = cands.filter(c => c >= lo && freeAt(col, c, half, top))
             .sort((a, b) => Math.abs(a - want) - Math.abs(b - want) || a - b)[0];
           if (opts.nearEdge) {
             // candidate layout: leave the span that blocks `want` by its
             // edge nearer `want` (a pull-up on a box's top pin row goes
             // above the box, one on its bottom row below), when free.
-            const span = (used.get(col) ?? []).find(([t, b]) => want + half + SYMBOL_GAP_Y / 2 > t && want - half - SYMBOL_GAP_Y / 2 < b);
+            const span = (used.get(col) ?? []).find(([t, b]) => want + half + SYMBOL_GAP_Y / 2 > t && want - top - SYMBOL_GAP_Y / 2 < b);
             if (span) {
               const [t, b] = span;
-              const edge = want - t < b - want ? t - SYMBOL_GAP_Y / 2 - half : b + SYMBOL_GAP_Y / 2 + half;
-              if (edge >= lo && freeAt(col, edge, half)) y = edge;
+              const edge = want - t < b - want ? t - SYMBOL_GAP_Y / 2 - half : b + SYMBOL_GAP_Y / 2 + top;
+              if (edge >= lo && freeAt(col, edge, half, top)) y = edge;
             }
           }
         }
         newCol.set(p.id, col); newY.set(p.id, y);
-        occupy(col, y - half - SYMBOL_GAP_Y / 2, y + half + SYMBOL_GAP_Y / 2);
+        occupy(col, y - top - SYMBOL_GAP_Y / 2, y + half + SYMBOL_GAP_Y / 2);
+        // a cluster's resistors go where its template puts them
+        if (clusterOf.get(p.id)?.u === p.id) {
+          for (const [id, {dx, dy}] of clusterOf.get(p.id).members) {
+            newCol.set(id, col); newY.set(id, y + dy); xShift.set(id, dx);
+          }
+        }
       };
       const order = [...reached].sort((a, b) => depth.get(a.id) - depth.get(b.id) ||
         attach.get(a.id).y - attach.get(b.id).y || a.id.localeCompare(b.id));
-      for (const p of order) {
-        let target = parent.has(p.id) ? newY.get(parent.get(p.id)) : attach.get(p.id).y;
+      // a cluster the hub does not reach (or reaches only in part) is
+      // drawn the old way; the hub's own cluster is seated with it
+      for (const c of new Set(clusterOf.values())) {
+        if ([c.u, ...c.members.keys()].every(id => id === h.id || reached.some(p => p.id === id))) continue;
+        for (const id of [c.u, ...c.members.keys()]) clusterOf.delete(id);
+      }
+      if (clusterOf.get(h.id)?.u === h.id) {
+        for (const [id, {dx, dy}] of clusterOf.get(h.id).members) { newCol.set(id, hubCol); newY.set(id, hubY + dy); xShift.set(id, dx); }
+      }
+      const seat = (p) => {
+        // a cluster is seated when its first part comes up: the unit first
+        const c = clusterOf.get(p.id);
+        if (c && newCol.has(p.id)) return;
+        if (c && c.u !== p.id) { seat(partById.get(c.u)); return; }
+        // the unit's parent may be one of its own resistors, not seated yet
+        let from = parent.get(p.id);
+        while (from != null && c && !newY.has(from)) from = parent.get(from);
+        let target = from != null ? newY.get(from) : attach.get(p.id).y;
         if (opts.bary) {
           // SCHEM-BIG: the mean height of every signal neighbour already
           // placed, not the search tree's one parent -- a bus chip between
@@ -1868,7 +2024,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
             if ((side === 'left' || side === 'right') && side !== want) flipped.add(p.id);
           }
         }
-      }
+      };
+      for (const p of order) seat(p);
       // Parts the hub never reaches (other sub-circuits, parts tied only by
       // supply): the rank grid's own order, in columns right of everything.
       const rest = placeable.filter(p => !newCol.has(p.id));
@@ -2376,7 +2533,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     if (PORT_KINDS.has(p.kind)) continue;
     const col = layoutCol.get(p.id);
     const row = rowOf.get(p.id);
-    const x = colX(col);
+    const shiftBy = clusterOf.get(p.id)?.mirror && flipped.has(clusterOf.get(p.id).u) ? -1 : 1;
+    const x = colX(col) + shiftBy * (xShift.get(p.id) ?? 0);
     const y = yOf.get(p.id) ?? (MARGIN_Y + row * ROW_H);
     // ONE definition of "which terminals get pins", shared with halfHeight
     // above. It used to be written twice; two copies of a rule are two rules.
@@ -2433,58 +2591,6 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     });
   }
 
-  // Implicit ground: if there is no explicit GND post, the negative terminal
-  // of the first voltage source is the reference node. The schematic must show
-  // that fact instead of silently dropping the ground symbol.
-  const hasExplicitGround = electrical.some(p => p.kind === 'gnd');
-  let implicitGroundNetId = null;
-  if (!hasExplicitGround) {
-    for (const net of nets) {
-      if (net.terminals.some(t => t.terminal === 'neg' &&
-          electrical.some(p => p.id === t.part && p.kind === 'vsource'))) {
-        implicitGroundNetId = net.id;
-        break;
-      }
-    }
-  }
-
-  // A DC source's + terminal is a supply rail, drawn as ports named for its
-  // voltage (+9V), as its - terminal already is ground. A battery-powered
-  // bench without a VCC post drew its rail as N08 labels: 25 sheets, 407
-  // defects (lab-astable-blinker). Not an AC or signal source: its +
-  // terminal is a signal.
-  const sourceRailName = (netId) => {
-    // A + net joining the source to ONE part is a wire, not a rail: a
-    // battery-LED loop is drawn as a loop (golden 47-battery-led).
-    if ((netPins.get(netId) ?? []).length < 3) return null;
-    for (const t of netPins.get(netId) ?? []) {
-      const part = partById.get(t.part);
-      if (!part || !['vsource', 'battery'].includes(part.kind)) continue;
-      if (!/^(pos|plus|\+|p)$/i.test(t.terminal)) continue;
-      const wave = part.params?.wave;
-      let v = Number(part.params?.volts);
-      // A piecewise-linear source that rises and holds its peak is a power-on
-      // ramp, i.e. a supply (school-miniorgan: 0 -> 9 V in 10 us); one that
-      // falls back is a signal (lab-phase-shift).
-      if (wave === 'spice-pwl') {
-        const pts = part.params?.points ?? [];
-        const last = Number(pts.at(-1)?.[1]);
-        if (!(last > 0) || pts.some(q => Number(q[1]) > last)) continue;
-        v = last;
-      } else if (wave && wave !== 'dc') continue;
-      return Number.isFinite(v) && v > 0 ? `+${v}V` : 'VCC';
-    }
-    return null;
-  };
-  const supplyKindOf = (netId) => {
-    if (netId === implicitGroundNetId) return 'gnd';
-    const terms = netPins.get(netId) || [];
-    if (terms.some(t => partById.get(t.part)?.kind === 'gnd' || /^gnd$/i.test(t.terminal))) return 'gnd';
-    if (terms.some(t => partById.get(t.part)?.kind === 'vcc' || /^(vcc|5v|3v3)$/i.test(t.terminal))) return 'vcc';
-    if (sourceRailName(netId)) return 'vcc';
-    return null;
-  };
-  const isSupplyNet = (netId) => supplyKindOf(netId) !== null;
   // Stage 6a, pendants. A two-terminal part with one end on a supply rail
   // and the other on a net it shares with ONE other pin (an LED's series
   // resistor, a pull-down) is part of that pin, not a column of its own:
@@ -2518,7 +2624,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
           Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9);
       const shuntOf = (s) => {
-        if (!plainFlat(s)) return null;
+        if (!plainFlat(s) || xShift.has(s.id)) return null;
         const sup = s.pins.filter(p => p.netId && isSupplyNet(p.netId));
         if (sup.length !== 1) return null;
         const sig = s.pins.find(p => p !== sup[0]);
@@ -2572,7 +2678,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       }
     }
     for (const s of symbols) {
-      if (s.pins.length !== 2 || PORT_KINDS.has(s.kind)) continue;
+      // (a seated op-amp cluster's resistors stay where the cluster put them)
+      if (s.pins.length !== 2 || PORT_KINDS.has(s.kind) || xShift.has(s.id)) continue;
       // only the plain two-lead layout (leads at +-PIN_HALF on the centre
       // row): art with its own anchors puts leads elsewhere (audit class Q)
       if (!s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
@@ -2721,7 +2828,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       }
     }
     for (const s of symbols) {
-      if (stood.includes(s)) continue;
+      if (stood.includes(s) || xShift.has(s.id)) continue;
       if (s.generic || s.pins.length !== 2 || PORT_KINDS.has(s.kind)) continue;
       if (s.pendant && opts.noShunt) continue;
       if (!s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
@@ -2836,7 +2943,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     // part to GND (01-blink: D13 -> resistor -> LED -> GND) is drawn the way
     // people draw it: both parts standing in the series part's column, the
     // first just below the driver's row, the second below it, ground last.
-    const plainTwo = (s) => !s.generic && !s.rot && s.pins.length === 2 && !PORT_KINDS.has(s.kind) &&
+    const plainTwo = (s) => !s.generic && !s.rot && s.pins.length === 2 && !PORT_KINDS.has(s.kind) && !xShift.has(s.id) &&
       s.pins.every(p => (p.side === 'left' || p.side === 'right') && p.y === s.y &&
         Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9);
     const stand = (s, topPin, cy) => {
@@ -2881,7 +2988,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     // A divider stands in ONE column, VCC on top, the tap between; a 555's
     // timing parts stand Ra, Rb, Ct top to bottom beside the chip.
     const idioms = findIdioms(electrical, nets, supplyKindOf);
-    if (idioms.length) flags.idioms = true;
+    // (a follower has a template only in the cluster candidate)
+    if (idioms.some(i => i.idiom !== 'follower')) flags.idioms = true;
+    if (idioms.some(i => ['inverting', 'noninverting', 'follower', 'comparator'].includes(i.idiom))) flags.opampIdiom = true;
     if (opts.idioms) {
       const symOf = (id) => symbols.find(o => o.id === id);
       const two = (o) => o && !o.generic && o.pins.length === 2 && !PORT_KINDS.has(o.kind);
@@ -2900,7 +3009,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       };
       const pitch = 2 * PIN_HALF + DROP_GAP + 14;
       for (const {idiom, roles} of idioms) {
-        if (idiom === 'divider') {
+        if (idiom === 'divider' || idiom === 'comparator') {
           const t = symOf(roles.top), b = symOf(roles.bot);
           if (!two(t) || !two(b)) continue;
           const tTop = t.pins.find(p => supplyKindOf(p.netId) === 'vcc');
@@ -2925,6 +3034,32 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           // it, else the other way round
           place([[t, standAt(t, tTop, t.x, t.y)], [b, standAt(b, bTop, t.x, t.y + pitch)]]) ||
             place([[t, standAt(t, tTop, b.x, b.y - pitch)], [b, standAt(b, bTop, b.x, b.y)]]);
+        } else if (idiom === 'follower') {
+          // stage 11x-idioms, the cluster candidate only: the triangle
+          // reads left to right (a mirrored one is turned back), and a load
+          // to a supply rail hangs off OUT on its right
+          if (!opts.idiomCluster) continue;
+          const u = symOf(roles.u), load = symOf(roles.load);
+          if (!u || u.generic || u.rot) continue;
+          const anchors = shapeFor(u.kind, u.params ?? {})?.anchors;
+          if (!anchors) continue;
+          const upins = u.pins.map(p => {
+            const a = anchors[String(p.netName ?? p.name).toLowerCase()] ??
+              anchors[{'1_neg': 'inn', '1_pos': 'inp', '1_out': 'out'}[String(p.name).toLowerCase()]];
+            return a ? {...p, side: a.side, x: u.x + a.x, y: u.y + a.y} : null;
+          });
+          if (upins.some(p => !p)) continue;
+          if (u.flipped && place([[u, {...u, pins: upins}]])) delete u.flipped;
+          const outp = u.flipped ? null : u.pins.find(p => p.side === 'right' && p.netId && load?.pins.some(q => q.netId === p.netId));
+          // (a load already right of OUT stays: pc54's hangs under the joint)
+          if (!outp || !two(load) || load.x > outp.x) continue;
+          const sig = load.pins.find(q => q.netId === outp.netId), sup = load.pins.find(q => q !== sig);
+          const k = sup?.netId ? supplyKindOf(sup.netId) : null;
+          if (!k) continue;
+          for (const dx of [24, 48]) {
+            const m = k === 'gnd' ? standAt(load, sig, outp.x + dx, outp.y + 24 + PIN_HALF) : standAt(load, sup, outp.x + dx, outp.y - 24 - PIN_HALF);
+            if (place([[load, m]])) break;
+          }
         } else if (idiom === 'switch') {
           // the load stands over the collector, its far lead up; the base
           // resistor lies level with the base, to the left

@@ -88,3 +88,70 @@ test('11t: an inverting amplifier is drawn from its template: Rf over the triang
   assert.equal(pin(rin, 'b').y, pin(u, 'inn').y, 'Rin level with -');
   assert.ok(pin(rin, 'b').x < pin(u, 'inn').x);
 });
+
+// Stage 11x-idioms: op-amp idioms seated during placement (PLAN task 5)
+// The lab-opamp-gain bench: one LM358, an inverting stage on section 1 and
+// a non-inverting stage on section 2, fed from one potentiometer between
+// two resistors. The plain 11t template draws the textbook shape only at
+// the price of a crossing (its second stage found no free offset and made
+// room by pushing the divider down); seated as clusters in the grid both
+// stages keep the shape and the drawing stays clean.
+const gainParts = [
+  ['gnd', 'gnd', {}], ['bat_pos', 'vsource', { volts: 9 }], ['bat_neg', 'vsource', { volts: 9 }], ['u1', 'lm358', {}],
+  ['r_top', 'resistor', { ohms: 8200 }], ['input', 'potentiometer', { ohms: 1000, position: 0.75 }], ['r_bot', 'resistor', { ohms: 8200 }],
+  ['r_in1', 'resistor', { ohms: 100000 }], ['r_f1', 'resistor', { ohms: 470000 }], ['r_g2', 'resistor', { ohms: 10000 }],
+  ['r_f2', 'resistor', { ohms: 47000 }], ['vm_in', 'voltmeter', {}], ['vm_inv', 'voltmeter', {}], ['vm_non', 'voltmeter', {}],
+].map(([id, kind, params]) => ({ id, kind, params }));
+const gainNets = [
+  ['n12', 'bat_neg.neg r_bot.b u1.gnd'], ['n14', 'input.wiper r_in1.a u1.2_pos vm_in.a'], ['n18', 'r_f1.a r_in1.b u1.1_neg'],
+  ['n20', 'r_f2.a r_g2.a u1.2_neg'], ['n3', 'r_f1.b u1.1_out vm_inv.a'], ['n6', 'r_f2.b u1.2_out vm_non.a'],
+  ['n8', 'input.b r_bot.a'], ['nt12', 'input.a r_top.b'],
+  ['gnd', 'bat_neg.pos bat_pos.neg gnd.gnd r_g2.b u1.1_pos vm_in.b vm_inv.b vm_non.b'], ['vcc', 'bat_pos.pos r_top.a u1.vcc'],
+].map(([id, ts]) => ({ id, terminals: ts.split(' ').map(s => { const [part, terminal] = s.split('.'); return T(part, terminal); }) }));
+
+test('11x-idioms: both op-amp stages of a crowded sheet keep the textbook shape when seated as clusters', async () => {
+  const { findIdioms, idiomShape } = await import('../src/model/schematic-idioms.js');
+  const { scoreSchematic, DEFECT_KEYS } = await import('../src/model/schematic-score.js');
+  const split = splitUnits(gainParts, gainNets);
+  const supply = (id) => (id === 'gnd' ? 'gnd' : id === 'vcc' ? 'vcc' : null);
+  const found = findIdioms(split.parts, split.nets, supply);
+  assert.deepEqual(found.map(f => f.idiom).sort(), ['inverting', 'noninverting']);
+  // the options the sheet's drawing wins with
+  const opts = { above: true, pendant: true, multiPendant: true, noFlow: true, upright: true, idioms: true };
+  const shapeOf = (layout) => {
+    const p = projectSchematic(gainParts, gainNets, { layout });
+    const pos = new Map(p.symbols.map(s => [s.id, { x: s.x, y: s.y }]));
+    const m = scoreSchematic(p);
+    return { ...idiomShape(found, pos), defects: DEFECT_KEYS.reduce((a, k) => a + m[k], 0) };
+  };
+  const plain = shapeOf(opts), seated = shapeOf({ ...opts, idiomCluster: true });
+  assert.ok(plain.defects > 0, 'the plain template pays a defect on this sheet');
+  assert.equal(seated.agree, seated.n, `seated: ${seated.miss}`);
+  assert.equal(seated.defects, 0);
+});
+
+test('11x-idioms: a voltage follower and a comparator against a reference divider are recognised', async () => {
+  const { findIdioms } = await import('../src/model/schematic-idioms.js');
+  const ps = [
+    { id: 'buf', kind: 'opamp', params: {} }, { id: 'cmp', kind: 'opamp', params: {} },
+    { id: 'pot', kind: 'potentiometer', params: {} }, { id: 'load', kind: 'resistor', params: {} },
+    { id: 'rt', kind: 'resistor', params: {} }, { id: 'rb', kind: 'resistor', params: {} }, { id: 'rl', kind: 'resistor', params: {} },
+    { id: 'vcc', kind: 'vcc', params: {} }, { id: 'gnd', kind: 'gnd', params: {} },
+  ];
+  const ns = [
+    { id: 'n_vcc', terminals: [T('vcc', 'pin'), T('pot', 'a'), T('rt', 'a')] },
+    { id: 'n_gnd', terminals: [T('gnd', 'pin'), T('pot', 'b'), T('load', 'b'), T('rb', 'b'), T('rl', 'b')] },
+    { id: 'n_w', terminals: [T('pot', 'wiper'), T('buf', 'inp')] },
+    { id: 'n_buf', terminals: [T('buf', 'out'), T('buf', 'inn'), T('load', 'a'), T('cmp', 'inp')] },
+    { id: 'n_ref', terminals: [T('rt', 'b'), T('rb', 'a'), T('cmp', 'inn')] },
+    { id: 'n_cmp', terminals: [T('cmp', 'out'), T('rl', 'a')] },
+  ];
+  const supply = (id) => (id === 'n_gnd' ? 'gnd' : id === 'n_vcc' ? 'vcc' : null);
+  assert.deepEqual(findIdioms(ps, ns, supply).map(f => [f.idiom, f.roles]), [
+    ['follower', { u: 'buf', src: 'pot', load: 'load' }],
+    ['comparator', { u: 'cmp', top: 'rt', bot: 'rb' }],
+  ]);
+  // an unused section (+ on ground, OUT tied to -) is no follower
+  const unused = [{ id: 'n_g', terminals: [T('gnd', 'pin'), T('buf', 'inp')] }, { id: 'n_o', terminals: [T('buf', 'out'), T('buf', 'inn')] }];
+  assert.deepEqual(findIdioms(ps.filter(p => ['buf', 'gnd'].includes(p.id)), unused, (id) => (id === 'n_g' ? 'gnd' : null)), []);
+});
