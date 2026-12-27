@@ -24,18 +24,9 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
-- **UI-20 wired 386DX printer** (Codex, 2026-12-27). Adopt the Board
-  LPT1 circuit, connect its paper and status pins to Controller, and
-  verify guest printing, media handling and disconnected signals.
-
 - **SCHEM-DENSITY** (Codex, 2026-12-27). Profile and reduce the cost of
   dense imports, check the remaining machine and optical routes, and
   verify saved connectivity. Keep electrical, watch and visual checks.
-
-- **UI-20 wired 386DX phase controls** (Codex, 2026-12-27). Add pause,
-  single bus phase and resume to the wired lessons and PC. Keep the
-  drawing, keyboard, serial, media and clock in sync across stops and
-  wiring edits. Check real Board execution against batched runs.
 
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this

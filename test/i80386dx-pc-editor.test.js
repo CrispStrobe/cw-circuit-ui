@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import * as wiredBoard from 'cw-board/experimental/i80386dx-memory-board.js';
 import {partBounds} from '../src/interaction/hittest.js';
 import {Circuit} from '../src/model/circuit.js';
-import {createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, hardDiskGeometry, WIRED_386DX_PC, WIRED_386DX_VGA_PC} from '../src/model/i80386dx-wired-lesson.js';
+import {createPrinterPaper} from '../src/model/i80386dx-printer.js';
+import {hasWired386DXPrinter, createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, hardDiskGeometry, WIRED_386DX_PC, WIRED_386DX_VGA_PC} from '../src/model/i80386dx-wired-lesson.js';
 import {startI80386DXLessonExecution} from '../src/model/i80386dx-lesson-execution.js';
 import {createWired386DXSession} from '../src/model/i80386dx-session.js';
 import {createDisketteBox} from '../src/model/diskette-box.js';
@@ -355,4 +356,163 @@ test('diskette eject keeps edits and only retains a generated hard drive if writ
   assert.ok(display.installHardDisk(new Uint8Array(blank.length), 'empty.img'));
   assert.equal(display.disks().demo, false);
   assert.equal(display.disks().hardDisk, 'empty.img');
+});
+
+test('a paused PC retains its media and resumes from guest time, even with a cancelled frame outstanding', needsPC, () => {
+  let time = 0;
+  const document = createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC});
+  const run = launch(document, {startPaused: true, now: () => time});
+  const box = createDisketteBox();
+  box.add('boot.img', diskette(0x41));
+  const session = createWired386DXSession(WIRED_386DX_PC, box, {current: {name: null, image: null}});
+  session.stop = run.stop;
+  const {display} = session;
+  const drive = new Uint8Array(516096);
+  assert.equal(run.ticks.length, 0);
+  assert.equal(run.receipts.at(-1).phases, 1);
+  assert.ok(run.stop.step());
+  assert.equal(run.board.snapshot().phases, 2);
+  assert.ok(run.stop.nextEvent());
+  assert.equal(run.receipts.at(-1).phase.transfer.address, 0xfffffff0);
+  const before = run.board.snapshot().phases;
+  assert.ok(run.stop.resume());
+  assert.ok(run.stop.pause());
+  assert.equal(display.ejectDiskette(), false);
+  assert.equal(display.installHardDisk(drive, 'data.img'), false);
+  assert.equal(display.disks().diskette, 'boot.img');
+  assert.equal(display.moveMouse({dx: 5}), true);
+  time += 60000;
+  assert.ok(run.stop.resume());
+  time++;
+  run.ticks.shift()();
+  assert.equal(run.board.snapshot().phases, before);
+  run.ticks.shift()();
+  assert.equal(run.board.snapshot().phases, before + 9545);
+  assert.ok(run.stop.pause());
+  run.stop();
+  assert.equal(display.moveMouse({dx: 1}), false);
+  assert.ok(display.ejectDiskette());
+  assert.ok(display.installHardDisk(drive, 'data.img'));
+  assert.equal(display.disks().hardDisk, 'data.img');
+});
+
+test('Pause silences the PC speaker and queued keys reach the same boot sector on Resume', needsPC, () => {
+  const tones = [];
+  const run = launch(createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC}), {onTone: tone => tones.push(tone)});
+  run.until(() => run.receipts.at(-1).postByte === 0x41);
+  assert.deepEqual(tones, [{hz: 1000, on: true}]);
+  assert.ok(run.stop.pause());
+  assert.deepEqual(tones.at(-1), {hz: 0, on: false});
+  assert.ok(run.stop.step());
+  assert.equal(tones.length, 2);
+  for (const code of ['KeyH', 'KeyI']) for (const released of [false, true]) assert.ok(run.stop.sendKey(pcScanCodes(code, released)));
+  assert.ok(run.stop.resume());
+  run.until(() => run.board.readTextScreen().some(line => line.endsWith('Ahi')));
+  const beep = [{hz: 1000, on: true}, {hz: 0, on: false}];
+  assert.deepEqual(tones, [...beep, ...beep]);
+  run.stop();
+});
+
+test('printer preview replays on remount and raw export preserves binary bytes up to the paper limit', () => {
+  const paper = createPrinterPaper();
+  const snapshots = [];
+  const close = paper.subscribe(sheet => snapshots.push(sheet));
+  const bytes = Uint8Array.of(65, 13, 10, 0, 0xff, 9, 66, 12);
+  paper.append(bytes);
+  assert.equal(snapshots.at(-1).preview, 'A\n··\tB␌');
+  assert.deepEqual(paper.exportBytes(), bytes);
+  close();
+  const page = Uint8Array.from({length: 65536 + 13}, (_, i) => i % 251);
+  paper.append(page);
+  assert.equal(snapshots.length, 2);
+  assert.deepEqual(paper.exportBytes(), page.slice(-65536));
+  let sheet;
+  paper.subscribe(value => { sheet = value; });
+  assert.equal(sheet.dropped, bytes.length + 13);
+  assert.equal(sheet.total, bytes.length + page.length);
+  assert.equal(sheet.preview.length, 2048);
+  assert.ok(sheet.preview.includes('␌'));
+  paper.append(new Uint8Array(2048).fill(90));
+  assert.equal(sheet.preview, 'Z'.repeat(2048));
+  assert.equal(paper.set({paper: 0}), false);
+  assert.equal(paper.set({online: false}, {isActive: () => true, setPrinter: () => false}), false);
+  assert.equal(sheet.online, true);
+  paper.clear();
+  assert.equal(sheet.total, 0);
+  assert.equal(sheet.preview, '');
+  assert.equal(paper.exportBytes().length, 0);
+});
+
+test('the demo disk does not replace a real image of the same name or duplicate itself', () => {
+  const box = createDisketteBox();
+  const {display} = createWired386DXSession(WIRED_386DX_PC, box, {current: {}}, true);
+  const own = diskette(88);
+  assert.ok(display.insertDiskette(own, 'LPT1.img'));
+  assert.ok(display.insertPrinterDemo());
+  assert.equal(display.disks().diskette, 'LPT1.img (2)');
+  assert.deepEqual([...display.exportDiskette().slice(510, 512)], [85, 170]);
+  assert.ok(display.reinsertDiskette('LPT1.img'));
+  assert.deepEqual(display.exportDiskette(), own);
+  assert.ok(display.insertPrinterDemo());
+  assert.equal(display.disks().diskettes.length, 2);
+});
+
+for (const profile of [WIRED_386DX_PC, WIRED_386DX_VGA_PC]) {
+  test(profile + ' prints through a reloaded PC, waits for paper and echoes keys on LPT1', () => {
+    const doc = Circuit.fromJSON(JSON.parse(JSON.stringify(createI80386DXLesson(createBoard, {profile})))).toJSON();
+    assert.ok(hasWired386DXPrinter(doc.parts));
+    assert.ok(doc.wires.some(({from, to}) => from.part === 'lpt' && from.terminal === 'irq7' && to.part === 'pic'));
+    const box = createDisketteBox();
+    const session = createWired386DXSession(profile, box, {current: {}}, hasWired386DXPrinter(doc.parts));
+    const {display} = session;
+    assert.ok(display.insertPrinterDemo());
+    assert.ok(display.setPrinter({paper: false}));
+    const run = launch(doc, {diskette: box.image, ...session.printerOptions()});
+    session.stop = run.stop;
+    assert.equal(display.insertPrinterDemo(), false);
+    for (let i = 0; i < 4; i++) run.ticks.shift()();
+    assert.equal(run.board.snapshot().printer.busy, true);
+    assert.equal(display.exportPaper().length, 0);
+    run.stop.pause();
+    assert.ok(display.setPrinter({paper: true, online: false}));
+    assert.equal(run.board.snapshot().printer.online, false);
+    assert.ok(display.setPrinter({online: true}));
+    run.stop.resume();
+    run.until(() => run.board.snapshot().printer.printed >= 6);
+    for (const key of ['KeyA', 'Enter', 'Escape']) {
+      for (const release of [false, true]) assert.ok(display.sendKey(pcScanCodes(key, release)));
+    }
+    run.until(() => run.receipts.at(-1).status === 'halted');
+    assert.equal(run.board.snapshot().printer.printed, 9);
+    assert.deepEqual([...display.exportPaper()], [...Buffer.from('LPT1\r\na\r\n')]);
+    assert.deepEqual(run.board.drainPrinter(), []);
+    display.clearPaper();
+    assert.equal(display.exportPaper().length, 0);
+  });
+}
+
+test('older PC drawings boot without printer controls or an invented port', () => {
+  const doc = createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC, printer: false});
+  assert.equal(hasWired386DXPrinter(doc.parts), false);
+  const session = createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), {current: {}});
+  assert.equal(session.display.onPaper, undefined);
+  const run = launch(doc, session.printerOptions());
+  run.until(() => run.receipts.at(-1).postByte === 65);
+  assert.equal(run.board.snapshot().printer, undefined);
+  run.stop();
+});
+
+test('a slow drawn circuit yields after one small chunk and remains stoppable', () => {
+  const doc = createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC});
+  let elapsed = 0;
+  const run = launch(doc, {workNow: () => elapsed += 15});
+  run.ticks.shift()();
+  assert.equal(run.board.snapshot().phases, 1025);
+  assert.equal(run.ticks.length, 1);
+  run.stop.pause();
+  run.stop.step();
+  run.ticks.shift()();
+  assert.equal(run.board.snapshot().phases, 1026);
+  run.stop();
+  assert.equal(run.receipts.at(-1).status, 'stopped');
 });

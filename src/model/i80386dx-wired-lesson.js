@@ -13,6 +13,12 @@ export function isWired386DXPCProfile(profile) {
   return profile === WIRED_386DX_PC || profile === WIRED_386DX_VGA_PC;
 }
 
+// Earlier PC drawings have no LPT1. Recognize renamed fixtures as well.
+export function hasWired386DXPrinter(parts) {
+  return parts.some(part => part.kind === WIRED_386DX_FIXTURE && part.params?.pins?.includes('irq7') &&
+    part.params.pins.includes('strobe_n'));
+}
+
 export function wired386DXProfile(parts) {
   return parts.find(part => part?.kind === 'i80386dx_pga')?.params?.wired386dx ?? MEMORY_PROFILE;
 }
@@ -59,6 +65,7 @@ const PC_LABELS = {
   a20_gate: 'A20 gate', a20_port: 'Port 92h', data_pullups: 'Data pull-ups', ide: 'Hard disk', dma: 'DMA bus', fdc: 'Floppy controller', fdc_dma: 'Floppy DMA', isa_dma: '8237 DMA controller',
   isa_dma_page: 'DMA page latch', dma_secondary: 'Second 8237', dma_secondary_page: 'Second DMA page latch',
   npx: '80387DX coprocessor', npx_port: 'Coprocessor port', pic_secondary: 'Second 8259', port_b: 'Port 61h', reset_port: 'Keyboard controller', rtc: 'Clock and CMOS',
+  lpt: 'LPT1 · 378h', printer: 'Parallel printer',
   refresh_toggle: 'Refresh toggle', speaker: 'Speaker'
 };
 
@@ -107,8 +114,10 @@ function lessonPart({id, terminals}, profile) {
   throw new Error(`Unknown 386DX lesson part "${id}"`);
 }
 
-export function createI80386DXLesson(createBoard, {profile = MEMORY_PROFILE} = {}) {
-  const runner = createBoard({enabled: true, cpuPackage: 'pga132', ...boardOptions(profile)});
+export function createI80386DXLesson(createBoard, {profile = MEMORY_PROFILE, printer = true} = {}) {
+  const options = boardOptions(profile);
+  if (isWired386DXPCProfile(profile)) options.printer = printer;
+  const runner = createBoard({enabled: true, cpuPackage: 'pga132', ...options});
   if (typeof runner.describeTopology !== 'function') throw new Error('The board lacks the 386DX topology interface');
   const {parts, wires} = runner.describeTopology();
   if (profile === WIRED_386DX_COM1 && !parts.some(part => part.id === 'com1')) {
