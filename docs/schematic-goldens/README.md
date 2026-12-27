@@ -36,13 +36,33 @@ the same space `projectSchematic` uses.
 | `source` | `{corpus, path, sha256}`: circuit path relative to the examples root and the sha256 of its bytes. The check fails if the file moved. |
 | `stratum`, `why` | C2 stratum (1 analog loop, 2 MCU + 1-3 peripherals, 3 LED/segment bank, 4 I2C/SPI + pull-ups, 5 discrete logic, 6 dense bus machine) and why this circuit represents it |
 | `sheet` | `{x, y, width, height}`: the drawing's extent (renderer viewBox) |
-| `symbols[]` | one per drawn part, `id` = circuit part id; `kind`; `x, y` = symbol origin; `rot` in {0, 90, 180, 270}, clockwise on screen (SVG `rotate`); optional `mirror: true` (x -> -x, applied BEFORE rotation); optional `pinLayout` (below); optional `textSide` (render hint only); `pins[]` = `{name, x, y}`, the sheet position of every pin the app draws for this part |
+| `symbols[]` | one per drawn part, `id` = circuit part id (a unit of a multi-unit chip: `<chip>:A`.., the rest box `<chip>:P`, with `part` = the chip's id and `unit` = its letter, see below); `kind`; `x, y` = symbol origin; `rot` in {0, 90, 180, 270}, clockwise on screen (SVG `rotate`); optional `mirror: true` (x -> -x, applied BEFORE rotation); optional `pinLayout` (below); optional `textSide` (render hint only); `pins[]` = `{name, x, y}`, the sheet position of every pin the app draws for this part |
 | `omitted[]` | `{id, kind, reason}` for vcc/gnd parts not drawn as symbols (they become power ports). Only vcc/gnd parts may be omitted. |
 | `wires[]` | `{netId, points: [[x,y], ...]}`: one orthogonal polyline each |
 | `junctions[]` | `{x, y, netId}`: a dot at every T / 3-way meeting, never at a crossing |
 | `powerPorts[]` | `{kind: 'gnd'|'vcc', name, x, y, rot, netId}`: a local supply symbol attached at a pin or a wire end. Ports with the same `kind`+`name` are one net. `rot` 0 = vcc bar up / gnd bars down. |
 | `netLabels[]` | `{text, netId, x, y, side}`: only for buses and genuinely long runs, named from pins (`A0`, `D7`, `/RD`). Same text = same net. `(x, y)` must lie on copper or a pin; `side` is where the text extends (render hint). |
 | `notes` | free text: the drawing choices and every deviation from the conventions |
+
+### Multi-unit chips (stage 11t)
+
+A dual/quad op-amp (lm358, lm324, lm339, lm393) or a 74xx gate package
+(74hc00, 74hc08, 74hc32, 74hc86, 74hc02, 74hc04, ...) is drawn the way a
+person draws it: one triangle or gate per FULLY wired section
+(`src/model/schematic-units.js`, `splitUnits`), named after the chip (U1A,
+U1B). Section N is not necessarily unit N: units are lettered in section
+order over the sections that are drawn, and every pin keeps the CHIP's
+terminal name (`1_neg`, `2a`, `3y`), so a pin reads straight back to the
+circuit. An op-amp's supply (vcc, gnd) is on unit A's triangle; a gate
+package's supply and any section that is not fully wired (inputs tied to a
+rail, output open) are on the rest box `<chip>:P`, a generic box that may be
+re-pinned with `pinLayout`. A unit may be mirrored like any symbol
+(`rot: 180, mirror: true` turns a triangle or gate upside down, inputs
+swapped). golden-check takes the unit pins from a projection that draws
+every such chip per unit, whatever the app's cost picks on the sheet;
+golden-compare measures against the app's own drawing and pairs a golden
+unit with the app symbol that draws the same chip terminal (the chip's box,
+where the app keeps it).
 
 `pinLayout` (generic labelled boxes only): `{left: [name|null, ...], right: [...]}`
 re-orders the SAME pins the app draws onto the box's two sides, on the
@@ -60,8 +80,9 @@ tag, it recovers connectivity from geometry and then verifies every tag.
 
 Pin-local offsets are NOT redefined here. `golden-check.mjs` runs
 `projectSchematic(c.parts, c.resolvedNets)` (exactly as
-`scripts/schematic-readability.mjs` loads circuits) and takes each symbol's
-pins as `pin - symbol origin`. That reuses the app's three rules at once:
+`scripts/schematic-readability.mjs` loads circuits; multi-unit chips split
+per unit first, see above) and takes each symbol's pins as `pin - symbol
+origin`. That reuses the app's three rules at once:
 which terminals are visible (`connectedTerms`), art `anchors` (transistor,
 gate, pot, SPDT), and the `artReachesPins` ruling that sends a part to the
 generic box. The golden then applies mirror -> rot -> translate. The only

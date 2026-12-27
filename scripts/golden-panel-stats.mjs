@@ -32,7 +32,7 @@ const bump = (m, k, sheet) => { const e = m.get(k) ?? { n: 0, sheets: new Map() 
 for (const f of files) {
   const g = JSON.parse(readFileSync(f, 'utf8'));
   const sheet = path.basename(f);
-  const { proj, netParts, kindOf, implicitGroundNet } = loadCircuit(path.join(dir, g.source.path));
+  const { proj, netParts, kindOf, implicitGroundNet } = loadCircuit(path.join(dir, g.source.path), { app: true });
   const P = new Map(proj.symbols.map(s => [s.id, s])), G = new Map(g.symbols.map(s => [s.id, s]));
   const ports = new Set(proj.netLabels.filter(l => l.port).map(l => l.netId));
   const supply = new Set([...ports, ...(g.powerPorts || []).map(p => p.netId)]);

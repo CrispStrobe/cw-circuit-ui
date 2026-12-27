@@ -8,6 +8,12 @@
  * projection (`projectSchematic(parts, resolvedNets)`), so tscircuit renders
  * the same layout the app draws.
  *
+ * A multi-unit chip the app draws per unit (stage 11t: U1A, U1B, the rest
+ * box U1P) is one source_component with all its source_ports, and one
+ * schematic_component per unit, each pointing at that source_component;
+ * every unit's schematic_ports point at the chip's own source_ports (the
+ * projection gives unit pins the chip's terminal names back).
+ *
  * Electrical truth comes from `extractNetlist(circuit)` — i.e. from
  * `resolvedNets`, including connections made through breadboard strips —
  * never from re-deriving nets out of raw wires.
@@ -291,9 +297,9 @@ export function toCircuitJson(circuit, opts = {}) {
   // ── optional schematic projection ───────────────────────────────
   if (schematic) {
     const resolvedNets = Array.isArray(circuit.resolvedNets) ? circuit.resolvedNets : [];
-    // one schematic component per source component: chips stay whole
-    const projection = projectSchematic(circuitParts, resolvedNets, { noUnits: true });
-    const sch = { components: 0, ports: 0, traces: 0, labels: 0, texts: 0 };
+    // the drawing the app shows: a multi-unit chip may be drawn per unit
+    const projection = projectSchematic(circuitParts, resolvedNets);
+    const sch = { components: 0, ports: 0, traces: 0, labels: 0, texts: 0, units: 0 };
     const netlistPartById = new Map(netlist.parts.map(p => [p.partId, p]));
     const schematicComponentByPart = new Map();
     const schematicPortBySourcePort = new Map();
@@ -305,7 +311,9 @@ export function toCircuitJson(circuit, opts = {}) {
 
     const SY = -SCHEMATIC_SCALE; // projection y grows down; Circuit JSON schematic y grows up
     for (const symbol of projection.symbols || []) {
-      const sourceComponentId = componentIdByPart.get(symbol.id);
+      // a unit symbol (U1A) belongs to its chip's source component
+      const partId = symbol.part ?? symbol.id;
+      const sourceComponentId = componentIdByPart.get(partId);
       if (!sourceComponentId) continue;
       const perSide = Math.max(1, symbol.pinsPerSide || Math.ceil((symbol.pins?.length || 0) / 2));
       let maxPinX = 0;
@@ -330,8 +338,9 @@ export function toCircuitJson(circuit, opts = {}) {
         is_box_with_pins: true,
       });
       sch.components++;
+      if (symbol.part) sch.units++;
 
-      const ports = portIdByPart.get(symbol.id);
+      const ports = portIdByPart.get(partId);
       for (const pin of symbol.pins || []) {
         const sourcePortId = ports?.get(pin.name);
         if (!sourcePortId) continue;
@@ -371,8 +380,9 @@ export function toCircuitJson(circuit, opts = {}) {
         font_size: 0.3,
       });
       sch.texts++;
-      const nlPart = netlistPartById.get(symbol.id);
-      if (nlPart?.value) {
+      const nlPart = netlistPartById.get(partId);
+      // a chip's value once, on its first unit
+      if (nlPart?.value && (!symbol.part || symbol.unit === 'A')) {
         const valueDy = symbol.generic
           ? Math.max(20, ((perSide - 1) * PIN_PITCH) / 2 + 16) + 13
           : 30;
@@ -427,6 +437,22 @@ export function toCircuitJson(circuit, opts = {}) {
 
     for (const label of projection.netLabels || []) {
       const sourceNetId = sourceNetIdForProjectionNet(label.netId, label.text, label.port);
+      // the leader from the pin to the label's anchor is copper too: without
+      // it the label would float off its pin and join nothing
+      if (label.x1 != null && (label.x1 !== label.x2 || label.y1 !== label.y2)) {
+        const sourceTraceId = sourceTraceIdByNetId.get(label.netId);
+        elements.push({
+          type: 'schematic_trace',
+          schematic_trace_id: `schematic_trace_${schematicTraceCounter++}`,
+          ...(sourceTraceId ? { source_trace_id: sourceTraceId } : {}),
+          edges: [{
+            from: { x: label.x1 * SCHEMATIC_SCALE, y: label.y1 * SY_TRACE },
+            to: { x: label.x2 * SCHEMATIC_SCALE, y: label.y2 * SY_TRACE },
+          }],
+          junctions: [],
+        });
+        sch.traces++;
+      }
       elements.push({
         type: 'schematic_net_label',
         schematic_net_label_id: `schematic_net_label_${schematicLabelCounter++}`,
