@@ -49,7 +49,7 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    looping round its part), `longPairs` (a two-pin wire over 800 px: glue
    far from its pin), `unitsApart` (a split chip's supply box over 400 px
    from its units). Then fix by them, each a candidate judged on cost.
-   Stage 11x-watch (branch lane/watch-counts, gating): faceTurn, nearWatched,
+   Stage 11x-watch (#319): faceTurn, nearWatched,
    unitsNear as final-drawing tries kept on cost <= and a falling watch
    count; on the 182 sheets <= 60 symbols with a watch count backtracks
    239 -> 106, longPairs 38 -> 20, unitsApart 37 -> 7, defects unchanged.
@@ -61,13 +61,10 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    overflow; z80-bench cpu.clk -> acia.e, i8086 ppi86.csb -> deci.y3b,
    lab-astable-tone. Most are structural in the current placement; see the
    "still open" notes of stages 11x-small-3 and 11x-machines-3.
-3. **Check the exported drawing against the imported circuit.** Include
-   schematic-only pins and long headers. Compare visible connectivity
-   through copper, junctions and labels independently of pin net IDs.
-   Keep the private reference sheets outside the repository.
-   - Also review the upright resistors on pc98 (ra1) and pc99 visually.
-     Both now score zero. Check that the signal lead faces the switch
-     row without passing an adjacent pin before changing placement.
+3. **Dense imports.** Check the cost of many pins on a few chips. A
+   schematic with four large connectors can take longer to draw than a
+   much larger sheet. Measure variants per sheet and keep checking saved
+   connections with the [SVG readback](docs/SCHEMATIC-AUDIT.md#saved-svg-readback).
 4. **Multi-unit chips: the rest (stage 11t landed the split).**
    `src/model/schematic-units.js` draws each fully wired section as its own
    triangle or gate (U1A, U1B), the supply on unit A of an op-amp or on a
@@ -111,8 +108,9 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
      chain when all at once costs a defect): 29 -> 23. Left: 23 on 16
      sheets, mostly gate -> gate inside a package (a gate unit is a box,
      not a two-lead part) and wipers (three pins).
-   - The optical arrow crosses bodies when emitter and receiver sit apart
-     (lab-colour-sensor): pull them together in placement.
+   - On lab-led-heat-light two dashed arrows cross each other. Check
+     conflicts between optical paths as well as intervening bodies.
+     On lab-lens-focus check the short arrow beside the sensor name.
    - Measure each with a new scorer class first (count per sheet), then fix.
 
 Known structural limits (do not chase them):
