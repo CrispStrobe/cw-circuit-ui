@@ -1,3 +1,11 @@
+## Visible schematic connectivity and machine routes — CLAIMED 2026-12-27
+
+Codex, branch `schem/dec27-visible`. Scope covers schematic projection,
+drawing, SVG readback and related scripts, tests and docs. Review imported
+connections, machine and switch-bank drawings. Preserve the small-sheet
+watch work and all existing electrical and layout checks. Qualify against
+real saved drawings, mutations and the pinned gallery.
+
 ## Schematic connectivity, responsiveness and gate reliability — CANDIDATE 2026-12-26
 
 Codex, branch `schem/dec26-coverage`. Scope covers schematic inputs in

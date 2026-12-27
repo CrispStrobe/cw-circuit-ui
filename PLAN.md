@@ -27,6 +27,12 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM-VISIBLE** (Codex, 2026-12-27). Check connectivity in saved SVGs
+  independently of pin net IDs, including imported chips and long headers.
+  Improve machine wiring on sheets above 60 symbols and visually review
+  switch banks and awkward routes. Coordinate with the separate watch
+  work on smaller sheets. Keep the existing scores and electrical checks.
+
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
   repo). Use them as evidence for conventions, via
