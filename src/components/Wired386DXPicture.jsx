@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {disketteGeometry, hardDiskGeometry} from '../model/i80386dx-wired-lesson.js';
 import {createPCKeyboard} from '../model/pc-keyboard.js';
 
 function PrinterPanel({display, de, saveImage, insert}) {
@@ -108,6 +109,9 @@ export function Wired386DXPicture({display, lang, fit = false}) {
     const request = {};
     reads.current[drive] = request;
     try {
+      // Reject a wrong-size file before allocating an entire image in the WebView.
+      if (drive === 'diskette') disketteGeometry(file);
+      else hardDiskGeometry(file);
       const image = new Uint8Array(await file.arrayBuffer());
       if (reads.current[drive] !== request) return;
       change(drive, refusal, () => insert(image, file.name));
@@ -148,12 +152,14 @@ export function Wired386DXPicture({display, lang, fit = false}) {
           de ? 'Zum Auswerfen den PC anhalten.' : 'Stop the PC before ejecting.', display.ejectDiskette)}>
           {de ? 'Auswerfen' : 'Eject'}</button>}
         {errors.diskette && <span role="alert">{errors.diskette}</span>}
-        <label>{de ? 'Festplattenabbild ' : 'Hard-disk image '}
-          <input type="file" accept=".img,.ima,.hdd,.raw" onChange={chooseHardDisk} />
-        </label>
-        {hardDisk && <span>{hardDisk}</span>}
-        <button type="button" onClick={saveHardDisk}>{de ? 'Festplatte speichern' : 'Save hard disk'}</button>
-        {errors.hardDisk && <span role="alert">{errors.hardDisk}</span>}
+        {display.installHardDisk && <>
+          <label>{de ? 'Festplattenabbild ' : 'Hard-disk image '}
+            <input type="file" accept=".img,.ima,.hdd,.raw" onChange={chooseHardDisk} />
+          </label>
+          {hardDisk && <span>{hardDisk}</span>}
+          <button type="button" onClick={saveHardDisk}>{de ? 'Festplatte speichern' : 'Save hard disk'}</button>
+          {errors.hardDisk && <span role="alert">{errors.hardDisk}</span>}
+        </>}
       </div>}
       {display.onPaper && <PrinterPanel display={display} de={de} saveImage={saveImage}
         insert={() => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :

@@ -1,0 +1,95 @@
+import './_setup.js';
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import * as board from 'cw-board/experimental/i80386dx-memory-board.js';
+import {runWired386} from '../bin/wired386.mjs';
+
+const cli = fileURLToPath(new URL('../bin/bwc.mjs', import.meta.url));
+function bwc(code, ...args) {
+  const result = spawnSync(process.execPath, [cli, 'wired386', ...args], {encoding: 'utf8', timeout: 30000});
+  if (result.error) throw result.error;
+  assert.equal(result.status, code, result.stderr || result.stdout);
+  return code === 2 ? result.stderr : JSON.parse(result.stdout);
+}
+function directory(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'bwc-pc-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  return dir;
+}
+const run = (source, opts) => runWired386(source, opts, board);
+
+test('bwc saves an editable drawing, refuses overwrite and tests the actual POST wires', t => {
+  const file = join(directory(t), 'memory.json');
+  assert.equal(bwc(0, 'memory-v1', '--save', file).status, 'saved');
+  assert.match(bwc(2, 'timer-irq-v1', '--save', file), /EEXIST/);
+  const doc = JSON.parse(readFileSync(file, 'utf8'));
+  const pins = doc.wires.flatMap(({from, to}) => [from, to]).filter(p => p.part === 'post' && /^d[01]$/.test(p.terminal));
+  assert.equal(pins.length, 2);
+  [pins[0].terminal, pins[1].terminal] = [pins[1].terminal, pins[0].terminal];
+  writeFileSync(file, JSON.stringify(doc));
+  const result = bwc(1, file, '--expect-post', '0x5a');
+  assert.equal(result.postByte, 0x59);
+  assert.deepEqual(result.errors, ['POST byte mismatch']);
+});
+
+test('both solvers agree on reset fetch, POST and the IRQ0 wakeup', () => {
+  for (const solver of ['reference', 'compiled']) {
+    const first = run('memory-v1', {solver, phases: '7', trace: '1'});
+    assert.equal(first.status, 'limit');
+    assert.equal(first.phases, 7);
+    assert.equal(first.trace[0].transfer.address, 0xfffffff0);
+    const irq = run('timer-irq-v1', {solver, 'expect-post': '134'});
+    assert.equal(irq.lastVector, 8);
+    assert.equal(irq.interruptCount, 1);
+    assert.equal(irq.phases, 433);
+    assert.deepEqual(irq.errors, []);
+  }
+});
+
+test('serial echo preserves UTF-8 bytes and flags an unfinished exchange', () => {
+  const serial = 'Grüße\n';
+  const echo = run('com1-echo-v1', {serial});
+  assert.equal(echo.status, 'echo');
+  assert.deepEqual(echo.serial, [...Buffer.from(serial)]);
+  assert.deepEqual(run('com1-echo-v1', {serial, phases: '2'}).errors, ['COM1 echo mismatch']);
+});
+
+test('the printer disk accepts real keys and the captured screen is a binary PPM', t => {
+  const frame = join(directory(t), 'screen.ppm');
+  const result = run('pc-v1', {'printer-demo': true, keys: 'KeyA,Enter,Escape', 'expect-print': 'LPT1\r\na\r\n', frame});
+  assert.equal(result.status, 'halted');
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.printed, [...Buffer.from('LPT1\r\na\r\n')]);
+  const ppm = readFileSync(frame);
+  const header = 'P6\n640 200\n255\n';
+  assert.equal(ppm.length, header.length + 640 * 200 * 3);
+  assert.equal(ppm.subarray(0, header.length).toString(), header);
+  assert.ok(ppm.subarray(header.length).some(value => value > 0));
+});
+
+test('interactive VGA stops after a complete frame and responds to a key', () => {
+  const first = run('pc-vga-v1', {});
+  assert.equal(first.status, 'frame');
+  assert.equal(first.postByte, 1);
+  assert.equal(first.frame.width, 320);
+  const second = run('pc-vga-v1', {keys: 'Space'});
+  assert.equal(second.postByte, 2);
+  assert.notEqual(first.frame.sha256, second.frame.sha256);
+});
+
+test('bad flags, ambiguous media and unbounded work fail before executing', () => {
+  assert.match(bwc(2, 'memory-v1', '--phases', '3', '--phases', '4'), /duplicate/);
+  assert.throws(() => run('memory-v1', {phases: '20000001'}), /phases/);
+  assert.throws(() => run('memory-v1', {trace: '-1'}), /trace/);
+  assert.throws(() => run('memory-v1', {serial: 'A'}), /COM1/);
+  assert.throws(() => run('memory-v1', {'expect-post': '256'}), /byte/);
+  assert.throws(() => run('pc-v1', {'printer-demo': true, diskette: 'a.img'}), /one diskette/);
+  assert.throws(() => run('pc-v1', {keys: 'Unknown'}), /key names/);
+  assert.throws(() => run('pc-v1', {keys: 'Space', phases: '7'}), /before/);
+  assert.throws(() => run('pc-v1', {solver: 'reference'}), /compiled/);
+});

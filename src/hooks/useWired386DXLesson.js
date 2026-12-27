@@ -1,5 +1,5 @@
 import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {hasWired386DXPrinter, isI80386DXLesson, wired386DXProfile, isWired386DXPCProfile, WIRED_386DX_CGA} from '../model/i80386dx-wired-lesson.js';
+import {hasWired386DXHardDisk, hasWired386DXPrinter, isI80386DXLesson, wired386DXProfile, isWired386DXPCProfile, WIRED_386DX_CGA} from '../model/i80386dx-wired-lesson.js';
 import {createWired386DXSession} from '../model/i80386dx-session.js';
 import {createDisketteBox} from '../model/diskette-box.js';
 import {updateBuzzerAudio} from '../audio/buzzer-audio.js';
@@ -20,8 +20,11 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
   // A part which only moves does not end the run.
   const key = useMemo(() => ownsRun ? wired386DXCircuitKey(circuit) : null, [circuit, circuit.parts, circuit.wires, circuit.vcc, revision, ownsRun]);
   const hasPrinter = isWired386DXPCProfile(profile) && hasWired386DXPrinter(circuit.parts);
-  const session = useMemo(() => createWired386DXSession(profile, diskettes, hardDisk, hasPrinter),
-    [circuit, key, profile, hasPrinter, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM, diskettes]);
+  // Unplugging IDE detaches the image for this drawing. Keep the editor's
+  // copy intact for undo and for returning to a PC that has a drive.
+  const drive = isWired386DXPCProfile(profile) && hasWired386DXHardDisk(circuit.parts) ? hardDisk : null;
+  const session = useMemo(() => createWired386DXSession(profile, diskettes, drive, hasPrinter),
+    [circuit, key, profile, drive, hasPrinter, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM, diskettes]);
 
   // What a run wrote stays on the disks.
   const removeRun = useCallback(() => {
@@ -46,11 +49,11 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
       workNow: () => performance.now(), startPaused, netBackend, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM,
       ...session.printerOptions(),
       onSerial: session.publishSerial, onPicture: session.publishPicture,
-      diskette: diskettes.image, hardDisk: hardDisk.current.image,
+      diskette: diskettes.image, hardDisk: drive?.current.image,
       onTone: tone => updateBuzzerAudio('wired-386dx-speaker', tone)
     });
   }, [circuit, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM,
-    session, removeRun, diskettes, netBackend]);
+    session, removeRun, diskettes, drive, netBackend]);
 
   const setRunning = useCallback(running => {
     if (!ownsRun) return false;

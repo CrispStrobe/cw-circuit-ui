@@ -4,6 +4,17 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX from the terminal (2026-12-27)
+
+- **UI-20** added [bwc wired386](docs/I80386DX-WIRED-LESSON.md#run-a-drawing-from-the-terminal)
+  for all six lessons and saved breadboard wiring. Run a guest with a phase
+  budget, trace the first transfers, send COM1 bytes or keyboard taps, test
+  POST and LPT1, and capture the screen. Swapping POST lines changes the
+  observed byte. Disconnecting ROM D0 on a seated chip stops the boot.
+- Controller shows hard disk controls only for drawings with IDE. Detaching
+  the adapter keeps the image available for undo. File size checks now run
+  before reading media into memory.
+
 ## Wired 386DX parallel printer (2026-12-27)
 
 - **UI-20** added the Board #989 LPT1 adapter and printer to both new

@@ -33,9 +33,6 @@ start; move it to `HISTORY.md` when it lands.
   repo). Use them as evidence for conventions, via
   `scripts/golden-panel-stats.mjs`.
 
-- **UI-20 wired 386DX CLI** (Codex, 2026-12-27). Run and inspect
-  saved lesson wiring and guest I/O with bounded phases in bwc.
-
 ## Next schematic tasks, in order
 
 Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.

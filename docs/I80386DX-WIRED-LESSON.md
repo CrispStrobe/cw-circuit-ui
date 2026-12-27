@@ -185,3 +185,59 @@ Run `node scripts/verify-i80386dx-printer.mjs` to boot saved drawings in
 the CLI. Cutting STROBE# prevents the printer from accepting bytes. Swapping
 PD0 and PD1 changes the printed header to `LPT2` and changes the control
 bytes too. The guest runs the same code in all three cases.
+
+## Run a drawing from the terminal
+
+Run these commands from the package root with the pinned cw-board installed.
+Use `bwc` in place of `node bin/bwc.mjs` when installed on your PATH.
+`BW_BOARD` can select a local engine checkout.
+
+```sh
+node bin/bwc.mjs wired386 memory-v1 --save my-board.json
+node bin/bwc.mjs wired386 my-board.json --trace 8 --expect-post 0x5a
+node bin/bwc.mjs wired386 my-board.json --phases 7 --solver reference
+node bin/bwc.mjs wired386 timer-irq-v1 --expect-post 0x86
+node bin/bwc.mjs wired386 com1-echo-v1 --serial 'Grüße'
+node bin/bwc.mjs wired386 cga-rings-v1 --frame rings.ppm --expect-post 0xc6
+node bin/bwc.mjs wired386 pc-vga-v1 --keys Space --expect-post 2 --frame bars.ppm
+node bin/bwc.mjs wired386 pc-v1 --printer-demo --keys KeyA,Enter,Escape
+```
+
+Open `my-board.json` in the editor, swap the first two POST data lines,
+save, and repeat the POST check. The observed value changes from 90 to 89
+and the check fails. The runner uses the drawing's parts, seats, taps and
+jumpers. A file can contain up to 16 MiB of circuit JSON. Use `--save`
+alone with a built-in name to generate a drawing. Both drawing and frame
+exports refuse to overwrite existing files.
+
+The command writes a JSON report to stdout. Exit 0 means the requested run
+or capture completed and any expectations matched. Exit 1 means an
+expectation failed, keys remain queued or the default phase limit expired.
+Invalid options, file errors and circuit faults exit 2 with a diagnostic
+on stderr.
+
+- **Clock and trace.** Phase 1 is reset. `--phases N` runs up to N phases
+  (maximum 20 million), stopping earlier on halt or completed serial echo.
+  A requested window ending with `status: "limit"` is a capture, so include
+  an expectation when checking a result. `--trace N` captures the first
+  1–256 bus, interrupt, DMA or halt events before switching to batches.
+  The memory and timer lessons default to 512 phases. Video defaults to
+  20 million and requires the compiled solver. The three short lessons
+  also accept `--solver reference`.
+- **Serial and printer.** The echo lesson checks up to 256 UTF-8 bytes
+  with a budget of 512 phases per byte after reset. The report preserves
+  serial and printer bytes as decimal arrays, each capped at 64 KiB.
+  `--expect-print` checks the exact UTF-8 bytes including carriage returns.
+  In Bash or Zsh, append `--expect-print $'LPT1\r\na\r\n'` to the last
+  command above. Use `--expect-print ''` to check a disconnected strobe.
+- **Boot and input.** Supply a raw `--diskette boot.img` or
+  `--hard-disk drive.img`. With both, the diskette boots first. Guest
+  writes stay in memory. The printer demo supplies its own diskette.
+  `--keys` sends up to 64 comma-separated physical key names with a
+  press and release for each. `--key-phase N` schedules the first tap
+  (default 2 million). Subsequent taps wait for the keyboard to accept them.
+- **Video.** With no media, the VGA PC draws color bars and waits for
+  keyboard input. The command returns after the requested frame unless
+  you specify a phase window. Escape halts this guest. Each captured
+  frame reports its dimensions and SHA-256 of the raw RGBA bytes.
+  `--frame` saves the final RGB image as a binary PPM.

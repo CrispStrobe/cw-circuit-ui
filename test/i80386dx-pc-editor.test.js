@@ -516,3 +516,27 @@ test('a slow drawn circuit yields after one small chunk and remains stoppable', 
   run.stop();
   assert.equal(run.receipts.at(-1).status, 'stopped');
 });
+
+test('floppy-only PCs do not offer IDE media or hide the VGA boot demo', () => {
+  const box = createDisketteBox();
+  const session = createWired386DXSession(WIRED_386DX_VGA_PC, box, null);
+  const {display} = session;
+  assert.equal(display.disks().demo, true);
+  assert.equal(display.installHardDisk, undefined);
+  assert.equal(display.exportHardDisk, undefined);
+  assert.equal(display.insertDiskette(diskette(65), 'boot.img'), true);
+  assert.equal(display.disks().demo, false);
+  assert.equal(display.ejectDiskette(), true);
+  assert.equal(display.disks().demo, true);
+  const doc = {vcc: 5, parts: [{kind: 'i80386dx_pga', params: {wired386dx: WIRED_386DX_PC}}], wires: []};
+  assert.throws(() => createI80386DXLessonRunner(doc, createBoard, {
+    createCircuitBoard, hardDisk: new Uint8Array(516096), diskette: diskette(65)
+  }), /has no hard disk/);
+});
+
+test('disk geometry can be checked before reading an entire File', () => {
+  assert.deepEqual(disketteGeometry({size: 368640}), disketteGeometry(new Uint8Array(368640)));
+  assert.equal(hardDiskGeometry({size: 516096}).cylinders, 1);
+  assert.throws(() => hardDiskGeometry({size: 2 ** 32}), /cylinders/);
+  assert.throws(() => disketteGeometry({size: 516096}), /diskette/);
+});

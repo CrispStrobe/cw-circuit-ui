@@ -2,7 +2,7 @@ import {isBoardEndpoint, wireEndpoint} from './wire-endpoints.js';
 
 export const WIRED_386DX_FIXTURE = 'i80386dx_fixture';
 
-const MEMORY_PROFILE = 'memory-v1';
+export const WIRED_386DX_MEMORY = 'memory-v1';
 export const WIRED_386DX_COM1 = 'com1-echo-v1';
 export const WIRED_386DX_IRQ = 'timer-irq-v1';
 export const WIRED_386DX_CGA = 'cga-rings-v1';
@@ -13,14 +13,18 @@ export function isWired386DXPCProfile(profile) {
   return profile === WIRED_386DX_PC || profile === WIRED_386DX_VGA_PC;
 }
 
-// Earlier PC drawings have no LPT1. Recognize renamed fixtures as well.
+// Recognize optional IDE and LPT1 fixtures even after renaming in the editor.
+export function hasWired386DXHardDisk(parts) {
+  return parts.some(part => part.kind === WIRED_386DX_FIXTURE && part.params?.pins?.includes('irq14'));
+}
+
 export function hasWired386DXPrinter(parts) {
   return parts.some(part => part.kind === WIRED_386DX_FIXTURE && part.params?.pins?.includes('irq7') &&
     part.params.pins.includes('strobe_n'));
 }
 
 export function wired386DXProfile(parts) {
-  return parts.find(part => part?.kind === 'i80386dx_pga')?.params?.wired386dx ?? MEMORY_PROFILE;
+  return parts.find(part => part?.kind === 'i80386dx_pga')?.params?.wired386dx ?? WIRED_386DX_MEMORY;
 }
 
 function boardOptions(profile) {
@@ -35,7 +39,7 @@ function boardOptions(profile) {
       openBus: true, npx: true, extendedMemory: true, hardDisk: {image: new Uint8Array(512), cylinders: 1, heads: 1, sectors: 1}
     };
   }
-  if (profile === MEMORY_PROFILE) return {};
+  if (profile === WIRED_386DX_MEMORY) return {};
   throw new Error(`Unknown 386DX lesson profile "${profile}"`);
 }
 
@@ -114,7 +118,7 @@ function lessonPart({id, terminals}, profile) {
   throw new Error(`Unknown 386DX lesson part "${id}"`);
 }
 
-export function createI80386DXLesson(createBoard, {profile = MEMORY_PROFILE, printer = true} = {}) {
+export function createI80386DXLesson(createBoard, {profile = WIRED_386DX_MEMORY, printer = true} = {}) {
   const options = boardOptions(profile);
   if (isWired386DXPCProfile(profile)) options.printer = printer;
   const runner = createBoard({enabled: true, cpuPackage: 'pga132', ...options});
@@ -185,7 +189,7 @@ const DISKETTES = new Map([
 
 /** The geometry of a raw diskette image, which only its size tells. */
 export function disketteGeometry(image) {
-  const geometry = DISKETTES.get(image?.length);
+  const geometry = DISKETTES.get(image?.length ?? image?.size);
   if (!geometry) throw new Error('Expected a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette image');
   return {...geometry};
 }
@@ -196,7 +200,7 @@ const DISK_CYLINDER_BYTES = DISK_HEADS * DISK_SECTORS * 512;
 
 /** The geometry of a raw hard-disk image, which only its size tells. */
 export function hardDiskGeometry(image) {
-  const cylinders = image?.length / DISK_CYLINDER_BYTES;
+  const cylinders = (image?.length ?? image?.size) / DISK_CYLINDER_BYTES;
   if (!Number.isInteger(cylinders) || cylinders < 1 || cylinders > 1024) {
     throw new Error('Expected a raw hard-disk image of 1 to 1,024 cylinders with 16 heads and 63 sectors');
   }
@@ -287,8 +291,8 @@ export function createI80386DXLessonRunner(document, createBoard, {
     }
     if (!diskette && !hardDisk) throw new Error('Choose a diskette or hard-disk image to boot from.');
     // A PC may also be drawn without the disk.
-    const hasDisk = document.parts.some(part => part.kind === WIRED_386DX_FIXTURE && part.params?.pins?.includes('irq14'));
-    if (!diskette && !hasDisk) throw new Error('This PC has no hard disk. Choose a diskette image to boot from.');
+    const hasDisk = hasWired386DXHardDisk(document.parts);
+    if (hardDisk && !hasDisk) throw new Error('This PC has no hard disk. Remove the hard-disk image or reconnect the drive.');
     const disk = hasDisk ? hardDisk ?? blankHardDisk() : null;
     const floppyImage = diskette ?? new Uint8Array(1474560);
     const built = createCircuitBoard(document, {

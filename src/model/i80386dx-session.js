@@ -15,6 +15,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   // A diskette which was not chosen is only the engine's empty one.
   const keepDiskette = () => diskettes.inserted !== null && diskettes.keep(current.stop?.exportDiskette?.());
   const keepHardDisk = () => {
+    if (!hardDisk) return;
     // The built-in color demo never writes to the placeholder drive.
     // Saving it as user media would boot an empty disk on the second Run.
     if (vga && !hardDisk.current.image && diskettes.inserted === null) return;
@@ -93,8 +94,8 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       sendKey: (codes, repeated) => current.stop?.sendKey?.(codes, repeated) ?? false,
       moveMouse: motion => current.stop?.moveMouse?.(motion) ?? false,
       disks: () => ({
-        diskettes: diskettes.names, diskette: diskettes.inserted, hardDisk: hardDisk.current.name,
-        demo: vga && !diskettes.image && !hardDisk.current.image
+        diskettes: diskettes.names, diskette: diskettes.inserted, hardDisk: hardDisk?.current.name ?? null,
+        demo: vga && !diskettes.image && !hardDisk?.current.image
       }),
       ejectDiskette() {
         if (ownsDrives()) return false;
@@ -109,7 +110,9 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       exportDiskette() {
         keepDiskette();
         return diskettes.image;
-      },
+      }
+    }),
+    ...(pc && hardDisk && {
       // A hard disk stays in the PC until it is off.
       installHardDisk(image, name) {
         hardDiskGeometry(image);

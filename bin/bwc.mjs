@@ -117,17 +117,25 @@ function partition(wires) {
 const args = process.argv.slice(2);
 const cmd = args[0];
 const positional = [];
-const opts = {};
+const opts = Object.create(null);
 const valueFlags = new Set(['-o', '--to', '--render', '--profile', '--observations', '--initial',
   '--scope', '--meter', '--probe', '--duration', '--rate', '--csv', '--expect', '--expect-meters',
   '--abs-volts', '--rel', '--time-tolerance', '--receipt', '--input', '--max-step',
   '--source', '--from', '--points', '--observe', '--current', '--expect-ac',
   '--adc-bits', '--adc-low', '--adc-high', '--ac-couple', '--ac-corner-hz', '--ac-rc', '--ac-initial']);
+const wired386 = cmd === 'wired386' ? await import('./wired386.mjs') : null;
+if (wired386) {
+  valueFlags.clear();
+  for (const flag of wired386.wired386Options) if (flag !== 'printer-demo') valueFlags.add('--' + flag);
+}
 const repeatFlags = new Set(['scope', 'meter', 'observe', 'current', 'ac-couple']);
 for (let i = 1; i < args.length; i++) {
   // Value-taking flags must be listed, or the value silently becomes a
   // positional and the flag reads as a bare boolean — which is how --render
   // quietly rendered nothing.
+  if (cmd === 'wired386' && args[i].startsWith('--') && Object.hasOwn(opts, args[i].slice(2))) {
+    console.error('bwc: duplicate ' + args[i]); process.exit(2);
+  }
   if (valueFlags.has(args[i])) {
     const key = args[i].replace(/^-+/, '');
     const value = args[++i];
@@ -198,6 +206,10 @@ if (couplingKeys.some(key=>Object.hasOwn(opts,key))) {
 const usage = () => {
   console.log('bwc — circuit workshop CLI\n'
     + '  bwc info    <file>\n'
+    + '  bwc wired386 <lesson|drawing.json> [--save drawing.json] [--phases n] [--trace n] [--solver compiled|reference]\n'
+    + '              [--serial text] [--diskette raw.img | --printer-demo] [--hard-disk raw.img]\n'
+    + '              [--keys KeyA,Enter,Escape] [--key-phase n] [--frame out.ppm] [--expect-post 0x5a] [--expect-print text]\n'
+    + '              lessons: memory-v1, com1-echo-v1, timer-irq-v1, cga-rings-v1, pc-v1, pc-vga-v1\n'
     + '  bwc op      <file> [--kcl [--json]] [--derive-junctions]\n'
     + '  bwc dc-sweep <file> --source V1 --from -1 --to 1 --points 201\n'
     + '              [--observe <tip>[,<ref>]] [--current <part>.<terminal>] [--expect curve.json] [--json]\n'
@@ -307,6 +319,16 @@ if (!file) die(cmd + ' needs a file');
 const loadOrDie = async (p2, bytes) => { try { return await load(p2, bytes); } catch (e) { return die(e.message); } };
 
 switch (cmd) {
+  case 'wired386': {
+    try {
+      if (positional.length !== 1) die('wired386 needs one lesson name or drawing.json');
+      const engine = await import(join(engineDir(), 'src/experimental/i80386dx-memory-board.js'));
+      const result = wired386.runWired386(file, opts, engine);
+      console.log(JSON.stringify(result));
+      if (result.errors?.length) process.exitCode = 1;
+    } catch (error) { die(error.message); }
+    break;
+  }
   case 'dc-sweep': {
     const unsupported=Object.keys(opts).find(key=>!['source','from','to','points','observe','current','expect','json'].includes(key));
     if (unsupported) die(`dc-sweep does not support --${unsupported}`);
