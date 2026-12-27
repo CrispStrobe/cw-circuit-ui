@@ -1539,16 +1539,15 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     return used.length ? used : all.slice(0, 2);
   };
   // Proximity to a stroke cannot tell a relay winding from a contact.
-  // Use the named changeover drawing only with both coil connections,
-  // common and at least one throw. A coil alone or a nonstandard relay
-  // keeps its terminal names on a box.
+  // Show the unused throw when the other four pins are wired. Fully
+  // wired relays retain the labelled five-pin layout used in reference
+  // drawings. Coil-only and nonstandard connections keep their boxes.
   const partShape = p => {
     const art = shapeFor(p.kind, p.params ?? {});
     if (p.kind !== 'relay') return art;
     const pins = connectedTerms(p).map(t => String(t).toLowerCase());
-    return !opts.noRelayArt && pins.includes('coil_a') && pins.includes('coil_b')
-      && pins.includes('com') && (pins.includes('no') || pins.includes('nc'))
-      && pins.every(t => Object.hasOwn(art.anchors, t)) ? art : null;
+    return !opts.noRelayArt && pins.length === 4 && pins.includes('coil_a') && pins.includes('coil_b')
+      && pins.includes('com') && (pins.includes('no') || pins.includes('nc')) ? art : null;
   };
   // art anchors bind only where they cover every connected terminal: a
   // dual op-amp with both sections wired keeps the labelled box, and must
@@ -1949,7 +1948,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       hubPlaced = true;
       const h = hub.p;
       const terms = connectedTerms(h);
-      if (!hub.src && terms.length > 2 && !partShape(h)) assignHubSides(h, terms);
+      if (!hub.src && terms.length > 2 && !shapeFor(h.kind, h.params ?? {})) assignHubSides(h, terms);
       // a cluster whose resistor is the hub is drawn the old way
       if (clusterOf.has(h.id) && clusterOf.get(h.id).u !== h.id) {
         const c = clusterOf.get(h.id);
@@ -2196,7 +2195,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     // 13 crossings (disp-sevenseg).
     // (candidate `shapeNoFace` keeps the old rule, any art skips: better for
     // a few sheets, lab-2bit-dac among them)
-    const shape = partShape(p);
+    const shape = shapeFor(p.kind, p.params ?? {});
     if (shape && (boundAnchors(p) || opts.shapeNoFace)) continue;
     const terms = connectedTerms(p);
     if (terms.length < 3) continue;

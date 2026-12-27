@@ -97,9 +97,8 @@ function relayDrawing(names, layout = {}) {
   return {relay, svg};
 }
 
-test('relay winding stays opposite the contacts, including when flipped or missing one throw', () => {
-  for (const names of [['no','coil_b','com','coil_a'], ['nc','COIL_A','coil_b','com'],
-    ['com','coil_a','no','nc','coil_b']]) {
+test('relay winding stays opposite the contacts, including when flipped with either throw open', () => {
+  for (const names of [['no','coil_b','com','coil_a'], ['nc','COIL_A','coil_b','com']]) {
     const faces = new Set();
     for (const toggleFlip of [[], ['K']]) {
       const {relay, svg} = relayDrawing(names, {toggleFlip});
@@ -119,8 +118,9 @@ test('relay winding stays opposite the contacts, including when flipped or missi
   }
 });
 
-test('coil-only and unfamiliar relay connections retain a pin-labelled box', () => {
-  for (const names of [['coil_a','coil_b'], ['coil_a','coil_b','com','no','aux']]) {
+test('fully wired, coil-only and unfamiliar relay connections retain a pin-labelled box', () => {
+  for (const names of [['coil_a','coil_b'], ['coil_a','coil_b','com','no','aux'],
+    ['com','coil_a','no','nc','coil_b']]) {
     assert.equal(relayDrawing(names).relay.generic, true);
   }
   assert.equal(relayDrawing(['coil_a','coil_b','com','no'], {noRelayArt:true}).relay.generic, true);
