@@ -1,5 +1,5 @@
 import {
-  createI80386DXLessonRunner, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_IRQ, WIRED_386DX_PC, wired386DXProfile
+  createI80386DXLessonRunner, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_IRQ, isWired386DXPCProfile, wired386DXProfile
 } from './i80386dx-wired-lesson.js';
 import {startI80386DXPC} from './i80386dx-pc-execution.js';
 
@@ -18,7 +18,7 @@ export function wired386DXCircuitKey({parts, wires}) {
 }
 
 export function startI80386DXLessonExecution(document, createBoard, publish, options = {}) {
-  return wired386DXProfile(document?.parts ?? []) === WIRED_386DX_PC ?
+  return isWired386DXPCProfile(wired386DXProfile(document?.parts ?? [])) ?
     startI80386DXPC(document, createBoard, publish, options) : startLesson(document, createBoard, publish, options);
 }
 

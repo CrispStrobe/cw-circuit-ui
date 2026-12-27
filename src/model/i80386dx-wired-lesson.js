@@ -7,6 +7,11 @@ export const WIRED_386DX_COM1 = 'com1-echo-v1';
 export const WIRED_386DX_IRQ = 'timer-irq-v1';
 export const WIRED_386DX_CGA = 'cga-rings-v1';
 export const WIRED_386DX_PC = 'pc-v1';
+export const WIRED_386DX_VGA_PC = 'pc-vga-v1';
+
+export function isWired386DXPCProfile(profile) {
+  return profile === WIRED_386DX_PC || profile === WIRED_386DX_VGA_PC;
+}
 
 export function wired386DXProfile(parts) {
   return parts.find(part => part?.kind === 'i80386dx_pga')?.params?.wired386dx ?? MEMORY_PROFILE;
@@ -16,9 +21,10 @@ function boardOptions(profile) {
   if (profile === WIRED_386DX_COM1) return {com1: true};
   if (profile === WIRED_386DX_IRQ) return {pit: true, pic: true, interrupts: true};
   if (profile === WIRED_386DX_CGA) return {cga: true};
-  if (profile === WIRED_386DX_PC) {
+  if (isWired386DXPCProfile(profile)) {
     return {
-      sramBytes: 0xa0000, cga: true, com1: true, pit: true, speaker: true, refreshTimer: true, pic: true, interrupts: true,
+      sramBytes: 0xa0000, ...(profile === WIRED_386DX_VGA_PC ? {vga: true} : {cga: true}),
+      com1: true, pit: true, speaker: true, refreshTimer: true, pic: true, interrupts: true,
       atPIC: true, atDMA: true, floppy: true, rtc: true, resetPort: true, keyboard: true, mouse: true,
       openBus: true, npx: true, extendedMemory: true, hardDisk: {image: new Uint8Array(512), cylinders: 1, heads: 1, sectors: 1}
     };
@@ -41,6 +47,7 @@ const FIXTURES = {
   pit_probe: {label: 'Timer OUT0', x: 850, y: 1340},
   pic: {label: '8259 interrupt controller', x: 1240, y: 950},
   pic_probe: {label: 'PIC INT', x: 1170, y: 1340},
+  vga: {label: 'VGA graphics adapter', x: 1880, y: 565},
   cga: {label: 'Color graphics adapter', x: 1880, y: 565},
   inputs: {label: 'Power, clock and reset', x: 170, y: 120},
 };
@@ -85,14 +92,14 @@ function lessonPart({id, terminals}, profile) {
   if (id === 'cpu') {
     return {...fields, kind: 'i80386dx_pga', params: {wired386dx: profile}, x: 310, y: 410};
   }
-  if (profile === WIRED_386DX_PC && !Object.hasOwn(FIXTURES, id) && !/^(x?ram|rom|text)\d+$/.test(id)) {
+  if (isWired386DXPCProfile(profile) && !Object.hasOwn(FIXTURES, id) && !/^(x?ram|rom|text)\d+$/.test(id)) {
     return {...fields, kind: WIRED_386DX_FIXTURE, params: {pins: [...terminals]}, declName: PC_LABELS[id] ?? id, x: 0, y: 0};
   }
   if (Object.hasOwn(FIXTURES, id)) {
     const {label, x, y} = FIXTURES[id];
     return {...fields, kind: WIRED_386DX_FIXTURE, params: {pins: [...terminals]}, declName: label, x, y};
   }
-  if ((profile === WIRED_386DX_PC ? /^(ram\d+|(xram|rom|text)[0-3])$/ : /^(ram|rom|text)[0-3]$/).test(id)) {
+  if ((isWired386DXPCProfile(profile) ? /^(ram\d+|(xram|rom|text)[0-3])$/ : /^(ram|rom|text)[0-3]$/).test(id)) {
     const bank = id.replace(/\d+$/, '');
     return {...fields, kind: {rom: '28c256', xram: 'as6c4008'}[bank] ?? '62256', params: {}, declName: id.toUpperCase(),
       x: 1000 + Number(id.at(-1)) * 220, y: {ram: 250, rom: 565, text: 880}[bank]};
@@ -114,8 +121,11 @@ export function createI80386DXLesson(createBoard, {profile = MEMORY_PROFILE} = {
   if ([WIRED_386DX_CGA, WIRED_386DX_PC].includes(profile) && !parts.some(part => part.id === 'cga')) {
     throw new Error('The board lacks the 386DX color graphics topology');
   }
+  if (profile === WIRED_386DX_VGA_PC && (!parts.some(part => part.id === 'vga') || parts.some(part => part.id === 'cga'))) {
+    throw new Error('The board lacks the 386DX VGA topology');
+  }
   const drawnParts = parts.map(part => lessonPart(part, profile));
-  if (profile === WIRED_386DX_PC) placePCParts(drawnParts);
+  if (isWired386DXPCProfile(profile)) placePCParts(drawnParts);
   return {
     vcc: 5,
     parts: drawnParts,
@@ -123,6 +133,38 @@ export function createI80386DXLesson(createBoard, {profile = MEMORY_PROFILE} = {
       id: `w${i + 1}`, from: {part: from, terminal: fromTerminal}, to: {part: to, terminal: toTerminal}
     }))
   };
+}
+
+// A small original boot sector for the VGA PC. The guest draws eight
+// 320 x 25 bands through A000:0000. INT 16h waits for a key between
+// frames. The POST latch shows the first palette index of each frame.
+export function createVGAColorDiskette() {
+  const image = new Uint8Array(368640);
+  const bytes = [
+    0xfb, 0xfc,                   // STI, CLD
+    0xb8, 0x13, 0x00, 0xcd, 0x10, // mode 13h
+    0xb8, 0x00, 0xa0, 0x8e, 0xc0, // ES = A000h
+    0xb3, 0x01                    // BL = first color
+  ];
+  const frame = bytes.length;
+  bytes.push(0x31, 0xff, 0x88, 0xd8, 0xb2, 8); // DI = 0, AL = BL, DL = 8
+  const band = bytes.length;
+  bytes.push(
+    0x88, 0xc4, 0xb9, 0xa0, 0x0f, // AH = AL, CX = 4000
+    0xf3, 0xab,                   // REP STOSW, two pixels at a time
+    0xfe, 0xc0, 0xfe, 0xca        // INC AL, DEC DL
+  );
+  bytes.push(0x75, band - bytes.length - 2); // JNZ band
+  bytes.push(
+    0x88, 0xd8, 0xe6, 0x80,       // POST the first color
+    0x53, 0x31, 0xc0, 0xcd, 0x16, 0x5b, // save BX, wait for a key, restore BX
+    0x3c, 0x1b, 0x74, 4,          // Esc skips INC and JMP
+    0xfe, 0xc3                    // INC BL
+  );
+  bytes.push(0xeb, frame - bytes.length - 2, 0xfa, 0xf4); // JMP frame, CLI, HLT
+  image.set(bytes);
+  image.set([0x55, 0xaa], 510);
+  return image;
 }
 
 const DISKETTES = new Map([
@@ -225,19 +267,32 @@ export function createI80386DXLessonRunner(document, createBoard, {
     if (typeof createCGAROM !== 'function') throw new Error('The 386DX color graphics ROM is unavailable in this build.');
     options.rom = createCGAROM();
   }
-  if (profile === WIRED_386DX_PC) {
+  if (isWired386DXPCProfile(profile)) {
     if (!drawn) throw new Error('The 386DX PC needs an engine which builds drawn circuits.');
+    if (profile === WIRED_386DX_VGA_PC) {
+      // Without a card the builder would infer a text PC and ask for text RAM.
+      if (!document.parts.some(part => part.kind === WIRED_386DX_FIXTURE && (part.params?.role ?? part.id) === 'vga')) {
+        throw new Error('This 386DX PC needs the wired VGA adapter.');
+      }
+      if (!diskette && !hardDisk) diskette = createVGAColorDiskette();
+    }
     if (!diskette && !hardDisk) throw new Error('Choose a diskette or hard-disk image to boot from.');
     // A PC may also be drawn without the disk.
     const hasDisk = document.parts.some(part => part.kind === WIRED_386DX_FIXTURE && part.params?.pins?.includes('irq14'));
     if (!diskette && !hasDisk) throw new Error('This PC has no hard disk. Choose a diskette image to boot from.');
     const disk = hasDisk ? hardDisk ?? blankHardDisk() : null;
     const floppyImage = diskette ?? new Uint8Array(1474560);
-    return createCircuitBoard(document, {
+    const built = createCircuitBoard(document, {
       netBackend, floppyBIOS: true, systemServices: true, keyboardIRQ: true,
       floppyImage, floppyGeometry: disketteGeometry(floppyImage), floppyWritable: true, onSpeaker,
       ...(disk && {hardDisk: {image: disk, ...hardDiskGeometry(disk), boot: !diskette}})
-    }).board;
+    });
+    // The drawing chooses the hardware. A missing card must not turn a
+    // VGA boot into a silent run on the serial console.
+    if (profile === WIRED_386DX_VGA_PC && !built.options?.vga) {
+      throw new Error('This 386DX PC needs the wired VGA adapter.');
+    }
+    return built.board;
   }
   let runner;
   if (drawn) {

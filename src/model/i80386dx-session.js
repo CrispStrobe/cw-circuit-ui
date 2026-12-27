@@ -1,0 +1,109 @@
+import {
+  disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
+} from './i80386dx-wired-lesson.js';
+
+// Drives belong to the editor. Its run, listeners and last frame belong to the wiring.
+export function createWired386DXSession(profile, diskettes, hardDisk) {
+  const pc = isWired386DXPCProfile(profile);
+  const vga = profile === WIRED_386DX_VGA_PC;
+  const com1 = profile === WIRED_386DX_COM1;
+  const hasDisplay = pc || profile === WIRED_386DX_CGA;
+  // A diskette which was not chosen is only the engine's empty one.
+  const keepDiskette = () => diskettes.inserted !== null && diskettes.keep(current.stop?.exportDiskette?.());
+  const keepHardDisk = () => {
+    // The built-in color demo never writes to the placeholder drive.
+    // Saving it as user media would boot an empty disk on the second Run.
+    if (vga && !hardDisk.current.image && diskettes.inserted === null) return;
+    const image = current.stop?.exportHardDisk?.();
+    if (!image) return;
+    if (vga && !hardDisk.current.image) {
+      // A diskette can partition the blank drive. Retain even a single
+      // write, but ejecting a read-only demo must restore the color bars.
+      let i = 0;
+      while (i < image.length && image[i] === 0) i++;
+      if (i === image.length) return;
+    }
+    hardDisk.current.image = image;
+  };
+  // The next Run boots from it, and a running PC finds it in the drive.
+  const changeDiskette = (image, take) => {
+    disketteGeometry(image);
+    keepDiskette();
+    if (current.stop?.isRunning?.()) {
+      if (!current.stop.changeDiskette(image)) return false;
+    } else {
+      keepHardDisk();
+      current.stop = null;
+    }
+    take();
+    return true;
+  };
+  const listeners = new Set();
+  const viewers = new Set();
+  let lastPicture = null;
+  const current = {
+    stop: null,
+    keepDisks() {
+      keepDiskette();
+      keepHardDisk();
+    },
+    publishSerial(byte) { for (const listener of listeners) listener(byte); },
+    publishPicture(picture) {
+      lastPicture = picture;
+      for (const viewer of viewers) viewer(picture);
+    }
+  };
+  current.terminal = com1 ? {
+    onSerial(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    sendSerialBytes(bytes) { return current.stop?.sendSerialBytes(bytes) ?? false; },
+    sendSerial(byte) { return current.stop?.sendSerial(byte) ?? false; }
+  } : null;
+  // Pictures bypass the React state, as a run makes dozens of them.
+  current.display = hasDisplay ? {
+    onPicture(viewer) {
+      // A static screen may never produce another frame after remount.
+      if (lastPicture) viewer(lastPicture);
+      viewers.add(viewer);
+      return () => viewers.delete(viewer);
+    },
+    ...(pc && {
+      sendKey: (codes, repeated) => current.stop?.sendKey?.(codes, repeated) ?? false,
+      moveMouse: motion => current.stop?.moveMouse?.(motion) ?? false,
+      disks: () => ({
+        diskettes: diskettes.names, diskette: diskettes.inserted, hardDisk: hardDisk.current.name,
+        demo: vga && !diskettes.image && !hardDisk.current.image
+      }),
+      ejectDiskette() {
+        if (current.stop?.isRunning?.()) return false;
+        current.keepDisks();
+        current.stop = null;
+        diskettes.eject();
+        return true;
+      },
+      insertDiskette: (image, name) => changeDiskette(image, () => diskettes.add(name, image)),
+      reinsertDiskette: name => name === diskettes.inserted ||
+        changeDiskette(diskettes.imageOf(name), () => diskettes.insert(name)),
+      exportDiskette() {
+        keepDiskette();
+        return diskettes.image;
+      },
+      // A hard disk stays in the PC until it is off.
+      installHardDisk(image, name) {
+        hardDiskGeometry(image);
+        if (current.stop?.isRunning?.()) return false;
+        keepDiskette();
+        hardDisk.current = {name, image};
+        current.stop = null;
+        return true;
+      },
+      exportHardDisk() {
+        keepHardDisk();
+        return hardDisk.current.image;
+      }
+    })
+  } : null;
+  return current;
+}

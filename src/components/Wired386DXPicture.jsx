@@ -2,23 +2,39 @@ import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {createPCKeyboard} from '../model/pc-keyboard.js';
 
 /** The picture which the wired 386DX draws, and the keyboard, mouse and disks of the PC. */
-export function Wired386DXPicture({display, lang}) {
+export function Wired386DXPicture({display, lang, fit = false}) {
   const de = /^de/i.test(lang);
   const canvasRef = useRef(null);
   const [errors, setErrors] = useState({});
+  const reads = useRef({});
   const pc = typeof display.sendKey === 'function';
-  const {diskettes, diskette, hardDisk} = pc ? display.disks() : {};
+  const {diskettes, diskette, hardDisk, demo} = pc ? display.disks() : {};
   const keyboard = useMemo(() => createPCKeyboard((codes, repeated) => display.sendKey(codes, repeated),
     {lockEvents: /^Mac/.test(navigator.platform)}), [display]);
   useEffect(() => {
     const canvas = canvasRef.current;
     const context = canvas.getContext('2d');
     context.clearRect(0, 0, canvas.width, canvas.height);
-    return display.onPicture(({width, height, rgba}) => {
+    return display.onPicture(picture => {
+      if (!picture) {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        return;
+      }
+      const {width, height, rgba} = picture;
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, {width, height});
       context.putImageData(new ImageData(new Uint8ClampedArray(rgba), width, height), 0, 0);
     });
   }, [display]);
+  React.useLayoutEffect(() => {
+    setErrors({});
+    return () => {
+      reads.current = {};
+      if (pc) {
+        display.moveMouse({buttons: 0});
+        keyboard.release();
+      }
+    };
+  }, [display, keyboard, pc]);
   const onKey = event => {
     if (!keyboard.onKey(event)) return;
     event.preventDefault();
@@ -39,6 +55,7 @@ export function Wired386DXPicture({display, lang}) {
   };
   // The hook keeps the disks, and a new state of the errors shows their names.
   const change = (drive, refusal, action) => {
+    delete reads.current[drive];
     let error = null;
     try {
       if (!action()) error = refusal;
@@ -51,10 +68,16 @@ export function Wired386DXPicture({display, lang}) {
     const [file] = event.target.files;
     event.target.value = '';
     if (!file) return;
+    // A previous file can finish loading after eject, rewiring or another selection.
+    const request = {};
+    reads.current[drive] = request;
     try {
       const image = new Uint8Array(await file.arrayBuffer());
+      if (reads.current[drive] !== request) return;
       change(drive, refusal, () => insert(image, file.name));
     } catch (error) {
+      if (reads.current[drive] !== request) return;
+      delete reads.current[drive];
       setErrors(shown => ({...shown, [drive]: error.message}));
     }
   };
@@ -79,11 +102,15 @@ export function Wired386DXPicture({display, lang}) {
         <label>{de ? 'Diskettenabbild ' : 'Diskette image '}
           <input type="file" accept=".img,.ima,.flp,.vfd" onChange={chooseDiskette} />
         </label>
-        {diskette && <select value={diskette} aria-label={de ? 'Diskette im Laufwerk' : 'Diskette in the drive'}
+        {diskettes.length > 0 && <select value={diskette ?? ''} aria-label={de ? 'Diskette im Laufwerk' : 'Diskette in the drive'}
           onChange={event => change('diskette', busy, () => display.reinsertDiskette(event.target.value))}>
+          {!diskette && <option value="" disabled>{de ? 'Keine Diskette' : 'No diskette'}</option>}
           {diskettes.map(name => <option key={name}>{name}</option>)}
         </select>}
         {diskette && <button type="button" onClick={saveDiskette}>{de ? 'Diskette speichern' : 'Save diskette'}</button>}
+        {diskette && <button type="button" onClick={() => change('diskette',
+          de ? 'Zum Auswerfen den PC anhalten.' : 'Stop the PC before ejecting.', display.ejectDiskette)}>
+          {de ? 'Auswerfen' : 'Eject'}</button>}
         {errors.diskette && <span role="alert">{errors.diskette}</span>}
         <label>{de ? 'Festplattenabbild ' : 'Hard-disk image '}
           <input type="file" accept=".img,.ima,.hdd,.raw" onChange={chooseHardDisk} />
@@ -92,6 +119,9 @@ export function Wired386DXPicture({display, lang}) {
         <button type="button" onClick={saveHardDisk}>{de ? 'Festplatte speichern' : 'Save hard disk'}</button>
         {errors.hardDisk && <span role="alert">{errors.hardDisk}</span>}
       </div>}
+      {demo && <div style={{marginBottom: 4}}>{de ?
+        'VGA-Farbbalken · Start drücken, ins Bild klicken und eine Taste für neue Farben drücken. Esc hält an.' :
+        'VGA color bars · Run, click the screen and press a key to change colors. Esc halts.'}</div>}
       <canvas ref={canvasRef} width={320} height={200} role="img" data-wired-386dx-picture
         aria-label={!pc ? de ? 'Bild der Grafikkarte' : 'Picture of the graphics card' :
           de ? 'Bildschirm des PCs. Tasten und Maus gehen an den PC, Umschalt+Tab verlässt ihn.' :
@@ -100,7 +130,7 @@ export function Wired386DXPicture({display, lang}) {
           onPointerDown, onPointerMove: onPointer, onPointerUp: onPointer, onPointerCancel: onPointer, onContextMenu: event => event.preventDefault()})}
         style={{display: 'block', touchAction: pc ? 'none' : undefined,
           // A short window keeps room for the circuit below.
-          width: pc ? 'min(640px, 100%, 75vh)' : 'min(320px, 100%)', aspectRatio: '4 / 3',
+          width: fit ? '100%' : pc ? 'min(640px, 100%, 75vh)' : 'min(320px, 100%)', aspectRatio: '4 / 3',
           background: '#000', imageRendering: 'pixelated'}} />
     </section>
   );

@@ -18,7 +18,8 @@
  *   ?lesson=386dx    — editable Intel386 DX memory and POST lesson
  *   ?lesson=386dx-com1 — wired COM1 echo lesson when supplied by cw-board
  *   ?lesson=386dx-cga — wired graphics card lesson when supplied by cw-board
- *   ?lesson=386dx-pc  — wired PC which boots a diskette image, likewise
+ *   ?lesson=386dx-pc  — wired PC with CGA and bootable drives
+ *   ?lesson=386dx-vga — wired PC with VGA and bootable drives
  *   ?lang=de         — the German designer
  *   (default)        — standalone demo mode
  */
@@ -35,7 +36,7 @@ import { getDevice } from 'cw-board/devices.js';
 import { runDcSweep, runAcSweep, logSpace } from 'cw-board/sweep.js';
 import { extractCp1Machine } from 'cw-board/cp1-extract.js';
 import * as wired386DXBoard from 'cw-board/experimental/i80386dx-memory-board.js';
-import { createI80386DXLesson, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_PC } from './model/i80386dx-wired-lesson.js';
+import { createI80386DXLesson, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_PC, WIRED_386DX_VGA_PC } from './model/i80386dx-wired-lesson.js';
 
 // The dev app must register devices like production (lite) does, or every
 // registered kind (keypad_4x4, at24c02, …) rejects the netlist and the
@@ -67,7 +68,8 @@ const debugMode = params.get('debug');
 const loadCOM1 = params.get('lesson') === '386dx-com1';
 const loadCGA = params.get('lesson') === '386dx-cga';
 const loadPC = params.get('lesson') === '386dx-pc';
-const load386DX = loadCOM1 || loadCGA || loadPC || params.get('lesson') === '386dx';
+const loadVGA = params.get('lesson') === '386dx-vga';
+const load386DX = loadVGA || loadCOM1 || loadCGA || loadPC || params.get('lesson') === '386dx';
 const {createI80386DXMemoryBoard} = wired386DXBoard;
 const createEchoROM = Reflect.get(wired386DXBoard, 'createI80386DXCOM1EchoROM');
 const createCGAROM = Reflect.get(wired386DXBoard, 'createI80386DXCGARingsROM');
@@ -107,12 +109,19 @@ function App() {
   // Test hook: scripts/verify-a2-sim.mjs injects authored example circuit
   // files here so they travel the REAL circuitData load path (legacy/rich
   // detection and all), not a bespoke side door.
-  const [circuitData, setCircuitData] = React.useState(() =>
-    missingLesson ? null :
-      load386DX ? createI80386DXLesson(createI80386DXMemoryBoard,
-        loadCOM1 ? {profile: WIRED_386DX_COM1} : loadCGA ? {profile: WIRED_386DX_CGA} :
-          loadPC ? {profile: WIRED_386DX_PC} : undefined) : null);
+  const [initial] = React.useState(() => {
+    if (!load386DX || missingLesson) return {};
+    const profile = loadCOM1 ? WIRED_386DX_COM1 : loadCGA ? WIRED_386DX_CGA :
+      loadVGA ? WIRED_386DX_VGA_PC : loadPC ? WIRED_386DX_PC : undefined;
+    try {
+      return {data: createI80386DXLesson(createI80386DXMemoryBoard, {profile})};
+    } catch (error) {
+      return {error: error.message};
+    }
+  });
+  const [circuitData, setCircuitData] = React.useState(initial.data ?? null);
   React.useEffect(() => { window.__setCircuitData = setCircuitData; }, []);
+  if (initial.error) return <p role="alert">{initial.error}</p>;
   if (missingLesson) {
     return <p role="alert">This build does not include the wired 386DX {missingLesson} board.</p>;
   }
