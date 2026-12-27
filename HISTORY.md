@@ -4,6 +4,13 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## KiCad placement and saved connectivity (2026-12-27)
+
+- **SCHEM-IMPORT** separates repeated placements while retaining distinct
+  units of an annotated package. Incompatible pin mappings use a
+  schematic-only part. See the [SVG readback](docs/SCHEMATIC-AUDIT.md#saved-svg-readback)
+  for what was measured and how to repeat it.
+
 ## Schematic connections and validation (2026-12-26)
 
 - **SCHEM-PARITY** uses the full circuit connections in the panel, image

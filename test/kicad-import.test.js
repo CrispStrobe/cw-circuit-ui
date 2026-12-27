@@ -810,7 +810,7 @@ describe('the solver as oracle',
       const { setEngine } = await import(join(CUI, 'src/engine.js'));
       const eng = await import(join(BWB, 'src/index.js'));
       (await import(join(BWB, 'src/register-all.js'))).registerAllDevices();
-      setEngine({ BoardImpl: eng.BoardImpl, inferNetlist: eng.inferNetlist, checkWiring: eng.checkWiring });
+      setEngine({ BoardImpl: eng.BoardImpl, inferNetlist: eng.inferNetlist, checkWiring: eng.checkWiring, getDevice: eng.getDevice });
       const { registerSidecar } = await import(join(CUI, 'src/model/parts-registry.js'));
       for (const f of readdirSync(join(CUI, 'src/parts-data'))) {
         if (!f.endsWith('.json')) continue;
@@ -857,3 +857,79 @@ describe('the solver as oracle',
       assert.notDeepEqual(solve(r.parts, fewer).v, solve(r.parts, r.wires).v);
     });
   });
+
+describe('placement identity survives conversion to model terminals', () => {
+  const part = (lib, ref, x, unit = 1) =>
+    `(symbol (lib_id "${lib}") (at ${x} 0) (unit ${unit}) (property "Reference" "${ref}"))`;
+  const pin = (n, name, x) => `(pin passive line (at ${x} 0) (name "${name}") (number "${n}"))`;
+  const cap = `(symbol "Device:C" ${pin(1, '~', 0)} ${pin(2, '~', 5)})`;
+  const sheet = (lib, placements) => `(kicad_sch (lib_symbols ${cap} ${lib}) ${placements})`;
+
+  for (const ref of ['C?', 'C3']) {
+    test(`repeated ${ref} does not bridge independent branches`, () => {
+      const t = sheet('', part('Device:C', ref, 0) + part('Device:C', ref, 20)
+        + part('Device:C', 'C10', 5) + part('Device:C', 'C11', 25));
+      const {parts, warnings, wires} = importKicadSch(t);
+      const id = ref.replace('?', '');
+      assert.equal(parts.length, 4);
+      assert.ok(warnings.some(w => w.includes('Repeated reference')));
+      assert.deepEqual(partition(wires), [[id + ' b', 'C10 a'].sort().join('|'),
+        [id + '_2 b', 'C11 a'].sort().join('|')].sort());
+    });
+  }
+
+  test('two units keep one package and distinct nets even when both model outputs are called out', () => {
+    const unit = n => `(symbol "TL072_${n}_1" (pin output line (at 0 0) (name "~") (number "${n}")))`;
+    const t = sheet(`(symbol "Op:TL072" ${unit(1)} ${unit(2)})`,
+      part('Op:TL072', 'U1', 0) + part('Op:TL072', 'U1', 20, 2)
+      + part('Device:C', 'C1', 0) + part('Device:C', 'C2', 20));
+    const {parts, wires, generic} = importKicadSch(t);
+    assert.equal(parts.length, 3);
+    assert.equal(generic[0].ref, 'U1');
+    assert.deepEqual(partition(wires), ['C1 a|U1 p1', 'C2 a|U1 p2']);
+    const unannotated = resolveKicadSch(t.replaceAll('U1', 'U?'));
+    assert.equal(unannotated.placements.length, 4);
+  });
+
+  test('a regulator with ground on pad one cannot turn its output into ground', () => {
+    const regulator = names => sheet(`(symbol "Reg:AP1234" ${names.map((n, i) => pin(i + 1, n, i * 10)).join(' ')})`,
+      part('Reg:AP1234', 'U1', 0) + part('Device:C', 'C1', 10));
+    const bad = importKicadSch(regulator(['GND', 'OUT', 'IN']));
+    assert.equal(bad.parts[0].kind, 'generic_ic');
+    assert.deepEqual(partition(bad.wires), ['C1 a|U1 out']);
+    const good = importKicadSch(regulator(['IN', 'GND', 'OUT']));
+    assert.equal(good.parts[0].kind, 'vreg');
+    assert.deepEqual(partition(good.wires), ['C1 a|U1 gnd']);
+  });
+
+  test('keep a connected pad outside the model, including a direct pin contact', () => {
+    const t = sheet(`(symbol "Device:R_Pack08" ${pin(1, 'A', 0)} ${pin(16, 'B', 10)})`,
+      part('Device:R_Pack08', 'RN1', 0) + part('Device:C', 'C1', 10));
+    const {parts, wires} = importKicadSch(t);
+    assert.equal(parts[0].kind, 'generic_ic');
+    assert.deepEqual(partition(wires), ['C1 a|RN1 b']);
+    const header = t.replaceAll('Device:R_Pack08', 'Connector:Conn_02x08_Odd_Even');
+    const mapped = importKicadSch(header);
+    assert.equal(mapped.parts[0].kind, 'header');
+    assert.deepEqual(partition(mapped.wires), ['C1 a|RN1 p16']);
+  });
+
+  test('a floating logic alias can neither cause nor hide a short', () => {
+    const logic = `(symbol "Logic:74HC595" ${pin(1, 'Q0', 0)} ${pin(2, 'Q0', 10)} ${pin(3, 'Q0', 20)})`;
+    const placements = part('Logic:74HC595', 'U1', 0) + part('Device:C', 'C1', 0);
+    const one = importKicadSch(sheet(logic, placements));
+    assert.equal(one.parts[0].kind, '74hc595');
+    assert.deepEqual(partition(one.wires), ['C1 a|U1 q0']);
+    const two = importKicadSch(sheet(logic, placements + part('Device:C', 'C2', 20)));
+    assert.equal(two.parts[0].kind, 'generic_ic');
+    assert.deepEqual(partition(two.wires), ['C1 a|U1 q0', 'C2 a|U1 q0_3']);
+  });
+
+  test('an inferred logic family needs a matching device and pin names', () => {
+    const logic = (kind, name) => importKicadSch(sheet(`(symbol "Logic:${kind}" ${pin(1, name, 0)})`,
+      part('Logic:' + kind, 'U1', 0) + part('Device:C', 'C1', 0)));
+    assert.equal(logic('74HC9999', 'DIR').parts[0].kind, 'generic_ic');
+    assert.equal(logic('74HC245', 'A->B').parts[0].kind, 'generic_ic');
+    assert.equal(logic('74HC245', 'DIR').parts[0].kind, '74hc245');
+  });
+});
