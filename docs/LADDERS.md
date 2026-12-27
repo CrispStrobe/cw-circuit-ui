@@ -1,9 +1,9 @@
 # The ladders — gates to a computer, one verified rung at a time
 
 Two teaching sequences live in `gallery/`, and they are one arc: `l0..l10`
-starts at a single AND gate and ends at a keypad you can type into; `c0..c17` starts at a
-555 ticking and ends at a machine that runs a program — and then at the control
-unit every machine after SAP-1 actually uses. Every rung is a real
+starts at a single AND gate and ends at a keypad you can type into; `c0..c18` starts at a
+555 ticking and ends with a program that calls three subroutines and returns
+through a wired stack. Every rung is a real
 circuit made of parts you can buy, containing no CPU and no firmware, and
 every rung is **simulated and asserted** — see §4, which is the part that
 matters most.
@@ -13,7 +13,7 @@ They are published twice, deliberately:
 | where | what it is | who reads it |
 |---|---|---|
 | `gallery/l*.json`, `gallery/c*.json` | wire-level, `x/y` all zero | the test corpus; the electrical truth |
-| `sb3-creator` `examples/pc90..pc118` | the same circuits **seated in breadboard holes**, EN/DE intros | learners, through the app's example browser |
+| `sb3-creator` `examples/pc90..pc119` | the same circuits **seated in breadboard holes**, EN/DE intros | learners, through the app's example browser |
 
 `scripts/gen-logic-ladder.mjs` and `scripts/gen-computer-ladder.mjs` write the
 first; `scripts/gen-logic-examples.mjs --out <sb3-creator checkout>` seats them
@@ -49,7 +49,7 @@ changes meaning rather than disappearing — it now reads "no borrow".
 
 ---
 
-## 2. The computer ladder — `c0..c17`
+## 2. The computer ladder — `c0..c18`
 
 | rung | chips | the idea |
 |---|---|---|
@@ -71,6 +71,7 @@ changes meaning rather than disappearing — it now reads "no borrow".
 | c15 CALL / RET | + 28C256 ×2, '161 | a subroutine call as rows of bytes |
 | c16 microcoded machine | 21 chips | C10's machine, control matrix replaced by a ROM |
 | c17 eight bits | 33 chips | the same machine, twice as wide — and 100 + 100 = 200 |
+| c18 nested returns | 13 chips | save the incremented PC three times, then unwind through RAM |
 
 **c10's program.** Four cells, then nothing but the clock:
 
@@ -159,6 +160,31 @@ cell forever. That cost a debugging round here even though bw-board's own 74LS19
 test already names the case.
 
 ---
+
+**c18 follows the return addresses.** Reset with switch 3 of swf while
+swc is off. Six pulses of swc 1 execute an instruction. On a press the
+data path acts, and on release the control store advances. At T1 the
+address register holds the current instruction address so that T2 can
+increment the PC. On CALL, T5 writes that incremented PC into the
+74LS189. T6 loads the destination and releases the down clock.
+
+| Instruction | PC after six pulses | SP | Stack access |
+|---|---|---|---|
+| CALL 4 | 4 | F | write 1 at 0 |
+| CALL 8 | 8 | E | write 5 at F |
+| CALL C | C | D | write 9 at E |
+| RET | 9 | E | read E |
+| RET | 5 | F | read F |
+| RET | 1 | 0 | read 0 |
+
+RET advances the pointer before reading. The inverter restores the RAM
+output polarity and the 74LS157 selects that value for the PC. Ground
+the RAM's D0 instead of connecting it to Q0 of the PC and the first RET
+lands at 8. The pointer still looks correct.
+
+This bench implements the control-flow subset. Switches 1 and 2 of swf
+supply Z and C. They can hold the PC at 1 or 2. With both off, JMP 0
+at address 3 repeats the program. There is no ALU on this rung.
 
 ## 3. Real-hardware facts these rungs refuse to hide
 
