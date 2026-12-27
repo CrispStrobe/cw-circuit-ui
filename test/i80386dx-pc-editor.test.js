@@ -356,3 +356,58 @@ test('diskette eject keeps edits and only retains a generated hard drive if writ
   assert.equal(display.disks().demo, false);
   assert.equal(display.disks().hardDisk, 'empty.img');
 });
+
+test('a paused PC retains its media and resumes from guest time, even with a cancelled frame outstanding', needsPC, () => {
+  let time = 0;
+  const document = createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC});
+  const run = launch(document, {startPaused: true, now: () => time});
+  const box = createDisketteBox();
+  box.add('boot.img', diskette(0x41));
+  const session = createWired386DXSession(WIRED_386DX_PC, box, {current: {name: null, image: null}});
+  session.stop = run.stop;
+  const {display} = session;
+  const drive = new Uint8Array(516096);
+  assert.equal(run.ticks.length, 0);
+  assert.equal(run.receipts.at(-1).phases, 1);
+  assert.ok(run.stop.step());
+  assert.equal(run.board.snapshot().phases, 2);
+  assert.ok(run.stop.nextEvent());
+  assert.equal(run.receipts.at(-1).phase.transfer.address, 0xfffffff0);
+  const before = run.board.snapshot().phases;
+  assert.ok(run.stop.resume());
+  assert.ok(run.stop.pause());
+  assert.equal(display.ejectDiskette(), false);
+  assert.equal(display.installHardDisk(drive, 'data.img'), false);
+  assert.equal(display.disks().diskette, 'boot.img');
+  assert.equal(display.moveMouse({dx: 5}), true);
+  time += 60000;
+  assert.ok(run.stop.resume());
+  time++;
+  run.ticks.shift()();
+  assert.equal(run.board.snapshot().phases, before);
+  run.ticks.shift()();
+  assert.equal(run.board.snapshot().phases, before + 9545);
+  assert.ok(run.stop.pause());
+  run.stop();
+  assert.equal(display.moveMouse({dx: 1}), false);
+  assert.ok(display.ejectDiskette());
+  assert.ok(display.installHardDisk(drive, 'data.img'));
+  assert.equal(display.disks().hardDisk, 'data.img');
+});
+
+test('Pause silences the PC speaker and queued keys reach the same boot sector on Resume', needsPC, () => {
+  const tones = [];
+  const run = launch(createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC}), {onTone: tone => tones.push(tone)});
+  run.until(() => run.receipts.at(-1).postByte === 0x41);
+  assert.deepEqual(tones, [{hz: 1000, on: true}]);
+  assert.ok(run.stop.pause());
+  assert.deepEqual(tones.at(-1), {hz: 0, on: false});
+  assert.ok(run.stop.step());
+  assert.equal(tones.length, 2);
+  for (const code of ['KeyH', 'KeyI']) for (const released of [false, true]) assert.ok(run.stop.sendKey(pcScanCodes(code, released)));
+  assert.ok(run.stop.resume());
+  run.until(() => run.board.readTextScreen().some(line => line.endsWith('Ahi')));
+  const beep = [{hz: 1000, on: true}, {hz: 0, on: false}];
+  assert.deepEqual(tones, [...beep, ...beep]);
+  run.stop();
+});

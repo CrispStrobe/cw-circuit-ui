@@ -8,6 +8,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk) {
   const vga = profile === WIRED_386DX_VGA_PC;
   const com1 = profile === WIRED_386DX_COM1;
   const hasDisplay = pc || profile === WIRED_386DX_CGA;
+  const ownsDrives = () => current.stop?.isActive?.() ?? current.stop?.isRunning?.();
   // A diskette which was not chosen is only the engine's empty one.
   const keepDiskette = () => diskettes.inserted !== null && diskettes.keep(current.stop?.exportDiskette?.());
   const keepHardDisk = () => {
@@ -29,7 +30,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk) {
   const changeDiskette = (image, take) => {
     disketteGeometry(image);
     keepDiskette();
-    if (current.stop?.isRunning?.()) {
+    if (ownsDrives()) {
       if (!current.stop.changeDiskette(image)) return false;
     } else {
       keepHardDisk();
@@ -77,7 +78,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk) {
         demo: vga && !diskettes.image && !hardDisk.current.image
       }),
       ejectDiskette() {
-        if (current.stop?.isRunning?.()) return false;
+        if (ownsDrives()) return false;
         current.keepDisks();
         current.stop = null;
         diskettes.eject();
@@ -93,7 +94,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk) {
       // A hard disk stays in the PC until it is off.
       installHardDisk(image, name) {
         hardDiskGeometry(image);
-        if (current.stop?.isRunning?.()) return false;
+        if (ownsDrives()) return false;
         keepDiskette();
         hardDisk.current = {name, image};
         current.stop = null;

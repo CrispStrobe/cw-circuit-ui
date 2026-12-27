@@ -4,6 +4,18 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX phase controls (2026-12-27)
+
+- **UI-20** added Pause, Resume, single-phase stepping and Next event
+  across the six editor lessons. The first step resets the actual drawn
+  board. A paused run retains its disks and queues input. Stop cancels it,
+  and rewiring or changing the supply invalidates it. A drawing move alone
+  preserves the run. The PC discards elapsed host time on resume.
+- The memory, IRQ0 and COM1 lessons offer the compiled and reference net
+  solvers. Display lessons use the compiled solver. The memory program
+  completed seven instructions in 135 phases with POST 5A on each solver.
+  Both timer runs reached vector 08 and POST 86 in 433 phases.
+
 ## Visible schematic connections (2026-12-27)
 
 - **SCHEM-VISIBLE** restored one wired pair each on pc110, pc117 and
