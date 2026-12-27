@@ -346,11 +346,33 @@ function watchVariants(r, parts, nets) {
 // `unitsNear`: a split chip's supply box beside its first unit (see the pass
 // before "Close empty bands"), kept if the cost does not rise and fewer
 // boxes stand apart
+// (all boxes, then where that costs a defect each alone, up to
+// UNITS_NEAR_TRIES, and the ones that cost nothing together: lab-2bit-adc's
+// four boxes moved at once put one across two wires)
+const UNITS_NEAR_TRIES = 4;
 function nearUnits(r, parts, nets) {
   if (!r._flags?.unitsNear || r._layoutOpts.unitsNear) return r;
-  const a = layoutWithWidening(parts, nets, {...r._layoutOpts, unitsNear: true});
-  if (layoutCost(a) > layoutCost(r)) return r;
-  return unitsApart(a) < unitsApart(r) ? a : r;
+  const cost = layoutCost(r);
+  const keeps = (a, than) => layoutCost(a) <= cost && unitsApart(a) < unitsApart(than);
+  // in the unit's column first (lab-2bit-adc: all four boxes, where the
+  // nearest spot anywhere put one across two wires)
+  for (const v of [{unitsNear: true, unitsNearCol: true}, {unitsNear: true}]) {
+    const a = layoutWithWidening(parts, nets, {...r._layoutOpts, ...v});
+    if (keeps(a, r)) return a;
+  }
+  const ids = (r._flags.unitsNearIds ?? []).slice(0, UNITS_NEAR_TRIES);
+  if (ids.length < 2) return r;
+  const ok = [];
+  let best = r;
+  for (const id of ids) {
+    const b = layoutWithWidening(parts, nets, {...r._layoutOpts, unitsNear: [id]});
+    if (keeps(b, r)) { ok.push(id); if (ok.length === 1) best = b; }
+  }
+  if (ok.length > 1) {
+    const b = layoutWithWidening(parts, nets, {...r._layoutOpts, unitsNear: ok});
+    if (keeps(b, best)) best = b;
+  }
+  return best;
 }
 // schematic-score's unitsApart on a drawing before restoreUnits (the units
 // are known by their ids there: <chip>:<letter>, the supply box <chip>:P)
@@ -3256,10 +3278,13 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const units = symbols.filter(o => o !== pw && partById.get(o.id)?.unitOf === chip);
       if (!units.length || Math.min(...units.map(u => Math.abs(u.x - pw.x) + Math.abs(u.y - pw.y))) <= UNIT_NEAR_PX) continue;
       flags.unitsNear = true;
-      if (!opts.unitsNear) continue;
+      (flags.unitsNearIds ??= []).push(pw.id);
+      if (!opts.unitsNear || (Array.isArray(opts.unitsNear) && !opts.unitsNear.includes(pw.id))) continue;
       const u = units[0];
       const spots = [];
-      for (let dx = -2; dx <= 2; dx++) for (let dy = -10; dy <= 10; dy++) if (dx || dy) spots.push([dx * COL_W / 2, dy * PIN_PITCH]);
+      // (unitsNearCol: in the unit's own column only, above or below it)
+      const reach = opts.unitsNearCol ? 0 : 2;
+      for (let dx = -reach; dx <= reach; dx++) for (let dy = -16; dy <= 16; dy++) if (dx || dy) spots.push([dx * COL_W / 2, dy * PIN_PITCH]);
       spots.sort((a, b) => Math.abs(a[0]) + Math.abs(a[1]) - Math.abs(b[0]) - Math.abs(b[1]) || a[1] - b[1] || a[0] - b[0]);
       for (const [dx, dy] of spots) {
         const dx0 = u.x + dx - pw.x, dy0 = u.y + dy - pw.y;
