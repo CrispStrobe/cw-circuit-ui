@@ -368,7 +368,7 @@ function unitsApart(r) {
 // unit) at one end of a backtracking or long two-pin wire is moved beside
 // its partner's pin, facing it (the LED's series resistor a column away,
 // lab-battery-threshold). Two rounds, a few tries each.
-const WATCH_NEAR_TRIES = 6;
+const WATCH_NEAR_TRIES = 8;
 const STACK_DIST = 30;
 const UNIT_NEAR_PX = 400;
 function nearWatched(r, parts, nets) {
@@ -386,6 +386,22 @@ function nearWatched(r, parts, nets) {
     const sideways = (q) => q.side === 'left' || q.side === 'right';
     const done = new Set(o.moveNear?.map(([id]) => id) ?? []);
     const tries = [];
+    const pinName = (s, q) => s.unit ? (q.display ?? q.name) : q.name;
+    // (not through a supply: two parts on one rail port are no chain)
+    const ports = new Set(r.netLabels.filter(l => l.port).map(l => l.netId));
+    const follow = (s, via, depth, seen, out) => {
+      if (depth <= 0) return;
+      for (const p of s.pins) {
+        if (!p.netId || p.netId === via || ports.has(p.netId)) continue;
+        const ps = netPins.get(p.netId);
+        const f = ps?.length === 2 ? ps.find(x => x.s !== s)?.s : null;
+        if (!f || seen.has(f.id) || PORT_KINDS.has(f.kind) || f.generic || f.pins.length > 3 || (f.pins.length === 3 && !/^gate_/.test(f.kind))) continue;
+        const fp = f.pins.find(x => x.netId === p.netId);
+        seen.add(f.id);
+        out.push([f.id, s.id, pinName(s, p), ...(fp.side === 'top' || fp.side === 'bottom' ? [NEAR_DIST / 2, 'hang'] : [NEAR_DIST + 30])]);
+        follow(f, p.netId, depth - 1, seen, out);
+      }
+    };
     for (const net of watched) {
       const ps = netPins.get(net);
       if (ps?.length !== 2) continue;
@@ -400,6 +416,11 @@ function nearWatched(r, parts, nets) {
         if (!small(u.s) || !sideways(u.q) || !sideways(v.q)) continue;
         const name = v.s.unit ? (v.q.display ?? v.q.name) : v.q.name;
         tries.push({id: u.s.id, flip: u.q.side === v.q.side, near: [u.s.id, v.s.id, name, NEAR_DIST]});
+        // with the small parts hanging off its other pins (the LED's series
+        // resistor follows the LED to the transistor's collector)
+        const chain = [];
+        follow(u.s, net, NEAR_FOLLOW_DEPTH, new Set([u.s.id, v.s.id]), chain);
+        if (chain.length) tries.push({id: u.s.id, flip: u.q.side === v.q.side, near: [u.s.id, v.s.id, name, NEAR_DIST], chain});
       }
     }
     if (!tries.length) break;
@@ -408,7 +429,7 @@ function nearWatched(r, parts, nets) {
     for (const t of tries.slice(0, WATCH_NEAR_TRIES)) {
       const flips = new Set(o.toggleFlip ?? []);
       if (t.flip) { if (flips.has(t.id)) flips.delete(t.id); else flips.add(t.id); }
-      const a = layoutWithWidening(parts, nets, {...o, toggleFlip: flips.size ? [...flips].sort() : undefined, moveNear: [...(o.moveNear ?? []), t.near]});
+      const a = layoutWithWidening(parts, nets, {...o, toggleFlip: flips.size ? [...flips].sort() : undefined, moveNear: [...(o.moveNear ?? []), t.near, ...(t.chain ?? [])]});
       if (layoutCost(a) > cost) continue;
       const wa = watchOf(a);
       if (wa < bestW) { best = a; bestW = wa; }
