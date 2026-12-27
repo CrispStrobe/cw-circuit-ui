@@ -535,9 +535,19 @@ export function opticalArrow(from, to) {
   const dx = to.x - from.x, dy = to.y - from.y;
   const len = dist(dx, dy);
   if (len < 60) return null;
-  const ux = dx / len, uy = dy / len, cut = 28;
-  const a = {x: from.x + ux * cut, y: from.y + uy * cut};
-  const b = {x: to.x - ux * cut, y: to.y - uy * cut};
+  const ux = dx / len, uy = dy / len;
+  // A diagonal can reach inside a rectangular sensor even 28 pixels
+  // from its centre. Clip against the first edge it meets from inside.
+  const clearance = s => {
+    if (!s.generic) return 28;
+    const box = symbolBodyBounds(s);
+    return Math.max(28, Math.min((box.right - s.x + 2) / Math.abs(ux),
+      (box.bottom - s.y + 2) / Math.abs(uy)));
+  };
+  const start = clearance(from), end = clearance(to);
+  if (len <= start + end) return null;
+  const a = {x: from.x + ux * start, y: from.y + uy * start};
+  const b = {x: to.x - ux * end, y: to.y - uy * end};
   const back = (k, side) => [b.x, b.y, b.x - ux * k - uy * side * 4, b.y - uy * k + ux * side * 4];
   return {shaft: [a.x, a.y, b.x, b.y], head: [back(7, 1), back(7, -1)]};
 }
@@ -714,6 +724,23 @@ export function rotateShape (art, r) {
  */
 export function mirrorShapeY (art) {
   return art && rotateShape(rotateShape(mirrorShape(art), 90), 90);
+}
+
+export const PIN_PITCH = 18;
+
+// The same keep-out rectangle for the router, optical links and SVG
+// diagnostics. Upright two-lead artwork turns a quarter turn, including
+// the clearance around it. A generic box keeps its actual pin height.
+export function symbolBodyBounds(s) {
+  let dx = 25, dy = 22;
+  if (s.generic || !shapeFor(s.kind, s.params || {})) {
+    const rows = Math.max(1, s.pinsPerSide || Math.ceil((s.pins || []).length / 2));
+    dx = 26;
+    dy = Math.max(20, (rows - 1) * PIN_PITCH / 2 + 16);
+  } else if (s.rot) {
+    [dx, dy] = [dy, dx];
+  }
+  return {left: s.x - dx, right: s.x + dx, top: s.y - dy, bottom: s.y + dy};
 }
 
 /**

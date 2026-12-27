@@ -118,6 +118,64 @@ it('keeps schematic-only pins on screen and in the SVG, PNG and HTML report', as
   assert.deepEqual(errors, []);
 });
 
+for (const count of [21, 27]) it(`previews a pending ${count * 2}-pin drawing and saves only the final result`, async () => {
+  const last = 'p' + (count - 1);
+  await page.goto(`${server.url}/?examples=none`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => typeof window.__setCircuitData === 'function');
+  await page.evaluate(count => {
+    const NativeWorker = window.Worker;
+    window.renders = [];
+    window.Worker = class extends NativeWorker {
+      constructor(url, options) {
+        super(url, options);
+        if (!String(url).includes('schematic-worker')) return;
+        // Hold the real final drawing so that even a fast runner can
+        // inspect the preview. Never supply an invented layout.
+        this.addEventListener('message', event => {
+          if (event.data.preview) {
+            window.renders.push('preview');
+            window.replayPreview = this.onmessage.bind(this, event);
+          } else if (event.data.projection) {
+            event.stopImmediatePropagation();
+            window.renders.push('final');
+            window.finishDrawing = this.onmessage.bind(this, event);
+          }
+        });
+      }
+    };
+    const pins = Array.from({length: count}, (_, i) => ({t: 'p' + i}));
+    const parts = ['A', 'B'].map((id, i) => ({
+      id, kind: 'generic_ic', params: {symbol: 'Test:Socket', pins}, x: 100 + i * 200, y: 120,
+    }));
+    const wires = pins.map(({t}) => ({from: {part: 'A', terminal: t}, to: {part: 'B', terminal: t}}));
+    window.__setCircuitData({parts, wires, fileOnly: true});
+  }, count);
+  await page.getByLabel('Schematic view', { exact: true }).first().click();
+  const preview = page.locator('[data-schematic-preview]');
+  await preview.waitFor();
+  assert.ok((await preview.locator('text').allTextContents()).includes(last));
+  assert.equal(await page.locator('[data-schematic], [data-testid^=bw-schematic-save-]').count(), 0);
+  await page.waitForFunction(() => window.finishDrawing);
+  assert.deepEqual(await page.evaluate(() => window.renders), ['preview', 'final']);
+  await page.evaluate(() => { window.finishDrawing(); window.replayPreview(); });
+  await preview.waitFor({state: 'detached'});
+  assert.match((await saveWith('[data-testid=bw-schematic-save-svg]')).toString(), new RegExp('>' + last + '</text>'));
+
+  // The report opens from Realistic view and starts a second request.
+  await page.getByLabel('Realistic view', { exact: true }).first().click();
+  await page.evaluate(() => { window.finishDrawing = null; });
+  await page.locator('[data-toolbar-more] > button').first().click();
+  await page.locator('[data-design-report-toggle]').click();
+  const download = page.locator('[data-report-download-btn]');
+  await download.waitFor();
+  await page.waitForFunction(() => window.finishDrawing);
+  assert.deepEqual(await page.evaluate(() => window.renders), ['preview', 'final', 'preview', 'final']);
+  assert.ok(await download.isDisabled());
+  await page.evaluate(() => window.finishDrawing());
+  assert.match((await saveWith('[data-report-download-btn]')).toString(), new RegExp('>' + last + '</text>'));
+  assert.deepEqual(errors, []);
+});
+
 it('cancels superseded drawings, keeps the camera local and supports hosts without workers', async () => {
   // Hold the first real result after layout, then try to deliver it late.
   await page.addInitScript(() => {
@@ -132,6 +190,13 @@ it('cancels superseded drawings, keeps the camera local and supports hosts witho
         const stop = this.terminate.bind(this);
         this.terminate = () => { job.stopped = true; stop(); };
         this.addEventListener('message', event => {
+          if (event.data.preview) {
+            if (job === window.jobs[0]) {
+              event.stopImmediatePropagation();
+              window.releasePreview = this.onmessage.bind(this, event);
+            }
+            return;
+          }
           job.done = true;
           if (job === window.jobs[0]) {
             event.stopImmediatePropagation();
@@ -147,7 +212,7 @@ it('cancels superseded drawings, keeps the camera local and supports hosts witho
   await page.evaluate(data => window.__setCircuitData(data), schematicOnly('scl'));
   const drawing = page.locator('[data-schematic]');
   await drawing.waitFor();
-  await page.evaluate(() => window.releaseDrawing());
+  await page.evaluate(() => { window.releaseDrawing(); window.releasePreview(); });
   await drawing.dblclick();
   const pins = await drawing.locator('text').allTextContents();
   assert.ok(pins.includes('scl') && !pins.includes('sda'), JSON.stringify(pins));

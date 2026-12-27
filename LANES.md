@@ -1,8 +1,7 @@
-## Dense schematic imports and remaining routes — OPEN 2026-12-27
+## Dense schematic imports and remaining routes — QUALIFIED #326
 
-Codex, branch `schem/dec27-density`. Schematic projection, routing,
-optical paths and related tests, scripts, baselines and documentation.
-Verify saved SVGs, gallery scores, reference drawings and UI behavior.
+The gate on `c06cfa4c` restored two pairs with no sheet regressions.
+See the dense imports entry in `docs/SCHEMATIC-READABILITY-PLAN.md`.
 
 ## Schematic import connectivity — MERGED #320
 

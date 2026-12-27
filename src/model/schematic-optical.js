@@ -1,5 +1,5 @@
 import { dist } from './exact-hypot.js';
-import { opticalArrow, portGlyph, portShowsText } from './schematic-symbols.js';
+import { PIN_PITCH, symbolBodyBounds, opticalArrow, portGlyph, portShowsText } from './schematic-symbols.js';
 import { symbolGeometry, textBox } from './schematic-score.js';
 
 // Clip against both slabs of the box. Optical paths, unlike copper, may
@@ -28,14 +28,32 @@ export function opticalRoute(proj, link, {noOpticalDetour = false} = {}) {
   if (noOpticalDetour) return direct;
   const bodies = [], labels = [];
   for (const s of proj.symbols) {
-    const {body, texts} = symbolGeometry(s);
+    const {texts} = symbolGeometry(s);
     if (s !== from && s !== to) {
       // Include the artwork outside the scorer's central rectangle.
-      bodies.push(s.generic ? body : {x1:s.x-25, x2:s.x+25, y1:s.y-22, y2:s.y+22});
+      const {left, top, right, bottom} = symbolBodyBounds(s);
+      bodies.push({x1:left, y1:top, x2:right, y2:bottom});
     }
     for (const t of texts) if (!t.inBody) labels.push(t.box);
   }
-  if (!bodies.some(b => hits(arrow.shaft, b))) return direct;
+  // The receiving pin can sit just beyond the arrow tip. A shallow
+  // approach then paints the dashed line along the electrical lead.
+  const pins = [from, to].flatMap(s => (s.pins || []).map(({x, y}) =>
+    ({x1:x-4, x2:x+4, y1:y-4, y2:y+4})));
+  const onPin = lines => lines.some(line => pins.some(pin => hits(line, pin)));
+  // The wire can turn immediately outside the pin. The arrowhead must
+  // clear the whole corner even when the shaft crosses other wires.
+  const copper = [];
+  for (const w of proj.wires || []) {
+    const segments = w.segments ?? [[{x:w.trunk.x, y:w.trunk.y1}, {x:w.trunk.x, y:w.trunk.y2}], ...(w.stubs || [])];
+    for (const [a, b] of segments) copper.push({
+      x1:Math.min(a.x, b.x), x2:Math.max(a.x, b.x), y1:Math.min(a.y, b.y), y2:Math.max(a.y, b.y),
+    });
+  }
+  const onWire = head => head.some(line => copper.some(box => hits(line, box)));
+  const blocked = bodies.some(b => hits(arrow.shaft, b));
+  if (!blocked && !onPin([arrow.shaft, ...arrow.head]) && !onWire(arrow.head)) return direct;
+  let fallback = blocked ? null : direct;
   for (const l of proj.netLabels || []) {
     for (const [x1, y1, x2, y2] of portGlyph(l)) {
       labels.push({x1, x2, y1: Math.min(y1, y2), y2: Math.max(y1, y2)});
@@ -45,7 +63,8 @@ export function opticalRoute(proj, link, {noOpticalDetour = false} = {}) {
   // Try a single bend on either side of the sight line. Short, clear
   // detours first. A crowded sheet with no clear route retains its arrow.
   const dx = to.x - from.x, dy = to.y - from.y, len = dist(dx, dy);
-  for (let offset = 36; offset <= 180; offset += 18) {
+  // One pitch can thread a narrow gap between two adjacent rows.
+  for (let offset = PIN_PITCH; offset <= 180; offset += PIN_PITCH) {
     for (const t of [0.5, 0.25, 0.75]) for (const side of [1, -1]) {
       const x = from.x + t * dx - side * offset * dy / len;
       const y = from.y + t * dy + side * offset * dx / len;
@@ -56,8 +75,10 @@ export function opticalRoute(proj, link, {noOpticalDetour = false} = {}) {
       const shafts = [[...first.shaft.slice(0, 2), x, y], [x, y, ...last.shaft.slice(2)]];
       const lines = [...shafts, ...last.head];
       if (lines.some(l => bodies.some(b => hits(l,b)) || labels.some(b => hits(l,b)))) continue;
-      return {shafts, head: last.head};
+      const route = {shafts, head: last.head};
+      if (!onPin(lines) && !onWire(last.head)) return route;
+      fallback ??= route;
     }
   }
-  return direct;
+  return fallback ?? direct;
 }
