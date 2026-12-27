@@ -2271,6 +2271,25 @@ switch rows. No switch-bank override was needed.
 The complete default searches on pc110, pc117 and pc118 reproduced the
 reviewed SVGs byte for byte in 310, 235 and 557 seconds respectively
 (single low-priority CPU, shared load). The independent SVG readback
-matched all 474, 461 and 675 connected non-port pins. These are three
-named probes. The full gallery gate and any change to the ratchet are
-pending.
+matched all 474, 461 and 675 connected non-port pins.
+
+The first full run stopped at 46 / 50 electrical comparisons. For a
+generic meter the projection kept the exchanged leads but dropped the
+mirror flag. The reference reader also missed vertical reflection and
+undid rotation and reflection in the wrong order. Preserve the mirror
+and map pins and directions back into the symbol's local frame. Both
+regressions have tests. The four saved drawings also passed independent
+SVG readback. The reference files are unchanged.
+
+Full gate on `54d395ae` against the post-#322 rows (2,547 sheets):
+
+- Three sheets improved, none worsened. Just four extra layouts across
+  the gallery. The other 2,544 score rows are identical.
+- Broken pairs 16 → 13, crossings 2 → 2, all other classes zero.
+  Fixable defects 18 → 15, structural defects zero, 2,540 sheets clear.
+  Backtracks 113, long pairs 23 and separated units 15, all unchanged.
+- Truth audit clean with the same Q2 census (89 leads on 71 sheets).
+  Electrical comparison 50 / 50, O3 agreement 75%. The floor comparison
+  counted 40 defects on the hand drawings and two on the generated ones.
+- All regenerated baselines matched the reviewed files byte for byte.
+  The schematic suite passed 219 tests with zero skips.

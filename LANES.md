@@ -1,16 +1,13 @@
-## Schematic import connectivity — CANDIDATE 2026-12-27
+## Schematic import connectivity — MERGED #320
 
-Codex, branch `schem/dec27-kicad`. KiCad schematic import, saved SVG
-connectivity checks, associated tests and docs. Keep distinct units of one
-package together. Check the source pin partition before drawing the sheet.
+KiCad placement, schematic-only fallbacks and independent saved-SVG
+connectivity checks. See `docs/SCHEMATIC-AUDIT.md`.
 
-## Visible schematic connectivity and machine routes — CANDIDATE 2026-12-27
+## Visible schematic connectivity and machine routes — QUALIFIED #321
 
-Codex, branch `schem/dec27-visible`. Scope covers schematic projection,
-drawing, SVG readback and related scripts, tests and docs. Review imported
-connections, machine and switch-bank drawings. Preserve the small-sheet
-watch work and all existing electrical and layout checks. Qualify against
-real saved drawings, mutations and the pinned gallery.
+Codex, branch `schem/dec27-visible`. The schematic gate passed on
+`54d395ae`. See the machine pins and optical paths entry in
+`docs/SCHEMATIC-READABILITY-PLAN.md` for the gallery and named checks.
 
 ## Schematic connectivity, responsiveness and gate reliability — CANDIDATE 2026-12-26
 

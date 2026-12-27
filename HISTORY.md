@@ -4,6 +4,14 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Visible schematic connections (2026-12-27)
+
+- **SCHEM-VISIBLE** restored one wired pair each on pc110, pc117 and
+  pc118. The panel and SVG now route obstructed optical links around
+  symbols. Generic meters retain their reflection, and the reference
+  reader handles rotated and mirrored pins. The full gallery check
+  found 15 remaining defects. See [the ledger](docs/SCHEMATIC-READABILITY-PLAN.md#machine-pins-and-optical-paths-2026-12-27).
+
 ## Computer ladder C18 (2026-12-27)
 
 - The nested-return bench runs three calls from a program ROM. Each
