@@ -48,6 +48,8 @@ start; move it to `HISTORY.md` when it lands.
 - **SCHEM-LEADS** (Codex, 2026-12-27). Check saved SVG pin endpoints
   against the gallery, distinguish relay windings from contacts and
   catch connections to the wrong lead. Keep the gallery and Q2 gates.
+  Diagnose the browser gate timeout in the shared aperture scenario.
+  Cover acquisition, replay and release with the existing time limits.
 
 ## Next schematic tasks, in order
 
