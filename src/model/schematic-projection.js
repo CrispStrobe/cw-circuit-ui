@@ -3218,7 +3218,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const at = placeAt(v);
       if (!at) continue;
       o.pins.forEach((q, i) => { q.x = at[i].x; q.y = at[i].y; q.side = at[i].side; });
-      if (o.generic) continue;
+      // A box draws from its pin coordinates alone, but readers that
+      // recover the unplaced pinout need its mirror flag just as for art.
       if (v.flipped) o.flipped = true; else delete o.flipped;
       if (v.vflipped) o.vflipped = true; else delete o.vflipped;
     }

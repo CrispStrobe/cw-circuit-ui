@@ -117,3 +117,38 @@ if [[ $1 == "$FAIL" ]]; then exit 31; fi
   assert.equal(run('').status, 0);
   assert.equal(readFileSync(held, 'utf8'), 'candidate');
 });
+
+test('the golden checker removes a box mirror before applying its own rotation', async () => {
+  const {projectSchematic} = await import('../src/model/schematic-projection.js');
+  const {localPins, xform} = await import('../scripts/golden-check.mjs');
+  const parts = [
+    {id: 'p', kind: 'ammeter', terminals: ['a','b']},
+    {id: 'r', kind: 'resistor', terminals: ['a','b']},
+    {id: 'g', kind: 'vcc', terminals: ['vcc']},
+    {id: 'l', kind: 'led', terminals: ['anode','cathode']},
+    {id: 'e', kind: 'gnd', terminals: ['gnd']},
+  ];
+  const nets = [['g','vcc','r','a'], ['r','b','p','b'], ['p','a','l','anode'], ['l','cathode','e','gnd']]
+    .map(([a,b,c,d], i) => ({id: 'n' + i, terminals: [{part:a, terminal:b}, {part:c, terminal:d}]}));
+  const drawing = projectSchematic(parts, nets, {layout: {faceTurn: [['p', 'x']]}});
+  const meter = drawing.symbols.find(s => s.id === 'p');
+  assert.equal(meter.generic, true);
+  assert.equal(meter.pins.find(p => p.name === 'a').side, 'right');
+  const reference = {x: 100, y: 120, rot: 90};
+  const pin = localPins(meter, reference).find(p => p.name === 'a');
+  assert.equal(pin.side, 'left');
+  assert.deepEqual(xform(reference, pin.x, pin.y), {x: 100, y: 90});
+});
+
+test('the golden checker undoes the quarter-turn before both mirrors, including the wiper normal', async () => {
+  const {localPins} = await import('../scripts/golden-check.mjs');
+  const p = {x: 100, y: 120, rot: 90, flipped: true, vflipped: true, pins: [
+    {name: 'wiper', x: 70, y: 120, side: 'left'},
+    {name: 'a', x: 100, y: 150, side: 'bottom'},
+  ]};
+  const [wiper, a] = localPins(p, {});
+  assert.equal(wiper.side, 'top');
+  assert.equal(wiper.y, -30);
+  assert.equal(a.side, 'left');
+  assert.equal(a.x, -30);
+});
