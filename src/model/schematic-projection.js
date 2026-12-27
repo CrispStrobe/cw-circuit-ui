@@ -169,8 +169,9 @@ function projectSchematicUncached(parts, nets, options = {}) {
   }
   // An explicit layout stays a single drawing unless a probe asks to try
   // the pin pass on it. Run this once on the final winner, not per base.
-  if (options.noMachinePins ?? !!options.layout) return best;
-  return machinePins(best, parts, nets, options);
+  if (!(options.noMachinePins ?? !!options.layout)) best = machinePins(best, parts, nets, options);
+  if (options.noMachineRoutes ?? !!options.layout) return best;
+  return machineRoutes(best, parts, nets, options);
 }
 
 // A two-pin net left as labels may have its pin on the wrong side of
@@ -212,6 +213,111 @@ function machinePins(r, parts, nets, options) {
   }
   return best;
 }
+
+// Plan edits on the actual rows after packing. Separate problems may
+// share a package, so reserve each package at most once, giving missing
+// wires priority over detours.
+function machineRowPlan(r, broken) {
+  const ends = new Map(), used = new Set(), finalPinSwaps = [];
+  for (const s of r.symbols) for (const p of s.pins) if (p.netId) {
+    if (!ends.has(p.netId)) ends.set(p.netId, []);
+    ends.get(p.netId).push({s, p});
+  }
+  const rails = new Set(r.netLabels.filter(l => l.port).map(l => l.netId));
+  const port = p => rails.has(p.netId);
+  const peer = p => {
+    const pair = ends.get(p.netId);
+    if (pair?.length === 2 && !port(p)) return pair[0].p === p ? pair[1] : pair[0];
+  };
+
+  // Nest a U between two stacked packages. Use the same face on both,
+  // looking first on the side with more spare supply ports.
+  const stack = (pair) => {
+    const [a, b] = pair;
+    if (a.p.side === b.p.side) return;
+    const room = side => pair.reduce((n, {s}) => n + s.pins.filter(p => p.side === side && port(p)).length, 0);
+    for (const side of ['left', 'right'].sort((x, y) => room(y) - room(x))) {
+      const trades = [];
+      for (const {s, p} of pair) {
+        const toward = Math.sign((s === a.s ? b.s : a.s).y - s.y);
+        const edge = s.pins.find(q => q.side === side && port(q) &&
+          q.y === s.y + toward * (s.pinsPerSide - 1) * PIN_PITCH / 2);
+        if (edge) trades.push([s.id, p.name, edge.name]);
+        else if (p.side !== side) { trades.length = 0; break; }
+      }
+      if (!trades.length) continue;
+      finalPinSwaps.push(...trades);
+      used.add(a.s); used.add(b.s);
+      break;
+    }
+  };
+
+  const patch = {finalPinSwaps};
+  for (const net of [...broken, ...watchNets(r).backtracks]) {
+    const pair = ends.get(net);
+    if (pair?.length !== 2 || pair.some(({s}) => !s.generic || s.bank || !s.pinLayout || used.has(s))) continue;
+    const [a, b] = pair;
+    if (a.s === b.s) continue;
+    if (a.s.x === b.s.x) { stack(pair); continue; }
+    for (const [{s, p}, {s: t, p: q}] of [[a, b], [b, a]]) {
+      const side = t.x < s.x ? 'left' : 'right';
+      if (p.side !== side) {
+        // If the top-aligned bundle would collide, try the last row.
+        if (patch.alignLastBundle) continue;
+        const facing = s.pins.filter(x => {
+          const other = peer(x);
+          return other && (side === 'left' ? other.s.x < s.x : other.s.x > s.x);
+        });
+        if (facing.length <= s.pinsPerSide) continue;
+        patch.alignLastBundle = [s.id, side];
+      } else {
+        // Slide parallel lines one row toward their peers. Only the
+        // neighbouring supply port changes its order relative to the bus.
+        const dir = Math.sign(q.y - p.y);
+        if (!dir || q.side === p.side) continue;
+        const row = s.pins.filter(x => x.side === side).sort((x, y) => dir * (x.y - y.y));
+        const start = row.indexOf(p);
+        let i = start;
+        while (i < row.length) {
+          const other = peer(row[i]);
+          if (other?.s !== t || dir * (other.p.y - row[i].y) < PIN_PITCH) break;
+          i++;
+        }
+        if (i - start < 2 || i === row.length || !port(row[i])) continue;
+        for (let k = i - 1; k >= start; k--) finalPinSwaps.push([s.id, row[i].name, row[k].name]);
+      }
+      used.add(s);
+      break;
+    }
+  }
+  if (!finalPinSwaps.length && !patch.alignLastBundle) return null;
+  if (r._flags?.forestStarved) patch.shortLegs = true;
+  return patch;
+}
+
+// One extra routing attempt on the final machine winner. Keep a watch
+// improvement on a tie, but never split a previously wired net into
+// more labelled pieces to buy another wire.
+function machineRoutes(r, parts, nets, options) {
+  const o = r._layoutOpts;
+  if (!o?.machineSweep || layoutCost(r) === 0 || r.symbols.some(s => s.unit)) return r;
+  const before = scoreSchematic(r, {details: true});
+  const patch = machineRowPlan(r, before.details.brokenPairs.map(b => b.net));
+  if (!patch) return r;
+  const a = projectFromBase(parts, nets, {...options, noUnits: true, layout: {...o, ...patch}}, null);
+  const m = scoreSchematic(a);
+  if (m.backtracks > before.backtracks || m.longPairs > before.longPairs || m.unitsApart > before.unitsApart ||
+      DEFECT_KEYS.some(k => m[k] > before[k])) return r;
+  if (m.backtracks === before.backtracks && !DEFECT_KEYS.some(k => m[k] < before[k])) return r;
+  const labels = new Map();
+  for (const l of r.netLabels) labels.set(l.netId, (labels.get(l.netId) || 0) + 1);
+  for (const l of a.netLabels) {
+    if (!labels.get(l.netId)) return r;
+    labels.set(l.netId, labels.get(l.netId) - 1);
+  }
+  return a;
+}
+
 function projectFromBase(parts, nets, options, base) {
   const baseWas = machineBase;
   machineBase = base;
@@ -3570,9 +3676,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   // Only after placement: growing the package during the machine sweep
   // reshuffles the whole column. If more point-to-point pins want one
   // side than fit there, add just the missing rows in the space vacated
-  // by pendants. Match the first peer row and preserve the peers' order.
-  if (opts.alignBundle) {
-    const [id, side] = opts.alignBundle;
+  // by pendants. Match an end row and preserve the peers' order.
+  for (const bundle of [opts.alignBundle, opts.alignLastBundle]) {
+    if (!bundle) continue;
+    const [id, side] = bundle;
     const s = symbols.find(o => o.id === id);
     if (s?.generic && s.pinLayout && !s.bank) {
       const peers = new Map();
@@ -3583,7 +3690,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       const rest = s.pins.filter(q => !peers.has(q.netId)).sort((a, b) => a.y - b.y);
       const n = facing.length;
       if (n > s.pinsPerSide && rest.every(q => q.side !== side)) {
-        const first = peers.get(facing[0].netId).y;
+        const first = bundle === opts.alignLastBundle
+          ? peers.get(facing.at(-1).netId).y - (n - 1) * PIN_PITCH
+          : peers.get(facing[0].netId).y;
         const y = first + (n - 1) * PIN_PITCH / 2;
         const half = (rows) => Math.max(28, (rows - 1) * PIN_PITCH / 2 + 16);
         const occupied = symbols.some(t => t !== s && Math.abs(t.x - s.x) < 2 * PIN_HALF + SYMBOL_GAP_Y &&
@@ -3597,6 +3706,17 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
         }
       }
     }
+  }
+
+  // Apply machine edits to physical rows only. Pin names, nets and
+  // identities stay attached to the original pins through every trade.
+  for (const [id, from, to] of opts.finalPinSwaps ?? []) {
+    const s = symbols.find(o => o.id === id);
+    if (!s?.generic || s.bank || !s.pinLayout) continue;
+    const a = s.pins.find(q => q.name === from), b = s.pins.find(q => q.name === to);
+    if (!a || !b) continue;
+    for (const field of ['x', 'y', 'side']) [a[field], b[field]] = [b[field], a[field]];
+    s.pinNameSize = pinNameSize(s.pins);
   }
 
   flags.bank = bankParts().size > 0;
