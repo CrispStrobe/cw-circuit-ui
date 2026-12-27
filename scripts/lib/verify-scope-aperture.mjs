@@ -147,7 +147,15 @@ export async function verifyScopeAperture(page, origin) {
   await startLive('listen after bandwidth change');
   await scope.getByTestId('bw-scope-capture-mode').selectOption('sample');
   await allReleased('release after capture change');
-  await wait('remove interval means', () => [...window.__board._scopeChannels.values()].every(c => c.capture !== 'average'));
+  // Changing capture mode replaces the channel with an empty ring.
+  // Listen records the current window before starting a live stream.
+  // Require the same point history as at startup, even when the browser
+  // has already removed the average channel and enabled the button.
+  await wait('replace interval means with point samples', () => {
+    const channels = [...window.__board._scopeChannels.values()];
+    return channels.every(c => c.capture !== 'average')
+      && channels.some(c => c.capture === 'sample' && c.count >= 1000);
+  });
   await startLive('listen to point samples');
   await page.getByRole('button', {name: SCOPE_TOGGLE}).first().click();
   await scope.waitFor({state: 'detached'}); await allReleased('release on close');
