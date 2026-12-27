@@ -250,11 +250,21 @@ export const SYMBOLS = {
   // Motor: the classic circled M, stubs entering left and right.
   dc_motor:      { paths: ['M -30 0 L -13 0 M 13 0 L 30 0'], circles: [{ cx: 0, cy: 0, r: 13 }],
     texts: [{ x: 0, y: 4, s: 'M', size: 11 }] },
-  // Relay: coil on the left, contact set on the right, dashed line for the
-  // mechanical (not electrical) link between them.
-  relay:         { paths: ['M -30 -8 L -18 -8 M -30 8 L -18 8', 'M -18 -14 L -2 -14 L -2 14 L -18 14 Z',
-    { d: 'M -2 0 L 12 0', w: 0.9 }, 'M 12 -10 L 30 -10 M 12 8 L 30 8', 'M 12 -10 L 28 4'],
-    circles: [{ cx: 12, cy: -10, r: 2 }, { cx: 12, cy: 8, r: 2 }] },
+  // Changeover relay at rest. The common arm touches NC. The two
+  // short dashes across the gap are the mechanical link to the coil.
+  relay: {
+    anchors: {
+      coil_a: { x: -30, y: -9, side: 'left' },
+      coil_b: { x: -30, y: 9, side: 'left' },
+      com: { x: 30, y: 0, side: 'right' },
+      nc: { x: 30, y: -14, side: 'right' },
+      no: { x: 30, y: 14, side: 'right' },
+    },
+    paths: ['M -30 -9 L -19 -9 M -30 9 L -19 9', 'M -19 -14 L -6 -14 L -6 14 L -19 14 Z',
+      { d: 'M -4 0 L -2 0 M 0 0 L 2 0', w: 0.9 },
+      'M 14 -14 L 30 -14 M 14 14 L 30 14 M 30 0 L 5 0 L 14 -14'],
+    circles: [{ cx: 5, cy: 0, r: 1.6 }, { cx: 14, cy: -14, r: 1.6 }, { cx: 14, cy: 14, r: 1.6 }],
+  },
   // Enhancement MOSFET: gate bar, a THREE-SEGMENT broken channel (that break
   // is what says "enhancement", i.e. off with no gate drive), drain and source
   // rails, and a body lead tied to the SOURCE -- not the drain, which is how

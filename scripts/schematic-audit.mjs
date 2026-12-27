@@ -18,11 +18,14 @@
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { schematicSvgKey } from './schematic-svg-key.mjs';
+import { checkSchematicSvg } from './schematic-svg-readback.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 await import(path.join(here, '..', 'test', '_setup.js'));
 const { Circuit, resetIds } = await import(path.join(here, '..', 'src', 'model', 'circuit.js'));
 const { projectSchematic } = await import(path.join(here, '..', 'src', 'model', 'schematic-projection.js'));
+const { renderSchematicSvgFromProjection } = await import('../src/model/schematic-svg.js');
 const { shapeFor, portGlyph } = await import(path.join(here, '..', 'src', 'model', 'schematic-symbols.js'));
 
 const INFRA_KINDS = new Set([
@@ -982,6 +985,8 @@ export function analyse (file) {
     const nets = loaded.resolvedNets || [];
     const proj = projectSchematic(loaded.parts, nets);
 
+    const {svg} = renderSchematicSvgFromProjection(proj);
+    const saved = checkSchematicSvg(svg, schematicSvgKey(loaded, proj));
     const idx = pinIndex(proj);
     const { uf: ruf } = renderedUF(proj, idx);
     const suf = solverUF(nets, loaded.parts, idx.visible);
@@ -1051,6 +1056,8 @@ export function analyse (file) {
     const contact = foreignContact(proj);
     const segs = segmentsOf(proj);
     return {
+        svgErrors: saved.errors,
+        svgConnected: saved.connected,
         orphanPins: orphanPins(proj),
         polarityReversed: polarityReversed(proj),
         orphanLeads: orphanLeads(proj),
@@ -1110,6 +1117,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     }
     const ok = rows.filter((r) => !r.error);
     const CLASSES = [
+        ['SVG exported connection or artwork', (r) => r.svgErrors.length],
         ['A undrawn solver connection', (r) => r.drops.length],
         ['B invented connection', (r) => r.invents.length],
         ['C drawn pin on no net', (r) => r.unresolvedPins.length],
@@ -1147,8 +1155,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             const total = ok.reduce((n, r) => n + get(r), 0);
             console.log(`${name.padEnd(42)} ${String(hit.length).padStart(5)} / ${ok.length} circuits   ${total} occurrences`);
         }
-        console.log('\nWorst by (A + B + C + D + E + F + I + L + M + N + O + P):');
-        const score = (r) => r.drops.length + r.undrawnNets.length + r.droppedParts.length +
+        console.log('\nWorst by (SVG + A + B + C + D + E + F + I + L + M + N + O + P):');
+        const score = (r) => r.svgErrors.length + r.drops.length + r.undrawnNets.length + r.droppedParts.length +
             r.foreignCrossWithDot.length + r.invents.length + r.wireThroughPin.length + r.unresolvedPins.length +
             r.foreignTees.length + r.foreignCorners.length + r.parallelMerge.length + r.missingPins.length +
             r.leaderContact.length + r.orphanPins.length + r.fatJunctions.length +
@@ -1160,7 +1168,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
                 `L=${r.foreignTees.length} M=${r.foreignCorners.length} N=${r.parallelMerge.length} ` +
                 `O=${r.missingPins.length} P=${r.leaderContact.length} Q=${r.orphanPins.length} ` +
                 `R=${r.fatJunctions.length} S=${r.symbolContact.length} T=${r.pinNetDisagreement.length} ` +
-                `Y=${r.polarityReversed.length}]`);
+                `Y=${r.polarityReversed.length} SVG=${r.svgErrors.length}]`);
         }
         if (errored) {
             console.log('\nErrored:');

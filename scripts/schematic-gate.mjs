@@ -58,7 +58,7 @@ export const TRUTH = [
   'sameNetTeeNoDot', 'trunkOverlaps', 'wireThroughPin', 'splitLabelNets', 'mixedRouting',
   'foreignTees', 'foreignCorners', 'parallelMerge', 'missingPins', 'leaderContact', 'orphanPins',
   'fatJunctions', 'symbolContact', 'pinNetDisagreement', 'offPage', 'pinNameCollisions',
-  'labelTextOnCopper', 'labelTextOnBody', 'polarityReversed',
+  'labelTextOnCopper', 'labelTextOnBody', 'polarityReversed', 'svgErrors',
 ];
 export function checkAudit(report, files) {
   assert.equal(report.errored, 0, 'audit load errors');

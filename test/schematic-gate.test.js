@@ -58,6 +58,11 @@ test('audit JSON must cover every sheet and match the truth and unused-lead chec
   r.wireThroughPin.push('pin');
   assert.throws(run, /wireThroughPin/);
   r.wireThroughPin.pop();
+  r.svgErrors = ['missing lead'];
+  assert.throws(run, /svgErrors/);
+  delete r.svgErrors;
+  assert.throws(run, /svgErrors/);
+  r.svgErrors = [];
   r.orphanLeads.pop();
   assert.throws(run, /unused-lead/);
 });

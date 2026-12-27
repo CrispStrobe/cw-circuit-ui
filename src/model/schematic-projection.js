@@ -1538,11 +1538,22 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     });
     return used.length ? used : all.slice(0, 2);
   };
+  // Proximity to a stroke cannot tell a relay winding from a contact.
+  // Show the unused throw when the other four pins are wired. Fully
+  // wired relays retain the labelled five-pin layout used in reference
+  // drawings. Coil-only and nonstandard connections keep their boxes.
+  const partShape = p => {
+    const art = shapeFor(p.kind, p.params ?? {});
+    if (p.kind !== 'relay') return art;
+    const pins = connectedTerms(p).map(t => String(t).toLowerCase());
+    return !opts.noRelayArt && pins.length === 4 && pins.includes('coil_a') && pins.includes('coil_b')
+      && pins.includes('com') && (pins.includes('no') || pins.includes('nc')) ? art : null;
+  };
   // art anchors bind only where they cover every connected terminal: a
   // dual op-amp with both sections wired keeps the labelled box, and must
   // keep the box's pin-side planning too (lab-2bit-adc 0 -> 2 crossings)
   const boundAnchors = (p) => {
-    const a = shapeFor(p.kind, p.params ?? {})?.anchors;
+    const a = partShape(p)?.anchors;
     return a && connectedTerms(p).every(t => a[String(t).toLowerCase()]) ? a : null;
   };
 
@@ -2672,7 +2683,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     // above. It used to be written twice; two copies of a rule are two rules.
     const terms = connectedTerms(p);
     const perSide = boxPerSide(p, terms);
-    const art = flipped.has(p.id) ? mirrorShape(shapeFor(p.kind, p.params ?? {})) : shapeFor(p.kind, p.params ?? {});
+    const shape = partShape(p);
+    const art = flipped.has(p.id) ? mirrorShape(shape) : shape;
     const layOut = (useAnchors) => terms.map((name, i) => {
       const anchor = useAnchors ? art?.anchors?.[String(name).toLowerCase()] : null;
       if (anchor) {

@@ -13,6 +13,7 @@ import { importKicadSch } from '../src/importers/kicad-sch.js';
 import { Circuit, resetIds } from '../src/model/circuit.js';
 import { projectSchematic } from '../src/model/schematic-projection.js';
 import { renderSchematicSvgFromProjection } from '../src/model/schematic-svg.js';
+import { schematicSvgKey } from './schematic-svg-key.mjs';
 import { checkSchematicSvg } from './schematic-svg-readback.mjs';
 
 const [out, ...files] = process.argv.slice(2);
@@ -26,12 +27,7 @@ for (const [i, file] of files.entries()) {
   const c = Circuit.fromJSON(data);
   const p = projectSchematic(c.parts, c.resolvedNets);
   const {svg} = renderSchematicSvgFromProjection(p);
-  const key = {
-    parts: c.parts.map(({id, kind}) => ({id, kind})),
-    resolvedNets: c.resolvedNets.map(({terminals}) => ({terminals})),
-    symbols: p.symbols.map(({id, part, x, y, label, pins}) => ({id, part, x, y, label,
-      pins: pins.map(({name, display, x, y}) => ({name, display, x, y}))})),
-  };
+  const key = schematicSvgKey(c, p);
   const path = join(out, String(i));
   writeFileSync(path + '.svg', svg);
   writeFileSync(path + '.json', JSON.stringify(key));

@@ -123,7 +123,12 @@ function readPins(bodies, symbols, errors) {
         if (!names.some(n => same(n.at, [side * 22, at[1] + 2.5]) && n.value === String(pin.display ?? pin.name))) {
           errors.push('wrong pin legend ' + id);
         }
-      } else if (!paths.some(path => path.some(p => same(p, at)))) errors.push('missing lead ' + id);
+      } else {
+        // Apply the SVG translation in drawing order. Subtracting the
+        // origin from a fractional pin can turn 30 into 30.00000000000003.
+        const reaches = ([x, y]) => s.x + x === pin.x && s.y + y === pin.y;
+        if (!paths.some(path => path.some(reaches))) errors.push('missing lead ' + id);
+      }
     }
   }
   return pins;

@@ -1642,3 +1642,16 @@ or distinct pads on different nets would share a terminal, preserve the
 symbol and report that it has no simulation model. The number of schematic-only
 parts rose from 37 to 115. A higher pin count by itself does not prove a
 better import.
+
+The gallery gate now runs the same reader on each serialized drawing.
+`svgConnected` counts connected non-port pins. `svgErrors` must be
+present and empty on every sheet. The gate uses the existing winning
+layout. It writes no extra copy of the gallery. Use the paired files
+above to investigate individual drawings offline.
+
+Endpoint matching applies the symbol translation to the local path
+coordinate before comparing it to the pin. This caught a relay whose
+coil connections lay on opposite sides of its body. A stroke within
+1.5 px can satisfy the original geometry test even when the pin is
+on the wrong contact. Relay tests additionally check the winding,
+common and rest position by terminal name, including mirrored drawings.
