@@ -2054,6 +2054,12 @@ Sentinels <= 60 symbols (139 sheets): defects 4 -> 4, worse 0, backtracks
 (+5.4 %; about +2 % of the corpus's 26,081), none on sheets without a
 watch count.
 
+Baselines changed and looked at: pc114-alu-flags (led_zero beside
+zero.pqb, a long pair gone; the a_hi pull-downs drawn otherwise at equal
+cost), aurora65-workstation (glue1P beside glue1A), z80-bench (glue1P and
+glue2P under the glue gates). Tests: schematic-projection (new: faceTurn on
+a wiper), -units, -svg, -forest pass.
+
 Left, and why:
 - Loops that are the circuit, not the drawing: an op-amp follower's or
   integrator's feedback (out -> its own inverting input), a cross-coupled
