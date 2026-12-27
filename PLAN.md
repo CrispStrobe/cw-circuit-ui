@@ -24,6 +24,14 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM-LEADS** (Codex, 2026-12-27). Check saved SVG pin endpoints
+  against the gallery, distinguish relay windings from contacts and
+  catch connections to the wrong lead. Keep the gallery and Q2 gates.
+
+- **UI-20 wired 386DX printer** (Codex, 2026-12-27). Adopt the Board
+  LPT1 circuit, connect its paper and status pins to Controller, and
+  verify guest printing, media handling and disconnected signals.
+
 - **SCHEM-DENSITY** (Codex, 2026-12-27). Profile and reduce the cost of
   dense imports, check the remaining machine and optical routes, and
   verify saved connectivity. Keep electrical, watch and visual checks.
@@ -37,6 +45,9 @@ start; move it to `HISTORY.md` when it lands.
   sheets as reference drawings in the private oracle corpus (never in this
   repo). Use them as evidence for conventions, via
   `scripts/golden-panel-stats.mjs`.
+
+- **UI-20 wired 386DX CLI** (Codex, 2026-12-27). Run and inspect
+  saved lesson wiring and guest I/O with bounded phases in bwc.
 
 ## Next schematic tasks, in order
 
@@ -136,6 +147,9 @@ Known structural limits (do not chase them):
 
 ## Other lanes of this repo (owned elsewhere; read their docs first)
 
+- **UI-20 wired 386DX IRQ7** (Codex, 2026-12-27). Add a guest-driven
+  interrupt printing lesson to Controller and bwc, with acknowledgement
+  and interrupt wiring faults on saved drawings.
 - **Breadboard computers:** `docs/BREADBOARD-ROADMAP.md` UI-01..UI-20.
   Start with DIP-16 seating and the missing stack lessons.
 - **Circuit/instrument campaign:** `docs/CIRCUIT-INSTRUMENT-NEXT.md`, five
