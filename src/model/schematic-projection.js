@@ -3110,9 +3110,17 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       return n;
     };
     const want = Array.isArray(opts.faceTurn) ? new Map(opts.faceTurn.map(([id, t]) => [id, t])) : null;
+    // a labelled box of one or two leads (an ammeter, an antenna, an
+    // earphone: kinds without art) mirrors by trading its pins' sides
+    const box2 = (o) => o.generic && o.pins.length <= 2 && !o.pinLayout && o.pins.every(q => q.side === 'left' || q.side === 'right');
     for (const o of symbols) {
-      if (o.generic || o.pins.length < 3 || o.rot || PORT_KINDS.has(o.kind)) continue;
+      if ((o.generic && !box2(o)) || (!o.generic && o.pins.length < 3) || o.rot || PORT_KINDS.has(o.kind)) continue;
       const placeAt = (v) => {
+        if (o.generic) {
+          if (v.vflipped !== o.vflipped) return null;
+          if (v.flipped === o.flipped) return o.pins.map(q => ({x: q.x, y: q.y, side: q.side}));
+          return o.pins.map(q => ({x: 2 * o.x - q.x, y: q.y, side: q.side === 'left' ? 'right' : 'left'}));
+        }
         const art = placedShape(v);
         const at = o.pins.map(q => {
           const an = art?.anchors?.[String(q.name).toLowerCase()];
@@ -3142,6 +3150,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const at = placeAt(v);
       if (!at) continue;
       o.pins.forEach((q, i) => { q.x = at[i].x; q.y = at[i].y; q.side = at[i].side; });
+      if (o.generic) continue;
       if (v.flipped) o.flipped = true; else delete o.flipped;
       if (v.vflipped) o.vflipped = true; else delete o.vflipped;
     }
