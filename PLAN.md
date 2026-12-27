@@ -27,6 +27,8 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **C18** (Codex, feat/c18-wired-returns). Wire nested CALL and RET through a program ROM, counter and four-bit stack RAM in the computer ladder.
+
 - **SCHEM-VISIBLE** (Codex, 2026-12-27). Check connectivity in saved SVGs
   independently of pin net IDs, including imported chips and long headers.
   Improve machine wiring on sheets above 60 symbols and visually review
