@@ -2192,25 +2192,37 @@ cost kept the drawing without either).
   candidate. `flags.idioms` is not raised by a follower, so follower-only
   sheets get no plain-template layouts; `flags.opampIdiom` gates the
   cluster tries.
+- In the cluster candidate an op-amp idiom's unit that is the hub hangs its
+  parts off the sides its ART puts the pins on (OUT's first, so a
+  follower's load, on the net OUT shares with -, goes right), not off the
+  generic box's halves the hub planner uses for art-less boxes
+  (lab-led-threshold: the follower's four LED chains stood left of it;
+  lab-thermocouple: the meter left of the amplifier, the input wire looping
+  round it).
 
 Measured on the 35 sheets with an op-amp or comparator (the only sheets the
 change can reach) against the master rows (head-11xw drawings):
 - Idiom survey (`scripts/schematic-idioms.mjs --shape` definition): op-amp
   shape 26 / 34 (76.5 %) -> 32 / 34 (94.1 %) with the 11t idioms
   (lab-opamp-gain 0/4 -> 4/4, lab-2bit-dac 0/2 -> 2/2); with follower and
-  comparator counted, 41 / 55 (74.5 %) -> 48 / 55 (87.3 %). Corpus shape,
+  comparator counted, 41 / 55 (74.5 %) -> 52 / 55 (94.5 %). Corpus shape,
   by difference (only op-amp sheets move): 409 / 605 (67.6 %) -> 415 / 605
-  (68.6 %); with the new idioms 431 / 626 (68.8 %).
-- Defects 0 -> 0, backtracks 21 -> 21, longPairs 0 -> 0, unitsApart 0 -> 0;
-  no sheet's defect or watch count rose. Layouts 3,413 -> 3,438 (+0.7 %,
-  at most 4 more per op-amp sheet; none elsewhere).
-- Drawings changed: lab-opamp-gain (both stages textbook, the input labels
-  wired), lab-2bit-dac (U1B's feedback over the triangle, U1A.OUT labels
-  gone), lab-log-amp, lab-thermocouple, lab-listening-amp,
-  lab-two-led-monostable (small shifts), lab-opamp-follower (load_b off
-  OUT), 76-multimeter and -flat (baselines: amp1A seated beside the MCU,
-  the P1.0 label pair wired). All looked at.
-- Left: followers whose load is a chain or a three-lead part (lab-crossfade,
-  lab-led-threshold, lab-precision-rectifier, lab-v-to-f,
-  lab-virtual-ground: the load is left of the unit); lab-opamp-blinker's
+  (68.6 %); with the new idioms 435 / 626 (69.5 %).
+- Defects 0 -> 0, backtracks 21 -> 20 (lab-opamp-gain 1 -> 0), longPairs
+  0 -> 0, unitsApart 0 -> 0; no sheet's defect or watch count rose.
+  Layouts 3,413 -> 3,427 (+0.4 %, at most 4 more per op-amp sheet; none
+  elsewhere). schematic-quick on the 35 sheets against the head-11xw rows:
+  worse 0.
+- Drawings changed (18 of the 35, all looked at): lab-opamp-gain (both
+  stages textbook, the pot's input.W label pair wired), lab-2bit-dac (U1B's
+  feedback over the triangle, the U1A.OUT label pairs gone),
+  lab-thermocouple and lab-two-led-monostable (signal left to right, the
+  output's parts on the right), lab-led-threshold, lab-virtual-ground,
+  lab-v-to-f, lab-opamp-follower (the follower's loads right of OUT),
+  lab-crossfade (the same, its LED chains now reached by a label pair
+  instead of a loop round the unit), lab-log-amp, pc40, pc48, pc54 (small
+  shifts), 76-multimeter and -flat (baselines: amp1A seated beside the MCU,
+  the P1.0 label pair wired).
+- Left: lab-precision-rectifier's follower (its output joins the other
+  unit's input and a diode: the load stays left); lab-opamp-blinker's
   divider and lab-window-comparator's switch (no op-amp template).

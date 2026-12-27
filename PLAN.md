@@ -92,9 +92,9 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    add follower and comparator-with-reference.
    Stage 11x-idioms (branch lane/idioms-placement, gating): `idiomCluster`
    candidate, follower and comparator idioms; op-amp shape 26/34 -> 32/34
-   (with the new idioms 41/55 -> 48/55), defects and watch counts unchanged
-   on the 35 op-amp sheets. Left: a follower's load that is a chain or a
-   three-lead part still sits left of the unit (5 sheets).
+   (with the new idioms 41/55 -> 52/55), defects 0 -> 0 and no watch count
+   up on the 35 op-amp sheets (backtracks 21 -> 20). Left:
+   lab-precision-rectifier's follower load.
 6. **More idiom templates where the survey shows misses**: 555 astable
    without Rb or with a potentiometer as Ra (lab-hearing-sweep,
    lab-pitch-probe); the switch's load above the collector costs a defect

@@ -116,7 +116,8 @@ test('11x-idioms: both op-amp stages of a crowded sheet keep the textbook shape 
   const supply = (id) => (id === 'gnd' ? 'gnd' : id === 'vcc' ? 'vcc' : null);
   const found = findIdioms(split.parts, split.nets, supply);
   assert.deepEqual(found.map(f => f.idiom).sort(), ['inverting', 'noninverting']);
-  const opts = { pendant: true, multiPendant: true, noFlow: true, upright: true, idioms: true };
+  // the options the sheet's drawing wins with
+  const opts = { above: true, pendant: true, multiPendant: true, noFlow: true, upright: true, idioms: true };
   const shapeOf = (layout) => {
     const p = projectSchematic(gainParts, gainNets, { layout });
     const pos = new Map(p.symbols.map(s => [s.id, { x: s.x, y: s.y }]));

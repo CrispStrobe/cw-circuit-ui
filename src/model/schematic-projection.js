@@ -1679,8 +1679,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // it, u1B collided at every offset). A candidate of its own
   // (`idiomCluster`, tried in projectChosen after the plain templates).
   const clusterOf = new Map(); // member id -> {u, members: Map(id -> {dx, dy})}
+  const idiomUnits = new Set(); // op-amp units of any idiom (see the hub's pin sides)
   if (opts.idioms && opts.idiomCluster && !opts.machineSweep) {
     for (const {idiom, roles} of findIdioms(electrical, nets, supplyKindOf)) {
+      if (['inverting', 'noninverting', 'follower', 'comparator'].includes(idiom)) idiomUnits.add(roles.u);
       if (idiom === 'comparator') {
         // the reference divider stands beside the input it feeds (the
         // template's first spot, see 'divider' below), the tap level with it
@@ -1768,10 +1770,20 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const topOf = (p) => (clusterOf.get(p.id)?.u === p.id ? Math.max(halfHeight(p), clusterOf.get(p.id).top) : halfHeight(p));
       const hubY = MARGIN_Y + topOf(h);
       const pinOf = new Map(); // net -> {side, y} of the hub's first pin on it
-      terms.forEach((name, i) => {
+      // Stage 11x-idioms (cluster candidate): an op-amp idiom's unit as the
+      // hub hangs its parts off the sides its art puts the pins on, OUT's
+      // first (a follower's OUT and - share a net: its load goes right),
+      // not off the generic box's halves (lab-led-threshold: the follower's
+      // four loads stood left of it)
+      const unitArt = opts.idiomCluster && idiomUnits.has(h.id) ? boundAnchors(h) : null;
+      const artSide = (name) => { const a = unitArt?.[String(name).toLowerCase()]; return a && (a.side === 'left' || a.side === 'right') ? a : null; };
+      const termOrder = terms.map((name, i) => [name, i]);
+      if (unitArt) termOrder.sort((a, b) => (artSide(b[0])?.side === 'right') - (artSide(a[0])?.side === 'right'));
+      termOrder.forEach(([name, i]) => {
         const netId = findPinNet(nets, h.id, name);
         if (!netId || pinOf.has(netId)) return;
-        const slot = terms.length <= 2 ? {side: i === 0 ? 'left' : 'right', offset: 0} : boxSlot(h, name, i, terms);
+        const slot = artSide(name) ? {side: artSide(name).side, offset: artSide(name).y / PIN_PITCH}
+          : terms.length <= 2 ? {side: i === 0 ? 'left' : 'right', offset: 0} : boxSlot(h, name, i, terms);
         const {side, offset} = slot;
         // A source hub keeps the textbook convention: source on the left,
         // everything to its right. Measured cost against no source rule:
