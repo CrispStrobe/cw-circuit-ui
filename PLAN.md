@@ -24,6 +24,10 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM-DENSITY** (Codex, 2026-12-27). Profile and reduce the cost of
+  dense imports, check the remaining machine and optical routes, and
+  verify saved connectivity. Keep electrical, watch and visual checks.
+
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
   repo). Use them as evidence for conventions, via

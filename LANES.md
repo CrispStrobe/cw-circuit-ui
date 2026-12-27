@@ -1,3 +1,9 @@
+## Dense schematic imports and remaining routes — OPEN 2026-12-27
+
+Codex, branch `schem/dec27-density`. Schematic projection, routing,
+optical paths and related tests, scripts, baselines and documentation.
+Verify saved SVGs, gallery scores, reference drawings and UI behavior.
+
 ## Schematic import connectivity — MERGED #320
 
 KiCad placement, schematic-only fallbacks and independent saved-SVG
