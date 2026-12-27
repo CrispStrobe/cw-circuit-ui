@@ -2157,3 +2157,60 @@ count can move.
 - Layout count: golden-check projects the 10 unit sheets once each (the
   units, as before the boxes); golden-compare projects them as the app
   does (boxes and the units candidate). Exports run the app's projection.
+
+### Stage 11x-idioms (2026-12-27): op-amp idioms seated during placement
+
+Lane: PLAN task 5. The 11t templates move an op-amp stage's parts AFTER
+placement; on a crowded sheet every offset collides (lab-opamp-gain: the
+plain template draws both stages only at the price of a crossing, so the
+cost kept the drawing without either).
+
+- `idiomCluster` (a candidate of its own, tried in projectChosen after the
+  plain templates, on the same bases): with it, an inverting or
+  non-inverting stage is seated in the hub grid as ONE cluster. The unit's
+  slot reaches up over the feedback row (`topOf`: the column packing and
+  the hub's own row leave it free), and the feedback and input / ground
+  resistors take the template's offsets beside the unit (`xShift`) instead
+  of slots of their own; the pendant, divider, upright and drop passes leave
+  them there, and the 11t template then lands at its first offset. A
+  cluster the hub does not reach, or whose resistor is the hub, is drawn the
+  old way; machine sweeps get none.
+- Owner ruling 2026-12-25 kept as a rule of the candidate: it wins a cost
+  tie only if the watch count (backtracks + longPairs) does not rise
+  (lab-opamp-gain's first cluster drawing tied on defects with one more
+  backtrack; the base it now wins on has none more).
+- New idioms (`schematic-idioms.js`): `follower` (OUT tied to -, the
+  signal on +; a unit with + on a supply is an unused section, not a
+  follower; source and load are referred to, not taken) with shape
+  "source left of the unit, load right of it", and `comparator` (no
+  feedback, one input fed by a VCC/GND resistor pair; before `divider`,
+  so it takes the pair) with shape "divider stacked, left of the unit".
+  Templates: a comparator's divider is seated in the cluster beside the
+  input it feeds and drawn by the 11t divider-beside code (unchanged); a
+  follower's mirrored triangle is turned back and a load to a supply rail
+  hangs off OUT on its right (lab-opamp-follower), only in the cluster
+  candidate. `flags.idioms` is not raised by a follower, so follower-only
+  sheets get no plain-template layouts; `flags.opampIdiom` gates the
+  cluster tries.
+
+Measured on the 35 sheets with an op-amp or comparator (the only sheets the
+change can reach) against the master rows (head-11xw drawings):
+- Idiom survey (`scripts/schematic-idioms.mjs --shape` definition): op-amp
+  shape 26 / 34 (76.5 %) -> 32 / 34 (94.1 %) with the 11t idioms
+  (lab-opamp-gain 0/4 -> 4/4, lab-2bit-dac 0/2 -> 2/2); with follower and
+  comparator counted, 41 / 55 (74.5 %) -> 48 / 55 (87.3 %). Corpus shape,
+  by difference (only op-amp sheets move): 409 / 605 (67.6 %) -> 415 / 605
+  (68.6 %); with the new idioms 431 / 626 (68.8 %).
+- Defects 0 -> 0, backtracks 21 -> 21, longPairs 0 -> 0, unitsApart 0 -> 0;
+  no sheet's defect or watch count rose. Layouts 3,413 -> 3,438 (+0.7 %,
+  at most 4 more per op-amp sheet; none elsewhere).
+- Drawings changed: lab-opamp-gain (both stages textbook, the input labels
+  wired), lab-2bit-dac (U1B's feedback over the triangle, U1A.OUT labels
+  gone), lab-log-amp, lab-thermocouple, lab-listening-amp,
+  lab-two-led-monostable (small shifts), lab-opamp-follower (load_b off
+  OUT), 76-multimeter and -flat (baselines: amp1A seated beside the MCU,
+  the P1.0 label pair wired). All looked at.
+- Left: followers whose load is a chain or a three-lead part (lab-crossfade,
+  lab-led-threshold, lab-precision-rectifier, lab-v-to-f,
+  lab-virtual-ground: the load is left of the unit); lab-opamp-blinker's
+  divider and lab-window-comparator's switch (no op-amp template).
