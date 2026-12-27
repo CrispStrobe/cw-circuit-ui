@@ -4,6 +4,39 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX from the terminal (2026-12-27)
+
+- **UI-20** added [bwc wired386](docs/I80386DX-WIRED-LESSON.md#run-a-drawing-from-the-terminal)
+  for all six lessons and saved breadboard wiring. Run a guest with a phase
+  budget, trace the first transfers, send COM1 bytes or keyboard taps, test
+  POST and LPT1, and capture the screen. Swapping POST lines changes the
+  observed byte. Disconnecting ROM D0 on a seated chip stops the boot.
+- Controller shows hard disk controls only for drawings with IDE. Detaching
+  the adapter keeps the image available for undo. File size checks now run
+  before reading media into memory.
+
+## Wired 386DX parallel printer (2026-12-27)
+
+- **UI-20** added the Board #989 LPT1 adapter and printer to both new
+  PC drawings. Controller exposes paper, online, raw export and a boot
+  disk that prints keyboard input. Saved PCs without LPT1 still run.
+- The guest sent nine bytes. Cutting STROBE# produced none. Exchanging
+  PD0 and PD1 changed the header and control bytes on the printer.
+  The editor now bounds work between yields when wiring changes take the
+  PC off its optimized bus path. See the [lesson and CLI check](docs/I80386DX-WIRED-LESSON.md#print-from-the-cga-or-vga-pc).
+
+## Wired 386DX phase controls (2026-12-27)
+
+- **UI-20** added Pause, Resume, single-phase stepping and Next event
+  across the six editor lessons. The first step resets the actual drawn
+  board. A paused run retains its disks and queues input. Stop cancels it,
+  and rewiring or changing the supply invalidates it. A drawing move alone
+  preserves the run. The PC discards elapsed host time on resume.
+- The memory, IRQ0 and COM1 lessons offer the compiled and reference net
+  solvers. Display lessons use the compiled solver. The memory program
+  completed seven instructions in 135 phases with POST 5A on each solver.
+  Both timer runs reached vector 08 and POST 86 in 433 phases.
+
 ## Visible schematic connections (2026-12-27)
 
 - **SCHEM-VISIBLE** restored one wired pair each on pc110, pc117 and

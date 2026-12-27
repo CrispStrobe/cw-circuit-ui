@@ -217,9 +217,21 @@ can use the existing meters and scopes before the P4 extensions.
 - [ ] **UI-20 · BB-PC · W386 milestones.** Follow the existing
   [W386 sequence](https://github.com/CrispStrobe/brickwright/blob/main/docs/TARGET-EMULATOR-PERFORMANCE.md#wired-386dx-breadboard)
   and preserve the [PGA-132 memory and COM1 lessons](../src/model/i80386dx-wired-lesson.js).
-  Retest POST, byte lanes, waits and COM1 echo after rewiring. For W386-08–09
-  verify the IRQ editor integration and test registration, then display PIC,
-  PIT, ISA, DMA, locking and pipelined transfers as each engine feature lands.
+  **Available in the circuit editor** — Step starts at reset or advances
+  one bus phase. Next event advances at most 4,096 phases to a transfer,
+  interrupt, DMA change or halt. Inspect the last 16 manual events, bus
+  waits, CS and EIP, PIT OUT0, PIC requests and service bits, and HLDA
+  when available. Resume clears the trace because batched execution skips
+  intermediate reports. The memory, IRQ0 and COM1 lessons offer both net
+  solvers. The CGA drawing and both PC profiles use compiled wiring.
+  The [LPT1 lesson](I80386DX-WIRED-LESSON.md#print-from-the-cga-or-vga-pc)
+  covers BIOS printing, the status switches, an open strobe and swapped
+  printer data lines on the wired PC.
+  The [wired386 command](I80386DX-WIRED-LESSON.md#run-a-drawing-from-the-terminal)
+  boots saved drawings, checks POST and peripheral bytes, and records the
+  first bus events and final screen for comparisons across wiring edits.
+  **Next** — exercise IRQ7-driven printing, byte lanes, ISA arbitration, LOCK# and pipelining
+  with editable examples and trace checks for W386-08–09.
   **Done when** the editor reproduces ordered ownership transitions and
   identifies a missing acknowledgement for each supported profile. W386-10–12
   require the wired traces for boot and protected mode, followed by reference

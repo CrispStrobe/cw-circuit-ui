@@ -1,5 +1,42 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {disketteGeometry, hardDiskGeometry} from '../model/i80386dx-wired-lesson.js';
 import {createPCKeyboard} from '../model/pc-keyboard.js';
+
+function PrinterPanel({display, de, saveImage, insert}) {
+  const [sheet, setSheet] = useState(null);
+  const preview = useRef(null);
+  React.useLayoutEffect(() => display.onPaper(setSheet), [display]);
+  useEffect(() => {
+    if (preview.current) preview.current.scrollTop = preview.current.scrollHeight;
+  }, [sheet?.total]);
+  if (!sheet) return null;
+  const {online, paper, total, dropped} = sheet;
+  return (
+    <details style={{marginBottom: 4}}>
+      <summary style={{cursor: 'pointer'}}>
+        LPT1 · {de ? 'Drucker' : 'Printer'} · {total} B
+        {!online && ' · Offline'}
+        {!paper && (de ? ' · Papier fehlt' : ' · Out of paper')}
+      </summary>
+      <div style={{display: 'flex', alignItems: 'center', gap: 8, overflowX: 'auto', whiteSpace: 'nowrap'}}>
+        <button type="button" onClick={insert}>{de ? 'Demodiskette einlegen' : 'Insert demo disk'}</button>
+        <label><input type="checkbox" checked={online}
+          onChange={event => display.setPrinter({online: event.target.checked})} /> Online</label>
+        <label><input type="checkbox" checked={paper}
+          onChange={event => display.setPrinter({paper: event.target.checked})} /> {de ? 'Papier' : 'Paper'}</label>
+        <button type="button" disabled={!total} onClick={() => saveImage(display.exportPaper(), 'LPT1.prn')}>
+          {de ? 'Speichern' : 'Save .prn'}
+        </button>
+        <button type="button" disabled={!total} onClick={display.clearPaper}>{de ? 'Leeren' : 'Clear'}</button>
+      </div>
+      {dropped > 0 && <div role="status">{de ? 'Nur die letzten 64 KiB sind gespeichert.' : 'Only the last 64 KiB are retained.'}</div>}
+      {total ? <pre ref={preview} style={{margin: '4px 0', padding: 6, maxHeight: '7em', overflow: 'auto',
+        color: '#202632', background: '#fffdf5'}}>{sheet.preview}</pre> :
+        <div>{de ? 'Demo einlegen, Start drücken und ins Bild klicken. Eingaben werden gedruckt. Esc hält an.' :
+          'Insert the demo disk, press Run and click the screen. Type to print. Esc halts.'}</div>}
+    </details>
+  );
+}
 
 /** The picture which the wired 386DX draws, and the keyboard, mouse and disks of the PC. */
 export function Wired386DXPicture({display, lang, fit = false}) {
@@ -72,6 +109,9 @@ export function Wired386DXPicture({display, lang, fit = false}) {
     const request = {};
     reads.current[drive] = request;
     try {
+      // Reject a wrong-size file before allocating an entire image in the WebView.
+      if (drive === 'diskette') disketteGeometry(file);
+      else hardDiskGeometry(file);
       const image = new Uint8Array(await file.arrayBuffer());
       if (reads.current[drive] !== request) return;
       change(drive, refusal, () => insert(image, file.name));
@@ -112,13 +152,18 @@ export function Wired386DXPicture({display, lang, fit = false}) {
           de ? 'Zum Auswerfen den PC anhalten.' : 'Stop the PC before ejecting.', display.ejectDiskette)}>
           {de ? 'Auswerfen' : 'Eject'}</button>}
         {errors.diskette && <span role="alert">{errors.diskette}</span>}
-        <label>{de ? 'Festplattenabbild ' : 'Hard-disk image '}
-          <input type="file" accept=".img,.ima,.hdd,.raw" onChange={chooseHardDisk} />
-        </label>
-        {hardDisk && <span>{hardDisk}</span>}
-        <button type="button" onClick={saveHardDisk}>{de ? 'Festplatte speichern' : 'Save hard disk'}</button>
-        {errors.hardDisk && <span role="alert">{errors.hardDisk}</span>}
+        {display.installHardDisk && <>
+          <label>{de ? 'Festplattenabbild ' : 'Hard-disk image '}
+            <input type="file" accept=".img,.ima,.hdd,.raw" onChange={chooseHardDisk} />
+          </label>
+          {hardDisk && <span>{hardDisk}</span>}
+          <button type="button" onClick={saveHardDisk}>{de ? 'Festplatte speichern' : 'Save hard disk'}</button>
+          {errors.hardDisk && <span role="alert">{errors.hardDisk}</span>}
+        </>}
       </div>}
+      {display.onPaper && <PrinterPanel display={display} de={de} saveImage={saveImage}
+        insert={() => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
+          'Stop the PC before inserting the demo.', display.insertPrinterDemo)} />}
       {demo && <div style={{marginBottom: 4}}>{de ?
         'VGA-Farbbalken · Start drücken, ins Bild klicken und eine Taste für neue Farben drücken. Esc hält an.' :
         'VGA color bars · Run, click the screen and press a key to change colors. Esc halts.'}</div>}
