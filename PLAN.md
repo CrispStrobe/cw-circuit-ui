@@ -24,6 +24,10 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM-LEADS** (Codex, 2026-12-27). Check saved SVG pin endpoints
+  against the gallery, distinguish relay windings from contacts and
+  catch connections to the wrong lead. Keep the gallery and Q2 gates.
+
 - **UI-20 wired 386DX printer** (Codex, 2026-12-27). Adopt the Board
   LPT1 circuit, connect its paper and status pins to Controller, and
   verify guest printing, media handling and disconnected signals.
