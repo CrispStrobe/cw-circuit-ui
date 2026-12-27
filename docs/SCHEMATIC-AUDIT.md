@@ -1609,3 +1609,36 @@ N 0  O 0  P 0  Q 0  Q2 44  R 0  S 0  T 0  U 0  V 0  W 0  X 8
 
 C (6), Q2 (44) and X (8) are the standing named ratchets. Everything else is
 zero. Corpus gate: **40 tests, 40 pass.**
+
+## Saved SVG readback
+
+Run on individual KiCad 6+ sheets or circuit JSON. Use a fresh private
+directory for each batch. The output contains drawing content.
+
+```sh
+node scripts/check-schematic-exports.mjs "$OUT" test/fixtures/kicad-divider.kicad_sch
+node scripts/schematic-svg-readback.mjs "$OUT"/*.svg
+```
+
+The second command reads only the saved SVG and its adjacent JSON key.
+The key supplies symbol and terminal identities, positions and the expected
+partition. It omits wire geometry and pin net IDs. The reader checks lead
+endpoints, designators and box pin legends. It joins actual spans, T contacts,
+junction dots, label leaders, repeated text and ground glyphs. An unmarked
+X stays separate. Optical arrows carry no current. Missing connected pins,
+splits and shorts fail the check. The reader understands the exporter's
+flat SVG dialect. It does not check CSS, font rendering or every possible
+occlusion. It cannot certify the original KiCad geometry or simulation.
+
+On 58 private reference sheets, the first pass found six supply discrepancies
+among 2,707 connected non-port pins. Repeated references (including
+unannotated parts) collapsed into one component. A regulator's pad order
+also disagreed with its model. Splitting repeated placements and retaining
+incompatible symbols as generic chips restored connections. The final
+drawings matched the imported partitions on 58/58 sheets, 3,364 connected
+non-port pins. Six hand-derived conversion tests fail on the old importer.
+The fallback is deliberate. When a connected pad has no matching terminal,
+or distinct pads on different nets would share a terminal, preserve the
+symbol and report that it has no simulation model. The number of schematic-only
+parts rose from 37 to 115. A higher pin count by itself does not prove a
+better import.
