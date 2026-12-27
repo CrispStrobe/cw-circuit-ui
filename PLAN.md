@@ -27,6 +27,9 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM-IMPORT** (Codex, 2026-12-27). Follow up SVG readback findings
+  in the KiCad schematic importer. Separate reused references, check
+  terminal mappings against actual placed pins and test saved connectivity.
 - **SCHEM-VISIBLE** (Codex, 2026-12-27). Check connectivity in saved SVGs
   independently of pin net IDs, including imported chips and long headers.
   Improve machine wiring on sheets above 60 symbols and visually review

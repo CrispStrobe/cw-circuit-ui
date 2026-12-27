@@ -1,3 +1,9 @@
+## Schematic import connectivity — CLAIMED 2026-12-27
+
+Codex, branch `schem/dec27-kicad`. KiCad schematic import, saved SVG
+connectivity checks, associated tests and docs. Keep distinct units of one
+package together. Check the source pin partition before drawing the sheet.
+
 ## Visible schematic connectivity and machine routes — CLAIMED 2026-12-27
 
 Codex, branch `schem/dec27-visible`. Scope covers schematic projection,
