@@ -40,6 +40,10 @@ start; move it to `HISTORY.md` when it lands.
   repo). Use them as evidence for conventions, via
   `scripts/golden-panel-stats.mjs`.
 
+- **386DX-VGA** (Codex, feat/wired-386dx-vga-pc). Adopt cw-board #986,
+  add a VGA PC lesson alongside the CGA PC and verify boot, display and
+  wiring through the saved Circuit Designer document.
+
 ## Next schematic tasks, in order
 
 Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
