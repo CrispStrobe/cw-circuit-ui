@@ -93,7 +93,28 @@ Embedded hosts pass the engine's `createI80386DXCGARingsROM` as
 needs an engine whose memory wiring check accepts the drawing. Older engine
 revisions lack the card, and the lesson says so.
 
-## PC that boots a diskette or a hard disk
+## Start the VGA PC
+
+Open `/?lesson=386dx-vga` in the standalone designer and press **Run**.
+With no image selected, the `pc-vga-v1` circuit boots an in-memory diskette.
+Its program sets mode 13h and writes eight bands to A000h. Click the
+320 × 200 screen and press a letter to change the colors. Esc halts
+the guest. Run restarts it. Disconnect W/R# on the VGA adapter and try
+again to see a bus fault. Reconnect it to recover.
+
+A diskette takes priority over a supplied hard drive. Stop and choose
+**Eject** to boot the hard drive or return to the demo when the drive
+is still blank. The selector keeps ejected diskettes with their changes
+until you leave the editor. Save modified images before closing it.
+Saving the circuit records wiring and the profile. It does not embed disks.
+
+A host can pass a stable `onWired386DXDisplay` callback to `CircuitDesigner`.
+Render `Wired386DXPicture` with that display and the optional `fit` prop
+in Controller. Remove it when the callback receives `null`. Omitting the
+callback leaves the display in Circuit Designer. Run and Stop stay with
+the circuit. Reopening the display restores the last frame.
+
+## CGA PC and shared drive controls
 
 `/?lesson=386dx-pc` draws a whole PC: 69 parts and about 2,500 wires, with
 640 KB of memory and 2 MB more above 1 MB, an 80387DX coprocessor, two interrupt and two DMA controllers, timer, clock,

@@ -19,6 +19,16 @@ keeps the full per-stage schematic ledger.
   schematic-only part. See the [SVG readback](docs/SCHEMATIC-AUDIT.md#saved-svg-readback)
   for what was measured and how to repeat it.
 
+## Wired VGA PC (2026-12-27)
+
+- Adopted cw-board #986 for the editable VGA PC alongside the existing
+  CGA PC. A guest boot sector draws eight bands and reads the keyboard.
+  A saved circuit boots again and cutting W/R# faults the guest.
+- Hosts can put the display in Controller. The screen restores its last
+  frame on remount and releases keys and mouse buttons when detached.
+  Diskette eject preserves edits. Restarting keeps user media and skips
+  the untouched placeholder hard drive on the VGA PC.
+
 ## Schematic connections and validation (2026-12-26)
 
 - **SCHEM-PARITY** uses the full circuit connections in the panel, image
