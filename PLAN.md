@@ -24,6 +24,9 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **UI-20 wired 386DX CLI** (Codex, 2026-12-27). Run and inspect
+  saved lesson wiring and guest I/O with bounded phases in bwc.
+
 - **UI-20 wired 386DX printer** (Codex, 2026-12-27). Adopt the Board
   LPT1 circuit, connect its paper and status pins to Controller, and
   verify guest printing, media handling and disconnected signals.
