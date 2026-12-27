@@ -2053,7 +2053,10 @@ count can move.
   text alone (copper, T joins, labels by text, ports) and compares the
   partition with resolvedNets: an lm324 sheet and a 74hc00 sheet in-repo,
   lab-2bit-dac and pc93 from the corpus. Run locally on all ten corpus
-  sheets below: no merged, no dropped connection.
+  sheets below: no merged, no dropped connection (pc114: the app keeps
+  the 74hc86 boxes there, so its exports are boxes). golden-check
+  `--mutate` on the ten redrawn goldens: rotate-symbol, short,
+  move-wire-end, drop-junction 10 / 10 caught, relabel 4 / 4.
 - Goldens: the 10 with multi-unit chips are redrawn per unit
   (lab-led-light-sensor, lab-led-threshold, lab-2bit-dac, lab-motor-speed,
   pc90, pc93, lab-nand-code-lock, z80-bench, eater6502-blink, pc114).
