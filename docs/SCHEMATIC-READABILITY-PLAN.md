@@ -1413,7 +1413,7 @@ Later in 11r/11s (each checked on the sheets it touches, 0 worse):
   continuing the feedback row; a mirrored triangle is turned back. The
   group tries ten offsets; on crowded sheets all collide (PLAN task 5).
 - The goldens (drawn with whole chips) and both exporters (one component
-  per part) project with `noUnits`.
+  per part) project with `noUnits` (lifted in 11x-units-export).
 - 73 sheets with multi-unit chips or op-amps against the 11r gate rows:
   defects 81 -> 63, label pairs 51 -> 33, 0 worse, 7 better (pc109 7 -> 1,
   pc106 5 -> 1, pc110 10 -> 6); part of that is 11s.
@@ -2032,3 +2032,44 @@ rejects that comparison. Failure controls include bad JSON, an absent
 sheet, duplicate results, missing goldens and a failing command that
 prints a convincing success summary. Review O3 agreement and visual
 changes separately when changing layout.
+
+### Stage 11x-units-export (2026-12-27): multi-unit chips in the exporters and goldens
+
+No layout change (`schematic-projection.js` untouched); no sheet's defect
+count can move.
+- Exporters draw what the app draws: `noUnits` dropped in
+  `exporters/circuitikz.js` and `exporters/circuit-json.js`. circuitikz
+  draws an op-amp (a unit or a whole single op-amp) as an `op amp` node and
+  a gate as an `american <and|nand|or|nor|xor|not> port`, turned to its
+  output pin and mirrored when its first input lies on the other side, one
+  stub from each projected pin to its node anchor (so the projection's
+  wires land exactly) and the chip's terminal name at each unit pin; the
+  rest box `U1P` stays a labelled box. Circuit JSON keeps one
+  source_component per chip with all its ports and emits one
+  schematic_component per unit pointing at it; label leaders are now
+  exported as traces (a label's anchor floated 13 px off its pin, so the
+  drawing read back as split nets).
+- `test/units-export.test.js` reads both exports back from the exported
+  text alone (copper, T joins, labels by text, ports) and compares the
+  partition with resolvedNets: an lm324 sheet and a 74hc00 sheet in-repo,
+  lab-2bit-dac and pc93 from the corpus. Run locally on all ten corpus
+  sheets below: no merged, no dropped connection.
+- Goldens: the 10 with multi-unit chips are redrawn per unit
+  (lab-led-light-sensor, lab-led-threshold, lab-2bit-dac, lab-motor-speed,
+  pc90, pc93, lab-nand-code-lock, z80-bench, eater6502-blink, pc114).
+  Unit symbols carry `part` and `unit`; README documents it. golden-check
+  takes the unit pins from a projection that splits every such chip
+  (`splitUnits` -> projectSchematic -> `restoreUnits`), whatever the
+  app's cost picks: 50 / 50 electrically equivalent. golden-compare
+  measures the app's own drawing (`loadCircuit(f, {app: true})`) and pairs
+  a golden unit with the app symbol drawing the same chip terminal (two
+  units of one app box are no h/v pair).
+- O3 on the ten redrawn sheets, sum of per-sheet scores: master
+  (old goldens against the noUnits drawing) 7.073; old goldens against the
+  app's actual drawing 6.931; redrawn goldens against it 7.013. Mean over
+  the 50: 75 -> 75 (exactly -0.12 pt against master's noUnits measurement,
+  +0.16 pt like for like; the -0.28 pt is the app's drawing on these
+  sheets, which master did not measure).
+- Layout count: golden-check projects the 10 unit sheets once each (the
+  units, as before the boxes); golden-compare projects them as the app
+  does (boxes and the units candidate). Exports run the app's projection.

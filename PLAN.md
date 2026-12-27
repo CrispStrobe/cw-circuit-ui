@@ -65,8 +65,11 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
      stands apart from its units (`unitsApart`); a patch that seats it by
      its first unit is in the lab (`unitsNear`: pc110 reads better, but
      costs a defect on pc110's units drawing and two on pc109).
-   - The goldens and both exporters still draw whole chips (`noUnits`);
-     redraw the 10 goldens with multi-unit chips per unit, then drop it there.
+   - Done (11x-units-export): both exporters and the goldens draw units.
+     circuitikz draws op-amps / gates as `op amp` / logic-port nodes, Circuit
+     JSON one schematic_component per unit on the chip's source_component;
+     the 10 goldens with such chips are redrawn per unit and golden-check
+     projects them per unit. Open: golden-panel-stats still pairs by id.
 5. **Op-amp idioms: seat them during placement.** The inverting /
    non-inverting templates (11t) work where there is room (lab-opamp-gain
    u1A); on a crowded sheet every offset collides (its u1B). Seat an

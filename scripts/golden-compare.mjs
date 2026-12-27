@@ -65,7 +65,8 @@ export function compareGolden(golden, examples) {
 
   // h / v: pairs of drawn golden symbols joined by a signal net, each
   // against the app's symbol drawing the same terminal (a golden unit
-  // against the app's chip box when the app keeps the box)
+  // against the app's chip box when the app keeps the box; two units of
+  // one box are no pair there)
   const pairs = new Map();
   for (const [netId, ts] of netParts) {
     if (supply.has(netId)) continue;
@@ -78,6 +79,8 @@ export function compareGolden(golden, examples) {
     }
   }
   for (const [key, [pa_, pb_]] of pairs) {
+    // two golden units the app draws as one chip box: no relative position
+    if (pa_ === pb_) continue;
     const [a, b] = key.split('|');
     const ga = G.get(a), gb = G.get(b), pa = P.get(pa_), pb = P.get(pb_);
     count('h', sgn(gb.x - ga.x) === sgn(pb.x - pa.x), key);

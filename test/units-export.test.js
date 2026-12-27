@@ -251,3 +251,22 @@ for (const [name, make, chip, units] of [['op-amp', OPAMP, 'U1', 4], ['74xx', GA
     for (const l of ['u1A', 'u1B']) assert.ok(labels.includes(l), `designator ${l}`);
   });
 }
+
+// The same read-back on corpus sheets (skipped without the corpus): an
+// op-amp summer with grounded followers, and NOT/AND/OR built from NANDs.
+import { existsSync } from 'node:fs';
+import { corpusRoots } from './corpus-root.mjs';
+for (const sheet of ['lab-2bit-dac/circuit.json', 'pc93-nand-is-universal/circuit.json']) {
+  test(`corpus ${sheet}: circuitikz and Circuit JSON per unit read back as the circuit`, (t) => {
+    const root = corpusRoots(here).find(r => existsSync(path.join(r, sheet)));
+    if (!root) { t.skip('corpus absent'); return; }
+    const make = () => load(JSON.parse(readFileSync(path.join(root, sheet), 'utf8')));
+    const tikz = checkTikz(make());
+    assert.deepEqual(tikz.merged, [], 'circuitikz: no merged connection');
+    assert.deepEqual(tikz.split, [], 'circuitikz: no dropped connection');
+    const cj = checkCircuitJson(make());
+    assert.deepEqual(cj.merged, [], 'Circuit JSON: no merged connection');
+    assert.deepEqual(cj.split, [], 'Circuit JSON: no dropped connection');
+    assert.ok(cj.report.schematic.units >= 2);
+  });
+}
