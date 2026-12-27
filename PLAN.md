@@ -10,7 +10,8 @@ start; move it to `HISTORY.md` when it lands.
 
 - **Schematics** on 2,547 corpus sheets have 13 readability defects
   (11 broken pairs, two crossings), all fixable. 2,540 sheets are clear.
-  The full gate on `c06cfa4c` passed the truth audit with the same Q2
+  The full gate on `255dab07` checked 48,285 connected pins in exported
+  SVGs across the gallery. It passed the truth audit with the same Q2
   census (89 leads on 71 sheets) and all 50 electrical comparisons.
   O3 agreement was 75%. The floor comparison counted two defects on the
   generated drawings and 40 on the hand drawings. The #322 survey with
@@ -29,7 +30,8 @@ start; move it to `HISTORY.md` when it lands.
   verify guest printing, media handling and disconnected signals.
 
 - **SCHEM-DENSITY** (Codex, 2026-12-27). Profile and reduce the cost of
-  dense imports, check the remaining machine and optical routes, and
+  dense imports (#326 merged, host packaging pending). Check the
+  packaged drawings for both machine and optical routes and
   verify saved connectivity. Keep electrical, watch and visual checks.
 
 - **UI-20 wired 386DX phase controls** (Codex, 2026-12-27). Add pause,
@@ -44,12 +46,6 @@ start; move it to `HISTORY.md` when it lands.
 
 - **UI-20 wired 386DX CLI** (Codex, 2026-12-27). Run and inspect
   saved lesson wiring and guest I/O with bounded phases in bwc.
-
-- **SCHEM-LEADS** (Codex, 2026-12-27). Check saved SVG pin endpoints
-  against the gallery, distinguish relay windings from contacts and
-  catch connections to the wrong lead. Keep the gallery and Q2 gates.
-  Diagnose the browser gate timeout in the shared aperture scenario.
-  Cover acquisition, replay and release with the existing time limits.
 
 ## Next schematic tasks, in order
 

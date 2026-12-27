@@ -6,6 +6,10 @@ keeps the full per-stage schematic ledger.
 
 ## Visible schematic connections (2026-12-27)
 
+- **SCHEM-LEADS** (#327) connects the winding and switch contacts by
+  name on relays with one open throw. The existing five-terminal layout
+  is preserved. The full gallery gate now checks the
+  [serialized SVG](docs/SCHEMATIC-AUDIT.md#saved-svg-readback) independently.
 - **SCHEM-DENSITY** (#326) shows a worker preview during slow layouts
   and reserves downloads and reports for the final drawing. It reuses
   identical routing work, separates the two light paths on
