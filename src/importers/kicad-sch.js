@@ -46,6 +46,7 @@
  * @module
  */
 
+import { engineTerminals } from '../engine.js';
 import { parseSexpr, findAll, findOne } from './sexpr.js';
 import {
   NetSolver, placePin, mapKicadSymbol, terminalFor, makeId, wiresFromNets,
@@ -122,7 +123,8 @@ function libPins(symNode) {
  *   placements: Array<{ref:string, libId:string, value:string, isPower:boolean,
  *                      unit:number,
  *                      pins:Array<{num:string,name:string,type:string,x:number,y:number}>}>,
- *   net: NetSolver, live: Set<string>,
+ *   net: NetSolver, live: Set<string>, sharedSites: Set<string>,
+ *   renamed: Array<{original:string, ref:string}>,
  *   sheets: number, sheetDefs: Array, globalSignals: Array,
  *   hierarchicalSignals: Array, buses: number, labels: number, noConnects: number
  * }}
@@ -174,8 +176,13 @@ export function resolveKicadSch(text) {
   // one part (U1A, U1B) and must stay one part, or the engine sees two chips
   // and the net that joined them becomes a wire from a part to itself.
   const placements = new Map();
+  const pinSites = new Set(), sharedSites = new Set();
+  const instances = findAll(tree, 'symbol');
+  const reserved = new Set(instances.map(inst => propOf(inst, 'Reference')));
+  const units = new Map(), nextSuffix = new Map();
+  const renamed = [];
   let anon = 0;
-  for (const inst of findAll(tree, 'symbol')) {
+  for (const inst of instances) {
     const libIdNode = findOne(inst, 'lib_id');
     if (!libIdNode) continue;                      // a lib_symbols entry, not a placement
     const libId = String(libIdNode[1]);
@@ -186,7 +193,20 @@ export function resolveKicadSch(text) {
     const unitNode = findOne(inst, 'unit');
     const unit = unitNode ? Number(unitNode[1]) : 1;
     const def = lib.get(libId) || { pins: [], isPower: false };
-    const ref = propOf(inst, 'Reference') || `U?${++anon}`;
+    const original = propOf(inst, 'Reference') || `U?${++anon}`;
+    let ref = original;
+    // A reference identifies a package only when annotated. Even an
+    // annotated reference cannot have the same unit twice. Coalescing
+    // those placements lets a single model pin short unrelated nets.
+    const first = placements.get(ref);
+    if (first && (ref.includes('?') || first.libId !== libId || units.get(ref).has(unit))) {
+      let i = nextSuffix.get(original) ?? 2;
+      do { ref = `${original}_${i++}`; } while (reserved.has(ref) || placements.has(ref));
+      nextSuffix.set(original, i);
+      renamed.push({original, ref});
+    }
+    if (!units.has(ref)) units.set(ref, new Set());
+    units.get(ref).add(unit);
     const value = propOf(inst, 'Value') || '';
     const symName = libId.includes(':') ? libId.slice(libId.indexOf(':') + 1) : libId;
 
@@ -234,6 +254,9 @@ export function resolveKicadSch(text) {
     for (const p of def.pins) {
       if (p.unit !== 0 && p.unit !== unit) continue;
       const [x, y] = placePin(p.x, p.y, at);
+      const site = ptKey(x, y);
+      if (pinSites.has(site)) sharedSites.add(site);
+      pinSites.add(site);
       rec.pins.push({ num: p.num, name: p.name, type: p.type, x, y });
       net.addPoint(x, y);
       // Per PIN, never per symbol: a chip with hidden VCC and GND pins drives
@@ -294,7 +317,7 @@ export function resolveKicadSch(text) {
 
   return {
     ok: true,
-    placements: [...placements.values()],
+    placements: [...placements.values()], renamed, sharedSites,
     net,
     live,
     sheets: sheetDefs.length,
@@ -418,28 +441,64 @@ function withGenericPins(hit, pl) {
   return { ...hit, params: { ...hit.params, pins } };
 }
 
-/**
- * The fallback for a symbol no mapping rule knows: a schematic-only generic
- * chip from the placed symbol's own pins (see genericChipFor). Recorded in
- * `generic`, not `unmapped`: the part is on the board, only not simulated.
- */
-function genericHitter(generic, warnings) {
-  return (pl, ref) => {
-    if (kicadSymbolKnown(pl.libId, pl.isPower)) return null;
+// A plausible kind is insufficient if it rewires the drawing. In particular
+// library regulators vary in pad order, and two units of a dual op amp can
+// both map to the ideal model's single output.
+function pinConflict(hit, pl, {net, live, sharedSites}) {
+  if (hit.pinIsTerminal) return null; // explicit terminal names from our own exporter
+  const logic = hit.byName && /^74hc\d+$/.test(hit.kind);
+  // Headers have one pin per position. The engine's fixed eight-pin
+  // default cannot tell us whether the importer has a home for pin 40.
+  const known = hit.terminals ?? (hit.kind === 'header' ? null : engineTerminals(hit.kind, hit.params));
+  if (logic && !known) return `no terminal model for ${hit.kind}`;
+  const occupied = new Map();
+  for (const p of pl.pins) {
+    const term = terminalFor(hit, p.num, p.name, p.type);
+    const root = net.netAt(p.x, p.y);
+    // Include directly abutting pins even when there is no wire or label.
+    if ((!term || (known && !known.includes(term))) &&
+        (logic || live.has(root) || sharedSites.has(ptKey(p.x, p.y)))) {
+      return `pin ${p.num} does not match ${hit.kind}`;
+    }
+    if (hit.kind === 'vreg' || hit.kind === 'lm7805') {
+      const named = hit.pins[p.name.toUpperCase()];
+      if (!term || (named && named !== term)) return 'regulator pinout differs from the model';
+    }
+    if (!term) continue;
+    const previous = occupied.get(term);
+    if (previous && previous.num !== p.num && previous.root !== root) return `distinct nets would share ${term}`;
+    occupied.set(term, {num: p.num, root});
+  }
+  return null;
+}
+
+function placementMapper(generic, warnings) {
+  return (pl, ref, resolved) => {
+    const hit = withGenericPins(mapKicadSymbol(pl.libId, pl.value, pl.isPower), pl);
+    const reason = hit ? pinConflict(hit, pl, resolved) : 'no model';
+    if (!reason) return hit;
+    // A known part with a refused value (e.g. a waveform) stays unmapped.
+    if (!hit && kicadSymbolKnown(pl.libId, pl.isPower)) return null;
     const g = genericChipFor(pl.pins);
     if (!g) return null;
     generic.push({ ref, value: pl.value, libsource: pl.libId });
-    warnings.push(`${ref} (${pl.libId}${pl.value ? ` = ${pl.value}` : ''}): no model; `
+    warnings.push(`${ref} (${pl.libId}${pl.value ? ` = ${pl.value}` : ''}): ${reason}; `
       + `imported as a generic chip with its ${g.params.pins.length} pins -- drawn and exported, not simulated`);
     return { kind: g.kind, params: { ...g.params, symbol: pl.libId },
       pins: Object.fromEntries(g.terminalOf), terminals: g.params.pins.map(p => p.t) };
   };
 }
 
+function reportRenames(resolved, warnings) {
+  for (const {original, ref} of resolved.renamed) {
+    warnings.push(`Repeated reference ${original} placed separately as ${ref}. Check the source annotation.`);
+  }
+}
+
 /** Import one root plus explicitly supplied direct children. */
 function importKicadHierarchy(text, opts) {
   const warnings = []; const losses = []; const unmapped = []; const ignored = []; const parts = [];
-  const generic = []; const genericHit = genericHitter(generic, warnings);
+  const generic = []; const mapPlacement = placementMapper(generic, warnings);
   const supplied = suppliedFiles(opts);
   const rootName = String(opts.rootName || '<root>');
   const root = resolveKicadSch(text);
@@ -540,6 +599,7 @@ function importKicadHierarchy(text, opts) {
   sheets.forEach((sheet, sheetIndex) => {
     const resolved = sheet.resolved;
     buses += resolved.buses; noConnects += resolved.noConnects;
+    reportRenames(resolved, warnings);
     for (const placement of resolved.placements) {
       const name = placement.libId.includes(':')
         ? placement.libId.slice(placement.libId.indexOf(':') + 1) : placement.libId;
@@ -550,8 +610,7 @@ function importKicadHierarchy(text, opts) {
         ignored.push({ ref: scopedRef, libsource: placement.libId });
         continue;
       }
-      const hit = withGenericPins(mapKicadSymbol(placement.libId, placement.value, placement.isPower), placement)
-        || genericHit(placement, scopedRef);
+      const hit = mapPlacement(placement, scopedRef, resolved);
       if (!hit) {
         unmapped.push({ ref: scopedRef, value: placement.value, libsource: placement.libId });
         warnings.push(`Unmapped component: ${scopedRef} (${placement.libId}`
@@ -608,7 +667,7 @@ export function importKicadSch(text, opts = {}) {
   const warnings = [];
   const unmapped = [];
   const generic = [];
-  const genericHit = genericHitter(generic, warnings);
+  const mapPlacement = placementMapper(generic, warnings);
   const ignored = [];
   const parts = [];
 
@@ -619,11 +678,12 @@ export function importKicadSch(text, opts = {}) {
   const byNet = new Map();
   let attached = 0; let floating = 0; let pinCount = 0;
 
+  reportRenames(r, warnings);
   for (const pl of r.placements) {
     const name = pl.libId.includes(':') ? pl.libId.slice(pl.libId.indexOf(':') + 1) : pl.libId;
     if (NON_ELECTRICAL.test(name)) { ignored.push({ ref: pl.ref, libsource: pl.libId }); continue; }
 
-    const hit = withGenericPins(mapKicadSymbol(pl.libId, pl.value, pl.isPower), pl) || genericHit(pl, pl.ref);
+    const hit = mapPlacement(pl, pl.ref, r);
     if (!hit) {
       unmapped.push({ ref: pl.ref, value: pl.value, libsource: pl.libId });
       warnings.push(`Unmapped component: ${pl.ref} (${pl.libId}${pl.value ? ` = ${pl.value}` : ''})`);
