@@ -2701,9 +2701,10 @@ sentinels up to 60 symbols worse 0, defects 4 -> 3 (lab-astable-tone 1 ->
 0, one of the last defects), backtracks 12 -> 8, no watch count rises,
 layouts 3,170 -> 3,194; the 35 flagged sheets of the 952 up to 60 symbols
 worse 0, defects 1 -> 0, backtracks 13 -> 8, longPairs 0 -> 0, no watch
-count rises, layouts 2,397 -> 2,523. The candidate wins on 9 of them
+count rises, layouts 2,397 -> 2,523. The candidate wins on 8 of them
 (lab-motorboat, lab-astable-tone, lab-noise-drum, lab-noise-hiss,
 lab-ce-vs-follower, lab-diff-pair, lab-transistor-flip-flop,
-lab-touch-paper and the sentinel lab-astable-tone); the SVG readback
+lab-touch-paper; lab-astable-tone and lab-diff-pair are also
+sentinels); the SVG readback
 (`analyse`) of every winner has no svgErrors and every coordinate is a
 whole number.
