@@ -187,6 +187,11 @@ function Wired386DXStatus({lesson, lang}) {
         {(running || paused) && <button type="button" onClick={() => setRunning(false)}>
           {de ? 'Stopp' : 'Stop'}
         </button>}
+        {!running && !paused && lesson.setClocked && <select aria-label={de ? 'Busausführung' : 'Bus execution'}
+          value={lesson.clocked ? 'clocked' : 'wired'} onChange={event => lesson.setClocked(event.target.value === 'clocked')}>
+          <option value="wired">{de ? 'Verdrahtet · beschleunigt' : 'Wired · accelerated'}</option>
+          <option value="clocked">{de ? 'Verdrahtet · phasenweise' : 'Wired · clock-stepped'}</option>
+        </select>}
         {setSolver && !running && !paused && <select aria-label={de ? 'Netzberechnung' : 'Circuit solver'}
           value={netBackend} onChange={event => setSolver(event.target.value)}>
           <option value="compiled">{de ? 'Kompiliert' : 'Compiled'}</option>

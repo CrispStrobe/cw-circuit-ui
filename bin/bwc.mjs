@@ -206,8 +206,8 @@ if (couplingKeys.some(key=>Object.hasOwn(opts,key))) {
 const usage = () => {
   console.log('bwc — circuit workshop CLI\n'
     + '  bwc info    <file>\n'
-    + '  bwc wired386 <lesson|drawing.json> [--save drawing.json] [--phases n] [--trace n] [--solver compiled|reference]\n'
-    + '              [--serial text] [--diskette raw.img | --boot-asm boot.asm | --printer-demo | --printer-irq7] [--hard-disk raw.img]\n'
+    + '  bwc wired386 <lesson|drawing.json> [--save drawing.json] [--phases n] [--trace n] [--solver compiled|reference] [--mode wired|clocked]\n'
+    + '              [--serial text] [--diskette raw.img | --boot-asm boot.asm | --printer-demo | --printer-irq7 | --network-demo] [--hard-disk raw.img]\n'
     + '              [--keys KeyA,Enter,Escape] [--key-phase n] [--frame out.ppm] [--expect-post 0x5a] [--printer online|offline|empty] [--expect-print text]\n'
     + '              lessons: memory-v1, com1-echo-v1, timer-irq-v1, cga-rings-v1, pc-v1, pc-vga-v1\n'
     + '  bwc op      <file> [--kcl [--json]] [--derive-junctions]\n'
@@ -324,7 +324,8 @@ switch (cmd) {
       if (positional.length !== 1) die('wired386 needs one lesson name or drawing.json');
       const engine = await import(join(engineDir(), 'src/experimental/i80386dx-memory-board.js'));
       const assembler = opts['boot-asm'] ? await import(join(engineDir(), 'src/i8086-asm.js')) : null;
-      const result = wired386.runWired386(file, opts, engine, assembler?.assembleRaw);
+      const network = opts['network-demo'] ? await import('../src/model/i80386dx-network.js') : undefined;
+      const result = wired386.runWired386(file, opts, engine, assembler?.assembleRaw, network);
       console.log(JSON.stringify(result));
       if (result.errors?.length) process.exitCode = 1;
     } catch (error) { die(error.message); }

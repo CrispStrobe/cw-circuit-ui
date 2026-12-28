@@ -8,10 +8,10 @@ import {
 } from '../src/model/i80386dx-wired-lesson.js';
 
 const profiles = [WIRED_386DX_MEMORY, WIRED_386DX_COM1, WIRED_386DX_IRQ, WIRED_386DX_CGA, WIRED_386DX_PC, WIRED_386DX_VGA_PC];
-const diskSources = ['diskette', 'boot-asm', 'printer-demo', 'printer-irq7'];
-export const wired386Switches = ['printer-demo', 'printer-irq7'];
+const diskSources = ['diskette', 'boot-asm', 'printer-demo', 'printer-irq7', 'network-demo'];
+export const wired386Switches = ['printer-demo', 'printer-irq7', 'network-demo'];
 const pcFlags = [...diskSources, 'printer', 'hard-disk', 'keys', 'key-phase', 'expect-print'];
-export const wired386Options = [...pcFlags, 'save', 'phases', 'trace', 'solver', 'serial', 'frame', 'expect-post'];
+export const wired386Options = [...pcFlags, 'mode', 'save', 'phases', 'trace', 'solver', 'serial', 'frame', 'expect-post'];
 
 function number(value, name, max, min = 1) {
   if (!/^\d+$/.test(value) || Number(value) < min || Number(value) > max) {
@@ -51,7 +51,7 @@ function assembleDisk(file, assembleRaw) {
   return createBootDiskette(assembleRaw(source, 0x7c00));
 }
 
-export function runWired386(source, opts, engine, assembleRaw) {
+export function runWired386(source, opts, engine, assembleRaw, network) {
   for (const key of Object.keys(opts)) {
     if (!wired386Options.includes(key)) throw new Error('Unknown wired386 option --' + key);
     if (!wired386Switches.includes(key) && ((!opts[key] && key !== 'expect-print') || opts[key].startsWith('--'))) throw new Error('--' + key + ' needs a value');
@@ -60,7 +60,7 @@ export function runWired386(source, opts, engine, assembleRaw) {
   const stock = profiles.includes(source);
   // Preserve all seats, jumpers and board endpoints. Importing as a generic
   // netlist or rebuilding the lesson by name would discard the user's edits.
-  const doc = stock ? createI80386DXLesson(make, {profile: source}) :
+  const doc = stock ? createI80386DXLesson(make, {profile: source, network: !!opts['network-demo']}) :
     JSON.parse(new TextDecoder().decode(read(source)));
   if (!Array.isArray(doc?.parts) || !Array.isArray(doc.wires)) throw new Error('Expected a saved 386DX drawing');
   const profile = wired386DXProfile(doc.parts);
@@ -82,6 +82,8 @@ export function runWired386(source, opts, engine, assembleRaw) {
   const irq7 = opts['printer-irq7'];
   if (opts.printer && !['online', 'offline', 'empty'].includes(opts.printer)) throw new Error('--printer needs online, offline or empty');
   if ((opts.printer || irq7 || opts['printer-demo'] || opts['expect-print'] !== undefined) && !printer) throw new Error('The PC has no wired printer');
+  const mode = opts.mode ?? 'wired';
+  if (!['wired', 'clocked'].includes(mode)) throw new Error('--mode needs wired or clocked for circuit drawings');
   const solver = opts.solver ?? 'compiled';
   if (!['compiled', 'reference'].includes(solver) || (video && solver !== 'compiled')) {
     throw new Error('Choose compiled or reference for a short lesson. Video requires compiled wiring.');
@@ -112,7 +114,7 @@ export function runWired386(source, opts, engine, assembleRaw) {
     netBackend: solver, createCircuitBoard: engine.createI80386DXCircuitBoard,
     createEchoROM: engine.createI80386DXCOM1EchoROM, createInterruptROM: engine.createI80386DXTimerInterruptROM,
     createCGAROM: engine.createI80386DXCGARingsROM,
-    diskette: irq7 ? createIRQ7Diskette() : opts['boot-asm'] ? assembleDisk(opts['boot-asm'], assembleRaw) :
+    diskette: opts['network-demo'] ? network.createNetworkDiskette() : irq7 ? createIRQ7Diskette() : opts['boot-asm'] ? assembleDisk(opts['boot-asm'], assembleRaw) :
       opts['printer-demo'] ? createPrinterDiskette() : opts.diskette ? read(opts.diskette, disketteGeometry) : undefined,
     hardDisk: opts['hard-disk'] ? read(opts['hard-disk'], hardDiskGeometry) : undefined
   });
@@ -120,6 +122,9 @@ export function runWired386(source, opts, engine, assembleRaw) {
   if (opts.printer && !board.setPrinter({online: opts.printer !== 'offline', paper: opts.printer !== 'empty'})) {
     throw new Error('Unable to set printer switches');
   }
+  let ethernet;
+  if (opts['network-demo'] && !board.networkCard) throw new Error('The saved drawing needs a wired NE2000');
+  const link = opts['network-demo'] && network.connectWired386DXNetwork(board.networkCard, value => { ethernet = value; });
   let state = board.snapshot();
   let sent = 0, status = 'limit';
   const serial = [], printed = [], trace = [], errors = [];
@@ -135,6 +140,8 @@ export function runWired386(source, opts, engine, assembleRaw) {
       const event = board.runUntilEvent(Math.min(4096, budget));
       state = event.state;
       if (event.reason !== 'budget') trace.push({phase: state.phases, reason: event.reason, transfer: event.transfer});
+    } else if (mode === 'clocked') {
+      state = board.runUntilEvent(Math.min(4096, budget), {stopOnBus: false}).state;
     } else state = board.runPhases(budget);
     for (const byte of board.drainSerial()) serial.push(byte);
     if (printer) for (const byte of board.drainPrinter()) printed.push(byte);
@@ -151,6 +158,11 @@ export function runWired386(source, opts, engine, assembleRaw) {
     }
     if (state.phases <= before) throw new Error('The wired clock did not advance');
   }
+  if (link) {
+    link.update(false);
+    link.close();
+    if (status === 'halted' && !opts['expect-post'] && state.postByte !== 0x6e) errors.push('NE2000 did not receive the local reply');
+  }
   if (!opts.phases && status === 'limit') errors.push('Phase limit reached');
   if (scans.length) errors.push('Keyboard input still pending');
   if (input.length && !input.equals(Buffer.from(serial))) errors.push('COM1 echo mismatch');
@@ -161,6 +173,6 @@ export function runWired386(source, opts, engine, assembleRaw) {
   if (line !== undefined && !Buffer.from(line).equals(Buffer.from(printed))) errors.push('LPT1 output mismatch');
   if (post !== undefined && Number(post) !== state.postByte) errors.push('POST byte mismatch');
   const {cs, eip, retired, interruptCount, lastVector} = state.cpu;
-  return {...info, solver, status, phases: state.phases, postByte: state.postByte, cs, eip, retired, interruptCount, lastVector,
-    serial, printed, trace, frame: video ? frameInfo(board.renderDisplay(), opts.frame) : null, errors};
+  return {...info, solver, mode, status, phases: state.phases, postByte: state.postByte, cs, eip, retired, interruptCount, lastVector,
+    serial, printed, trace, ...(ethernet && {ethernet}), frame: video ? frameInfo(board.renderDisplay(), opts.frame) : null, errors};
 }

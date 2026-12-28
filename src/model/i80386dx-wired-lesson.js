@@ -23,6 +23,11 @@ export function hasWired386DXPrinter(parts) {
     part.params.pins.includes('strobe_n'));
 }
 
+export function hasWired386DXNetwork(parts) {
+  return parts.some(part => part.kind === WIRED_386DX_FIXTURE &&
+    (part.params?.role === 'lan' || part.params?.pins?.includes('lan_irq')));
+}
+
 export function wired386DXProfile(parts) {
   return parts.find(part => part?.kind === 'i80386dx_pga')?.params?.wired386dx ?? WIRED_386DX_MEMORY;
 }
@@ -69,7 +74,7 @@ const PC_LABELS = {
   a20_gate: 'A20 gate', a20_port: 'Port 92h', data_pullups: 'Data pull-ups', ide: 'Hard disk', dma: 'DMA bus', fdc: 'Floppy controller', fdc_dma: 'Floppy DMA', isa_dma: '8237 DMA controller',
   isa_dma_page: 'DMA page latch', dma_secondary: 'Second 8237', dma_secondary_page: 'Second DMA page latch',
   npx: '80387DX coprocessor', npx_port: 'Coprocessor port', pic_secondary: 'Second 8259', port_b: 'Port 61h', reset_port: 'Keyboard controller', rtc: 'Clock and CMOS',
-  lpt: 'LPT1 · 378h', printer: 'Parallel printer',
+  lpt: 'LPT1 · 378h', printer: 'Parallel printer', lan: 'NE2000 · 300h · IRQ3',
   refresh_toggle: 'Refresh toggle', speaker: 'Speaker'
 };
 
@@ -118,9 +123,12 @@ function lessonPart({id, terminals}, profile) {
   throw new Error(`Unknown 386DX lesson part "${id}"`);
 }
 
-export function createI80386DXLesson(createBoard, {profile = WIRED_386DX_MEMORY, printer = true} = {}) {
+export function createI80386DXLesson(createBoard, {profile = WIRED_386DX_MEMORY, printer = true, network = false} = {}) {
   const options = boardOptions(profile);
-  if (isWired386DXPCProfile(profile)) options.printer = printer;
+  if (isWired386DXPCProfile(profile)) {
+    options.printer = printer;
+    if (network) options.network = true;
+  }
   const runner = createBoard({enabled: true, cpuPackage: 'pga132', ...options});
   if (typeof runner.describeTopology !== 'function') throw new Error('The board lacks the 386DX topology interface');
   const {parts, wires} = runner.describeTopology();
@@ -136,6 +144,9 @@ export function createI80386DXLesson(createBoard, {profile = WIRED_386DX_MEMORY,
   }
   if (profile === WIRED_386DX_VGA_PC && (!parts.some(part => part.id === 'vga') || parts.some(part => part.id === 'cga'))) {
     throw new Error('The board lacks the 386DX VGA topology');
+  }
+  if (options.network && !parts.some(part => part.id === 'lan')) {
+    throw new Error('The board lacks the 386DX NE2000 topology');
   }
   const drawnParts = parts.map(part => lessonPart(part, profile));
   if (isWired386DXPCProfile(profile)) placePCParts(drawnParts);
@@ -304,6 +315,9 @@ export function createI80386DXLessonRunner(document, createBoard, {
     // VGA boot into a silent run on the serial console.
     if (profile === WIRED_386DX_VGA_PC && !built.options?.vga) {
       throw new Error('This 386DX PC needs the wired VGA adapter.');
+    }
+    if (hasWired386DXNetwork(document.parts) && !built.board.networkCard) {
+      throw new Error('The board lacks the 386DX NE2000 interface.');
     }
     return built.board;
   }

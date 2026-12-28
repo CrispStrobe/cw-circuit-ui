@@ -13,8 +13,19 @@ keeps the full per-stage schematic ledger.
 - The CLI assembles an editable boot sector with `--boot-asm`. The printer
   demo test compares the Controller disk with the assembled lesson. The
   wiring probe checks the accepted bytes and POST on edited drawings.
-- This lesson needs the cw-board fix for a pending LPT1 edge when a 387
-  is present. Adopt the fixed engine before shipping the lesson.
+- Board #991 fixes delivery of a pending LPT1 edge with a 387 present.
+
+## Wired 386DX bus and Ethernet (2026-12-28)
+
+- **UI-20** adopted Board #991, preserving the 387 and printer changes.
+  The editor and CLI offer accelerated and clock-stepped runs. The
+  [bus experiments](docs/lessons/bus.md) verify electrical faults with
+  both net solvers. The optional NE2000 exchanges frames with a local peer.
+- The [execution comparison](docs/I80386DX-WIRED-LESSON.md#choose-how-the-bus-runs)
+  checks the same loop in a functional CPU and both wired modes.
+  A candidate cache for declined real-mode instructions reduced repeated
+  code reads but cost more CPU time in seven of nine local pairs. It was
+  discarded. Repeat profiling on a quiet machine before changing dispatch.
 
 ## Wired 386DX from the terminal (2026-12-27)
 

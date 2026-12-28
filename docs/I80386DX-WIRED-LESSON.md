@@ -224,6 +224,44 @@ A completed `--printer-irq7` run checks both the success byte and the exact
 line by default. To test a fault, give the expected POST and paper bytes
 explicitly. A partial `--phases` capture checks only explicit expectations.
 
+## Choose how the bus runs
+
+Stop the lesson to switch between **Wired · accelerated** and **Wired ·
+clock-stepped**. Both use the drawing. Acceleration groups eligible cycles.
+Clock-stepped execution evaluates each phase and yields at peripheral events.
+Pause and choose **Step** or **Next event** to inspect individual transfers
+in either mode. The solver selector on short lessons is independent.
+
+For the functional AT BIOS use Machines in the host app. It has its own PC
+devices and cannot diagnose a missing wire. To compare the three paths on
+one reset ROM, run `node scripts/benchmark-wired386.mjs 256`. The functional
+case uses CPU callbacks for RAM and POST. The other cases run the same code
+on a wired PGA board. The command checks instruction counts, POST and the
+two wired phase totals, then reports elapsed and process CPU milliseconds.
+It measures a small unaligned memory loop, not a PC boot or a clock rate.
+
+Try the [editable bus experiments](lessons/bus.md) to trace byte lanes,
+address pipelining, ISA DMA and LOCK#. The BS16# experiment has its own
+16-bit target and bus model.
+
+## Exchange a frame with a local peer
+
+In the standalone editor open `?lesson=386dx-pc&network=1` or
+`?lesson=386dx-vga&network=1`. Expand **NE2000**, insert the network demo
+and press **Run**. The guest programs the card at 300h, sends a frame and
+reads the reply from its receive ring. POST 6Eh indicates success. The
+panel retains the last 16 frame headers and short payload previews. The
+peer uses experimental Ethernet type 88B5h and stays inside the simulator.
+It has no connection to the host network.
+
+```sh
+node bin/bwc.mjs wired386 pc-v1 --network-demo
+node bin/bwc.mjs wired386 timer-irq-v1 --mode clocked
+```
+
+A saved drawing needs the actual NE2000 hardware to run this demo. The
+CLI leaves the wiring intact. Use `--mode wired` for accelerated execution.
+
 ## Run a drawing from the terminal
 
 Run these commands from the package root with the pinned cw-board installed.

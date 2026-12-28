@@ -142,3 +142,25 @@ test('the guest reports unavailable paper and an offline printer on the PC scree
   }
   assert.throws(() => run('pc-v1', {printer: 'off'}), /online, offline or empty/);
 });
+
+test('accelerated and clock-stepped wiring agree including timer wakeup and the exact halt phase', () => {
+  for (const profile of ['memory-v1', 'timer-irq-v1']) {
+    const fast = run(profile, {mode: 'wired'});
+    const slow = run(profile, {mode: 'clocked'});
+    assert.equal(slow.mode, 'clocked');
+    assert.equal(slow.status, 'halted');
+    assert.deepEqual({...slow, mode: 'wired'}, fast);
+  }
+  assert.throws(() => run('memory-v1', {mode: 'functional'}), /wired or clocked/);
+});
+
+test('clock-stepped frames keep manual bus tracing and yield at peripheral edges', async () => {
+  const {advanceWired386DX} = await import('../src/model/i80386dx-clock.js');
+  const log = [];
+  const runner = {runUntilEvent: (...args) => { log.push(args); return {state: {phases: 4}, reason: 'irq'}; }};
+  const edge = advanceWired386DX(runner, null, 50000, undefined, true);
+  assert.equal(edge.reason, 'irq');
+  advanceWired386DX(runner, 1, 200, undefined, true);
+  advanceWired386DX(runner, null, 12, undefined, true);
+  assert.deepEqual(log, [[1024, {stopOnBus: false}], [1], [12, {stopOnBus: false}]]);
+});

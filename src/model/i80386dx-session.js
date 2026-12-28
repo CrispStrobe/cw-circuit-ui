@@ -1,13 +1,14 @@
 import {createIRQ7Diskette, createPrinterDiskette, createPrinterPaper} from './i80386dx-printer.js';
+import {createNetworkDiskette} from './i80386dx-network.js';
 import {
   disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
 } from './i80386dx-wired-lesson.js';
 
 // Only reuse media created by us, including after a wiring edit.
-const printerDemos = new WeakMap();
+const deviceDemos = new WeakMap();
 
 // Drives belong to the editor. Its run, listeners and last frame belong to the wiring.
-export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter = false) {
+export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter = false, hasNetwork = false) {
   const pc = isWired386DXPCProfile(profile);
   const printer = pc && hasPrinter ? createPrinterPaper() : null;
 
@@ -48,16 +49,18 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   };
   const listeners = new Set();
   const viewers = new Set();
+  const networkViewers = new Set();
   let lastPicture = null;
+  let lastNetwork = null;
   function insertDemo(name, create) {
     if (ownsDrives()) return false;
-    const demos = printerDemos.get(diskettes) ?? new Map();
+    const demos = deviceDemos.get(diskettes) ?? new Map();
     if (demos.has(name)) return current.display.reinsertDiskette(demos.get(name));
     const image = create();
     return changeDiskette(image, () => {
       diskettes.add(name, image);
       demos.set(name, diskettes.inserted);
-      printerDemos.set(diskettes, demos);
+      deviceDemos.set(diskettes, demos);
     });
   }
   const current = {
@@ -71,6 +74,10 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     publishPicture(picture) {
       lastPicture = picture;
       for (const viewer of viewers) viewer(picture);
+    },
+    publishNetwork(network) {
+      lastNetwork = network;
+      for (const viewer of networkViewers) viewer(network);
     }
   };
   current.terminal = com1 ? {
@@ -96,6 +103,15 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       exportPaper: printer.exportBytes,
       insertPrinterDemo: () => insertDemo('LPT1.img', createPrinterDiskette),
       insertIRQ7Demo: () => insertDemo('IRQ7.img', createIRQ7Diskette)
+    }),
+    ...(pc && hasNetwork && {
+      onNetwork(viewer) {
+        networkViewers.add(viewer);
+        viewer(lastNetwork);
+        return () => networkViewers.delete(viewer);
+      },
+      insertNetworkDemo: () => insertDemo('NE2000.img', createNetworkDiskette),
+      sendNetworkTestFrame: () => current.stop?.sendNetworkTestFrame?.() ?? false
     }),
     ...(pc && {
       sendKey: (codes, repeated) => current.stop?.sendKey?.(codes, repeated) ?? false,

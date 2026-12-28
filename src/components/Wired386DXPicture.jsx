@@ -43,6 +43,33 @@ function PrinterPanel({display, de, saveImage, insert}) {
   );
 }
 
+function NetworkPanel({display, de, insert}) {
+  const [network, setNetwork] = useState(null);
+  React.useLayoutEffect(() => display.onNetwork(setNetwork), [display]);
+  return (
+    <details style={{marginBottom: 4}}>
+      <summary style={{cursor: 'pointer'}}>NE2000 · {de ? 'Lokales Ethernet' : 'Local Ethernet'}
+        {network && ` · TX ${network.sent} · RX ${network.received}`}
+      </summary>
+      <div style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap'}}>
+        <button type="button" onClick={() => insert(display.insertNetworkDemo)}>
+          {de ? 'Netzwerkdemo' : 'Network demo'}</button>
+        <button type="button" disabled={!network?.active || !network.running || network.waiting > 0}
+          onClick={display.sendNetworkTestFrame}>{de ? 'Testframe senden' : 'Send test frame'}</button>
+        <span>300h · IRQ3{network && ` · ${network.mac}`}</span>
+      </div>
+      <div>{de ? 'Der lokale Partner beantwortet Ethernet-Testframes vom Typ 88b5. Demo einlegen und den PC starten.' :
+        'The local peer replies to 88b5 Ethernet test frames. Insert the demo and run the PC.'}</div>
+      {network?.packets.length > 0 && <pre style={{margin: '4px 0', padding: 6, maxHeight: '9em', overflow: 'auto'}}>
+        {network.packets.map(({direction, length, source, destination, type, payload}) =>
+          `${direction.toUpperCase()} ${source} → ${destination} · ${length} B · ${type} · ${payload}`).join('\n')}
+      </pre>}
+      {network && (network.ignored > 0 || network.dropped > 0) && <div role="status">{de ?
+        `${network.ignored} ausgefiltert · ${network.dropped} verworfen` : `${network.ignored} filtered · ${network.dropped} dropped`}</div>}
+    </details>
+  );
+}
+
 /** The picture which the wired 386DX draws, and the keyboard, mouse and disks of the PC. */
 export function Wired386DXPicture({display, lang, fit = false}) {
   const de = /^de/i.test(lang);
@@ -135,7 +162,8 @@ export function Wired386DXPicture({display, lang, fit = false}) {
     Object.assign(document.createElement('a'), {href: url, download: name}).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const saveDiskette = () => saveImage(display.exportDiskette(), diskette);
+  // Keep the extension even if the drive has two images with the same name.
+  const saveDiskette = () => saveImage(display.exportDiskette(), diskette.replace(/(\.[^. ]+) (\(\d+\))$/, ' $2$1'));
   const saveHardDisk = () => {
     const image = display.exportHardDisk();
     if (image) saveImage(image, hardDisk ?? 'hard-disk.img');
@@ -144,7 +172,7 @@ export function Wired386DXPicture({display, lang, fit = false}) {
   return (
     <section aria-label={de ? 'Bildschirm' : 'Screen'} style={{padding: '0 8px 8px', fontSize: 12, flex: 'none'}}>
       {pc && <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4}}>
-        <label>{de ? 'Diskettenabbild ' : 'Diskette image '}
+        <label>{de ? 'Diskettenabbild öffnen ' : 'Open diskette image '}
           <input type="file" accept=".img,.ima,.flp,.vfd" onChange={chooseDiskette} />
         </label>
         {diskettes.length > 0 && <select value={diskette ?? ''} aria-label={de ? 'Diskette im Laufwerk' : 'Diskette in the drive'}
@@ -158,7 +186,7 @@ export function Wired386DXPicture({display, lang, fit = false}) {
           {de ? 'Auswerfen' : 'Eject'}</button>}
         {errors.diskette && <span role="alert">{errors.diskette}</span>}
         {display.installHardDisk && <>
-          <label>{de ? 'Festplattenabbild ' : 'Hard-disk image '}
+          <label>{de ? 'Festplattenabbild öffnen ' : 'Open hard-disk image '}
             <input type="file" accept=".img,.ima,.hdd,.raw" onChange={chooseHardDisk} />
           </label>
           {hardDisk && <span>{hardDisk}</span>}
@@ -167,6 +195,9 @@ export function Wired386DXPicture({display, lang, fit = false}) {
         </>}
       </div>}
       {display.onPaper && <PrinterPanel display={display} de={de} saveImage={saveImage}
+        insert={action => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
+          'Stop the PC before inserting the demo.', action)} />}
+      {display.onNetwork && <NetworkPanel display={display} de={de}
         insert={action => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
           'Stop the PC before inserting the demo.', action)} />}
       {demo && <div style={{marginBottom: 4}}>{de ?

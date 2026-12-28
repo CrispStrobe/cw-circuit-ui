@@ -233,8 +233,11 @@ can use the existing meters and scopes before the P4 extensions.
   The [IRQ7 boot lesson](I80386DX-WIRED-LESSON.md#print-by-interrupt)
   checks the printer handshake on both PC drawings. Run its assembly with
   `bwc wired386 pc-v1 --boot-asm docs/lessons/irq7.asm`.
-  **Next** — exercise byte lanes, ISA arbitration, LOCK# and pipelining
-  with editable examples and trace checks for W386-08–09.
+  [Bus lessons](lessons/bus.md) exercise byte lanes, ISA arbitration,
+  LOCK# and pipelining. The dedicated BS16# target covers 16-bit cycles.
+  **Next** — integrate dynamic bus sizing with the full SRAM scheduler,
+  expose the optional Ethernet drawing in host Machines, and compare
+  interpreter changes against the same ROM on a quiet host.
   **Done when** the editor reproduces ordered ownership transitions and
   identifies a missing acknowledgement for each supported profile. W386-10–12
   require the wired traces for boot and protected mode, followed by reference
