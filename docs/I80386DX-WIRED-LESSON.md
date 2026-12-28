@@ -254,13 +254,24 @@ panel retains the last 16 frame headers and short payload previews. The
 peer uses experimental Ethernet type 88B5h and stays inside the simulator.
 It has no connection to the host network.
 
+Clear **Cable connected** before pressing **Run** again. The card still
+transmits but the peer receives nothing. The guest times out at POST E2h.
+Reconnect and restart for POST 6Eh. The cable can also be toggled while
+running or paused. A frame already accepted by the card stays in its queue.
+Changing the cable after a halt preserves the trace until the next run.
+
 ```sh
 node bin/bwc.mjs wired386 pc-v1 --network-demo
+node bin/bwc.mjs wired386 pc-v1 --network-demo --unplugged --expect-post 0xe2
+node bin/bwc.mjs wired386 pc-vga-v1 --ne2000 --save lan.json
+node bin/bwc.mjs wired386 lan.json --network-demo --expect-post 0x6e
 node bin/bwc.mjs wired386 timer-irq-v1 --mode clocked
 ```
 
 A saved drawing needs the actual NE2000 hardware to run this demo. The
-CLI leaves the wiring intact. Use `--mode wired` for accelerated execution.
+CLI leaves the wiring intact. Use `--ne2000` on a built-in PC to fit a card
+without selecting a boot disk. The local peer also works with your own
+diskette on a saved PC with a card. Use `--mode wired` for accelerated execution.
 
 ## Run a drawing from the terminal
 

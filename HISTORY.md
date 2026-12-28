@@ -4,6 +4,14 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX Ethernet cable (2026-12-28)
+
+The offline peer now answers even without a packet viewer. Controller
+keeps the cable setting across runs and can disconnect or reconnect a
+paused or running PC. The CLI uses the actual card on saved drawings,
+including with user media. See the [wired lesson](docs/I80386DX-WIRED-LESSON.md)
+for creating a PC with `--ne2000` and testing with `--unplugged`.
+
 ## Wired 386DX printer interrupts (2026-12-27)
 
 - **UI-20** added [IRQ7 printing](docs/I80386DX-WIRED-LESSON.md#print-by-interrupt)

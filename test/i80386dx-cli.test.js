@@ -164,3 +164,23 @@ test('clock-stepped frames keep manual bus tracing and yield at peripheral edges
   advanceWired386DX(runner, null, 12, undefined, true);
   assert.deepEqual(log, [[1024, {stopOnBus: false}], [1], [12, {stopOnBus: false}]]);
 });
+
+test('bwc saves a physical NE2000 and refuses to retrofit a saved PC', t => {
+  const file = join(directory(t), 'lan.json');
+  assert.equal(bwc(0, 'pc-vga-v1', '--ne2000', '--save', file).status, 'saved');
+  const doc = JSON.parse(readFileSync(file, 'utf8'));
+  assert.ok(doc.parts.some(p => p.id === 'lan' && p.params.pins.includes('lan_irq')));
+  assert.ok(doc.wires.some(w => w.from.part === 'lan' && w.from.terminal === 'lan_irq'));
+  assert.throws(() => run(file, {ne2000: true}), /saved drawing/);
+  assert.throws(() => run('memory-v1', {ne2000: true}), /PC lesson/);
+  assert.throws(() => run('pc-v1', {unplugged: true}), /NE2000/);
+});
+
+test('the offline demo reports the missing peer with the Ethernet cable unplugged', () => {
+  const result = run('pc-v1', {'network-demo': true, unplugged: true});
+  assert.equal(result.status, 'halted');
+  assert.equal(result.postByte, 0xe2);
+  assert.equal(result.ethernet.connected, false);
+  assert.equal(result.ethernet.received, 0);
+  assert.deepEqual(result.errors, []);
+});
