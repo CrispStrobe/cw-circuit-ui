@@ -704,13 +704,24 @@ function smallRouteRescue(r, parts, nets, options, units) {
     ...seatBrokenPairs(r, before.details.brokenPairs, ends).slice(0, SMALL_PAIR_RESCUE_TRIES),
   ];
   for (const patch of tries) {
-    let a = layoutWithWidening(parts, nets, {...o, ...patch});
+    const flow = !options.noAddressFlow && patch.finalPinSwaps && addressBusOnLeft(r) ? {addressFlow: true} : {};
+    let a = layoutWithWidening(parts, nets, {...o, ...patch, ...flow});
     if (units) a = restoreUnits(a, units);
     const after = scoreSchematic(a);
     if (DEFECT_KEYS.some(k => after[k] > before[k]) || WATCH_KEYS.some(k => after[k] > before[k])) continue;
     if (DEFECT_KEYS.some(k => after[k] < before[k]) && keepsLabelPieces(r, a)) return a;
   }
   return r;
+}
+
+// A processor previously forced against the right edge by a crowded
+// address bus can drive it left to right once its pair routes are fixed.
+// Limit this to flat logic sheets with an unambiguous bus master.
+function addressBusOnLeft({symbols, opticalLinks}) {
+  if (opticalLinks.length || symbols.some(s => s.rot || s.valueAt || (!s.generic && !s.kind.startsWith('gate_')))) return false;
+  const masters = symbols.filter(s => s.generic && s.pins.some(p => /^rd[b#]?$/i.test(p.name)) &&
+    s.pins.some(p => /^wr[b#]?$/i.test(p.name)) && s.pins.filter(p => /^a\d+$/i.test(p.name) && p.netId).length >= 8);
+  return masters.length === 1 && symbols.every(s => s === masters[0] || s.x < masters[0].x);
 }
 
 // Seat a standing two-lead part beside the pin it feeds when their wire
@@ -5689,24 +5700,38 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   if (!symbols.length) { minX = 0; minY = 0; maxX = 100; maxY = 60; }
   const shiftX = MARGIN_X - minX;
   const shiftY = MARGIN_Y - minY;
+  const width = (maxX - minX) + MARGIN_X * 2;
+  // Reflect the complete routing with its parts. Rerouting on the
+  // opposite side would lose the clear channel we just found. Mirror
+  // the anchors and artwork, leaving all lettering readable.
+  const pageX = x => opts.addressFlow ? width - (x + shiftX) : x + shiftX;
+  const toPage = p => { p.x = pageX(p.x); p.y += shiftY; };
   for (const sym of symbols) {
-    sym.x += shiftX; sym.y += shiftY;
-    for (const pin of sym.pins) { pin.x += shiftX; pin.y += shiftY; }
-  }
-  for (const w of wires) {
-    if (w.segments) {
-      for (const seg of w.segments) for (const pt of seg) { pt.x += shiftX; pt.y += shiftY; }
-    } else {
-      w.trunk.x += shiftX; w.trunk.y1 += shiftY; w.trunk.y2 += shiftY;
-      for (const seg of w.stubs) for (const pt of seg) { pt.x += shiftX; pt.y += shiftY; }
+    toPage(sym);
+    for (const pin of sym.pins) toPage(pin);
+    if (!opts.addressFlow) continue;
+    if (!sym.generic) sym.flipped = !sym.flipped;
+    if (sym.labelAt) sym.labelAt.dx *= -1;
+    for (const p of sym.pins) {
+      if (p.side === 'left') p.side = 'right';
+      else if (p.side === 'right') p.side = 'left';
     }
   }
-  for (const j of junctions) { j.x += shiftX; j.y += shiftY; }
-  for (const l of netLabels) {
-    l.x1 += shiftX; l.x2 += shiftX; l.x += shiftX;
-    l.y1 += shiftY; l.y2 += shiftY; l.y += shiftY;
+  for (const w of wires) {
+    if (w.trunk) {
+      w.trunk.x = pageX(w.trunk.x);
+      w.trunk.y1 += shiftY;
+      w.trunk.y2 += shiftY;
+    }
+    for (const seg of w.segments ?? w.stubs) for (const pt of seg) toPage(pt);
   }
-  const width = (maxX - minX) + MARGIN_X * 2;
+  for (const j of junctions) toPage(j);
+  for (const l of netLabels) {
+    toPage(l);
+    l.x1 = pageX(l.x1); l.x2 = pageX(l.x2);
+    l.y1 += shiftY; l.y2 += shiftY;
+    if (opts.addressFlow && l.anchor !== 'middle') l.anchor = l.anchor === 'start' ? 'end' : 'start';
+  }
   const height = (maxY - minY) + MARGIN_Y * 2;
 
   const out = { starvedGaps, symbols, wires, junctions, netLabels, labelledRouting, collisionRoutedNets,

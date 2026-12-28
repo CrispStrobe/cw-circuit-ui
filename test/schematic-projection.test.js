@@ -996,6 +996,29 @@ for (const {files, layout} of smallBoxPairs) for (const file of files) {
   });
 }
 
+test('a recovered address bus flows to the right with its logic and terminals intact', async t => {
+  const run = await corpusSheet(t, 'z80-bench/circuit.json');
+  if (!run) return;
+  const opts = {layout: smallBoxPairs[0].layout, noUnits: false, noSmallRouteRescue: false};
+  const before = run({...opts, noAddressFlow: true}, r => r);
+  const after = run(opts, r => r);
+  const at = (r, id) => r.symbols.find(s => s.id === id);
+  assert.ok(at(before, 'cpu').x > at(before, 'ram').x);
+  assert.ok(at(after, 'cpu').x < at(after, 'ram').x);
+  assert.equal(after.width, before.width);
+  for (const s of before.symbols) {
+    const peer = at(after, s.id);
+    for (const p of s.pins) {
+      const q = peer.pins.find(pin => pin.name === p.name);
+      assert.equal(q.netId, p.netId);
+      assert.equal(q.x, after.width - p.x);
+      assert.equal(q.y, p.y);
+    }
+  }
+  const {symbolContactOf, orphanPinsOf, wireThroughForeignPinOf} = await import('../scripts/schematic-audit.mjs');
+  for (const check of [symbolContactOf, orphanPinsOf, wireThroughForeignPinOf]) assert.deepEqual(check(after), []);
+});
+
 test('stage 11x-small-3: trees take no crossing (treeStrict)', async (t) => {
   const score = await corpusSheet(t, 'z80-pd-bench/circuit.json');
   if (!score) return;
