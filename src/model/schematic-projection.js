@@ -181,6 +181,29 @@ function flowBackwards(r) {
   const src = mean(FLOW_SOURCES), snk = mean(FLOW_SINKS);
   return src !== null && snk !== null && snk < src - FLOW_MIRROR_MIN_PX;
 }
+// Stage 12b, a tie-break between candidates of equal cost (never a cost):
+// how conventionally a drawing reads. A two-lead part with one lead on a
+// supply stands upright with the supply end outward in the goldens (180 of
+// 240, never reversed, 60 flat); a backwards sheet reads against the flow.
+function conventionOf(r) {
+  if (r._conv != null) return r._conv;
+  const port = new Map();
+  for (const l of r.netLabels) if (l.port) port.set(l.netId, /gnd/i.test(l.port) ? 'gnd' : 'vcc');
+  let n = 0;
+  for (const s of r.symbols) {
+    if ((s.pins || []).length !== 2) continue;
+    const [a, b] = s.pins;
+    if (port.has(a.netId) === port.has(b.netId)) continue;
+    const sp = port.has(a.netId) ? a : b, op = sp === a ? b : a;
+    if (Math.abs(a.y - b.y) <= Math.abs(a.x - b.x)) continue;
+    n += (port.get(sp.netId) === 'gnd' ? sp.y > op.y : sp.y < op.y) ? 1 : -1;
+  }
+  if (flowBackwards(r)) n -= 2;
+  Object.defineProperty(r, '_conv', {value: n, enumerable: false});
+  return n;
+}
+// a beats b: fewer defects, or as many and more conventional
+const beats = (a, b) => layoutCost(a) < layoutCost(b) || (layoutCost(a) === layoutCost(b) && conventionOf(a) > conventionOf(b));
 function flowMirrored(r) {
   if (!flowBackwards(r)) return r;
   const m = mirrorProjection(r);
@@ -1273,7 +1296,7 @@ function bestFlatLayout(parts, draw, onBase) {
   // (a twin: the span test misjudges some layouts, 70-calculator 1 -> 2)
   for (const t of cheapest()) if (t.layout._flags?.shuntSwappable && !t.opts.shuntSwap) tryOne({...t.opts, shuntSwap: true});
   let best = tried[0];
-  for (const t of tried.slice(1)) if (layoutCost(t.layout) < layoutCost(best.layout)) best = t;
+  for (const t of tried.slice(1)) if (beats(t.layout, best.layout)) best = t;
   // small sheets are cheap to lay out: every candidate gets its forest there
   const tries = n <= FOREST_ALL_SYMBOLS ? tried.length : FOREST_TRIES;
   // Stage 11d candidates (multiPendant) get forest slots of their own, so
@@ -1287,7 +1310,7 @@ function bestFlatLayout(parts, draw, onBase) {
     if (big || !forestCould(t.layout)) continue;
     const f = draw(t.opts);
     const fc = layoutCost(f), bc = layoutCost(best.layout);
-    if (fc < bc || (fc === bc && best === t)) best = {layout: f, opts: t.opts, forest: true};
+    if (fc < bc || (fc === bc && (best === t || conventionOf(f) > conventionOf(best.layout)))) best = {layout: f, opts: t.opts, forest: true};
   }
   // the runners-up too: a variant tried on the chosen layout can lose there
   // and win on the next one (ttl-clock-module: noSelfPair only with `above`)
