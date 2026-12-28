@@ -25,9 +25,6 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
-- **W386 cable timing** (Codex, 2026-12-28). Schedule and verify offline Ethernet cable changes by guest phase in the wired CLI.
-
-
 - **SCHEM-ZERO** (Codex, 2026-12-28). Route the remaining labelled
   pairs and crossings on seven sheets. Preserve electrical checks,
   reference drawings, watch counts and the existing scoring rules.
