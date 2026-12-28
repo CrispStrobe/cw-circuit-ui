@@ -45,21 +45,30 @@ function PrinterPanel({display, de, saveImage, insert}) {
 
 function NetworkPanel({display, de, insert}) {
   const [network, setNetwork] = useState(null);
-  React.useLayoutEffect(() => display.onNetwork(setNetwork), [display]);
+  const [connected, setConnected] = useState(true);
+  React.useLayoutEffect(() => display.onNetwork((snapshot, cable = true) => {
+    setNetwork(snapshot);
+    setConnected(cable);
+  }), [display]);
   return (
     <details style={{marginBottom: 4}}>
       <summary style={{cursor: 'pointer'}}>NE2000 · {de ? 'Lokales Ethernet' : 'Local Ethernet'}
         {network && ` · TX ${network.sent} · RX ${network.received}`}
       </summary>
       <div style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap'}}>
+        {display.setNetworkConnected && <label>
+          <input type="checkbox" checked={connected}
+            onChange={event => display.setNetworkConnected(event.target.checked)} />
+          {de ? 'Kabel verbunden' : 'Cable connected'}
+        </label>}
         <button type="button" onClick={() => insert(display.insertNetworkDemo)}>
           {de ? 'Netzwerkdemo' : 'Network demo'}</button>
-        <button type="button" disabled={!network?.active || !network.running || network.waiting > 0}
+        <button type="button" disabled={!connected || !network?.active || !network.running || network.waiting > 0}
           onClick={display.sendNetworkTestFrame}>{de ? 'Testframe senden' : 'Send test frame'}</button>
         <span>300h · IRQ3{network && ` · ${network.mac}`}</span>
       </div>
-      <div>{de ? 'Der lokale Partner beantwortet Ethernet-Testframes vom Typ 88b5. Demo einlegen und den PC starten.' :
-        'The local peer replies to 88b5 Ethernet test frames. Insert the demo and run the PC.'}</div>
+      <div>{de ? 'Der lokale Partner beantwortet Ethernet-Testframes vom Typ 88b5. Demo einlegen und den PC mit und ohne Kabel starten.' :
+        'The local peer replies to 88b5 Ethernet test frames. Insert the demo and run the PC with and without the cable.'}</div>
       {network?.packets.length > 0 && <pre style={{margin: '4px 0', padding: 6, maxHeight: '9em', overflow: 'auto'}}>
         {network.packets.map(({direction, length, source, destination, type, payload}) =>
           `${direction.toUpperCase()} ${source} → ${destination} · ${length} B · ${type} · ${payload}`).join('\n')}

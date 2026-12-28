@@ -1,16 +1,17 @@
 import {readFileSync, statSync, writeFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import * as localNetwork from '../src/model/i80386dx-network.js';
 import {pcScanCodes} from '../src/model/pc-scan-codes.js';
 import {createBootDiskette, createIRQ7Diskette, createPrinterDiskette} from '../src/model/i80386dx-printer.js';
 import {
-  createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, hardDiskGeometry, hasWired386DXPrinter, isWired386DXPCProfile,
+  createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, hardDiskGeometry, hasWired386DXNetwork, hasWired386DXPrinter, isWired386DXPCProfile,
   wired386DXProfile, WIRED_386DX_MEMORY, WIRED_386DX_COM1, WIRED_386DX_IRQ, WIRED_386DX_CGA, WIRED_386DX_PC, WIRED_386DX_VGA_PC
 } from '../src/model/i80386dx-wired-lesson.js';
 
 const profiles = [WIRED_386DX_MEMORY, WIRED_386DX_COM1, WIRED_386DX_IRQ, WIRED_386DX_CGA, WIRED_386DX_PC, WIRED_386DX_VGA_PC];
 const diskSources = ['diskette', 'boot-asm', 'printer-demo', 'printer-irq7', 'network-demo'];
-export const wired386Switches = ['printer-demo', 'printer-irq7', 'network-demo'];
-const pcFlags = [...diskSources, 'printer', 'hard-disk', 'keys', 'key-phase', 'expect-print'];
+export const wired386Switches = ['printer-demo', 'printer-irq7', 'network-demo', 'ne2000', 'unplugged'];
+const pcFlags = [...diskSources, 'ne2000', 'unplugged', 'printer', 'hard-disk', 'keys', 'key-phase', 'expect-print'];
 export const wired386Options = [...pcFlags, 'mode', 'save', 'phases', 'trace', 'solver', 'serial', 'frame', 'expect-post'];
 
 function number(value, name, max, min = 1) {
@@ -51,7 +52,7 @@ function assembleDisk(file, assembleRaw) {
   return createBootDiskette(assembleRaw(source, 0x7c00));
 }
 
-export function runWired386(source, opts, engine, assembleRaw, network) {
+export function runWired386(source, opts, engine, assembleRaw, network = localNetwork) {
   for (const key of Object.keys(opts)) {
     if (!wired386Options.includes(key)) throw new Error('Unknown wired386 option --' + key);
     if (!wired386Switches.includes(key) && ((!opts[key] && key !== 'expect-print') || opts[key].startsWith('--'))) throw new Error('--' + key + ' needs a value');
@@ -60,7 +61,7 @@ export function runWired386(source, opts, engine, assembleRaw, network) {
   const stock = profiles.includes(source);
   // Preserve all seats, jumpers and board endpoints. Importing as a generic
   // netlist or rebuilding the lesson by name would discard the user's edits.
-  const doc = stock ? createI80386DXLesson(make, {profile: source, network: !!opts['network-demo']}) :
+  const doc = stock ? createI80386DXLesson(make, {profile: source, network: !!(opts['network-demo'] || opts.ne2000)}) :
     JSON.parse(new TextDecoder().decode(read(source)));
   if (!Array.isArray(doc?.parts) || !Array.isArray(doc.wires)) throw new Error('Expected a saved 386DX drawing');
   const profile = wired386DXProfile(doc.parts);
@@ -69,16 +70,24 @@ export function runWired386(source, opts, engine, assembleRaw, network) {
   const video = pc || profile === WIRED_386DX_CGA;
   const printer = hasWired386DXPrinter(doc.parts);
   const info = {profile, parts: doc.parts.length, wires: doc.wires.length, jumpers: doc.holeWires?.length ?? 0};
+  if (!pc && pcFlags.some(key => opts[key] !== undefined)) {
+    throw new Error('Disk, printer, network and keyboard options need a PC lesson');
+  }
+  if (opts.ne2000 && !stock) throw new Error('--ne2000 adds a card only to a built-in PC. Edit the saved drawing instead.');
+  if ((opts['network-demo'] || opts.unplugged || opts.ne2000) && !hasWired386DXNetwork(doc.parts)) {
+    throw new Error('The PC needs a wired NE2000');
+  }
   if (opts.save) {
-    if (!stock || Object.keys(opts).length !== 1) throw new Error('--save takes only a built-in lesson name');
+    if (!stock || Object.keys(opts).some(key => key !== 'save' && key !== 'ne2000')) {
+      throw new Error('--save takes only a built-in lesson name and optional --ne2000');
+    }
     writeFileSync(opts.save, JSON.stringify(doc) + '\n', {flag: 'wx'});
     return {...info, status: 'saved'};
   }
-  if (!pc && pcFlags.some(key => opts[key] !== undefined)) throw new Error('Disk, printer and keyboard options need a PC lesson');
   if (opts.serial && !uart) throw new Error('--serial needs the COM1 lesson');
   if (opts.frame && !video) throw new Error('--frame needs a video lesson');
   const disks = diskSources.filter(key => opts[key]);
-  if (disks.length > 1) throw new Error('Choose one diskette, boot assembly or printer demo');
+  if (disks.length > 1) throw new Error('Choose one diskette, boot assembly, printer demo or network demo');
   const irq7 = opts['printer-irq7'];
   if (opts.printer && !['online', 'offline', 'empty'].includes(opts.printer)) throw new Error('--printer needs online, offline or empty');
   if ((opts.printer || irq7 || opts['printer-demo'] || opts['expect-print'] !== undefined) && !printer) throw new Error('The PC has no wired printer');
@@ -123,8 +132,8 @@ export function runWired386(source, opts, engine, assembleRaw, network) {
     throw new Error('Unable to set printer switches');
   }
   let ethernet;
-  if (opts['network-demo'] && !board.networkCard) throw new Error('The saved drawing needs a wired NE2000');
-  const link = opts['network-demo'] && network.connectWired386DXNetwork(board.networkCard, value => { ethernet = value; });
+  const link = board.networkCard && network.connectWired386DXNetwork(board.networkCard,
+    value => { ethernet = value; }, !opts.unplugged);
   let state = board.snapshot();
   let sent = 0, status = 'limit';
   const serial = [], printed = [], trace = [], errors = [];
@@ -158,17 +167,14 @@ export function runWired386(source, opts, engine, assembleRaw, network) {
     }
     if (state.phases <= before) throw new Error('The wired clock did not advance');
   }
-  if (link) {
-    link.update(false);
-    link.close();
-    if (status === 'halted' && !opts['expect-post'] && state.postByte !== 0x6e) errors.push('NE2000 did not receive the local reply');
-  }
+  link?.close();
   if (!opts.phases && status === 'limit') errors.push('Phase limit reached');
   if (scans.length) errors.push('Keyboard input still pending');
   if (input.length && !input.equals(Buffer.from(serial))) errors.push('COM1 echo mismatch');
   // A deliberately short capture can stop before the first interrupt.
   const checkDemo = irq7 && status === 'halted';
-  const post = opts['expect-post'] ?? (checkDemo ? 0x77 : undefined);
+  const networkPost = opts['network-demo'] && status === 'halted' ? (opts.unplugged ? 0xe2 : 0x6e) : undefined;
+  const post = opts['expect-post'] ?? networkPost ?? (checkDemo ? 0x77 : undefined);
   const line = opts['expect-print'] ?? (checkDemo && Number(post) === 0x77 ? 'IRQ7\r\n' : undefined);
   if (line !== undefined && !Buffer.from(line).equals(Buffer.from(printed))) errors.push('LPT1 output mismatch');
   if (post !== undefined && Number(post) !== state.postByte) errors.push('POST byte mismatch');

@@ -25,10 +25,12 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
-- **386DX-LINK** (Codex, 2026-12-28). On feat/386dx-ethernet-link from
-  0ebc548d, make local Ethernet independent of the packet viewer and
-  support unplugging in Controller. Cover the PC runner, session, network
-  model, hook, display controls and focused network tests.
+- **W386 disk retention** (Codex, 2026-12-28). Avoid redundant IDE image copies on Stop, save and wiring edits with a fallback for older engines.
+
+- **W386 boot media** (Codex, 2026-12-28). Select the offline PC demo by wiring when no user media are present and expose the VGA disk in Controller.
+
+- **W386 cable timing** (Codex, 2026-12-28). Schedule and verify offline Ethernet cable changes by guest phase in the wired CLI.
+
 
 - **SCHEM-ZERO** (Codex, 2026-12-28). Route the remaining labelled
   pairs and crossings on seven sheets. Preserve electrical checks,
