@@ -150,8 +150,13 @@ it was.
 The PC boots from the diskette first and then from the hard disk. A hard-disk
 image has 1 to 1,024 cylinders with 16 heads and 63 sectors, without a header.
 It can be changed while the PC is stopped, keeps its contents between runs
-like the diskette, and **Save hard disk** downloads it. Choosing another image
-replaces the disk with all that was written to it, so save it first. Without an image the PC
+like the diskette, and **Save hard disk** downloads it. Stop the PC before changing drives.
+**Eject hard disk** or opening a replacement keeps the old disk and its writes
+in memory. **Restore disk** puts it back. If another disk is mounted, use
+**Swap disks** to exchange them. To make room for a third disk, use
+**Save previous** and then **Forget previous…**. Closing the editor loses
+unsaved images. With both drives empty, Run returns to the automatic VGA or
+network demo on PCs that include one. Without an image the PC
 has an empty disk of about 20 MB, which `FDISK` and `FORMAT` can prepare.
 
 The four AS6C4008 chips hold the memory above 1 MB, behind the A20 gate and port 92h.

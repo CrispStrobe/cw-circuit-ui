@@ -87,9 +87,10 @@ export function Wired386DXPicture({display, lang, fit = false}) {
   const de = /^de/i.test(lang);
   const canvasRef = useRef(null);
   const [errors, setErrors] = useState({});
+  const [confirmForget, setConfirmForget] = useState(false);
   const reads = useRef({});
   const pc = typeof display.sendKey === 'function';
-  const {diskettes, diskette, hardDisk, demo, networkDemo} = pc ? display.disks() : {};
+  const {diskettes, diskette, hardDisk, hasHardDiskImage, previousHardDisk, demo, networkDemo} = pc ? display.disks() : {};
   useEffect(() => {
     const canvas = canvasRef.current;
     const context = canvas.getContext('2d');
@@ -106,6 +107,7 @@ export function Wired386DXPicture({display, lang, fit = false}) {
   }, [display]);
   React.useLayoutEffect(() => {
     setErrors({});
+    setConfirmForget(false);
     const detach = pc && bindPCScreenInput(canvasRef.current, display);
     return () => {
       reads.current = {};
@@ -115,6 +117,7 @@ export function Wired386DXPicture({display, lang, fit = false}) {
   // The hook keeps the disks, and a new state of the errors shows their names.
   const change = (drive, refusal, action) => {
     delete reads.current[drive];
+    setConfirmForget(false);
     let error = null;
     try {
       if (!action()) error = refusal;
@@ -133,9 +136,15 @@ export function Wired386DXPicture({display, lang, fit = false}) {
     try {
       // Reject a wrong-size file before allocating an entire image in the WebView.
       if (drive === 'diskette') disketteGeometry(file);
-      else hardDiskGeometry(file);
+      else {
+        if (display.hardDiskBusy()) throw new Error(stopMessage);
+        if (full) throw new Error(fullMessage);
+        hardDiskGeometry(file);
+      }
       const image = new Uint8Array(await file.arrayBuffer());
       if (reads.current[drive] !== request) return;
+      if (image.byteLength !== file.size) throw new Error(de ?
+        'Abbild unvollständig gelesen.' : 'Incomplete disk image read.');
       change(drive, refusal, () => insert(image, file.name));
     } catch (error) {
       if (reads.current[drive] !== request) return;
@@ -145,20 +154,36 @@ export function Wired386DXPicture({display, lang, fit = false}) {
   };
   const busy = de ? 'Das Laufwerk ist beschäftigt.' : 'The drive is busy.';
   const chooseDiskette = chooseImage('diskette', display.insertDiskette, busy);
-  const chooseHardDisk = chooseImage('hardDisk', display.installHardDisk,
-    de ? 'Zum Wechseln der Festplatte den PC anhalten.' : 'Stop the PC to change its hard disk.');
+  const full = Boolean(previousHardDisk && hasHardDiskImage);
+  const fullMessage = de ? 'Zuerst die vorige Festplatte entfernen.' : 'Forget the previous disk first.';
+  const stopMessage = de ? 'Zum Wechseln der Festplatte den PC anhalten.' : 'Stop the PC to change its hard disk.';
+  const diskFailure = de ? 'Festplatte konnte nicht gesichert werden. Erneut versuchen.' :
+    'Could not capture hard disk changes. Try again.';
+  const switchDisk = action => (...args) => {
+    if (display.hardDiskBusy()) throw new Error(stopMessage);
+    return action(...args);
+  };
+  const chooseHardDisk = chooseImage('hardDisk', switchDisk(display.installHardDisk), diskFailure);
   const saveImage = (image, name) => {
     const url = URL.createObjectURL(new Blob([image], {type: 'application/octet-stream'}));
     Object.assign(document.createElement('a'), {href: url, download: name}).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   // Keep the extension even if the drive has two images with the same name.
-  const saveDiskette = () => saveImage(display.exportDiskette(), diskette.replace(/(\.[^. ]+) (\(\d+\))$/, ' $2$1'));
-  const saveHardDisk = () => {
-    const image = display.exportHardDisk();
-    if (image) saveImage(image, hardDisk ?? 'hard-disk.img');
-    else setErrors({...errors, hardDisk: de ? 'Die Festplatte ist noch leer.' : 'The hard disk is still empty.'});
-  };
+  const saveDiskette = () => change('diskette', de ?
+    'Diskette konnte nicht gesichert werden.' : 'Could not save diskette changes.', () => {
+    const image = display.exportDiskette();
+    if (!image) return false;
+    saveImage(image, diskette.replace(/(\.[^. ]+) (\(\d+\))$/, ' $2$1'));
+    return true;
+  });
+  const saveHardDisk = previous => change('hardDisk', diskFailure, () => {
+    const image = previous ? display.exportPreviousHardDisk() : display.exportHardDisk();
+    if (!image) throw new Error(hasHardDiskImage || previous ? diskFailure :
+      de ? 'Die Festplatte ist noch leer.' : 'The hard disk is still empty.');
+    saveImage(image, previous ? previousHardDisk : hardDisk ?? 'hard-disk.img');
+    return true;
+  });
   return (
     <section aria-label={de ? 'Bildschirm' : 'Screen'} style={{padding: '0 8px 8px', fontSize: 12, flex: 'none'}}>
       {pc && <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4}}>
@@ -177,10 +202,27 @@ export function Wired386DXPicture({display, lang, fit = false}) {
         {errors.diskette && <span role="alert">{errors.diskette}</span>}
         {display.installHardDisk && <>
           <label>{de ? 'Festplattenabbild öffnen ' : 'Open hard-disk image '}
-            <input type="file" accept=".img,.ima,.hdd,.raw" onChange={chooseHardDisk} />
+            <input type="file" accept=".img,.ima,.hdd,.raw" disabled={full} onChange={chooseHardDisk} />
           </label>
-          {hardDisk && <span>{hardDisk}</span>}
-          <button type="button" onClick={saveHardDisk}>{de ? 'Festplatte speichern' : 'Save hard disk'}</button>
+          {hasHardDiskImage && <span>{hardDisk ?? 'hard-disk.img'}</span>}
+          <button type="button" onClick={() => saveHardDisk(false)}>{de ? 'Festplatte speichern' : 'Save hard disk'}</button>
+          {hasHardDiskImage && <button type="button" disabled={full}
+            onClick={() => change('hardDisk', diskFailure, switchDisk(display.ejectHardDisk))}>
+            {de ? 'Festplatte auswerfen' : 'Eject hard disk'}</button>}
+          {previousHardDisk && <>
+            <span>{de ? 'Vorige Festplatte' : 'Previous disk'} · {previousHardDisk}</span>
+            <button type="button" onClick={() => change('hardDisk', diskFailure, switchDisk(display.restoreHardDisk))}>
+              {hasHardDiskImage ? (de ? 'Tauschen' : 'Swap disks') : (de ? 'Wieder einsetzen' : 'Restore disk')}</button>
+            <button type="button" onClick={() => saveHardDisk(true)}>
+              {de ? 'Vorige speichern' : 'Save previous'}</button>
+            {confirmForget ? <>
+              <button type="button" onClick={() => change('hardDisk', diskFailure, display.forgetPreviousHardDisk)}>
+                {de ? 'Ungesicherte Änderungen verwerfen' : 'Discard unsaved changes'}</button>
+              <button type="button" onClick={() => setConfirmForget(false)}>{de ? 'Abbrechen' : 'Cancel'}</button>
+            </> : <button type="button" onClick={() => setConfirmForget(true)}>
+              {de ? 'Vorige entfernen…' : 'Forget previous…'}</button>}
+            {full && <span>{fullMessage}</span>}
+          </>}
           {errors.hardDisk && <span role="alert">{errors.hardDisk}</span>}
         </>}
       </div>}
