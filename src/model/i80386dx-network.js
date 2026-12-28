@@ -17,7 +17,7 @@ function demoFrame(destination, source, marker) {
 }
 
 /** One NE2000 and one in-process peer on their own wire. Capture only the header and 16 payload bytes. */
-export function connectWired386DXNetwork(card, publish) {
+export function connectWired386DXNetwork(card, publish, connected = true) {
   const lan = new Lan({name: '386DX bench'});
   const packets = [];
   let total = 0;
@@ -32,8 +32,9 @@ export function connectWired386DXNetwork(card, publish) {
     reply[14] = REPLY;
     lan.send(reply, peer);
   }});
-  lan.attach(card);
-  lan.tap((frame, from) => {
+  if (connected) lan.attach(card);
+  // A headless PC still has its peer, without formatting a packet trace.
+  if (publish) lan.tap((frame, from) => {
     if (packets.length === TRACE_LENGTH) packets.shift();
     total++;
     packets.push({direction: from === card ? 'tx' : 'rx', length: frame.length,
@@ -41,8 +42,9 @@ export function connectWired386DXNetwork(card, publish) {
       type: hex(frame.subarray(12, 14)).replace(' ', ''), payload: hex(frame.subarray(14, 30))});
   });
   function update(active) {
+    if (!publish) return;
     const {running, sent, received, ignored, dropped, waiting, mac, irq} = card.inspect();
-    const state = {running, sent, received, ignored, dropped, waiting, mac: macText(mac), irq, active, total};
+    const state = {running, sent, received, ignored, dropped, waiting, mac: macText(mac), irq, active, connected, total};
     const key = JSON.stringify(state);
     if (key !== last) {
       last = key;
@@ -51,9 +53,18 @@ export function connectWired386DXNetwork(card, publish) {
   }
   return {
     update,
+    setConnected(value) {
+      if (closed || typeof value !== 'boolean') return false;
+      if (connected === value) return true;
+      connected = value;
+      if (connected) lan.attach(card);
+      else lan.detach(card);
+      update(true);
+      return true;
+    },
     sendTestFrame() {
       const {mac, running, waiting} = card.inspect();
-      if (closed || !running || waiting) return false;
+      if (closed || !connected || !running || waiting) return false;
       lan.send(demoFrame(mac, PEER, PROBE), peer);
       update(true);
       return true;

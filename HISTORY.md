@@ -4,6 +4,68 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Circuit Designer packaging (2026-12-28)
+
+[Host #3068](https://github.com/CrispStrobe/crispwright/pull/3068)
+adopted `1779a6a5`, including the dense import changes in #326.
+The package reproduced all eight reviewed SVGs. Independent readback
+on the five changed drawings checked 326 connected pins across the
+Z80 bench, two optical circuits and two relay circuits. The assembled
+app kept all seven Alarm Sounder nets through a round trip between
+schematic and breadboard views. The open latency work stays in
+`PLAN.md`.
+
+## Schematic gallery and app reference drawings (2026-12-28)
+
+- #331 routes eleven broken pairs and two crossings across seven sheets.
+  The gallery ratchet holds every defect class at zero. The false-contact
+  tests use the astable's pre-rescue layout to keep a real crossing.
+- #333 connects the carry on the app's second seating of pc114-alu-flags.
+  The generated drawings in the reference comparison now score zero too.
+  All 239 schematic tests passed. The [ledger](docs/SCHEMATIC-READABILITY-PLAN.md)
+  records the checks, label changes and remaining latency.
+
+## Wired 386DX screen input, 28 December 2026
+
+The Controller accepts Print Screen and Pause. It releases held keys
+and mouse buttons on focus loss, tab hiding and screen replacement.
+If pointer capture fails, the owning window can still end the click.
+The PC queues complete scan sequences, reserves room for releases and
+retries refused input on later slices.
+
+Five keyboard controls reproduced failures on the previous code.
+The focused checks read the emulated AT data port, exercise keyboard
+and mouse backpressure, and step the drawn PC twice while paused.
+The browser and a full DOS boot were outside this check.
+
+## Wired 386DX disk retention (2026-12-28)
+
+Controller keeps one copy per committed ATA revision and PC run. Read-only
+guests can reuse the original disk without a full image export. Older boards
+continue exporting on each save. The same BIOS write guest passed with both
+the previous board and the revision-aware engine.
+
+## Wired 386DX boot media (2026-12-28)
+
+Run starts the offline network demo on a drawn CGA or VGA PC with a
+wired NE2000 and empty drives in the editor. User media keep their boot
+priority. The Controller offers the VGA color disk on the network PC.
+The automatic demo stays out of the drive box across drawing changes.
+
+## Wired 386DX cable timing (2026-12-28)
+
+The wired CLI can replay cable changes at fixed guest phases and reports
+the frame counters for each change. A late disconnect leaves an accepted
+reply intact. A failed run also detaches the simulated card.
+
+## Wired 386DX Ethernet cable (2026-12-28)
+
+The offline peer now answers even without a packet viewer. Controller
+keeps the cable setting across runs and can disconnect or reconnect a
+paused or running PC. The CLI uses the actual card on saved drawings,
+including with user media. See the [wired lesson](docs/I80386DX-WIRED-LESSON.md)
+for creating a PC with `--ne2000` and testing with `--unplugged`.
+
 ## Wired 386DX printer interrupts (2026-12-27)
 
 - **UI-20** added [IRQ7 printing](docs/I80386DX-WIRED-LESSON.md#print-by-interrupt)

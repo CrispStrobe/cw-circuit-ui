@@ -201,7 +201,15 @@ test('the PC boots from its hard disk without a diskette and keeps what it write
   hardDisk.set([0x55, 0xaa], 510);
   const run = launch(document, {diskette: null, hardDisk});
   run.until(() => run.receipts.at(-1).status === 'halted');
-  const written = run.stop.exportHardDisk();
+  const drive = {current: {image: hardDisk, name: 'guest.img'}};
+  const session = createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), drive);
+  session.stop = run.stop;
+  session.keepDisks();
+  const written = session.display.exportHardDisk();
+  if (run.board.hardDiskRevision) {
+    assert.equal(run.stop.hardDiskRevision(), 1);
+    assert.equal(session.display.exportHardDisk(), written);
+  }
   assert.deepEqual(written.subarray(512, 1024), hardDisk.subarray(0, 512));
   assert.equal(hardDisk[512], 0);
 });
@@ -577,3 +585,84 @@ for (const profile of [WIRED_386DX_PC, WIRED_386DX_VGA_PC]) {
     assert.deepEqual([...session.display.exportPaper()], [...Buffer.from('IRQ7\r\n')]);
   });
 }
+
+test('Controller copies only changed hard disks and scopes revisions to one PC', () => {
+  const box = createDisketteBox();
+  const drive = {current: {image: null, name: null}};
+  const session = createWired386DXSession(WIRED_386DX_PC, box, drive);
+  const original = new Uint8Array(516096);
+  assert.ok(session.display.installHardDisk(original, 'disk.img'));
+  let copies = 0, revision = 0;
+  const start = () => ({
+    hardDiskRevision: () => revision,
+    exportHardDisk() {
+      const image = drive.current.image.slice();
+      image[0] = ++copies;
+      return image;
+    }
+  });
+  session.stop = start();
+  session.keepDisks();
+  assert.equal(session.display.exportHardDisk(), original);
+  assert.equal(copies, 0);
+  revision++;
+  session.keepDisks();
+  assert.equal(session.display.exportHardDisk()[0], 1);
+  session.keepDisks();
+  assert.equal(copies, 1);
+  revision++;
+  assert.equal(session.display.exportHardDisk()[0], 2);
+  session.stop = start();
+  assert.equal(session.display.exportHardDisk()[0], 3);
+  assert.equal(original[0], 0);
+});
+
+test('missing revisions keep legacy disk writes and a failed export remains retryable', () => {
+  const drive = {current: {image: new Uint8Array(516096), name: 'data.img'}};
+  const session = createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), drive);
+  let copies = 0;
+  const exportHardDisk = () => {
+    const image = drive.current.image.slice();
+    image[0] = ++copies;
+    return image;
+  };
+  session.stop = {exportHardDisk};
+  assert.equal(session.display.exportHardDisk()[0], 1);
+  assert.equal(session.display.exportHardDisk()[0], 2);
+  session.stop = {hardDiskRevision: () => 1, exportHardDisk: () => null};
+  session.keepDisks();
+  session.stop.exportHardDisk = exportHardDisk;
+  assert.equal(session.display.exportHardDisk()[0], 3);
+  assert.equal(session.display.exportHardDisk()[0], 3);
+});
+
+test('paused wired PC hands a stalled key and both click edges to the same board on separate steps', needsPC, () => {
+  const document = createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC});
+  const run = launch(document, {startPaused: true});
+  const calls = [];
+  const {keyboardIn, mouseIn} = run.board;
+  let busy = true;
+  run.board.keyboardIn = (codes, options) => {
+    calls.push([...codes]);
+    if (busy) return false;
+    return keyboardIn(codes, options);
+  };
+  run.board.mouseIn = motion => {
+    calls.push(motion.buttons);
+    return mouseIn(motion);
+  };
+  try {
+    assert.ok(run.stop.sendKey(pcScanCodes('ControlRight')));
+    assert.ok(run.stop.moveMouse({buttons: 1}));
+    assert.ok(run.stop.moveMouse({buttons: 0}));
+    assert.deepEqual(calls, []);
+    assert.ok(run.stop.step());
+    assert.deepEqual(calls, [[224, 29], 1]);
+    busy = false;
+    assert.ok(run.stop.step());
+    assert.deepEqual(calls, [[224, 29], 1, [224, 29], 0]);
+    assert.equal(run.ticks.length, 0);
+  } finally { run.stop(); }
+  assert.equal(run.stop.sendKey(pcScanCodes('ControlRight', true)), false);
+  assert.equal(run.stop.moveMouse({buttons: 1}), false);
+});

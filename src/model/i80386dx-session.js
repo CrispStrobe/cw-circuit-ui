@@ -1,7 +1,7 @@
 import {createIRQ7Diskette, createPrinterDiskette, createPrinterPaper} from './i80386dx-printer.js';
 import {createNetworkDiskette} from './i80386dx-network.js';
 import {
-  disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
+  createVGAColorDiskette, disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
 } from './i80386dx-wired-lesson.js';
 
 // Only reuse media created by us, including after a wiring edit.
@@ -13,21 +13,31 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   const printer = pc && hasPrinter ? createPrinterPaper() : null;
 
   const vga = profile === WIRED_386DX_VGA_PC;
+  const defaultBoot = () => diskettes.image || hardDisk?.current.image ? null :
+    pc && hasNetwork ? 'network' : vga ? 'color' : null;
   const com1 = profile === WIRED_386DX_COM1;
   const hasDisplay = pc || profile === WIRED_386DX_CGA;
   const ownsDrives = () => current.stop?.isActive?.() ?? current.stop?.isRunning?.();
   // A diskette which was not chosen is only the engine's empty one.
   const keepDiskette = () => diskettes.inserted !== null && diskettes.keep(current.stop?.exportDiskette?.());
+  // Each new PC starts its own counter. Do not retain an old runner and
+  // its memory after replacing a drive or starting another session.
+  const savedRevisions = new WeakMap();
   const keepHardDisk = () => {
     if (!hardDisk) return;
-    // The built-in color demo never writes to the placeholder drive.
+    // The built-in boot demo never writes to the placeholder drive.
     // Saving it as user media would boot an empty disk on the second Run.
-    if (vga && !hardDisk.current.image && diskettes.inserted === null) return;
-    const image = current.stop?.exportHardDisk?.();
+    if (defaultBoot()) return;
+    const run = current.stop;
+    const revision = run?.hardDiskRevision?.();
+    const tracked = Number.isSafeInteger(revision) && revision >= 0;
+    if (tracked && (revision === 0 || savedRevisions.get(run) === revision)) return;
+    const image = run?.exportHardDisk?.();
     if (!image) return;
-    if (vga && !hardDisk.current.image) {
+    if (tracked) savedRevisions.set(run, revision);
+    if ((vga || hasNetwork) && !hardDisk.current.image) {
       // A diskette can partition the blank drive. Retain even a single
-      // write, but ejecting a read-only demo must restore the color bars.
+      // write, but ejecting a read-only demo must restore the default boot.
       let i = 0;
       while (i < image.length && image[i] === 0) i++;
       if (i === image.length) return;
@@ -52,6 +62,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   const networkViewers = new Set();
   let lastPicture = null;
   let lastNetwork = null;
+  let connected = true;
   function insertDemo(name, create) {
     if (ownsDrives()) return false;
     const demos = deviceDemos.get(diskettes) ?? new Map();
@@ -65,6 +76,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   }
   const current = {
     stop: null,
+    networkOptions: () => pc && hasNetwork ? {networkConnected: connected, onNetwork: current.publishNetwork} : {},
     printerOptions: printer ? () => ({printer: printer.settings(), onPrint: printer.append}) : () => ({}),
     keepDisks() {
       keepDiskette();
@@ -77,7 +89,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     },
     publishNetwork(network) {
       lastNetwork = network;
-      for (const viewer of networkViewers) viewer(network);
+      for (const viewer of networkViewers) viewer(network, connected);
     }
   };
   current.terminal = com1 ? {
@@ -107,9 +119,24 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     ...(pc && hasNetwork && {
       onNetwork(viewer) {
         networkViewers.add(viewer);
-        viewer(lastNetwork);
+        viewer(lastNetwork, connected);
         return () => networkViewers.delete(viewer);
       },
+      setNetworkConnected(value) {
+        if (typeof value !== 'boolean') return false;
+        if (value === connected) return true;
+        const previous = connected;
+        connected = value;
+        if (current.stop?.isActive()) {
+          if (current.stop.setNetworkConnected(value)) return true;
+          connected = previous;
+          return false;
+        }
+        // Keep the last run's packet trace while changing the next boot.
+        current.publishNetwork(lastNetwork);
+        return true;
+      },
+      ...(vga && {insertColorDemo: () => insertDemo('VGA.img', createVGAColorDiskette)}),
       insertNetworkDemo: () => insertDemo('NE2000.img', createNetworkDiskette),
       sendNetworkTestFrame: () => current.stop?.sendNetworkTestFrame?.() ?? false
     }),
@@ -118,7 +145,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       moveMouse: motion => current.stop?.moveMouse?.(motion) ?? false,
       disks: () => ({
         diskettes: diskettes.names, diskette: diskettes.inserted, hardDisk: hardDisk?.current.name ?? null,
-        demo: vga && !diskettes.image && !hardDisk?.current.image
+        demo: defaultBoot() === 'color', networkDemo: defaultBoot() === 'network'
       }),
       ejectDiskette() {
         if (ownsDrives()) return false;

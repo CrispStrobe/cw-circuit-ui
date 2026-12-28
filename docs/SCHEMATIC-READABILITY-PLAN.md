@@ -2411,6 +2411,123 @@ drawings and ratchet held. All 50 electrical comparisons passed,
 O3 agreement stayed at 75% and the floor comparison found 40 hand
 and two generated defects. All 230 schematic tests passed.
 
+### Direct connections on the last seven sheets (2026-12-28)
+
+The machine search chose good places for individual chips but left
+too little space to join every pair. On pc118, an inverter and its
+buffers sat more than 900 pixels apart. The two adders were seven
+chip heights apart. Moving one pin at a time could also break a shared
+control line.
+
+Try a bounded placement on flat logic sheets of 70–128 symbols before
+running the hub search. A chip and its direct neighbours occupy adjacent
+cells. Place the most constrained chip first and reject intersecting
+diagonals. Seat bundles together, nest turns between stacked packages
+and leave room for the indicators. Give each short connection a track
+before routing long buses. Only a drawing with zero defects **and** zero
+watch counts can finish early. Otherwise keep the normal search, as on
+pc109. Use `noMachineGrid` to isolate the older router.
+
+| Machine | Defects | Layouts | Bends | Labels | One grid layout |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| pc110 | 2 → 0 | 106 → 1 | 128 → 104 | 294 → 283 | 1.38 s |
+| pc117 | 3 → 0 | 95 → 1 | 118 → 87 | 296 → 283 | 0.66 s |
+| pc118 | 4 → 0 | 108 → 1 | 167 → 145 | 426 → 412 | 3.22 s |
+
+Times are for the winning grid alone on one shared CPU. The earlier
+full searches took 271, 209 and 410 seconds under different load.
+The grid shrank all three drawing areas. An early pc118 trial left 13
+islands. Another reached zero defects but replaced a seven-pin wire
+with five labelled pieces. Grouping common inputs on adjacent corners
+and placing the driver beside them keeps it continuous. Tests also
+protect the shared enable on pc110 and check both tips of the recovered
+wires. Nine multi-pin nets across the three machines use more labels
+than in the old placements. The total falls by 38. The local pin-swap
+pass still rejects any increase on an individual net.
+
+On small drawings, try moving the upright source towards its switch,
+trading labelled rows on opposing boxes or extending a crowded face
+by two rows. Keep only a strict improvement with no increase in any
+defect class, watch count or label count per net. This repairs
+lab-astable-tone, both z80-bench files and i8086-blink respectively.
+Use `noSmallRouteRescue` to compare.
+
+The Z80 reference draws the clock as labels. Connecting it cost one
+copper agreement out of 34. Rerouting with the processor on the left
+left two pairs open. Reflecting the successful layout with the gates,
+ports and wire bends instead keeps the letters readable and the pins
+connected. Left/right agreement rose from 1/18 to 12/18. The overall
+sheet score rose from 66.4% to 78.0%. Use `noAddressFlow` to compare.
+
+In a single-CPU Chromium check of Circuits Designer, all seven final
+SVG downloads matched the focused drawings. Independent readback
+checked 2,023 connected pins. The three machine workers finished in
+2.48–3.13 seconds. The i8086 and Z80 drawings still took 37.6–55.9
+seconds to finish, with previews visible in 0.93–1.07 seconds. No
+download controls appeared on a preview.
+
+Two failures surfaced during qualification. The first run passed
+49/50 electrical comparisons. Reflecting the Z80 drawing moved four
+supply pins on two generic boxes without marking the boxes as flipped.
+Recording their transform restores the pins in symbol coordinates.
+The second run passed 50/50, but three mutation tests could no longer
+find a proper crossing between nets anywhere in the gallery. Use the
+astable's pre-rescue layout for these mutations. The tests still turn
+a crossing into a false tap, corner or junction and require each fault
+to disappear after restoring the drawing.
+
+Full gate on `0ae770ed` against `255dab07` with the same corpus and
+scorer. All 2,547 sheets loaded. Seven improved and no others changed
+score rows. Broken pairs fell from 11 to zero and crossings from two to
+zero. Every other defect class stayed at zero. Backtracks fell from
+110 to 107, long pairs from 23 to 20 and separated units held at 15.
+No individual watch count rose on any sheet. The gallery took 272
+fewer layout trials. Only the three machines and z80-bench changed
+among the tracked drawings. Each matched its browser download.
+
+The truth audit passed, including SVG readback of 48,285 connected
+pins. The unused lead census held at 89 on 71 sheets. All 50 electrical
+comparisons passed and O3 stayed at 75%. The separate floor comparison
+on the app inputs counted 40 defects in the hand drawings and one in
+the generated drawings, down from two. The remaining pair is on the
+app version of pc114-alu-flags, whose source differs from the gallery.
+All 238 schematic tests passed without skips.
+
+### The carry between adders on the app's pc114 (2026-12-28)
+
+The app and gallery versions of pc114-alu-flags have the same 54
+terminal groups. Moving five packages to different breadboard rows
+changes column IDs. Sorting by those IDs gave earlier signals the
+tracks that join the low adder's carry out to the high adder's carry
+in. Reordering the input array alone made no difference. Routing the
+carry first cost two extra labels. Swapping the rows of the two ends
+also left shared lines split.
+
+For a 31–69 symbol machine sweep using whole packages, retry the final
+placement once when a pair remains broken. Order routes by their
+sorted part and terminal names. Accept only with fewer broken pairs,
+fewer labelled signals, fewer signal labels and no higher defect or
+watch count. Use `noTerminalOrder` to compare. An explicit layout
+still runs alone unless the caller asks for the retry.
+
+On the app drawing the carry is now continuous. Three signals lose
+their labels and two gain them. The number of labelled signals falls
+from 16 to 15 and the total label count from 103 to 101. Bends rise
+from 60 to 70. Both saved SVGs passed readback on 188 connected pins.
+The regression test changes the seating, checks all terminal groups
+and fails on the previous router. Copper agreement rises from 76% to
+78%, taking the sheet from 65% to 66%.
+
+Full gate on `2971a484` against `0ae770ed`. The app floor comparison
+now counts 40 hand and **zero generated** defects across 50 references.
+All 50 electrical checks pass. Mean O3 holds at 75%. The 2,547 gallery
+score rows, ratchet and baseline drawings are byte-identical. Every
+defect class stays at zero, with 107 backtracks, 20 long pairs and
+15 separated units. The truth audit passes with 48,285 connected pins
+and 89 unused leads on 71 sheets. All 239 schematic tests pass.
+The one-layout checks on pc110, pc117 and pc118 took 2.48, 2.27 and
+4.54 seconds respectively, including assertions.
+
 ### Other engines on our circuits (study of 2026-12-21, recorded 2026-12-28)
 
 A study on branch `feat/schematic-baselines` (now the tag
@@ -2553,4 +2670,7 @@ one new: the chain stands in one column over the collector, VCC on top,
 art meeting pins). The baselines test reports three changed drawings
 (pc110-the-machine, z80-pd-bench-flat, 78-a2-calculator); each renders
 byte for byte the same on the base branch, so they come from stages
-12a/12b, not from 12c, and are left for that lane to review.
+12a/12b, not from 12c. Reviewed by the coordinator: z80-pd-bench-flat
+and pc110 are mirrored whole (every part and wire kept, sources left);
+78-a2-calculator came from 12b and returned to its baseline when 12b was
+dropped.

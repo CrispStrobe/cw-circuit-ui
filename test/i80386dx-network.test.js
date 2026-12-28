@@ -7,7 +7,7 @@ import {createDisketteBox} from '../src/model/diskette-box.js';
 import {connectWired386DXNetwork} from '../src/model/i80386dx-network.js';
 import {startI80386DXPC} from '../src/model/i80386dx-pc-execution.js';
 import {createWired386DXSession} from '../src/model/i80386dx-session.js';
-import {createI80386DXLesson, hasWired386DXNetwork, WIRED_386DX_PC} from '../src/model/i80386dx-wired-lesson.js';
+import {createI80386DXLesson, hasWired386DXNetwork, WIRED_386DX_PC, WIRED_386DX_VGA_PC, createVGAColorDiskette} from '../src/model/i80386dx-wired-lesson.js';
 
 test('the offline peer captures bounded frames, replies locally and disconnects', () => {
   const mac = [2, 0, 0, 0x8b, 0x86, 1];
@@ -63,4 +63,132 @@ test('the drawn PC boots the network diskette and reads the peer reply through i
   assert.deepEqual(state.packets.map(({direction, type}) => [direction, type]), [['tx', '88b5'], ['rx', '88b5']]);
   assert.equal(session.display.sendNetworkTestFrame(), false);
   unsubscribe();
+});
+
+test('headless PC connects its NE2000 without a viewer and drops the link on stop', () => {
+  const received = [];
+  const card = {deliver: frame => received.push(frame)};
+  const pc = {stepPhase() {}, snapshot: () => ({cpu: {}, phases: 1}), networkCard: card};
+  const doc = {vcc: 5, parts: [{kind: 'i80386dx_pga', params: {wired386dx: WIRED_386DX_PC}}], wires: []};
+  const stop = startI80386DXPC(doc, createBoard, () => {}, {
+    startPaused: true, diskette: new Uint8Array(1474560), createCircuitBoard: () => ({board: pc})
+  });
+  assert.equal(stop.isActive(), true);
+  const transmit = () => card.link?.send(Uint8Array.of(2, 0, 0, 139, 134, 2, 2, 0, 0, 139, 134, 1, 136, 181, 1), card);
+  transmit();
+  assert.equal(received[0][14], 2);
+  assert.equal(stop.setNetworkConnected(false), true);
+  assert.equal(card.link, null);
+  transmit();
+  assert.equal(received.length, 1);
+  assert.equal(stop.setNetworkConnected(true), true);
+  transmit();
+  assert.equal(received.length, 2);
+  stop();
+  assert.equal(card.link, null);
+  assert.equal(stop.setNetworkConnected(true), false);
+});
+
+test('Controller keeps cable selection across run and remount and blocks disconnected test frames', () => {
+  const session = createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), null, false, true);
+  const {display} = session;
+  assert.equal(display.setNetworkConnected(false), true);
+  const options = session.networkOptions();
+  assert.equal(options.networkConnected, false);
+  const card = {deliver() {}, inspect: () => ({mac: [2, 0, 0, 139, 134, 1], running: true})};
+  const link = connectWired386DXNetwork(card, options.onNetwork, options.networkConnected);
+  session.stop = {isActive: () => true, setNetworkConnected: link.setConnected, sendNetworkTestFrame: link.sendTestFrame};
+  link.update(true);
+  let snapshot, cable;
+  const off = display.onNetwork((state, value) => { snapshot = state; cable = value; });
+  assert.equal(cable, false);
+  assert.equal(display.sendNetworkTestFrame(), false);
+  assert.equal(display.setNetworkConnected(true), true);
+  assert.equal(cable, true);
+  assert.equal(display.sendNetworkTestFrame(), true);
+  assert.equal(snapshot.total, 1);
+  assert.equal(display.setNetworkConnected(false), true);
+  assert.equal(snapshot.connected, false);
+  assert.equal(display.sendNetworkTestFrame(), false);
+  assert.equal(snapshot.total, 1);
+  link.close();
+  off();
+  assert.equal(session.networkOptions().networkConnected, false);
+  session.stop = null;
+  let remounted;
+  const detach = display.onNetwork((state, value) => { remounted = {state, value}; });
+  assert.equal(remounted.value, false);
+  assert.equal(remounted.state.active, false);
+  assert.equal(display.setNetworkConnected(true), true);
+  assert.equal(remounted.value, true);
+  assert.equal(remounted.state.total, 1);
+  assert.equal(session.networkOptions().networkConnected, true);
+  detach();
+  assert.equal(createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), null).display.setNetworkConnected, undefined);
+});
+
+for (const profile of [WIRED_386DX_PC, WIRED_386DX_VGA_PC]) {
+  test(profile + ' boots the wired peer without inserting or retaining a demo disk', () => {
+    const doc = createI80386DXLesson(createBoard, {profile, network: true});
+    const box = createDisketteBox();
+    const drive = {current: {image: null, name: null}};
+    const session = createWired386DXSession(profile, box, drive, false, true);
+    assert.equal(session.display.disks().networkDemo, true);
+    assert.equal(session.display.disks().demo, false);
+    const ticks = [];
+    let result, packets;
+    const detach = session.display.onNetwork(next => { packets = next; });
+    session.stop = startI80386DXPC(doc, createBoard, state => { result = state; }, {
+      createCircuitBoard, ...session.networkOptions(),
+      schedule: tick => ticks.push(tick), cancel: () => {}, now: (() => { let t = 0; return () => t += 20; })()
+    });
+    for (let i = 0; i < 12 && session.stop.isRunning(); i++) ticks.shift()();
+    assert.equal(result.status, 'halted', result.error);
+    assert.equal(result.postByte, 0x6e);
+    assert.deepEqual([packets.sent, packets.received], [1, 1]);
+    session.keepDisks();
+    assert.deepEqual(box.names, []);
+    assert.equal(drive.current.image, null);
+    detach();
+  });
+}
+
+test('the network fallback respects user media and keeps the VGA demo separate across edits', () => {
+  const box = createDisketteBox();
+  const drive = {current: {image: null, name: null}};
+  const connect = network => createWired386DXSession(WIRED_386DX_VGA_PC, box, drive, false, network).display;
+  const display = connect(true);
+  const own = new Uint8Array(368640);
+  assert.ok(display.insertDiskette(own, 'VGA.img'));
+  assert.equal(display.disks().networkDemo, false);
+  assert.ok(display.insertColorDemo());
+  assert.equal(box.inserted, 'VGA.img (2)');
+  assert.deepEqual(box.image, createVGAColorDiskette());
+  assert.equal(box.imageOf('VGA.img'), own);
+  assert.ok(display.ejectDiskette());
+  assert.equal(display.disks().networkDemo, true);
+  assert.equal(connect(false).disks().demo, true);
+  assert.ok(connect(true).insertColorDemo());
+  assert.equal(box.names.length, 2);
+  assert.ok(display.ejectDiskette());
+  assert.ok(display.installHardDisk(new Uint8Array(516096), 'boot.img'));
+  assert.equal(display.disks().networkDemo, false);
+});
+
+test('a guest disk overrides automatic Ethernet boot even with an attached card', () => {
+  const doc = createI80386DXLesson(createBoard, {profile: WIRED_386DX_VGA_PC, network: true});
+  for (const media of [{diskette: new Uint8Array(368640)}, {hardDisk: new Uint8Array(516096)}]) {
+    let options;
+    const stop = startI80386DXPC(doc, createBoard, () => {}, {
+      ...media, startPaused: true,
+      createCircuitBoard: (drawing, inputs) => {
+        options = inputs;
+        return createCircuitBoard(drawing, inputs);
+      }
+    });
+    assert.ok(stop.isActive());
+    if (media.diskette) assert.equal(options.floppyImage, media.diskette);
+    else assert.equal(options.hardDisk.boot, true);
+    stop();
+  }
 });

@@ -6,16 +6,17 @@ schematic and interop lanes (oracles, gate, landing rules) is `AGENTS.md`;
 machine paths are in the gitignored `DEV.md`. Claim a lane here before you
 start; move it to `HISTORY.md` when it lands.
 
-## State (2026-12-27)
+## State (2026-12-28)
 
-- **Schematics** on 2,547 corpus sheets have 13 readability defects
-  (11 broken pairs, two crossings), all fixable. 2,540 sheets are clear.
-  The full gate on `255dab07` checked 48,285 connected pins in exported
-  SVGs across the gallery. It passed the truth audit with the same Q2
+- **Schematics** have zero scored readability defects on all 2,547
+  gallery sheets. The full gate on `2971a484` checked 48,285 connected
+  pins in exported SVGs. It passed the truth audit with the same Q2
   census (89 leads on 71 sheets) and all 50 electrical comparisons.
-  O3 agreement was 75%. The floor comparison counted two defects on the
-  generated drawings and 40 on the hand drawings. The #322 survey with
-  follower and comparator counted found 52 / 55 op-amp shapes and
+  O3 agreement was 75%. The floor comparison counted zero defects on
+  generated drawings and 40 on the hand drawings. The watch counts
+  are 107 backtracks, 20 long pairs and 15 separated units.
+  The #322 survey included followers and comparators. It found
+  52 / 55 op-amp shapes and
   435 / 626 shapes overall. See the [ledger](docs/SCHEMATIC-READABILITY-PLAN.md)
   for measurements and the [SVG readback](docs/SCHEMATIC-AUDIT.md#saved-svg-readback)
   for checking imports separately.
@@ -24,20 +25,7 @@ start; move it to `HISTORY.md` when it lands.
   an unknown part (`generic_ic`).
 
 ## Lanes in progress
-
-- **386DX-LINK** (Codex, 2026-12-28). On feat/386dx-ethernet-link from
-  0ebc548d, make local Ethernet independent of the packet viewer and
-  support unplugging in Controller. Cover the PC runner, session, network
-  model, hook, display controls and focused network tests.
-
-- **SCHEM-ZERO** (Codex, 2026-12-28). Route the remaining labelled
-  pairs and crossings on seven sheets. Preserve electrical checks,
-  reference drawings, watch counts and the existing scoring rules.
-
-- **SCHEM-DENSITY** (Codex, 2026-12-27). Profile and reduce the cost of
-  dense imports (#326 merged, host packaging pending). Check the
-  packaged drawings for both machine and optical routes and
-  verify saved connectivity. Keep electrical, watch and visual checks.
+- **WIRED-PC-DRIVE** Reversible hard disk changes in the wired 386DX Controller (feat/wired-drive-1228).
 
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
@@ -61,7 +49,13 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    239 -> 106, longPairs 38 -> 20, unitsApart 37 -> 7, defects unchanged.
    Left: loops that are the circuit (followers, latches), whole chips, the
    6502/Z80 glue gates, the machines (> 60 symbols get no tries).
-2. **How people draw: agreement with the hand drawings (O3).** The
+2. **Keep indicator banks together.** In a sample of 12 clean drawings,
+   arduino-05-arrays, arduino-05-for-loop-flat.pico and
+   arduino-05-switch-case-2.pico each put one LED on the opposite side
+   of the controller from the rest of the bank. Compare a single bank
+   against the existing drawing. Preserve direct wires, zero defects
+   and watch counts. Check bus shapes and label changes as well.
+3. **How people draw: agreement with the hand drawings (O3).** The
    defect count is near zero; O3 is not. Stage 12a mirrors a sheet drawn
    backwards; stage 12c stands rail chains as columns over the pin they
    feed (O3 on the goldens 76.2 -> 79.6, orient 71 -> 79 %). Stage 12b,
@@ -69,16 +63,12 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    Measured on the goldens: rail parts upright with the supply end outward
    (180 / 240, none reversed), flow left to right (34 / 35), batteries
    left of the outputs (17 / 17), depth already matched.
-   Next: the order of siblings and stages at one depth (most h reversals;
-   lab-noise-drum's three transistor stages are drawn out of order). Judge
+   Next, gated in lanes: 12d pipeline columns (`lane/pipeline-columns`,
+   pc114 64 -> 73) and 12e stage chains (`lane/stage-chains`, transistor
+   stages in chain order: lab-noise-drum 71 -> 84, lab-motorboat 64 -> 74).
+   Open: sibling order at one depth (lab-schmitt-clap's input network). Judge
    every change on the 58 external KiCad sheets too (SCHEM-EXT-GOLDENS:
    O3 64 %, h only 26-29 %), so the 50 goldens are not overfitted.
-3. **The last 13 defects.** Nine are on pc110 (2), pc117 (3) and
-   pc118 (4). Inspect the remaining glue outputs and stacked adders.
-   Keep the shared control wires intact when recovering a pair. The
-   other four are on both z80-bench drawings, i8086-blink and
-   lab-astable-tone. See stages 11x-small-3, 11x-machines-3 and the
-   machine routing follow-ups.
 4. **Dense imports.** Worker previews are live. Reduce time to the
    final drawing for wide connectors. Compare median and tail latency
    separately and keep checking [saved connections](docs/SCHEMATIC-AUDIT.md#saved-svg-readback).
@@ -87,7 +77,7 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    triangle or gate (U1A, U1B), the supply on unit A of an op-amp or on a
    rest box `:P` of a gate chip, as a candidate the cost judges. Open:
    - Machines over 100 symbols keep their boxes; 71-100 get one units
-     layout (11x), pc110 now wins with boxes (5 vs 6). A chip's supply box
+     layout (11x) if the grid does not finish first. A chip's supply box
      stands apart from its units (`unitsApart`); a patch that seats it by
      its first unit is in the lab (`unitsNear`: pc110 reads better, but
      costs a defect on pc110's units drawing and two on pc109).

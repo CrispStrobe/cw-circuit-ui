@@ -164,3 +164,71 @@ test('clock-stepped frames keep manual bus tracing and yield at peripheral edges
   advanceWired386DX(runner, null, 12, undefined, true);
   assert.deepEqual(log, [[1024, {stopOnBus: false}], [1], [12, {stopOnBus: false}]]);
 });
+
+test('bwc saves a physical NE2000 and refuses to retrofit a saved PC', t => {
+  const file = join(directory(t), 'lan.json');
+  assert.equal(bwc(0, 'pc-vga-v1', '--ne2000', '--save', file).status, 'saved');
+  const doc = JSON.parse(readFileSync(file, 'utf8'));
+  assert.ok(doc.parts.some(p => p.id === 'lan' && p.params.pins.includes('lan_irq')));
+  assert.ok(doc.wires.some(w => w.from.part === 'lan' && w.from.terminal === 'lan_irq'));
+  assert.throws(() => run(file, {ne2000: true}), /saved drawing/);
+  assert.throws(() => run('memory-v1', {ne2000: true}), /PC lesson/);
+  assert.throws(() => run('pc-v1', {unplugged: true}), /NE2000/);
+});
+
+test('the offline demo reports the missing peer with the Ethernet cable unplugged', () => {
+  const result = run('pc-v1', {'network-demo': true, unplugged: true});
+  assert.equal(result.status, 'halted');
+  assert.equal(result.postByte, 0xe2);
+  assert.equal(result.ethernet.connected, false);
+  assert.equal(result.ethernet.received, 0);
+  assert.deepEqual(result.errors, []);
+});
+
+test('cable events split traced and clocked slices at the same guest phases', () => {
+  for (const mode of ['wired', 'clocked']) {
+    const result = run('pc-vga-v1', {mode, ne2000: true, 'cable-at': '1,4,9', phases: '10', trace: '1'});
+    assert.deepEqual(result.cable, [
+      {phase: 1, connected: false, sent: 0, received: 0},
+      {phase: 4, connected: true, sent: 0, received: 0},
+      {phase: 9, connected: false, sent: 0, received: 0}
+    ]);
+    assert.equal(result.phases, 10);
+    assert.equal(result.ethernet.connected, false);
+    assert.deepEqual(result.errors, []);
+  }
+});
+
+test('the CLI reconnects before transmit and retains the reply after a later disconnect', () => {
+  const result = bwc(0, 'pc-v1', '--network-demo', '--unplugged', '--cable-at', '1,220000');
+  assert.equal(result.postByte, 0x6e);
+  assert.deepEqual(result.cable[1], {phase: 220000, connected: false, sent: 1, received: 1});
+  assert.equal(result.ethernet.connected, false);
+});
+
+test('cable changes after a terminal halt fail the CLI expectation', () => {
+  const result = run('pc-v1', {'network-demo': true, 'cable-at': '19000000'});
+  assert.deepEqual(result.errors, ['Ethernet cable change still pending']);
+  assert.deepEqual(result.cable, []);
+});
+
+test('cable schedules require a card and increasing phases inside the capture', () => {
+  assert.throws(() => run('pc-v1', {'cable-at': '1'}), /NE2000/);
+  for (const times of ['0', '10', '1.5', '2,2', '4,3', '2,']) {
+    assert.throws(() => run('pc-v1', {ne2000: true, phases: '10', 'cable-at': times}), /cable-at/);
+  }
+});
+
+test('a failed Ethernet run releases the attached card', () => {
+  let closed = false;
+  const network = {
+    connectWired386DXNetwork() {
+      return {
+        setConnected() { throw new Error('test cable failure'); },
+        close() { closed = true; }
+      };
+    }
+  };
+  assert.throws(() => runWired386('pc-vga-v1', {ne2000: true, 'cable-at': '1'}, board, null, network), /test cable failure/);
+  assert.equal(closed, true);
+});

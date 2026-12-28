@@ -17,8 +17,9 @@
  * @module
  */
 
+import { machineGrid, CELL_WIDTH, CELL_HEIGHT } from './schematic-grid.js';
 import { PIN_PITCH, symbolBodyBounds, shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShape } from './schematic-symbols.js';
-import { scoreSchematic, watchNets, DEFECT_KEYS } from './schematic-score.js';
+import { scoreSchematic, watchNets, DEFECT_KEYS, WATCH_KEYS } from './schematic-score.js';
 import { dist } from './exact-hypot.js';
 import { findIdioms } from './schematic-idioms.js';
 import { splitUnits, restoreUnits, unitLabel } from './schematic-units.js';
@@ -162,6 +163,10 @@ export function projectSchematic(parts, nets, options = {}) {
 // a full search: `noMachineAlts` turns them off)
 const MACHINE_ALTS = [{chipWeight: 4}, {chipWeight: 3}];
 let machineBase = null;
+// A successful channel layout reaches both lower bounds in one drawing.
+// Otherwise leave the existing search (including split packages) intact.
+const GRID_MAX_SYMBOLS = 128;
+const GRID_FOREST_BUDGET = 420;
 function projectSchematicUncached(parts, nets, options = {}) {
   const r = projectSchematicCore(parts, nets, options);
   return options.layout || options.noFlowMirror ? r : flowMirrored(r);
@@ -221,9 +226,10 @@ function uprightOf(r) {
   return n;
 }
 function flowMirrored(r) {
-  if (!flowBackwards(r)) return r;
+  if (r._noMirror || !flowBackwards(r)) return r;
   const m = mirrorProjection(r);
-  if (layoutCost(m) > layoutCost(r)) return r;
+  // never at a defect's or a watch count's price (owner ruling)
+  if (layoutCost(m) > layoutCost(r) || watchOf(m) > watchOf(r)) return r;
   if (r._flags) Object.defineProperty(m, '_flags', {value: {...r._flags, flowMirrored: true}, enumerable: false});
   return m;
 }
@@ -268,8 +274,32 @@ export function mirrorProjection(r) {
 }
 
 function projectSchematicCore(parts, nets, options = {}) {
+  const size = nSymbols(parts);
+  if (!(options.noMachineGrid ?? !!options.layout) && size >= MACHINE_MIN_SYMBOLS && size <= GRID_MAX_SYMBOLS) {
+    const grid = projectFromBase(parts, nets, {...options, noUnits: true, layout: {
+      machineSweep: true, pairFirst: true, machineGrid: true, levelFirst: true,
+      treeStrict: true, shortLegs: true, noMaze: true, noTreeRetry: true,
+    }}, null);
+    if (grid._flags?.machineGrid) {
+      const score = scoreSchematic(grid);
+      if (DEFECT_KEYS.every(k => !score[k]) && WATCH_KEYS.every(k => !score[k])) {
+        // never mirrored by stage 12a: rows of indicator LEDs span the whole
+        // machine, so the mean of the outputs says nothing about the flow
+        // (pc117 read backwards mirrored), and the preview stays final
+        Object.defineProperty(grid, '_noMirror', {value: true, enumerable: false});
+        options.onFirstLayout?.(grid);
+        return grid;
+      }
+    }
+  }
   const r = projectFromBase(parts, nets, options, null);
-  if (nSymbols(parts) < MACHINE_MIN_SYMBOLS || layoutCost(r) === 0) return r;
+  if (size < MACHINE_MIN_SYMBOLS) {
+    if (size > CANDIDATE_MAX_SYMBOLS && !(options.noTerminalOrder ?? !!options.layout)) {
+      return retryTerminalOrder(r, parts, nets, options);
+    }
+    return r;
+  }
+  if (layoutCost(r) === 0) return r;
   let best = r;
   if (!options.layout && !options.noMachineAlts) {
     for (const alt of MACHINE_ALTS) {
@@ -406,6 +436,26 @@ function machineRowPlan(r, broken) {
   return patch;
 }
 
+// A breadboard net's ID can change when chips move to different holes
+// even if every connected terminal stays the same. Equal-cost tracks
+// go to the first net routed. Give a mid-size, unsplit package layout
+// with an open pair one more pass ordered by its actual terminals.
+function retryTerminalOrder(r, parts, nets, options) {
+  const o = r._layoutOpts;
+  if (!o?.machineSweep || o.terminalOrder || r.symbols.some(s => s.unit) || !layoutCost(r)) return r;
+  const before = scoreSchematic(r);
+  if (!before.brokenPairs) return r;
+  const a = projectFromBase(parts, nets, {...options, noUnits: true, layout: {...o, terminalOrder: true}}, null);
+  const after = scoreSchematic(a);
+  if (after.brokenPairs >= before.brokenPairs || DEFECT_KEYS.some(k => after[k] > before[k]) ||
+      WATCH_KEYS.some(k => after[k] > before[k])) return r;
+  // Rerouting the whole channel can trade which shared lines use
+  // labels. Require fewer labelled signals and fewer pieces in total.
+  const signals = p => p.netLabels.filter(l => !l.port).map(l => l.netId);
+  const old = signals(r), next = signals(a);
+  return next.length < old.length && new Set(next).size < new Set(old).size ? a : r;
+}
+
 // One extra routing attempt on the final machine winner. Keep a watch
 // improvement on a tie, but never split a previously wired net into
 // more labelled pieces to buy another wire.
@@ -457,14 +507,15 @@ function projectSchematicOnce(parts, nets, options = {}) {
   const run = (ps, ns) => options.layout ? layoutWithWidening(ps, ns, options.layout) : projectChosen(ps, ns, options);
   try {
     const split = options.noUnits ? null : splitUnits(parts, nets);
-    if (!split) return run(parts, nets);
+    if (!split) return smallRouteRescue(run(parts, nets), parts, nets, options);
     // designators of the CHIPS, so a chip is U1 and its units U1A, U1B
     const chips = designatorsFor(parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter' && p.kind !== 'light_path'));
     const des = new Map(chips);
     for (const [id, u] of split.units) des.set(id, unitLabel(chips.get(u.part) ?? u.part, u.letter));
     if (options.layout) {
       designatorOverride = des;
-      return restoreUnits(run(split.parts, split.nets), split.units);
+      const units = restoreUnits(run(split.parts, split.nets), split.units);
+      return smallRouteRescue(units, split.parts, split.nets, options, split.units);
     }
     // a candidate, like the idiom templates, on a budget: the chip boxes get
     // the full candidate search; the units are drawn with the options the
@@ -480,7 +531,9 @@ function projectSchematicOnce(parts, nets, options = {}) {
     if (nSymbols(parts) <= CANDIDATE_MAX_SYMBOLS) {
       designatorOverride = des;
       const units = restoreUnits(run(split.parts, split.nets), split.units);
-      return layoutCost(units) <= layoutCost(boxes) ? units : boxes;
+      return layoutCost(units) <= layoutCost(boxes)
+        ? smallRouteRescue(units, split.parts, split.nets, options, split.units)
+        : smallRouteRescue(boxes, parts, nets, options);
     }
     designatorOverride = des;
     // (a machine's boxes may have won with final variants that name a box's
@@ -813,6 +866,134 @@ function facedTurns(r, parts, nets) {
 // above chose, so a sheet they cannot improve keeps its drawing
 function smallVariants(r, parts, nets) {
   return pairSided(strictTrees(boxSwapped(stackFaced(r, parts, nets), parts, nets), parts, nets), parts, nets);
+}
+
+const SMALL_CROSS_RESCUE_TRIES = 4;
+const SMALL_PAIR_RESCUE_TRIES = 18;
+const SMALL_PAIR_ROWS = 6;
+
+function smallRouteRescue(r, parts, nets, options, units) {
+  const o = r._layoutOpts;
+  if (!o || (options.noSmallRouteRescue ?? !!options.layout) || r.symbols.length > CANDIDATE_MAX_SYMBOLS || layoutCost(r) === 0) return r;
+  const before = scoreSchematic(r, {details: true});
+  const ends = new Map();
+  for (const s of r.symbols) for (const p of s.pins) {
+    if (!p.netId) continue;
+    if (!ends.has(p.netId)) ends.set(p.netId, []);
+    ends.get(p.netId).push({s, p});
+  }
+  const tries = [
+    ...seatCrossingPairs(r, before.details.crossings, ends).slice(0, SMALL_CROSS_RESCUE_TRIES),
+    ...seatBrokenPairs(r, before.details.brokenPairs, ends).slice(0, SMALL_PAIR_RESCUE_TRIES),
+  ];
+  for (const patch of tries) {
+    const flow = !options.noAddressFlow && patch.finalPinSwaps && addressBusOnLeft(r) ? {addressFlow: true} : {};
+    let a = layoutWithWidening(parts, nets, {...o, ...patch, ...flow});
+    if (units) a = restoreUnits(a, units);
+    const after = scoreSchematic(a);
+    if (DEFECT_KEYS.some(k => after[k] > before[k]) || WATCH_KEYS.some(k => after[k] > before[k])) continue;
+    if (DEFECT_KEYS.some(k => after[k] < before[k]) && keepsLabelPieces(r, a)) return a;
+  }
+  return r;
+}
+
+// A processor previously forced against the right edge by a crowded
+// address bus can drive it left to right once its pair routes are fixed.
+// Limit this to flat logic sheets with an unambiguous bus master.
+function addressBusOnLeft({symbols, opticalLinks}) {
+  if (opticalLinks.length || symbols.some(s => s.rot || s.valueAt || (!s.generic && !s.kind.startsWith('gate_')))) return false;
+  const masters = symbols.filter(s => s.generic && s.pins.some(p => /^rd[b#]?$/i.test(p.name)) &&
+    s.pins.some(p => /^wr[b#]?$/i.test(p.name)) && s.pins.filter(p => /^a\d+$/i.test(p.name) && p.netId).length >= 8);
+  return masters.length === 1 && symbols.every(s => s === masters[0] || s.x < masters[0].x);
+}
+
+// Seat a standing two-lead part beside the pin it feeds when their wire
+// crosses the rest of the circuit. Its other lead already has a port and
+// can move with it. Give the short pair the first route and require its
+// neighbours to find clear paths on this drawing.
+function seatCrossingPairs(r, crossings, ends) {
+  const crossed = new Set(crossings.flatMap(x => [x.h.net, x.v.net]));
+  const ports = new Set(r.netLabels.filter(l => l.port).map(l => l.netId));
+  const o = r._layoutOpts;
+  const moved = new Set(o.moveNear?.map(([id]) => id) ?? []);
+  const tries = [];
+  for (const net of crossed) {
+    const pair = ends.get(net);
+    if (pair?.length !== 2) continue;
+    for (const [{s, p}, {s: t, p: q}] of [pair, [...pair].reverse()]) {
+      if (s.generic || s.pins.length !== 2 || s.pendant || moved.has(s.id) || s === t) continue;
+      if ((p.side !== 'top' && p.side !== 'bottom') || (q.side !== 'left' && q.side !== 'right')) continue;
+      if (!s.pins.some(other => other !== p && ports.has(other.netId))) continue;
+      tries.push({
+        moveNear: [...(o.moveNear ?? []), [s.id, t.id, q.display ?? q.name, PENDANT_LINK + PIN_PITCH, 'hang']],
+        earlyClearPairs: [net],
+        treeStrict: true,
+      });
+    }
+  }
+  return tries;
+}
+
+function seatBrokenPairs(r, broken, ends) {
+  if (!broken.length) return [];
+  const atPin = (pt, netId) => JSON.stringify([pt.x, pt.y, netId]);
+  const labelPins = new Set(r.netLabels.filter(l => !l.port).map(l => atPin({x: l.x1, y: l.y1}, l.netId)));
+  const copperPins = new Set(r.wires.flatMap(w => (w.segments ?? w.stubs).flat().map(pt => atPin(pt, w.netId))));
+  const spare = p => !p.netId || (labelPins.has(atPin(p, p.netId)) && !copperPins.has(atPin(p, p.netId)));
+  const boxes = s => s.generic && s.pinLayout && !s.bank && !s.unit;
+  const backtracks = new Set(watchNets(r).backtracks);
+  const baseSwaps = r._layoutOpts.finalPinSwaps ?? [];
+  const tries = [];
+  for (const {net} of broken.slice(0, PAIR_SIDE_PAIRS)) {
+    const pair = ends.get(net);
+    if (pair?.length !== 2 || pair[0].s === pair[1].s || pair.some(({s}) => !boxes(s))) continue;
+    const [a, b] = pair;
+    if (a.s.x === b.s.x) {
+      // Stacked packages need a common face. If that face is full and a
+      // displaced pair already loops round the package, grow the face and
+      // seat both pins at the near edge in the order of their peers.
+      for (const [{s, p}, {s: t, p: q}] of [pair, [...pair].reverse()]) {
+        const side = q.side;
+        if (p.side === side || s.pins.filter(pin => pin.side === side).length < s.pinsPerSide) continue;
+        const overflow = s.pins.find(pin => pin.side !== side && backtracks.has(pin.netId) &&
+          ends.get(pin.netId).some(e => e.s !== s && (side === 'right' ? e.s.x > s.x : e.s.x < s.x)));
+        if (!overflow) continue;
+        const peer = ends.get(overflow.netId).find(e => e.s !== s);
+        const toward = Math.sign(t.y - s.y);
+        if (!toward) continue;
+        const names = toward * (peer.p.y - q.y) < 0 ? [overflow.name, p.name] : [p.name, overflow.name];
+        tries.push({extraFaceRows: [[s.id, side, names, toward]]});
+      }
+      continue;
+    }
+    // Across columns, borrow rows facing the gap from pins with labels
+    // and no copper at their old tips. Try the shortest spans first.
+    const rows = ({s, p}, t, q) => {
+      const side = t.x < s.x ? 'left' : 'right';
+      return s.pins.filter(pin => pin.side === side && (pin === p || spare(pin)))
+        .sort((u, v) => Math.abs(u.y - q.y) - Math.abs(v.y - q.y)).slice(0, SMALL_PAIR_ROWS);
+    };
+    const rightRows = rows(b, a.s, a.p);
+    const combinations = rows(a, b.s, b.p).flatMap(u => rightRows.map(v => [u, v]));
+    combinations.sort(([u, v], [w, x]) => Math.abs(u.y - v.y) - Math.abs(w.y - x.y));
+    for (const [u, v] of combinations) {
+      const swaps = [];
+      if (u !== a.p) swaps.push([a.s.id, a.p.name, u.name]);
+      if (v !== b.p) swaps.push([b.s.id, b.p.name, v.name]);
+      if (swaps.length) tries.push({finalPinSwaps: [...baseSwaps, ...swaps]});
+    }
+  }
+  return tries;
+}
+
+function keepsLabelPieces(before, after) {
+  const labels = new Map();
+  for (const l of before.netLabels) labels.set(l.netId, (labels.get(l.netId) ?? 0) + 1);
+  for (const l of after.netLabels) {
+    if (!labels.get(l.netId)) return false;
+    labels.set(l.netId, labels.get(l.netId) - 1);
+  }
+  return true;
 }
 // Stage 11x-small-2: a small part (a gate unit, a two-lead part) at one end
 // of a label pair, a crossing's two-pin net or an island is moved beside
@@ -1509,7 +1690,9 @@ function layoutWithWideningOnce(parts, nets, opts, routes) {
   const first = projectOnce(parts, nets, new Map(), opts, routes);
   const starved = first.starvedGaps;
   delete first.starvedGaps;
-  if (!starved.size) return first;
+  // Cells have fixed channels. Widening the original hub columns would
+  // repeat the same placement with unrelated trunk positions.
+  if (!starved.size || opts.machineGrid) return first;
   const extra = new Map([...starved].map(([g, n]) => [g, Math.min(GAP_WIDEN_MAX, n * GAP_WIDEN_PER_NET)]));
   const second = projectOnce(parts, nets, extra, opts, routes);
   delete second.starvedGaps;
@@ -4079,6 +4262,36 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     s.pinNameSize = pinNameSize(s.pins);
   }
 
+  for (const [id, side, names, toward] of opts.extraFaceRows ?? []) {
+    const s = symbols.find(o => o.id === id);
+    if (!s?.generic || s.bank || !s.pinLayout) continue;
+    const additions = names.map(name => s.pins.find(q => q.name === name));
+    if (additions.some(q => !q)) continue;
+    const edge = s.y + toward * (s.pinsPerSide - 1) * PIN_PITCH / 2;
+    const dy = -toward * additions.length * PIN_PITCH;
+    const grown = {...s, y: s.y + dy / 2, pinsPerSide: s.pinsPerSide + additions.length};
+    const box = symbolBodyBounds(grown);
+    if (symbols.some(t => {
+      if (t === s) return false;
+      const b = symbolBodyBounds(t);
+      return box.left < b.right + 8 && box.right > b.left - 8 && box.top < b.bottom + 14 && box.bottom > b.top - 14;
+    })) continue;
+    s.y = grown.y;
+    s.pinsPerSide = grown.pinsPerSide;
+    for (const q of s.pins) q.y += dy;
+    additions.forEach((q, i) => {
+      q.side = side;
+      q.x = s.x + (side === 'left' ? -PIN_HALF : PIN_HALF);
+      q.y = edge + dy + toward * (i + 1) * PIN_PITCH;
+    });
+    s.pinNameSize = pinNameSize(s.pins);
+  }
+
+  const grid = opts.machineGrid && machineGrid(symbols, isSupplyNet, pinNameSize, PIN_HALF);
+  if (grid) {
+    symbols.splice(0, symbols.length, ...grid);
+    flags.machineGrid = true;
+  }
   flags.bank = bankParts().size > 0;
   let routeKey;
   if (routes && denseDrawing(symbols)) {
@@ -4156,7 +4369,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
         top: sym.y + 19 - 6, bottom: sym.y + 19 + 2});
     }
   }
-  const netIds = [...netPins.keys()].sort();
+  const netIds = [...netPins.keys()];
+  if (opts.terminalOrder) {
+    const keys = new Map();
+    for (const [id, pins] of netPins) {
+      keys.set(id, pins.map(t => JSON.stringify([t.part, t.terminal])).sort().join(','));
+    }
+    netIds.sort((a, b) => keys.get(a) < keys.get(b) ? -1 : keys.get(a) > keys.get(b) ? 1 : 0);
+  } else netIds.sort();
   // First pass: pick each net's gap (between column g-1 and g).
   const routed = [];
   const gapUse = new Map(); // gap index → nets in it
@@ -4937,6 +5157,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     const clear = ([a, b]) => (a.y === b.y ? rules.clear(true, a.y, a.x, b.x) : a.x === b.x && rules.clear(false, a.x, a.y, b.y));
     const crossed = ([a, b]) => (a.y === b.y ? rules.crossed(true, a.y, a.x, b.x) : rules.crossed(false, a.x, a.y, b.y));
     const xs = new Set([start.x, end.x]);
+    if (grid && Math.abs(start.x - end.x) <= CELL_WIDTH) {
+      // The upper of two descending lines turns last. Fill that channel
+      // from the right, ascending lines from the left. Keep the margins
+      // for labels and the nested turns of vertically adjacent boxes.
+      const [a, b] = start.x <= end.x ? [start, end] : [end, start];
+      for (let dx = 48; dx <= b.x - a.x - 48; dx += 10) xs.add(a.y < b.y ? b.x - dx : a.x + dx);
+      for (let dx = 10; dx <= 44; dx += 8) { xs.add(a.x - dx); xs.add(b.x + dx); }
+    }
     const ys = new Set([start.y, end.y]);
     for (const box of boxes) {
       xs.add(box.left - 10); xs.add(box.right + 10);
@@ -5179,7 +5407,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   // each joining two pieces of the net, kept only if it is clean (no
   // crossing, nothing over its own copper). What a person does with a net
   // that cannot be wired whole: wire the near pins, label the far one.
-  let forestBudget = FOREST_ROUTE_BUDGET;
+  let forestBudget = grid ? GRID_FOREST_BUDGET : FOREST_ROUTE_BUDGET;
   const detourForest = (r) => {
     const pins = r.pins;
     const up = pins.map((_, i) => i);
@@ -5354,6 +5582,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   if (!opts.noPendGap) for (const r of routed) {
     if (supplyKindOf(r.netId) || r.pins.length <= 2) continue;
     const isPend = (pin) => symbols.some(sy => sy.pendant && sy.pins.some(q => q.netId === r.netId && q.x === pin.x && q.y === pin.y));
+    // Reserve the straight run between adjacent chips sharing a
+    // control input, just as for a shunt. A long bus trunk across
+    // this gap can otherwise isolate both chips.
+    if (grid && r.pins.length === 3) for (const a of r.pins) {
+      if (a.side !== 'right') continue;
+      const b = r.pins.find(q => q.side === 'left' && q.y === a.y && q.x - a.x === CELL_WIDTH - 2 * PIN_HALF);
+      if (b) {
+        const box = {netId: r.netId, left: a.x, right: b.x, top: a.y - 1, bottom: a.y + 1};
+        pendGaps.push(box);
+        reservedSlots.push(box);
+      }
+    }
     for (const a of r.pins.filter(isPend)) {
       const b = r.pins.filter(q => !isPend(q) && Math.abs(q.y - a.y) < 0.5 && Math.abs(q.x - a.x) <= PAIR_REACH)
         .sort((u, v) => Math.abs(u.x - a.x) - Math.abs(v.x - a.x))[0];
@@ -5449,10 +5689,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       if (levelPair(r)) copperPairs.add(r.netId);
     }
   }
-  if (opts.pairsFirst && strictTrunks) {
-    const want = new Set(opts.pairsFirst);
-    for (const [, r] of order) {
-      if (!want.has(r.netId) || r.pins.length !== 2 || copperPairs.has(r.netId)) continue;
+  if (opts.earlyClearPairs || ((grid || opts.pairsFirst) && strictTrunks)) {
+    const want = new Set([...(opts.earlyClearPairs ?? []), ...(strictTrunks ? opts.pairsFirst ?? [] : [])]);
+    // Route the innermost U first, then facing pins from top to bottom
+    // on the left. This order and the track order above work together.
+    const pairs = order.map(([, r]) => r).filter(r => r.pins.length === 2 && !copperPairs.has(r.netId) &&
+      (grid ? !isSupplyNet(r.netId) : want.has(r.netId)));
+    if (grid) {
+      const rank = ({pins: [a, b]}) => a.x === b.x ? Math.abs(a.y - b.y) - CELL_HEIGHT * GRID_MAX_SYMBOLS
+        : a.x < b.x ? a.y : b.y;
+      pairs.sort((a, b) => rank(a) - rank(b));
+    }
+    for (const r of pairs) {
       const segments = obstacleRoute(r.pins[0], r.pins[1], r.netId);
       if (!segments || segments.crossings > 0) continue;
       const w = {netId: r.netId, segments};
@@ -5561,7 +5809,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       if (!opts.noPinRow && !collisions.length && route.stubs.some(([a, b]) => pinsNear(pinsByY, b.y).some(pin =>
         pin.netId !== r.netId && Math.abs(pin.y - b.y) < 0.5 && Math.abs(pin.x - b.x) <= PIN_ROW_CLEARANCE &&
         (pin.x - b.x) * (b.x - a.x) > 0))) collisions.push('__pinrow__');
-      if (strictTrunks && !collisions.length) {
+      if ((strictTrunks || opts.earlyClearPairs) && !collisions.length) {
         const segs = [[{x: route.trunk.x, y: minY}, {x: route.trunk.x, y: maxY}], ...route.stubs];
         if (segs.some(([a, b]) => crossCount(a, b, r.netId) > 0)) collisions.push('__crossing__');
       }
@@ -5625,7 +5873,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     }
   }
   for (const {r, collisions} of deferred) {
-    const tree = r.pins.length > 2 && r.pins.length <= TREE_MAX_PINS ? detourTree(r) : null;
+    // A long shared line through the indicator bank can cut off every
+    // short pull resistor in a row. Let the forest join local pins first.
+    const local = !grid || r.pins.every(p => Math.abs(p.y - r.pins[0].y) < 2 * CELL_HEIGHT);
+    const tree = local && r.pins.length > 2 && r.pins.length <= TREE_MAX_PINS ? detourTree(r) : null;
     if (tree) {
       for (const leg of tree.legs) {
         const detour = {netId: r.netId, segments: leg};
@@ -5657,6 +5908,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   const hasPendant = (netId) => symbols.some(sy => sy.pendant && sy.pins.some(q => q.netId === netId));
   const forestOrder = opts.noPendantLeg ? [...collisionRoutedNets]
     : [...collisionRoutedNets].sort((a, b) => hasPendant(b.netId) - hasPendant(a.netId));
+  if (grid) {
+    const sizes = new Map(routed.map(r => [r.netId, r.pins.length]));
+    forestOrder.sort((a, b) => sizes.get(a.netId) - sizes.get(b.netId));
+  }
   for (const c of forestOrder) {
     if (unwire.has(c.netId)) continue;
     const r = routed.find(x => x.netId === c.netId);
@@ -5843,24 +6098,40 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   if (!symbols.length) { minX = 0; minY = 0; maxX = 100; maxY = 60; }
   const shiftX = MARGIN_X - minX;
   const shiftY = MARGIN_Y - minY;
+  const width = (maxX - minX) + MARGIN_X * 2;
+  // Reflect the complete routing with its parts. Rerouting on the
+  // opposite side would lose the clear channel we just found. Mirror
+  // the anchors and artwork, leaving all lettering readable.
+  const pageX = x => opts.addressFlow ? width - (x + shiftX) : x + shiftX;
+  const toPage = p => { p.x = pageX(p.x); p.y += shiftY; };
   for (const sym of symbols) {
-    sym.x += shiftX; sym.y += shiftY;
-    for (const pin of sym.pins) { pin.x += shiftX; pin.y += shiftY; }
-  }
-  for (const w of wires) {
-    if (w.segments) {
-      for (const seg of w.segments) for (const pt of seg) { pt.x += shiftX; pt.y += shiftY; }
-    } else {
-      w.trunk.x += shiftX; w.trunk.y1 += shiftY; w.trunk.y2 += shiftY;
-      for (const seg of w.stubs) for (const pt of seg) { pt.x += shiftX; pt.y += shiftY; }
+    toPage(sym);
+    for (const pin of sym.pins) toPage(pin);
+    if (!opts.addressFlow) continue;
+    // Generic boxes also have a local pin frame. Keep the transform
+    // reversible for split power units even when there is no gate art.
+    sym.flipped = !sym.flipped;
+    if (sym.labelAt) sym.labelAt.dx *= -1;
+    for (const p of sym.pins) {
+      if (p.side === 'left') p.side = 'right';
+      else if (p.side === 'right') p.side = 'left';
     }
   }
-  for (const j of junctions) { j.x += shiftX; j.y += shiftY; }
-  for (const l of netLabels) {
-    l.x1 += shiftX; l.x2 += shiftX; l.x += shiftX;
-    l.y1 += shiftY; l.y2 += shiftY; l.y += shiftY;
+  for (const w of wires) {
+    if (w.trunk) {
+      w.trunk.x = pageX(w.trunk.x);
+      w.trunk.y1 += shiftY;
+      w.trunk.y2 += shiftY;
+    }
+    for (const seg of w.segments ?? w.stubs) for (const pt of seg) toPage(pt);
   }
-  const width = (maxX - minX) + MARGIN_X * 2;
+  for (const j of junctions) toPage(j);
+  for (const l of netLabels) {
+    toPage(l);
+    l.x1 = pageX(l.x1); l.x2 = pageX(l.x2);
+    l.y1 += shiftY; l.y2 += shiftY;
+    if (opts.addressFlow && l.anchor !== 'middle') l.anchor = l.anchor === 'start' ? 'end' : 'start';
+  }
   const height = (maxY - minY) + MARGIN_Y * 2;
 
   const out = { starvedGaps, symbols, wires, junctions, netLabels, labelledRouting, collisionRoutedNets,

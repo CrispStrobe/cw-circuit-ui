@@ -1,7 +1,7 @@
-## Remaining schematic routes — OPEN 2026-12-28
+## Remaining schematic routes — MERGED #331 and #333
 
-Codex on `schem/dec28-zero` with a small-sheet worktree. Schematic
-layout and routing, focused tests, audit, baselines and documentation.
+The gallery and app reference drawings both have zero scored defects.
+See the gallery and packaging entries in `HISTORY.md`.
 
 ## Dense schematic imports and remaining routes — MERGED #326
 
@@ -13,13 +13,13 @@ See the dense imports entry in `docs/SCHEMATIC-READABILITY-PLAN.md`.
 KiCad placement, schematic-only fallbacks and independent saved-SVG
 connectivity checks. See `docs/SCHEMATIC-AUDIT.md`.
 
-## Visible schematic connectivity and machine routes — QUALIFIED #321
+## Visible schematic connectivity and machine routes — MERGED #321
 
 Codex, branch `schem/dec27-visible`. The schematic gate passed on
 `54d395ae`. See the machine pins and optical paths entry in
 `docs/SCHEMATIC-READABILITY-PLAN.md` for the gallery and named checks.
 
-## Schematic connectivity, responsiveness and gate reliability — CANDIDATE 2026-12-26
+## Schematic connectivity, responsiveness and gate reliability — MERGED #315
 
 Codex, branch `schem/dec26-coverage`. Scope covers schematic inputs in
 CircuitDesigner, panel projection and saves, schematic gate scripts and

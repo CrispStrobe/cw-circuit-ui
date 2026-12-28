@@ -604,8 +604,9 @@ test('stage 11j: machine sheets route with the maze and seat shunts beside their
   const score = (name, opts) => {
     resetIds();
     const c = Circuit.fromJSON(JSON.parse(readFileSync(at(name), 'utf8')));
-    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, ...opts }));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, noMachineGrid: true, ...opts }));
   };
+  // Isolate the hub router. A clean grid now finishes before this search.
   // pc117 (81 symbols): bus pull-downs were islands until 11d's shunt
   // placement ran on machines too
   const pendants = score('pc117-microcoded-machine', {});
@@ -666,6 +667,40 @@ test('stage 11l: pull-downs step out along their row when the spot beside the pi
   const off = score({ layout: base }), on = score({ layout: { ...base, stagger: true } });
   assert.ok(off.islands > 0, `beside the pin only: ${off.islands} islands`);
   assert.equal(on.islands, 0, 'stepped out: every pull-down on copper');
+});
+
+test('a change of breadboard holes cannot strand the carry between the two adders', async t => {
+  const {findCorpus} = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'pc114-alu-flags/circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const {scoreSchematic, DEFECT_KEYS, WATCH_KEYS} = await import('../src/model/schematic-score.js');
+  const doc = JSON.parse(readFileSync(file, 'utf8'));
+  const load = () => { resetIds(); return Circuit.fromJSON(doc); };
+  const membership = c => c.resolvedNets.map(n => JSON.stringify(n.terminals.map(t => [t.part, t.terminal]).sort())).sort();
+  const original = membership(load());
+  // The app example seats these packages across rows f/a instead of
+  // e/f. The same terminal groups acquire different column IDs.
+  for (const id of ['add_lo', 'add_hi', 'xor_lo', 'xor_hi', 'zero']) {
+    const leads = doc.parts.find(p => p.id === id).seat.leadMap;
+    for (const [pin, hole] of Object.entries(leads)) leads[pin] = (hole[0] === 'e' ? 'f' : 'a') + hole.slice(1);
+  }
+  const c = load();
+  assert.deepEqual(membership(c), original);
+  const layout = {noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, bank: true,
+    stagger: true, stackSide: true, channelOrder: true, moveNear: [['led_zero', 'zero', 'pqb', 60]]};
+  const run = noTerminalOrder => projectSchematic(c.parts, c.resolvedNets, {layout, noUnits: true, noCache: true, noTerminalOrder});
+  const off = run(true), on = run(false);
+  const before = scoreSchematic(off, {details: true}), after = scoreSchematic(on);
+  assert.equal(before.brokenPairs, 1);
+  const [{net, a, b}] = before.details.brokenPairs;
+  assert.deepEqual([a.pin, b.pin].sort(), ['cin', 'cout']);
+  assert.ok(DEFECT_KEYS.every(k => after[k] === 0));
+  assert.ok(WATCH_KEYS.every(k => after[k] <= before[k]));
+  assert.ok(on.wires.some(w => w.netId === net));
+  assert.ok(!on.netLabels.some(l => l.netId === net));
+  const split = p => new Set(p.netLabels.filter(l => !l.port).map(l => l.netId)).size;
+  assert.ok(split(on) < split(off) && on.netLabels.length < off.netLabels.length);
 });
 
 test('stage 11n: a switch bank spreads to 36 px and every pull-down sits in its line', async (t) => {
@@ -941,6 +976,85 @@ test('stage 11x-small-3: two chip boxes of one height trade places (swapPos)', a
   assert.ok(sum(on) < sum(off), `${sum(off)} -> ${sum(on)}`);
 });
 
+async function compareSmallRouteRescue(run, options) {
+  const { scoreSchematic, DEFECT_KEYS, WATCH_KEYS } = await import('../src/model/schematic-score.js');
+  const evaluate = proj => ({proj, score: scoreSchematic(proj, {details: true})});
+  const off = run({...options, noSmallRouteRescue: true}, evaluate);
+  const on = run({...options, noSmallRouteRescue: false}, evaluate);
+  assert.equal(DEFECT_KEYS.reduce((sum, k) => sum + off.score[k], 0), 1);
+  assert.ok(DEFECT_KEYS.every(k => on.score[k] === 0));
+  assert.ok(WATCH_KEYS.every(k => on.score[k] <= off.score[k]));
+  const labelsOn = (drawing, net) => drawing.netLabels.filter(l => l.netId === net).length;
+  assert.ok(on.proj.netLabels.every(l => labelsOn(on.proj, l.netId) <= labelsOn(off.proj, l.netId)));
+  return {off, on};
+}
+
+test('small route rescue: seat a port-fed upright part on its crossing pair', async (t) => {
+  const run = await corpusSheet(t, 'lab-astable-tone/circuit.json');
+  if (!run) return;
+  const layout = {above: true, nearEdge: true, noFlow: true, deferSort: true, upright: true};
+  const {off, on} = await compareSmallRouteRescue(run, {layout});
+  assert.equal(off.score.crossings, 1);
+  const {net} = off.score.details.crossings[0].h;
+  const pair = on.proj.wires.find(w => w.netId === net);
+  assert.ok(pair?.segments, 'the two-pin net stays wired');
+  const length = segs => segs.reduce((sum, [a, b]) => sum + Math.abs(b.x - a.x) + Math.abs(b.y - a.y), 0);
+  assert.ok(length(pair.segments) < length(off.proj.wires.find(w => w.netId === net).segments));
+});
+
+const smallBoxPairs = [
+  {
+    files: ['z80-bench/circuit.json', 'z80-bench/circuit-flat.json'],
+    layout: {above: true, nearEdge: true, noFlow: true, deferSort: true, upright: true,
+      toggleFlip: ['glue1:D'], moveNear: [['glue1:D', 'ram', 'csb', 60]], unitsNear: true, unitsNearCol: true},
+  },
+  {
+    files: ['i8086-blink/circuit.json'],
+    layout: {deferSort: true, upright: true, fineGrid: true, swapPos: [['deci', 'decm'], ['rom86', 'ram86']],
+      unitsNear: true, unitsNearCol: true},
+  },
+];
+
+for (const {files, layout} of smallBoxPairs) for (const file of files) {
+  test(`small route rescue: facing box rows recover both ends of a labelled pair (${file})`, async (t) => {
+    const run = await corpusSheet(t, file);
+    if (!run) return;
+    const {off, on} = await compareSmallRouteRescue(run, {layout, noUnits: false});
+    assert.equal(off.score.brokenPairs, 1);
+    const {net} = off.score.details.brokenPairs[0];
+    const pins = on.proj.symbols.flatMap(s => s.pins.filter(p => p.netId === net));
+    const tips = on.proj.wires.filter(w => w.netId === net).flatMap(w => (w.segments ?? w.stubs).flat());
+    assert.equal(pins.length, 2);
+    assert.ok(pins.every(p => tips.some(q => q.x === p.x && q.y === p.y)), 'wire reaches both projected pins');
+    assert.ok(on.proj.netLabels.every(l => l.netId !== net));
+  });
+}
+
+test('a recovered address bus flows to the right with its logic and terminals intact', async t => {
+  const run = await corpusSheet(t, 'z80-bench/circuit.json');
+  if (!run) return;
+  const opts = {layout: smallBoxPairs[0].layout, noUnits: false, noSmallRouteRescue: false};
+  const before = run({...opts, noAddressFlow: true}, r => r);
+  const after = run(opts, r => r);
+  const at = (r, id) => r.symbols.find(s => s.id === id);
+  assert.ok(at(before, 'cpu').x > at(before, 'ram').x);
+  assert.ok(at(after, 'cpu').x < at(after, 'ram').x);
+  assert.equal(after.width, before.width);
+  const {localPins} = await import('../scripts/golden-check.mjs');
+  for (const s of before.symbols) {
+    const peer = at(after, s.id);
+    assert.deepEqual(localPins(peer, {}), localPins(s, {}), s.id + ' keeps its local pin coordinates');
+    for (const p of s.pins) {
+      const q = peer.pins.find(pin => pin.name === p.name);
+      assert.equal(q.netId, p.netId);
+      assert.equal(q.x, after.width - p.x);
+      assert.equal(q.y, p.y);
+    }
+  }
+  const {symbolContactOf, orphanPinsOf, wireThroughForeignPinOf} = await import('../scripts/schematic-audit.mjs');
+  for (const check of [symbolContactOf, orphanPinsOf, wireThroughForeignPinOf]) assert.deepEqual(check(after), []);
+});
+
 test('stage 11x-small-3: trees take no crossing (treeStrict)', async (t) => {
   const score = await corpusSheet(t, 'z80-pd-bench/circuit.json');
   if (!score) return;
@@ -1117,6 +1231,68 @@ test('machine routes: seat both halves of a split bus and join local control pin
   assert.equal(on.crossings, 0);
   assert.equal(on.longPairs, 0);
 });
+
+// Compare with the last hub winners. Disabling the grid must expose the
+// actual missing wires, not just choose a different, equally clean layout.
+const machineWinners = [
+  ['pc110-the-machine', 1, 1, {
+    multiPendant: true, chipWeight: 4, stagger: true, stackSide: true,
+    unwire: ['bb1:n-col-b13'], alignBundle: ['inv3', 'left'], shortLegs: true,
+    finalPinSwaps: [0, 1, 2, 3].map(i => ['buf_ram', '2oeb', '1a' + i]),
+  }],
+  ['pc117-microcoded-machine', 3, 0, {
+    multiPendant: true, chipWeight: 4, stagger: true, stackSide: true,
+    unwire: ['bb1:n-col-b34'], swapPos: [['ir', 'oreg']],
+    pinSwap: [['rom_hi', 'd2', 'd0'], ['and4', '2y', 'gnd']],
+    finalPinSwaps: [['rom_lo', 'd7', 'ceb'], ['and4', '1a', '3a'], ['ir', 'clk', 'g1b']],
+    alignLastBundle: ['xorb', 'left'], shortLegs: true,
+  }],
+  ['pc118-eight-bit-machine', 4, 0, {
+    chipWeight: 3, multiPendant: true, deferSort: true, pairsFirst: ['bb12:n-col-t4'],
+    pinSwap: [['rom_hi', 'd2', 'd0']], alignBundle: ['xorb_h', 'left'],
+    finalPinSwaps: [], alignLastBundle: ['xorb_l', 'left'], shortLegs: true,
+  }],
+];
+
+for (const [name, missing, crossings, patch] of machineWinners) {
+  test('machine grid restores each missing pair in one layout on ' + name, async t => {
+    const run = await corpusSheet(t, name + '/circuit.json');
+    if (!run) return;
+    const {scoreSchematic, DEFECT_KEYS, WATCH_KEYS} = await import('../src/model/schematic-score.js');
+    const layout = {noFlow: true, machineSweep: true, pairFirst: true, noTreeRetry: true, channelOrder: true, ...patch};
+    const hub = run({layout, noMachineGrid: true}, r => r);
+    const before = scoreSchematic(hub, {details: true});
+    assert.equal(before.brokenPairs, missing);
+    assert.equal(before.crossings, crossings);
+    const previews = [], count = layoutCount;
+    const result = run({onFirstLayout: r => previews.push(r)}, r => r);
+    assert.equal(layoutCount - count, 1);
+    assert.deepEqual(previews, [result]);
+    const after = scoreSchematic(result);
+    for (const k of [...DEFECT_KEYS, ...WATCH_KEYS]) assert.equal(after[k], 0, k);
+    for (const k of ['labels', 'bends', 'area']) assert.ok(after[k] < before[k], k);
+    // The seven-terminal control must not be split to buy another pair.
+    const control = hub.symbols.find(s => s.id === 'inv1').pins.find(p => p.name === '1y').netId;
+    const labels = r => r.netLabels.filter(l => l.netId === control).length;
+    assert.equal(result.symbols.flatMap(s => s.pins).filter(p => p.netId === control).length, 7);
+    assert.ok(labels(result) <= labels(hub));
+    if (name === 'pc110-the-machine') {
+      const enable = result.symbols.find(s => s.id === 'inv1').pins.find(p => p.name === '4y').netId;
+      assert.ok(!result.netLabels.some(l => l.netId === enable));
+    }
+    for (const {net, a, b} of before.details.brokenPairs) {
+      const pin = end => result.symbols.find(s => s.id === end.symbol).pins.find(q => q.name === end.pin);
+      assert.ok(!result.netLabels.some(l => l.netId === net));
+      const wires = result.wires.filter(w => w.netId === net);
+      assert.equal(wires.length, 1);
+      const points = wires[0].segments.flat();
+      for (const p of [pin(a), pin(b)]) {
+        assert.equal(p.netId, net);
+        assert.ok(points.some(q => q.x === p.x && q.y === p.y), net);
+      }
+    }
+  });
+}
 
 // Stage 11z-watch: a potentiometer whose wiper points up at a pin below it
 // (the wire looped over the part, a `backtracks` watch count) is mirrored

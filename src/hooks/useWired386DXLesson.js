@@ -52,12 +52,12 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
       workNow: () => performance.now(), clocked, startPaused, netBackend, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM,
       ...session.printerOptions(),
       onSerial: session.publishSerial, onPicture: session.publishPicture,
-      onNetwork: hasNetwork ? session.publishNetwork : undefined,
+      ...session.networkOptions(),
       diskette: diskettes.image, hardDisk: drive?.current.image,
       onTone: tone => updateBuzzerAudio('wired-386dx-speaker', tone)
     });
   }, [circuit, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM,
-    session, removeRun, diskettes, drive, netBackend, clocked, hasNetwork]);
+    session, removeRun, diskettes, drive, netBackend, clocked]);
 
   const setRunning = useCallback(running => {
     if (!ownsRun) return false;
