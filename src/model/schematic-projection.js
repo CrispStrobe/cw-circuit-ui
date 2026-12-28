@@ -5722,7 +5722,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     toPage(sym);
     for (const pin of sym.pins) toPage(pin);
     if (!opts.addressFlow) continue;
-    if (!sym.generic) sym.flipped = !sym.flipped;
+    // Generic boxes also have a local pin frame. Keep the transform
+    // reversible for split power units even when there is no gate art.
+    sym.flipped = !sym.flipped;
     if (sym.labelAt) sym.labelAt.dx *= -1;
     for (const p of sym.pins) {
       if (p.side === 'left') p.side = 'right';

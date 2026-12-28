@@ -1006,8 +1006,10 @@ test('a recovered address bus flows to the right with its logic and terminals in
   assert.ok(at(before, 'cpu').x > at(before, 'ram').x);
   assert.ok(at(after, 'cpu').x < at(after, 'ram').x);
   assert.equal(after.width, before.width);
+  const {localPins} = await import('../scripts/golden-check.mjs');
   for (const s of before.symbols) {
     const peer = at(after, s.id);
+    assert.deepEqual(localPins(peer, {}), localPins(s, {}), s.id + ' keeps its local pin coordinates');
     for (const p of s.pins) {
       const q = peer.pins.find(pin => pin.name === p.name);
       assert.equal(q.netId, p.netId);
