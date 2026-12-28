@@ -30,10 +30,6 @@ start; move it to `HISTORY.md` when it lands.
   seatings of pc114-alu-flags. Preserve gallery scores, reference
   sources, watches and electrical checks.
 
-- **WIRED-PC-INPUT** (Codex, 2026-12-28). Wired 386DX keyboard,
-  pointer focus and capture, bounded input queues, focused tests and
-  lesson notes on fix/wired-386-input-1228.
-
 - **SCHEM-ZERO** (Codex, 2026-12-28). Route the remaining labelled
   pairs and crossings on seven sheets. Preserve electrical checks,
   reference drawings, watch counts and the existing scoring rules.
