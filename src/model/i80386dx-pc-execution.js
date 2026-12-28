@@ -1,3 +1,4 @@
+import {createPCInputQueue} from './pc-input-queue.js';
 import {advanceWired386DX, createWired386DXClock, phaseDetail} from './i80386dx-clock.js';
 import {createI80386DXLessonRunner, hasWired386DXNetwork} from './i80386dx-wired-lesson.js';
 import {connectWired386DXNetwork, createNetworkDiskette} from './i80386dx-network.js';
@@ -7,7 +8,6 @@ const PHASES_PER_MS = 1193.182 * 8;
 const FRAME_MS = 16;
 // A slow host or a hidden tab makes the clock of the PC late, not the editor.
 const MAX_SLICE_PHASES = 500_000;
-const MAX_QUEUED_KEYS = 64;
 // The speaker is quiet when its cone has not moved out for this long.
 const SILENCE_PHASES = 50 * PHASES_PER_MS;
 
@@ -25,8 +25,7 @@ export function startI80386DXPC(document, createBoard, publish, {
   let last;
   let shown;
   let receipt = {status: 'running', phases: 0, postByte: null};
-  const keys = [];
-  const motions = [];
+  const input = createPCInputQueue();
   const speaker = {rise: -Infinity, period: Infinity, hz: 0};
   const onSpeaker = (level, phase) => {
     if (!level) return;
@@ -64,9 +63,7 @@ export function startI80386DXPC(document, createBoard, publish, {
       budget = Math.max(1, Math.min(MAX_SLICE_PHASES, Math.round((time - last) * PHASES_PER_MS)));
       last = time;
     }
-    while (keys.length && runner.keyboardIn(keys[0], {waitForRoom: true})) keys.shift();
-    // The mouse only knows its present buttons, so each click gets slices of its own.
-    if (motions.length) runner.mouseIn(motions.shift());
+    input.deliver(runner);
     const before = phases;
     const event = advanceWired386DX(runner, manualBudget, budget, workNow, clocked);
     const snapshot = event.state;
@@ -105,25 +102,8 @@ export function startI80386DXPC(document, createBoard, publish, {
   stop.setPrinter = settings => stop.isActive() && (runner.setPrinter?.(settings) ?? false);
   stop.setNetworkConnected = value => stop.isActive() && (link?.setConnected(value) ?? false);
   stop.sendNetworkTestFrame = () => stop.isActive() && (link?.sendTestFrame() ?? false);
-  /** Scan codes of one key; false if the PC is off or does not keep up. It always gets a release. */
-  stop.sendKey = (codes, repeated = false) => {
-    if (!stop.isActive()) return false;
-    if (!codes?.length) return false;
-    const released = codes.at(-1) >= 0x80;
-    if (!released && keys.length >= (repeated ? 1 : MAX_QUEUED_KEYS)) return false;
-    keys.push(codes);
-    return true;
-  };
-  /** Motion in counts to the right and up, and the buttons held, as in `MouseEvent.buttons`. */
-  stop.moveMouse = ({dx = 0, dy = 0, buttons = 0}) => {
-    if (!stop.isActive()) return false;
-    const latest = motions.at(-1);
-    if (latest?.buttons === buttons) Object.assign(latest, {dx: latest.dx + dx, dy: latest.dy + dy});
-    else if (motions.length < MAX_QUEUED_KEYS) motions.push({dx, dy, buttons});
-    else if (!buttons) motions[motions.length - 1] = {dx, dy, buttons};
-    else return false;
-    return true;
-  };
+  stop.sendKey = (codes, repeated) => stop.isActive() && input.sendKey(codes, repeated);
+  stop.moveMouse = motion => stop.isActive() && input.moveMouse(motion);
   /** Change the diskette of a running PC; false if the drive is busy. */
   stop.changeDiskette = image => stop.isActive() && runner.replaceFloppy(image, {writable: true});
   /** The diskette with all that was written to it; null without one. */

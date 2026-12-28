@@ -4,6 +4,19 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX screen input, 28 December 2026
+
+The Controller accepts Print Screen and Pause. It releases held keys
+and mouse buttons on focus loss, tab hiding and screen replacement.
+If pointer capture fails, the owning window can still end the click.
+The PC queues complete scan sequences, reserves room for releases and
+retries refused input on later slices.
+
+Five keyboard controls reproduced failures on the previous code.
+The focused checks read the emulated AT data port, exercise keyboard
+and mouse backpressure, and step the drawn PC twice while paused.
+The browser and a full DOS boot were outside this check.
+
 ## Wired 386DX disk retention (2026-12-28)
 
 Controller keeps one copy per committed ATA revision and PC run. Read-only

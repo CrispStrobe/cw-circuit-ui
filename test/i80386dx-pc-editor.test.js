@@ -635,3 +635,34 @@ test('missing revisions keep legacy disk writes and a failed export remains retr
   assert.equal(session.display.exportHardDisk()[0], 3);
   assert.equal(session.display.exportHardDisk()[0], 3);
 });
+
+test('paused wired PC hands a stalled key and both click edges to the same board on separate steps', needsPC, () => {
+  const document = createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC});
+  const run = launch(document, {startPaused: true});
+  const calls = [];
+  const {keyboardIn, mouseIn} = run.board;
+  let busy = true;
+  run.board.keyboardIn = (codes, options) => {
+    calls.push([...codes]);
+    if (busy) return false;
+    return keyboardIn(codes, options);
+  };
+  run.board.mouseIn = motion => {
+    calls.push(motion.buttons);
+    return mouseIn(motion);
+  };
+  try {
+    assert.ok(run.stop.sendKey(pcScanCodes('ControlRight')));
+    assert.ok(run.stop.moveMouse({buttons: 1}));
+    assert.ok(run.stop.moveMouse({buttons: 0}));
+    assert.deepEqual(calls, []);
+    assert.ok(run.stop.step());
+    assert.deepEqual(calls, [[224, 29], 1]);
+    busy = false;
+    assert.ok(run.stop.step());
+    assert.deepEqual(calls, [[224, 29], 1, [224, 29], 0]);
+    assert.equal(run.ticks.length, 0);
+  } finally { run.stop(); }
+  assert.equal(run.stop.sendKey(pcScanCodes('ControlRight', true)), false);
+  assert.equal(run.stop.moveMouse({buttons: 1}), false);
+});
