@@ -626,6 +626,7 @@ function projectChosen(parts, nets, options) {
   // (`railChains`), on the chosen drawing's options. Kept where the cost
   // falls, or ties with no watch count rising and the column reading more
   // conventionally (owner ruling: never a defect or a watch count's price).
+  let finished = null; // (the finished drawing, where stage 12c judged one)
   if (railChainsOn && best._flags?.railChains) {
     const seen = new Set();
     // (the chosen options first, then the plain upright base and the first
@@ -654,7 +655,7 @@ function projectChosen(parts, nets, options) {
       const fw = finalTries(was, parts, nets), fb = finalTries(best, parts, nets);
       const cw = layoutCost(fw), cb = layoutCost(fb);
       const worse = cb > cw || watchOf(fb) > watchOf(fw) || unitsApart(fb) > unitsApart(fw) || textLabels(fb) > textLabels(fw);
-      return worse || (cb === cw && uprightOf(fb) <= uprightOf(fw)) ? fw : fb;
+      finished = worse || (cb === cw && uprightOf(fb) <= uprightOf(fw)) ? fw : fb;
     }
   }
   // Stage 12d: a pipeline sheet (flag `pipeline`, see pipelineLayers) is
@@ -662,7 +663,8 @@ function projectChosen(parts, nets, options) {
   // where the final cost falls, or ties with no watch count, unitsApart or
   // count of text-labelled nets rising and fewer wires running against the
   // flow (flowReversals). Restricted to the flagged sheets.
-  const fin = finalTries(best, parts, nets);
+  // (the pipeline tries are judged finished against the finished winner)
+  const fin = finished ?? finalTries(best, parts, nets);
   if (!pipelineOn || !(best._flags?.pipeline || layout._flags?.pipeline) || layoutCost(fin) === 0 && flowReversals(fin) === 0) return fin;
   let won = fin;
   const bank = best._flags?.bank || layout._flags?.bank;
