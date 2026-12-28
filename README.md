@@ -27,6 +27,7 @@ embedding the library in another app requires the setup below.
 | Wire an example and trace its connections | [Circuit editor walkthrough](docs/WORKFLOWS.md#build-and-inspect-a-circuit) |
 | Build a computer from gates, rung by rung | The gallery's logic ladder (l0..l10) and computer ladder (c0..c18), in [`gallery/`](gallery/) |
 | Open a foreign schematic and check a conversion | [Import and export](docs/WORKFLOWS.md#import-inspect-and-export-a-design) |
+| Boot a saved 386DX drawing and check its wiring | [Run a wired PC from the terminal](docs/I80386DX-WIRED-LESSON.md#run-a-drawing-from-the-terminal) |
 | Capture voltage, current, or a waveform from the terminal | [CLI quick start](docs/WORKFLOWS.md#command-line-instruments) and [instrument reference](docs/CLI-INSTRUMENTS.md) |
 | Run a source sweep or compare against a reference | [Source analysis](docs/SOURCE-ANALYSIS.md) and [receipt verification](docs/CLI-INSTRUMENTS.md#verify-a-saved-receipt-before-comparing-a-replay) |
 | Add the editor to a React application | [Engine injection and component setup](docs/WORKFLOWS.md#embed-in-a-react-application) |

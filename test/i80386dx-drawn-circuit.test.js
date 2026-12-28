@@ -1,5 +1,9 @@
 import './_setup.js';
 import {test} from 'node:test';
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {runWired386} from '../bin/wired386.mjs';
 import assert from 'node:assert/strict';
 import * as wiredBoard from 'cw-board/experimental/i80386dx-memory-board.js';
 import {Circuit} from '../src/model/circuit.js';
@@ -136,4 +140,24 @@ test('the host builder gets the whole document, and only the ROM comes from the 
   assert.equal(createI80386DXLessonRunner(document, createBoard, {createCircuitBoard, createEchoROM: () => rom}), board);
   assert.deepEqual(calls, [[document, {netBackend: 'reference', rom}]]);
   assert.throws(() => createI80386DXLessonRunner({...document, vcc: 3.3}, createBoard, {createCircuitBoard}), /5 V 386DX circuit/);
+});
+
+test('wired386 runs saved breadboard taps and rejects a cut ROM data line', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'bwc-taps-'));
+  t.after(() => rmSync(dir, {recursive: true, force: true}));
+  const file = join(dir, 'seated.json');
+  const {loaded} = breadboardLesson();
+  const drawing = loaded.toJSON();
+  writeFileSync(file, JSON.stringify(drawing));
+  const result = runWired386(file, {trace: '3'}, wiredBoard);
+  assert.equal(result.postByte, 0x5a);
+  assert.equal(result.trace[0].transfer.address, 0xfffffff0);
+  assert.equal(result.phases, 135);
+  assert.equal(result.jumpers, drawing.holeWires.length);
+  const lead = loaded.getPart('chip-5').seat.leadMap.d0;
+  const strip = new RegExp(`^[${lead[0] === 'f' ? BOTTOM : TOP}]${lead.slice(1)}$`);
+  const cut = loaded.wires.find(({to}) => to.board === 'bb-rom' && strip.test(to.hole));
+  assert.ok(loaded.removeWire(cut.id));
+  writeFileSync(file, JSON.stringify(loaded.toJSON()));
+  assert.throws(() => runWired386(file, {}, wiredBoard), /rom|signal|drive|wire|floating/i);
 });

@@ -4,6 +4,40 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX printer interrupts (2026-12-27)
+
+- **UI-20** added [IRQ7 printing](docs/I80386DX-WIRED-LESSON.md#print-by-interrupt)
+  to both PC displays and `bwc wired386`. The guest distinguishes a missing
+  interrupt, a missing acknowledgement and an unavailable printer. Rewiring
+  keeps both demo disks and any user images in the drive box.
+- The CLI assembles an editable boot sector with `--boot-asm`. The printer
+  demo test compares the Controller disk with the assembled lesson. The
+  wiring probe checks the accepted bytes and POST on edited drawings.
+- Board #991 fixes delivery of a pending LPT1 edge with a 387 present.
+
+## Wired 386DX bus and Ethernet (2026-12-28)
+
+- **UI-20** adopted Board #991, preserving the 387 and printer changes.
+  The editor and CLI offer accelerated and clock-stepped runs. The
+  [bus experiments](docs/lessons/bus.md) verify electrical faults with
+  both net solvers. The optional NE2000 exchanges frames with a local peer.
+- The [execution comparison](docs/I80386DX-WIRED-LESSON.md#choose-how-the-bus-runs)
+  checks the same loop in a functional CPU and both wired modes.
+  A candidate cache for declined real-mode instructions reduced repeated
+  code reads but cost more CPU time in seven of nine local pairs. It was
+  discarded. Repeat profiling on a quiet machine before changing dispatch.
+
+## Wired 386DX from the terminal (2026-12-27)
+
+- **UI-20** added [bwc wired386](docs/I80386DX-WIRED-LESSON.md#run-a-drawing-from-the-terminal)
+  for all six lessons and saved breadboard wiring. Run a guest with a phase
+  budget, trace the first transfers, send COM1 bytes or keyboard taps, test
+  POST and LPT1, and capture the screen. Swapping POST lines changes the
+  observed byte. Disconnecting ROM D0 on a seated chip stops the boot.
+- Controller shows hard disk controls only for drawings with IDE. Detaching
+  the adapter keeps the image available for undo. File size checks now run
+  before reading media into memory.
+
 ## Wired 386DX parallel printer (2026-12-27)
 
 - **UI-20** added the Board #989 LPT1 adapter and printer to both new

@@ -25,6 +25,11 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **386DX-LINK** (Codex, 2026-12-28). On feat/386dx-ethernet-link from
+  0ebc548d, make local Ethernet independent of the packet viewer and
+  support unplugging in Controller. Cover the PC runner, session, network
+  model, hook, display controls and focused network tests.
+
 - **SCHEM-ZERO** (Codex, 2026-12-28). Route the remaining labelled
   pairs and crossings on seven sheets. Preserve electrical checks,
   reference drawings, watch counts and the existing scoring rules.
@@ -38,9 +43,6 @@ start; move it to `HISTORY.md` when it lands.
   sheets as reference drawings in the private oracle corpus (never in this
   repo). Use them as evidence for conventions, via
   `scripts/golden-panel-stats.mjs`.
-
-- **UI-20 wired 386DX CLI** (Codex, 2026-12-27). Run and inspect
-  saved lesson wiring and guest I/O with bounded phases in bwc.
 
 ## Next schematic tasks, in order
 
@@ -139,11 +141,7 @@ Known structural limits (do not chase them):
 
 ## Other lanes of this repo (owned elsewhere; read their docs first)
 
-- **UI-20 wired 386DX** (Codex, 2026-12-28). Adopt IRQ7 engine, editable bus lessons, fault diagnostics, network and persistent disk controls, mode selection and measurements.
 
-- **UI-20 wired 386DX IRQ7** (Codex, 2026-12-27). Add a guest-driven
-  interrupt printing lesson to Controller and bwc, with acknowledgement
-  and interrupt wiring faults on saved drawings.
 - **Breadboard computers:** `docs/BREADBOARD-ROADMAP.md` UI-01..UI-20.
   Start with DIP-16 seating and the missing stack lessons.
 - **Circuit/instrument campaign:** `docs/CIRCUIT-INSTRUMENT-NEXT.md`, five

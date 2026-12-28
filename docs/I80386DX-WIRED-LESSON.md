@@ -166,7 +166,7 @@ The built-in demos use original boot sectors. Bring your own OS image.
 ## Print from the CGA or VGA PC
 
 1. Stop the PC. Expand **LPT1 · Printer** in Controller and select
-   **Insert demo disk**. The diskette box keeps your previous image.
+   **Typing demo**. The diskette box keeps your previous image.
 2. Press **Run** and click the screen. The guest prints `LPT1`, then
    sends each typed character to the printer using BIOS INT 17h.
    Enter prints a carriage return and line feed. Esc halts the guest.
@@ -185,3 +185,135 @@ Run `node scripts/verify-i80386dx-printer.mjs` to boot saved drawings in
 the CLI. Cutting STROBE# prevents the printer from accepting bytes. Swapping
 PD0 and PD1 changes the printed header to `LPT2` and changes the control
 bytes too. The guest runs the same code in all three cases.
+
+## Print by interrupt
+
+Stop either PC, open **LPT1 · Printer**, choose **IRQ7 demo**, then press
+**Run**. Clear old paper first if you want to inspect just this run. The PC
+prints `IRQ7` followed by CR and LF. The interrupt handler sends a byte at a
+time. Enabling interrupts at port 37Ah requests the first byte. Each rising
+edge on ACK# requests the next one. Only the seventh interrupt, after the
+line feed, reports success. The guest shows a message and halts even if a
+wire is missing.
+
+Change one connection at a time, then restart with the same diskette.
+
+| Wiring or setting | POST | New paper | What the guest observed |
+| --- | --- | --- | --- |
+| Stock PC, online with paper | 77h | One complete line | Final acknowledgement arrived |
+| Connect PIC IR7 to ground instead of LPT IRQ7 | E0h | Empty | No first interrupt |
+| Disconnect STROBE# | E1h | Empty | No second interrupt |
+| Disconnect ACK# | E1h | `I` | First byte printed, no second interrupt |
+| Switch off Online or Paper | E2h | Empty | Printer busy |
+
+The two E1h cases show why the paper matters. The CPU sees the same timeout
+in both cases. The paper tells you whether the byte reached the printer.
+
+Run the same guest from the terminal or edit [irq7.asm](lessons/irq7.asm)
+and try another line. Use 16-bit assembly at 0000:7C00. The command accepts
+up to 64 KiB of UTF-8 source and 1 to 510 bytes of code, adds the boot
+signature and places the sector on a blank 360 KiB diskette in memory.
+
+```sh
+node bin/bwc.mjs wired386 pc-v1 --printer-irq7
+node bin/bwc.mjs wired386 pc-vga-v1 --boot-asm docs/lessons/irq7.asm --expect-post 0x77
+node bin/bwc.mjs wired386 pc-v1 --printer-irq7 --printer empty --expect-post 0xe2 --expect-print ''
+```
+
+A completed `--printer-irq7` run checks both the success byte and the exact
+line by default. To test a fault, give the expected POST and paper bytes
+explicitly. A partial `--phases` capture checks only explicit expectations.
+
+## Choose how the bus runs
+
+Stop the lesson to switch between **Wired · accelerated** and **Wired ·
+clock-stepped**. Both use the drawing. Acceleration groups eligible cycles.
+Clock-stepped execution evaluates each phase and yields at peripheral events.
+Pause and choose **Step** or **Next event** to inspect individual transfers
+in either mode. The solver selector on short lessons is independent.
+
+For the functional AT BIOS use Machines in the host app. It has its own PC
+devices and cannot diagnose a missing wire. To compare the three paths on
+one reset ROM, run `node scripts/benchmark-wired386.mjs 256`. The functional
+case uses CPU callbacks for RAM and POST. The other cases run the same code
+on a wired PGA board. The command checks instruction counts, POST and the
+two wired phase totals, then reports elapsed and process CPU milliseconds.
+It measures a small unaligned memory loop, not a PC boot or a clock rate.
+
+Try the [editable bus experiments](lessons/bus.md) to trace byte lanes,
+address pipelining, ISA DMA and LOCK#. The BS16# experiment has its own
+16-bit target and bus model.
+
+## Exchange a frame with a local peer
+
+In the standalone editor open `?lesson=386dx-pc&network=1` or
+`?lesson=386dx-vga&network=1`. Expand **NE2000**, insert the network demo
+and press **Run**. The guest programs the card at 300h, sends a frame and
+reads the reply from its receive ring. POST 6Eh indicates success. The
+panel retains the last 16 frame headers and short payload previews. The
+peer uses experimental Ethernet type 88B5h and stays inside the simulator.
+It has no connection to the host network.
+
+```sh
+node bin/bwc.mjs wired386 pc-v1 --network-demo
+node bin/bwc.mjs wired386 timer-irq-v1 --mode clocked
+```
+
+A saved drawing needs the actual NE2000 hardware to run this demo. The
+CLI leaves the wiring intact. Use `--mode wired` for accelerated execution.
+
+## Run a drawing from the terminal
+
+Run these commands from the package root with the pinned cw-board installed.
+Use `bwc` in place of `node bin/bwc.mjs` when installed on your PATH.
+`BW_BOARD` can select a local engine checkout.
+
+```sh
+node bin/bwc.mjs wired386 memory-v1 --save my-board.json
+node bin/bwc.mjs wired386 my-board.json --trace 8 --expect-post 0x5a
+node bin/bwc.mjs wired386 my-board.json --phases 7 --solver reference
+node bin/bwc.mjs wired386 timer-irq-v1 --expect-post 0x86
+node bin/bwc.mjs wired386 com1-echo-v1 --serial 'Grüße'
+node bin/bwc.mjs wired386 cga-rings-v1 --frame rings.ppm --expect-post 0xc6
+node bin/bwc.mjs wired386 pc-vga-v1 --keys Space --expect-post 2 --frame bars.ppm
+node bin/bwc.mjs wired386 pc-v1 --printer-demo --keys KeyA,Enter,Escape
+```
+
+Open `my-board.json` in the editor, swap the first two POST data lines,
+save, and repeat the POST check. The observed value changes from 90 to 89
+and the check fails. The runner uses the drawing's parts, seats, taps and
+jumpers. A file can contain up to 16 MiB of circuit JSON. Use `--save`
+alone with a built-in name to generate a drawing. Both drawing and frame
+exports refuse to overwrite existing files.
+
+The command writes a JSON report to stdout. Exit 0 means the requested run
+or capture completed and any expectations matched. Exit 1 means an
+expectation failed, keys remain queued or the default phase limit expired.
+Invalid options, file errors and circuit faults exit 2 with a diagnostic
+on stderr.
+
+- **Clock and trace.** Phase 1 is reset. `--phases N` runs up to N phases
+  (maximum 20 million), stopping earlier on halt or completed serial echo.
+  A requested window ending with `status: "limit"` is a capture, so include
+  an expectation when checking a result. `--trace N` captures the first
+  1–256 bus, interrupt, DMA or halt events before switching to batches.
+  The memory and timer lessons default to 512 phases. Video defaults to
+  20 million and requires the compiled solver. The three short lessons
+  also accept `--solver reference`.
+- **Serial and printer.** The echo lesson checks up to 256 UTF-8 bytes
+  with a budget of 512 phases per byte after reset. The report preserves
+  serial and printer bytes as decimal arrays, each capped at 64 KiB.
+  `--expect-print` checks the exact UTF-8 bytes including carriage returns.
+  In Bash or Zsh, append `--expect-print $'LPT1\r\na\r\n'` to the last
+  command above. Use `--expect-print ''` to check a disconnected strobe.
+- **Boot and input.** Supply a raw `--diskette boot.img` or
+  `--hard-disk drive.img`. With both, the diskette boots first. Guest
+  writes stay in memory. The printer demo supplies its own diskette.
+  `--keys` sends up to 64 comma-separated physical key names with a
+  press and release for each. `--key-phase N` schedules the first tap
+  (default 2 million). Subsequent taps wait for the keyboard to accept them.
+- **Video.** With no media, the VGA PC draws color bars and waits for
+  keyboard input. The command returns after the requested frame unless
+  you specify a phase window. Escape halts this guest. Each captured
+  frame reports its dimensions and SHA-256 of the raw RGBA bytes.
+  `--frame` saves the final RGB image as a binary PPM.

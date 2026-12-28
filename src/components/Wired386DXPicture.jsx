@@ -1,4 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
+import {disketteGeometry, hardDiskGeometry} from '../model/i80386dx-wired-lesson.js';
 import {createPCKeyboard} from '../model/pc-keyboard.js';
 
 function PrinterPanel({display, de, saveImage, insert}) {
@@ -18,7 +19,12 @@ function PrinterPanel({display, de, saveImage, insert}) {
         {!paper && (de ? ' · Papier fehlt' : ' · Out of paper')}
       </summary>
       <div style={{display: 'flex', alignItems: 'center', gap: 8, overflowX: 'auto', whiteSpace: 'nowrap'}}>
-        <button type="button" onClick={insert}>{de ? 'Demodiskette einlegen' : 'Insert demo disk'}</button>
+        <button type="button" onClick={() => insert(display.insertPrinterDemo)}
+          title={de ? 'Tastatureingaben über INT 17h drucken' : 'Print typed keys through INT 17h'}>
+          {de ? 'Tastaturdemo' : 'Typing demo'}</button>
+        {display.insertIRQ7Demo && <button type="button" onClick={() => insert(display.insertIRQ7Demo)}
+          title={de ? 'Drucken per Interrupt. ACK# und IRQ7 prüfen.' : 'Print by interrupt. Test ACK# and IRQ7.'}>
+          {de ? 'IRQ7-Demo' : 'IRQ7 demo'}</button>}
         <label><input type="checkbox" checked={online}
           onChange={event => display.setPrinter({online: event.target.checked})} /> Online</label>
         <label><input type="checkbox" checked={paper}
@@ -31,8 +37,35 @@ function PrinterPanel({display, de, saveImage, insert}) {
       {dropped > 0 && <div role="status">{de ? 'Nur die letzten 64 KiB sind gespeichert.' : 'Only the last 64 KiB are retained.'}</div>}
       {total ? <pre ref={preview} style={{margin: '4px 0', padding: 6, maxHeight: '7em', overflow: 'auto',
         color: '#202632', background: '#fffdf5'}}>{sheet.preview}</pre> :
-        <div>{de ? 'Demo einlegen, Start drücken und ins Bild klicken. Eingaben werden gedruckt. Esc hält an.' :
-          'Insert the demo disk, press Run and click the screen. Type to print. Esc halts.'}</div>}
+        <div>{de ? 'Demo wählen und starten. Zum Tippen ins Bild klicken. Esc hält an. IRQ7 druckt eine Zeile automatisch.' :
+          'Choose a demo and press Run. Click the screen to type or Esc to halt. IRQ7 prints one line automatically.'}</div>}
+    </details>
+  );
+}
+
+function NetworkPanel({display, de, insert}) {
+  const [network, setNetwork] = useState(null);
+  React.useLayoutEffect(() => display.onNetwork(setNetwork), [display]);
+  return (
+    <details style={{marginBottom: 4}}>
+      <summary style={{cursor: 'pointer'}}>NE2000 · {de ? 'Lokales Ethernet' : 'Local Ethernet'}
+        {network && ` · TX ${network.sent} · RX ${network.received}`}
+      </summary>
+      <div style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap'}}>
+        <button type="button" onClick={() => insert(display.insertNetworkDemo)}>
+          {de ? 'Netzwerkdemo' : 'Network demo'}</button>
+        <button type="button" disabled={!network?.active || !network.running || network.waiting > 0}
+          onClick={display.sendNetworkTestFrame}>{de ? 'Testframe senden' : 'Send test frame'}</button>
+        <span>300h · IRQ3{network && ` · ${network.mac}`}</span>
+      </div>
+      <div>{de ? 'Der lokale Partner beantwortet Ethernet-Testframes vom Typ 88b5. Demo einlegen und den PC starten.' :
+        'The local peer replies to 88b5 Ethernet test frames. Insert the demo and run the PC.'}</div>
+      {network?.packets.length > 0 && <pre style={{margin: '4px 0', padding: 6, maxHeight: '9em', overflow: 'auto'}}>
+        {network.packets.map(({direction, length, source, destination, type, payload}) =>
+          `${direction.toUpperCase()} ${source} → ${destination} · ${length} B · ${type} · ${payload}`).join('\n')}
+      </pre>}
+      {network && (network.ignored > 0 || network.dropped > 0) && <div role="status">{de ?
+        `${network.ignored} ausgefiltert · ${network.dropped} verworfen` : `${network.ignored} filtered · ${network.dropped} dropped`}</div>}
     </details>
   );
 }
@@ -108,6 +141,9 @@ export function Wired386DXPicture({display, lang, fit = false}) {
     const request = {};
     reads.current[drive] = request;
     try {
+      // Reject a wrong-size file before allocating an entire image in the WebView.
+      if (drive === 'diskette') disketteGeometry(file);
+      else hardDiskGeometry(file);
       const image = new Uint8Array(await file.arrayBuffer());
       if (reads.current[drive] !== request) return;
       change(drive, refusal, () => insert(image, file.name));
@@ -126,7 +162,8 @@ export function Wired386DXPicture({display, lang, fit = false}) {
     Object.assign(document.createElement('a'), {href: url, download: name}).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  const saveDiskette = () => saveImage(display.exportDiskette(), diskette);
+  // Keep the extension even if the drive has two images with the same name.
+  const saveDiskette = () => saveImage(display.exportDiskette(), diskette.replace(/(\.[^. ]+) (\(\d+\))$/, ' $2$1'));
   const saveHardDisk = () => {
     const image = display.exportHardDisk();
     if (image) saveImage(image, hardDisk ?? 'hard-disk.img');
@@ -135,7 +172,7 @@ export function Wired386DXPicture({display, lang, fit = false}) {
   return (
     <section aria-label={de ? 'Bildschirm' : 'Screen'} style={{padding: '0 8px 8px', fontSize: 12, flex: 'none'}}>
       {pc && <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4}}>
-        <label>{de ? 'Diskettenabbild ' : 'Diskette image '}
+        <label>{de ? 'Diskettenabbild öffnen ' : 'Open diskette image '}
           <input type="file" accept=".img,.ima,.flp,.vfd" onChange={chooseDiskette} />
         </label>
         {diskettes.length > 0 && <select value={diskette ?? ''} aria-label={de ? 'Diskette im Laufwerk' : 'Diskette in the drive'}
@@ -148,16 +185,21 @@ export function Wired386DXPicture({display, lang, fit = false}) {
           de ? 'Zum Auswerfen den PC anhalten.' : 'Stop the PC before ejecting.', display.ejectDiskette)}>
           {de ? 'Auswerfen' : 'Eject'}</button>}
         {errors.diskette && <span role="alert">{errors.diskette}</span>}
-        <label>{de ? 'Festplattenabbild ' : 'Hard-disk image '}
-          <input type="file" accept=".img,.ima,.hdd,.raw" onChange={chooseHardDisk} />
-        </label>
-        {hardDisk && <span>{hardDisk}</span>}
-        <button type="button" onClick={saveHardDisk}>{de ? 'Festplatte speichern' : 'Save hard disk'}</button>
-        {errors.hardDisk && <span role="alert">{errors.hardDisk}</span>}
+        {display.installHardDisk && <>
+          <label>{de ? 'Festplattenabbild öffnen ' : 'Open hard-disk image '}
+            <input type="file" accept=".img,.ima,.hdd,.raw" onChange={chooseHardDisk} />
+          </label>
+          {hardDisk && <span>{hardDisk}</span>}
+          <button type="button" onClick={saveHardDisk}>{de ? 'Festplatte speichern' : 'Save hard disk'}</button>
+          {errors.hardDisk && <span role="alert">{errors.hardDisk}</span>}
+        </>}
       </div>}
       {display.onPaper && <PrinterPanel display={display} de={de} saveImage={saveImage}
-        insert={() => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
-          'Stop the PC before inserting the demo.', display.insertPrinterDemo)} />}
+        insert={action => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
+          'Stop the PC before inserting the demo.', action)} />}
+      {display.onNetwork && <NetworkPanel display={display} de={de}
+        insert={action => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
+          'Stop the PC before inserting the demo.', action)} />}
       {demo && <div style={{marginBottom: 4}}>{de ?
         'VGA-Farbbalken · Start drücken, ins Bild klicken und eine Taste für neue Farben drücken. Esc hält an.' :
         'VGA color bars · Run, click the screen and press a key to change colors. Esc halts.'}</div>}

@@ -1,5 +1,6 @@
 import {advanceWired386DX, createWired386DXClock, phaseDetail} from './i80386dx-clock.js';
 import {createI80386DXLessonRunner} from './i80386dx-wired-lesson.js';
+import {connectWired386DXNetwork} from './i80386dx-network.js';
 
 // Eight bus phases for each tick of the 1.193182 MHz timer.
 const PHASES_PER_MS = 1193.182 * 8;
@@ -13,9 +14,10 @@ const SILENCE_PHASES = 50 * PHASES_PER_MS;
 /** Run the drawn PC in real time until it halts for good, faults or is stopped. */
 export function startI80386DXPC(document, createBoard, publish, {
   schedule = callback => setTimeout(callback, FRAME_MS), cancel = clearTimeout, now = () => performance.now(),
-  createCircuitBoard, diskette, hardDisk, onPicture, onTone, printer, onPrint, workNow, startPaused = false
+  createCircuitBoard, diskette, hardDisk, onPicture, onTone, printer, onPrint, onNetwork, workNow, clocked = false, startPaused = false
 } = {}) {
   let runner;
+  let link;
   let printed = 0;
   // The runner advances only here. Reuse its last phase count instead of
   // cloning device state just to read the clock before every slice.
@@ -40,6 +42,8 @@ export function startI80386DXPC(document, createBoard, publish, {
   };
   const report = (status, error, event, silent) => {
     if (status !== 'running') reportTone(Infinity);
+    if (status === 'running' || status === 'paused') link?.update(true);
+    else link?.close();
     if (silent) return;
     const snapshot = event?.state ?? runner?.snapshot();
     phases = snapshot?.phases ?? 0;
@@ -64,7 +68,7 @@ export function startI80386DXPC(document, createBoard, publish, {
     // The mouse only knows its present buttons, so each click gets slices of its own.
     if (motions.length) runner.mouseIn(motions.shift());
     const before = phases;
-    const event = advanceWired386DX(runner, manualBudget, budget, workNow);
+    const event = advanceWired386DX(runner, manualBudget, budget, workNow, clocked);
     const snapshot = event.state;
     phases = snapshot.phases;
     // The copy of the text on COM1 has no reader here.
@@ -74,6 +78,7 @@ export function startI80386DXPC(document, createBoard, publish, {
       const bytes = runner.drainPrinter();
       if (bytes.length) onPrint?.(bytes);
     }
+    link?.update(true);
     if (!manualBudget) reportTone(snapshot.phases);
     const picture = onPicture && runner.renderDisplay();
     if (picture && picture !== shown) onPicture(picture);
@@ -88,12 +93,14 @@ export function startI80386DXPC(document, createBoard, publish, {
     runner = createI80386DXLessonRunner(document, createBoard, {netBackend: 'compiled', createCircuitBoard, diskette, hardDisk, onSpeaker});
     runner.stepPhase({reset: true});
     if (printer && !runner.setPrinter?.(printer)) throw new Error('The wired PC has no LPT1 printer.');
+    if (onNetwork && runner.networkCard) link = connectWired386DXNetwork(runner.networkCard, onNetwork);
     last = now();
     clock.start(startPaused);
   } catch (error) {
     clock.fail(error);
   }
   stop.setPrinter = settings => stop.isActive() && (runner.setPrinter?.(settings) ?? false);
+  stop.sendNetworkTestFrame = () => stop.isActive() && (link?.sendTestFrame() ?? false);
   /** Scan codes of one key; false if the PC is off or does not keep up. It always gets a release. */
   stop.sendKey = (codes, repeated = false) => {
     if (!stop.isActive()) return false;
