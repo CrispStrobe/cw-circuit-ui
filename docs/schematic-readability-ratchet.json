@@ -20,9 +20,9 @@
     "defectFree": 2547,
     "circuits": 2547,
     "watch": {
-      "backtracks": 107,
-      "longPairs": 20,
-      "unitsApart": 15
+      "backtracks": 86,
+      "longPairs": 15,
+      "unitsApart": 11
     }
   },
   "sheets": {}
