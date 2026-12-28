@@ -604,8 +604,9 @@ test('stage 11j: machine sheets route with the maze and seat shunts beside their
   const score = (name, opts) => {
     resetIds();
     const c = Circuit.fromJSON(JSON.parse(readFileSync(at(name), 'utf8')));
-    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, ...opts }));
+    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, noMachineGrid: true, ...opts }));
   };
+  // Isolate the hub router. A clean grid now finishes before this search.
   // pc117 (81 symbols): bus pull-downs were islands until 11d's shunt
   // placement ran on machines too
   const pendants = score('pc117-microcoded-machine', {});
@@ -1171,6 +1172,58 @@ test('machine routes: seat both halves of a split bus and join local control pin
   assert.equal(on.crossings, 0);
   assert.equal(on.longPairs, 0);
 });
+
+// Compare with the last hub winners. Disabling the grid must expose the
+// actual missing wires, not just choose a different, equally clean layout.
+const machineWinners = [
+  ['pc110-the-machine', 1, 1, {
+    multiPendant: true, chipWeight: 4, stagger: true, stackSide: true,
+    unwire: ['bb1:n-col-b13'], alignBundle: ['inv3', 'left'], shortLegs: true,
+    finalPinSwaps: [0, 1, 2, 3].map(i => ['buf_ram', '2oeb', '1a' + i]),
+  }],
+  ['pc117-microcoded-machine', 3, 0, {
+    multiPendant: true, chipWeight: 4, stagger: true, stackSide: true,
+    unwire: ['bb1:n-col-b34'], swapPos: [['ir', 'oreg']],
+    pinSwap: [['rom_hi', 'd2', 'd0'], ['and4', '2y', 'gnd']],
+    finalPinSwaps: [['rom_lo', 'd7', 'ceb'], ['and4', '1a', '3a'], ['ir', 'clk', 'g1b']],
+    alignLastBundle: ['xorb', 'left'], shortLegs: true,
+  }],
+  ['pc118-eight-bit-machine', 4, 0, {
+    chipWeight: 3, multiPendant: true, deferSort: true, pairsFirst: ['bb12:n-col-t4'],
+    pinSwap: [['rom_hi', 'd2', 'd0']], alignBundle: ['xorb_h', 'left'],
+    finalPinSwaps: [], alignLastBundle: ['xorb_l', 'left'], shortLegs: true,
+  }],
+];
+
+for (const [name, missing, crossings, patch] of machineWinners) {
+  test('machine grid restores each missing pair in one layout on ' + name, async t => {
+    const run = await corpusSheet(t, name + '/circuit.json');
+    if (!run) return;
+    const {scoreSchematic, DEFECT_KEYS, WATCH_KEYS} = await import('../src/model/schematic-score.js');
+    const layout = {noFlow: true, machineSweep: true, pairFirst: true, noTreeRetry: true, channelOrder: true, ...patch};
+    const before = run({layout, noMachineGrid: true}, r => scoreSchematic(r, {details: true}));
+    assert.equal(before.brokenPairs, missing);
+    assert.equal(before.crossings, crossings);
+    const previews = [], count = layoutCount;
+    const result = run({onFirstLayout: r => previews.push(r)}, r => r);
+    assert.equal(layoutCount - count, 1);
+    assert.deepEqual(previews, [result]);
+    const after = scoreSchematic(result);
+    for (const k of [...DEFECT_KEYS, ...WATCH_KEYS]) assert.equal(after[k], 0, k);
+    for (const k of ['labels', 'bends', 'area']) assert.ok(after[k] < before[k], k);
+    for (const {net, a, b} of before.details.brokenPairs) {
+      const pin = end => result.symbols.find(s => s.id === end.symbol).pins.find(q => q.name === end.pin);
+      assert.ok(!result.netLabels.some(l => l.netId === net));
+      const wires = result.wires.filter(w => w.netId === net);
+      assert.equal(wires.length, 1);
+      const points = wires[0].segments.flat();
+      for (const p of [pin(a), pin(b)]) {
+        assert.equal(p.netId, net);
+        assert.ok(points.some(q => q.x === p.x && q.y === p.y), net);
+      }
+    }
+  });
+}
 
 // Stage 11z-watch: a potentiometer whose wiper points up at a pin below it
 // (the wire looped over the part, a `backtracks` watch count) is mirrored

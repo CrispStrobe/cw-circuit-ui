@@ -17,6 +17,7 @@
  * @module
  */
 
+import { machineGrid, CELL_WIDTH, CELL_HEIGHT } from './schematic-grid.js';
 import { PIN_PITCH, symbolBodyBounds, shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShape } from './schematic-symbols.js';
 import { scoreSchematic, watchNets, DEFECT_KEYS, WATCH_KEYS } from './schematic-score.js';
 import { dist } from './exact-hypot.js';
@@ -156,7 +157,25 @@ export function projectSchematic(parts, nets, options = {}) {
 // a full search: `noMachineAlts` turns them off)
 const MACHINE_ALTS = [{chipWeight: 4}, {chipWeight: 3}];
 let machineBase = null;
+// A successful channel layout reaches both lower bounds in one drawing.
+// Otherwise leave the existing search (including split packages) intact.
+const GRID_MAX_SYMBOLS = 128;
+const GRID_FOREST_BUDGET = 420;
 function projectSchematicUncached(parts, nets, options = {}) {
+  const size = nSymbols(parts);
+  if (!(options.noMachineGrid ?? !!options.layout) && size >= MACHINE_MIN_SYMBOLS && size <= GRID_MAX_SYMBOLS) {
+    const grid = projectFromBase(parts, nets, {...options, noUnits: true, layout: {
+      machineSweep: true, pairFirst: true, machineGrid: true, levelFirst: true,
+      treeStrict: true, shortLegs: true, noMaze: true, noTreeRetry: true,
+    }}, null);
+    if (grid._flags?.machineGrid) {
+      const score = scoreSchematic(grid);
+      if (DEFECT_KEYS.every(k => !score[k]) && WATCH_KEYS.every(k => !score[k])) {
+        options.onFirstLayout?.(grid);
+        return grid;
+      }
+    }
+  }
   const r = projectFromBase(parts, nets, options, null);
   if (nSymbols(parts) < MACHINE_MIN_SYMBOLS || layoutCost(r) === 0) return r;
   let best = r;
@@ -1477,7 +1496,9 @@ function layoutWithWideningOnce(parts, nets, opts, routes) {
   const first = projectOnce(parts, nets, new Map(), opts, routes);
   const starved = first.starvedGaps;
   delete first.starvedGaps;
-  if (!starved.size) return first;
+  // Cells have fixed channels. Widening the original hub columns would
+  // repeat the same placement with unrelated trunk positions.
+  if (!starved.size || opts.machineGrid) return first;
   const extra = new Map([...starved].map(([g, n]) => [g, Math.min(GAP_WIDEN_MAX, n * GAP_WIDEN_PER_NET)]));
   const second = projectOnce(parts, nets, extra, opts, routes);
   delete second.starvedGaps;
@@ -3876,6 +3897,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     s.pinNameSize = pinNameSize(s.pins);
   }
 
+  const grid = opts.machineGrid && machineGrid(symbols, isSupplyNet, pinNameSize, PIN_HALF);
+  if (grid) {
+    symbols.splice(0, symbols.length, ...grid);
+    flags.machineGrid = true;
+  }
   flags.bank = bankParts().size > 0;
   let routeKey;
   if (routes && denseDrawing(symbols)) {
@@ -4734,6 +4760,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     const clear = ([a, b]) => (a.y === b.y ? rules.clear(true, a.y, a.x, b.x) : a.x === b.x && rules.clear(false, a.x, a.y, b.y));
     const crossed = ([a, b]) => (a.y === b.y ? rules.crossed(true, a.y, a.x, b.x) : rules.crossed(false, a.x, a.y, b.y));
     const xs = new Set([start.x, end.x]);
+    if (grid && Math.abs(start.x - end.x) <= CELL_WIDTH) {
+      // The upper of two descending lines turns last. Fill that channel
+      // from the right, ascending lines from the left. Keep the margins
+      // for labels and the nested turns of vertically adjacent boxes.
+      const [a, b] = start.x <= end.x ? [start, end] : [end, start];
+      for (let dx = 48; dx <= b.x - a.x - 48; dx += 10) xs.add(a.y < b.y ? b.x - dx : a.x + dx);
+      for (let dx = 10; dx <= 44; dx += 8) { xs.add(a.x - dx); xs.add(b.x + dx); }
+    }
     const ys = new Set([start.y, end.y]);
     for (const box of boxes) {
       xs.add(box.left - 10); xs.add(box.right + 10);
@@ -4976,7 +5010,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   // each joining two pieces of the net, kept only if it is clean (no
   // crossing, nothing over its own copper). What a person does with a net
   // that cannot be wired whole: wire the near pins, label the far one.
-  let forestBudget = FOREST_ROUTE_BUDGET;
+  let forestBudget = grid ? GRID_FOREST_BUDGET : FOREST_ROUTE_BUDGET;
   const detourForest = (r) => {
     const pins = r.pins;
     const up = pins.map((_, i) => i);
@@ -5246,10 +5280,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       if (levelPair(r)) copperPairs.add(r.netId);
     }
   }
-  if (opts.earlyClearPairs || (opts.pairsFirst && strictTrunks)) {
+  if (opts.earlyClearPairs || ((grid || opts.pairsFirst) && strictTrunks)) {
     const want = new Set([...(opts.earlyClearPairs ?? []), ...(strictTrunks ? opts.pairsFirst ?? [] : [])]);
-    for (const [, r] of order) {
-      if (!want.has(r.netId) || r.pins.length !== 2 || copperPairs.has(r.netId)) continue;
+    // Route the innermost U first, then facing pins from top to bottom
+    // on the left. This order and the track order above work together.
+    const pairs = order.map(([, r]) => r).filter(r => r.pins.length === 2 && !copperPairs.has(r.netId) &&
+      (grid ? !isSupplyNet(r.netId) : want.has(r.netId)));
+    if (grid) {
+      const rank = ({pins: [a, b]}) => a.x === b.x ? Math.abs(a.y - b.y) - CELL_HEIGHT * GRID_MAX_SYMBOLS
+        : a.x < b.x ? a.y : b.y;
+      pairs.sort((a, b) => rank(a) - rank(b));
+    }
+    for (const r of pairs) {
       const segments = obstacleRoute(r.pins[0], r.pins[1], r.netId);
       if (!segments || segments.crossings > 0) continue;
       const w = {netId: r.netId, segments};
@@ -5422,7 +5464,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     }
   }
   for (const {r, collisions} of deferred) {
-    const tree = r.pins.length > 2 && r.pins.length <= TREE_MAX_PINS ? detourTree(r) : null;
+    // A long shared line through the indicator bank can cut off every
+    // short pull resistor in a row. Let the forest join local pins first.
+    const local = !grid || r.pins.every(p => Math.abs(p.y - r.pins[0].y) < 2 * CELL_HEIGHT);
+    const tree = local && r.pins.length > 2 && r.pins.length <= TREE_MAX_PINS ? detourTree(r) : null;
     if (tree) {
       for (const leg of tree.legs) {
         const detour = {netId: r.netId, segments: leg};
@@ -5454,6 +5499,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   const hasPendant = (netId) => symbols.some(sy => sy.pendant && sy.pins.some(q => q.netId === netId));
   const forestOrder = opts.noPendantLeg ? [...collisionRoutedNets]
     : [...collisionRoutedNets].sort((a, b) => hasPendant(b.netId) - hasPendant(a.netId));
+  if (grid) {
+    const sizes = new Map(routed.map(r => [r.netId, r.pins.length]));
+    forestOrder.sort((a, b) => sizes.get(a.netId) - sizes.get(b.netId));
+  }
   for (const c of forestOrder) {
     if (unwire.has(c.netId)) continue;
     const r = routed.find(x => x.netId === c.netId);
