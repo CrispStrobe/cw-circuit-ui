@@ -2511,3 +2511,9 @@ backtracks 13 -> 10 and longPairs 1 -> 1 (no sheet rises), layouts
 The geometry audit on the 27 circuits of the changed goldens (flat twins
 included) is identical before and after (one Q2 lead, no polar part
 backwards).
+The schematic-projection, -svg and -units tests pass with the corpus (86,
+one new: the chain stands in one column over the collector, VCC on top,
+art meeting pins). The baselines test reports three changed drawings
+(pc110-the-machine, z80-pd-bench-flat, 78-a2-calculator); each renders
+byte for byte the same on the base branch, so they come from stages
+12a/12b, not from 12c, and are left for that lane to review.
