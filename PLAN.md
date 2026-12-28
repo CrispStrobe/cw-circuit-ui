@@ -63,10 +63,14 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    Measured on the goldens: rail parts upright with the supply end outward
    (180 / 240, none reversed), flow left to right (34 / 35), batteries
    left of the outputs (17 / 17), depth already matched.
-   Next, gated in lanes: 12d pipeline columns (`lane/pipeline-columns`,
-   pc114 64 -> 73) and 12e stage chains (`lane/stage-chains`, transistor
-   stages in chain order: lab-noise-drum 71 -> 84, lab-motorboat 64 -> 74).
-   Open: sibling order at one depth (lab-schmitt-clap's input network). Judge
+   Stage 12d draws a pipeline sheet (chips in 3+ stage columns) in
+   columns by signal depth (pc114 h 33 -> 87 %, lab-counter-timer 58 ->
+   75 %; goldens pair-weighted h 52.7 -> 60.6 %, panel unchanged).
+   Stage 12e seats chains of transistor stages left to right in chain
+   order (lab-noise-drum h 24 -> 76 %, lab-motorboat 36 -> 64 %; goldens
+   O3 79.6 -> 80.6, lab-astable-tone 1 -> 0 defects).
+   Open: sibling order at one depth (lab-schmitt-clap's input network);
+   motorboat's bias resistors under their transistors (orient). Judge
    every change on the 58 external KiCad sheets too (SCHEM-EXT-GOLDENS:
    O3 64 %, h only 26-29 %), so the 50 goldens are not overfitted.
 4. **Dense imports.** Worker previews are live. Reduce time to the

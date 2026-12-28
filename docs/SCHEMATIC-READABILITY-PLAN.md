@@ -2671,6 +2671,161 @@ art meeting pins). The baselines test reports three changed drawings
 (pc110-the-machine, z80-pd-bench-flat, 78-a2-calculator); each renders
 byte for byte the same on the base branch, so they come from stages
 12a/12b, not from 12c. Reviewed by the coordinator: z80-pd-bench-flat
-and pc110 are mirrored whole (every part and wire kept, sources left);
+is mirrored whole (every part and wire kept, sources left); pc110 was
+too until master's machine grid, whose drawings 12a never mirrors;
 78-a2-calculator came from 12b and returned to its baseline when 12b was
 dropped.
+
+### Stage 11x-pipeline-columns: stages drawn as columns (stage 12d, 2026-12-28)
+
+Left-right order (O3 h) was the weakest metric: 52.7 % pair-weighted on
+the goldens, 28.7 % on the 58-sheet KiCad panel. One golden held most of
+the loss: pc114-alu-flags (120 of the h pairs, 33 %) is a pipeline people
+draw in columns (DIP switches with their pull-downs | XOR units | adders |
+zero compare | LEDs). Ours drew it hub and spokes round the 74hc688, the
+switches on both sides. Forcing stage 7b's flow (`noFlow: false`) only
+changed which side the hub's pins lean to, not the hub drawing: +5
+defects. Why a flow drawing failed there:
+
+- no layering: every placement is hub and spokes (BFS depth from the
+  biggest chip); the rank grid (depth from VCC) never survives it;
+- breadth-first depth puts the XOR units and the adders at one depth (both
+  touch the switches), so even a layered drawing had no XOR column;
+- a dense sheet without a hub labels every net up front
+  (`labelledRouting`), so any non-hub drawing of pc114 was all labels;
+- the pull-downs (shunts) stood in the column packing, 85 px a row against
+  a bank's 36 px pin pitch, and blocked each other's pendant spot.
+
+Stage 12d (`pipeline`, a candidate on flagged sheets):
+
+- `pipelineLayers`: distance d from the flow sources (inputs, sources) and
+  b back from the sinks (LEDs, displays) over signal nets; a net's members
+  with the least d - b drive it, the others follow it; a part's column is
+  the longest such path. A shunt (two leads, one on a supply) takes a half
+  column right of the part that drives its net; a split chip's supply box
+  stands under its units. Flagged (`_flags.pipeline`, a dry run in every
+  layout) where parts of 3+ wired pins stand in 3+ columns and chips of 4+
+  pins (or units) in 2+: a transistor ladder is no pipeline (the panel's
+  VCF feedback VCA lost h 53 -> 31 % before that rule).
+- With the option: the columns replace hub and spokes; each column starts
+  in its partners' order and stage 9's row sweep (without its column
+  balance) lines the pins up; shunts are no column members and stand level
+  with their driver's pin (a bank's pins at two pitches), and the pendant
+  pass does not treat a pipeline shunt not yet seated as an obstacle. A
+  two-lead part turns its lead toward the earlier stage left (led_zero's
+  cathode toward the compare chip). Copper where clean (`strictTrunks`) as
+  on a hub sheet; a sink pulls no box pin (the compare chip's inputs face
+  the adders, not the LEDs on the same sums).
+- In projectChosen, after stage 12c, on flagged sheets only: two or three
+  layouts (pendants on, bank where flagged, with `above`, `stagger` where a
+  pendant found its spot taken), each finished with the final tries and
+  judged against the finished winner (stage 12c's finished drawing where it
+  won). Kept where the cost falls, or ties with no watch count, unitsApart
+  or count of text-labelled nets rising and fewer pairs drawn against the
+  flow (`flowReversals`: the farther of two parts on one net left of the
+  nearer, by distance from the sources on the drawing). A mid sheet's
+  units are drawn from the boxes' options: the options before the pipeline
+  won stay a base for them (pc99 gained a broken pair without it).
+  `noPipeline` turns the candidate off.
+
+Wins: pc114-alu-flags (golden copy 1 -> 0 defects; corpus copy ties and
+keeps its drawing) and lab-counter-timer (0 -> 0, backtracks 1 -> 0). The
+SVG readback of both (scripts/schematic-audit.mjs `analyse`) has no
+svgErrors; pipeline coordinates are on the half-pitch grid of the sweep.
+
+O3 (golden-compare; base = feat/schematic-12 at 80193e53):
+
+| | score | h | v | copper | ports | orient |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| goldens, base | 79.2 % | 63.5 % | 62.4 % | 94.2 % | 98.0 % | 77.9 % |
+| goldens, 12d | 79.6 % | 64.9 % | 62.5 % | 94.4 % | 98.0 % | 78.0 % |
+| pair-weighted, base | | 52.7 % | 58.2 % | 91.3 % | 96.9 % | 72.8 % |
+| pair-weighted, 12d | | 60.6 % | 57.1 % | 91.9 % | 96.9 % | 73.1 % |
+| panel (58), base | 64.0 % | 38.2 % | 40.4 % | 79.9 % | 96.7 % | 55.6 % |
+| panel (58), 12d | 64.0 % | 38.2 % | 40.4 % | 79.9 % | 96.7 % | 55.6 % |
+
+Two goldens changed, both better: pc114-alu-flags 64 -> 73 (h 33 -> 87,
+v 57 -> 46: the LEDs stand in the compare chip's column, the golden lays
+them in a row under it), lab-counter-timer 66 -> 75 (h 58 -> 75, v 29 ->
+46). The panel is unchanged: none of its sheets is flagged now.
+
+Quick checks against head-11xi rows, base and lane both run: the 139
+sentinels up to 60 symbols worse 0, defects 4 -> 4, watch counts equal on
+every sheet, layouts 3,164 -> 3,170; the 40 flagged sheets of the 952 up
+to 60 symbols (every pipeline the dry run finds, 38 after the chip rule)
+worse 0, defects 0 -> 0, backtracks 15 -> 14 (lab-counter-timer), no watch
+count rises, layouts 3,217 -> 3,334 (pc99 72 -> 97: its units retried on
+the old options).
+
+Not done / tried and dropped: shunts parked in a column of their own past
+the last stage (the sweep then pulled every switch toward them, 19
+defects); breadth-first edges between parts at one depth (no XOR column).
+lab-motor-speed and lab-nand-code-lock are flagged but are feedback
+loops: the columns cost 2 crossings there and lose. eater6502-blink,
+lab-motorboat, lab-schmitt-clap and z80-bench are no pipelines by the
+flag (one chip column or none); their h reversals are sibling order at
+one depth, still open.
+
+### Stage 11x-stage-chains: transistor stages in chain order (stage 12e, 2026-12-28)
+
+Discrete amplifier chains were drawn out of order: lab-motorboat's golden
+reads V1 / SW1 / R1 | R2 / C1 / SW2 | Q1 -C2- Q2 -C3- Q3 - LS1, ours stood
+Q2, Q3, Q1 with the supply section on the right; lab-noise-drum's golden
+has npn_4 / npn_6 / npn_10 at x 200 / 480 / 800, ours 182 / 902 / 506.
+
+Stage 12e (`stageChain`, a candidate on flagged sheets):
+
+- `stageColumns`: a stage is a transistor (npn, pnp, nmos, pmos, tip120);
+  stage A feeds stage B where A's collector / emitter / drain / source net
+  reaches B's base / gate directly or through at most two two-lead parts
+  in series (not an emitter straight into a base: a Darlington pair is one
+  compound stage, lab-touch-darlington). The chain is the longest path; of
+  equally long ones the one ending nearer a sink (speaker, earphone, LED)
+  runs forward (a feedback path closes the chain into a ring:
+  lab-noise-drum read Q3 Q1 Q2). Columns: the supply section (sources,
+  switches and what only they reach) first, each stage with the parts that
+  touch only it, the coupling parts touching two stages between them, the
+  rest by signal nets from there. Flag `stageChain` (and the chain's ids)
+  where a chain has two stages or more.
+- The columns are placed by stage 12d's machinery (partner order, stage
+  9's row sweep without its column balance, copper where clean). A part
+  across one stage (a collector-base bias resistor) has its base lead left.
+- In projectChosen, after stage 12d, only where the finished winner draws
+  two consecutive stages of the chain right to left (`stageReversals`):
+  three layouts (pendants on; upright with rail chains; plain), each
+  finished with the final tries and kept where the cost falls, or ties
+  with no watch count, unitsApart or text-labelled count rising, fewer
+  stage reversals and no fewer rail parts upright (`uprightOf`; without it
+  lab-touch-darlington lost its LED columns, 77 -> 69 %). `noStageChains`
+  turns the candidate off.
+
+O3 (golden-compare; base = lane/pipeline-columns at 8cfdac6c):
+
+| | score | h | v | copper | ports | orient |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| goldens, base | 79.6 % | 64.9 % | 62.5 % | 94.4 % | 98.0 % | 78.0 % |
+| goldens, 12e | 80.6 % | 67.3 % | 63.7 % | 95.2 % | 98.0 % | 78.8 % |
+| pair-weighted, base | | 60.6 % | 57.1 % | 91.9 % | 96.9 % | 73.1 % |
+| pair-weighted, 12e | | 63.4 % | 58.6 % | 92.5 % | 96.9 % | 73.7 % |
+| panel (58), base and 12e | 64.0 % | 38.2 % | 40.4 % | 79.9 % | 96.7 % | 55.6 % |
+
+Four goldens changed, all better: lab-noise-drum 71 -> 84 (h 24 -> 76),
+lab-motorboat 64 -> 74 (h 36 -> 64, orient 77 -> 62: its bias resistors
+lie flat beside the stages, the golden's under them), lab-touch-paper
+74 -> 84 (h 50 -> 88), lab-ce-vs-follower 59 -> 77 (orient 13 -> 63). The
+panel's VCF feedback VCA (the sheet stage 12d had to exclude) is 68 % on
+both sides. lab-schmitt-clap, lab-astable-blinker and lab-toggle-flip-flop
+have their chain (two stages) already in order: no try.
+
+Quick checks against head-11xi rows, base and lane both run: the 139
+sentinels up to 60 symbols worse 0, defects 4 -> 3 (lab-astable-tone 1 ->
+0, one of the last defects), backtracks 12 -> 8, no watch count rises,
+layouts 3,170 -> 3,194; the 35 flagged sheets of the 952 up to 60 symbols
+worse 0, defects 1 -> 0, backtracks 13 -> 8, longPairs 0 -> 0, no watch
+count rises, layouts 2,397 -> 2,523. The candidate wins on 8 of them
+(lab-motorboat, lab-astable-tone, lab-noise-drum, lab-noise-hiss,
+lab-ce-vs-follower, lab-diff-pair, lab-transistor-flip-flop,
+lab-touch-paper; lab-astable-tone and lab-diff-pair are also
+sentinels); the SVG readback
+(`analyse`) of every winner has no svgErrors and every coordinate is a
+whole number.
