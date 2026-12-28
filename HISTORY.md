@@ -4,6 +4,17 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Circuit Designer packaging (2026-12-28)
+
+[Host #3068](https://github.com/CrispStrobe/crispwright/pull/3068)
+adopted `1779a6a5`, including the dense import changes in #326.
+The package reproduced all eight reviewed SVGs. Independent readback
+on the five changed drawings checked 326 connected pins across the
+Z80 bench, two optical circuits and two relay circuits. The assembled
+app kept all seven Alarm Sounder nets through a round trip between
+schematic and breadboard views. The open latency work stays in
+`PLAN.md`.
+
 ## Schematic gallery and app reference drawings (2026-12-28)
 
 - #331 routes eleven broken pairs and two crossings across seven sheets.
