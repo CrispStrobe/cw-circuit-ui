@@ -497,7 +497,7 @@ function projectSchematicOnce(parts, nets, options = {}) {
     const tpl = idiomTemplates && nSymbols(parts) <= UNITS_PLAIN_SYMBOLS ? [{...o, upright: true, idioms: true}, {upright: true, idioms: true},
       {pendant: true, multiPendant: true, noFlow: true, upright: true, idioms: true}] : [];
     const seen = new Set();
-    for (const lo of [o, ...tpl].filter(x => { const k = JSON.stringify(x, Object.keys(x).sort()); return !seen.has(k) && seen.add(k); })) {
+    for (const lo of [o, ...(boxes._prePipe ? [boxes._prePipe] : []), ...tpl].filter(x => { const k = JSON.stringify(x, Object.keys(x).sort()); return !seen.has(k) && seen.add(k); })) {
       let u = layoutWithWidening(split.parts, split.nets, lo);
       // a big sheet's units layout on the boxes' options gets the final
       // variants as well, unless it is far behind the boxes (pc117: 22 vs 7)
@@ -669,6 +669,9 @@ function projectChosen(parts, nets, options) {
     if (watchOf(f) > watchOf(won) || unitsApart(f) > unitsApart(won) || textLabels(f) > textLabels(won)) continue;
     if (cf < cw || (cf === cw && flowReversals(f) < flowReversals(won))) won = f;
   }
+  // (a mid sheet draws its units with the boxes' options: the options the
+  // boxes had before the pipeline won stay a base for them, pc99)
+  if (won !== fin) Object.defineProperty(won, '_prePipe', {value: fin._preFinal ?? fin._layoutOpts, enumerable: false, configurable: true});
   return won;
 }
 let pipelineOn = true;
