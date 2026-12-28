@@ -138,30 +138,89 @@ function snapToGrid(v) {
 const TONE_KINDS = new Set(['buzzer', 'piezo', 'speaker', 'earphone']);
 
 
-function Wired386DXStatus({receipt, onRun, lang}) {
+function Wired386DXStatus({lesson, lang}) {
+  const {receipt, setRunning, step, pause, nextEvent, setSolver, netBackend} = lesson;
   const de = /^de/i.test(lang);
   const status = receipt?.status;
   const label = {
     running: de ? 'Läuft' : 'Running',
+    paused: de ? 'Pausiert' : 'Paused',
     halted: de ? 'Angehalten' : 'Halted',
     stopped: de ? 'Gestoppt' : 'Stopped',
     faulted: de ? 'Fehler' : 'Fault',
   }[status];
   const post = receipt?.postByte;
   const irq = receipt?.irq;
-  const waiting = status === 'running' && irq?.waiting;
-  const statusLabel = waiting ? (de ? 'Wartet auf Timer-Interrupt' : 'Waiting for timer interrupt') : label;
+  const running = status === 'running';
+  const paused = status === 'paused';
+  const phase = receipt?.phase;
+  const bus = phase?.transfer;
+  const hex = (n, width) => n.toString(16).padStart(width, '0').toUpperCase();
+  const transferText = transfer => {
+    if (!transfer) return '';
+    const fields = [transfer.kind];
+    if (transfer.channel != null) fields.push('DMA' + transfer.channel);
+    if (transfer.address != null) fields.push('@' + hex(transfer.address, 8));
+    if (transfer.value != null) fields.push('= ' + hex(transfer.value, 2 * transfer.width));
+    if (transfer.beat != null) fields.push('INTA# ' + transfer.beat);
+    if (transfer.pipelined) fields.push(de ? 'überlappt' : 'pipelined');
+    if (transfer.waits != null) fields.push('· ' + transfer.waits + (de ? ' Wartezyklen' : ' waits'));
+    return fields.join(' ');
+  };
+  const waiting = irq?.waiting ? (de ? 'Wartet auf Timer-Interrupt' : 'Waiting for timer interrupt') : null;
+  const statusLabel = running && waiting ? waiting : label;
   return (
-    <div data-wired-386dx-status style={{display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', padding: '4px 8px', fontSize: 12}}>
-      <strong>386DX</strong>
-      <button type="button" onClick={() => onRun(status !== 'running')}>
-        {status === 'running' ? (de ? 'Stopp' : 'Stop') : (de ? 'Start' : 'Run')}
-      </button>
-      {receipt && <span role={status === 'faulted' ? 'alert' : 'status'}>
-        {statusLabel}{post != null && ` · POST 0x${post.toString(16).padStart(2, '0').toUpperCase()}`}
-        {irq?.vector != null && ` · ${de ? 'Vektor' : 'Vector'} 0x${irq.vector.toString(16).padStart(2, '0').toUpperCase()}`}
-        {receipt.error && ` · ${receipt.error}`}
-      </span>}
+    <div data-wired-386dx-status style={{flex: 'none', padding: '4px 8px', fontSize: 12}}>
+      <div style={{display: 'flex', alignItems: 'center', gap: 6, overflowX: 'auto', whiteSpace: 'nowrap'}}>
+        <strong>386DX</strong>
+        {!running && <button type="button" onClick={() => setRunning(true)}>
+          {paused ? (de ? 'Weiter' : 'Resume') : (de ? 'Start' : 'Run')}
+        </button>}
+        {running && <button type="button" onClick={pause}>Pause</button>}
+        {!running && <button type="button" onClick={step} title={de ? 'Eine Busphase' : 'Step one bus phase'}>
+          {de ? 'Phase' : 'Step'}
+        </button>}
+        {paused && <button type="button" onClick={nextEvent}
+          title={de ? 'Bus, IRQ oder DMA, bis zu 4096 Phasen' : 'Bus, IRQ or DMA, up to 4096 phases'}>
+          {de ? 'Nächstes Ereignis' : 'Next event'}
+        </button>}
+        {(running || paused) && <button type="button" onClick={() => setRunning(false)}>
+          {de ? 'Stopp' : 'Stop'}
+        </button>}
+        {setSolver && !running && !paused && <select aria-label={de ? 'Netzberechnung' : 'Circuit solver'}
+          value={netBackend} onChange={event => setSolver(event.target.value)}>
+          <option value="compiled">{de ? 'Kompiliert' : 'Compiled'}</option>
+          <option value="reference">{de ? 'Referenz' : 'Reference'}</option>
+        </select>}
+        {receipt && <span role={status === 'faulted' ? 'alert' : 'status'}>
+          {statusLabel}{post != null && ` · POST 0x${hex(post, 2)}`}
+          {irq?.vector != null && ` · ${de ? 'Vektor' : 'Vector'} 0x${hex(irq.vector, 2)}`}
+          {receipt.error && ` · ${receipt.error}`}
+        </span>}
+      </div>
+      {phase && <div style={{fontFamily: 'monospace', overflowWrap: 'anywhere', marginTop: 4}}>
+        Phase {receipt.phases}
+        {phase.cs != null && phase.eip != null && ` · CS:EIP ${hex(phase.cs, 4)}:${hex(phase.eip, 8)}`}
+        {phase.retired != null && ` · ${phase.retired} ${de ? 'Befehle' : 'instructions'}`}
+        {waiting && ` · ${waiting}`}
+        {phase.pit && ` · PIT OUT0=${Number(phase.pit.out)}`}
+        {phase.pic && ` · PIC IRR=${hex(phase.pic.irr, 2)} ISR=${hex(phase.pic.isr, 2)}`}
+        {phase.hlda != null && ` · HLDA=${Number(phase.hlda)}`}
+        {phase.reason && phase.reason !== 'budget' && ` · ${phase.reason.toUpperCase()}`}
+        {bus && ' · ' + transferText(bus)}
+        {phase.timedOut && (de ? ' · Kein Ereignis im Suchfenster' : ' · No event in this step')}
+        {phase.trace.length > 0 && <details>
+          <summary>{de ? 'Letzte Ereignisse' : 'Recent stepped events'} ({phase.trace.length})</summary>
+          <div style={{maxHeight: '9em', overflowY: 'auto'}}>
+            {phase.trace.map(({phase: at, reason, transfer, hlda}) => (
+              <div key={at}>
+                {at} · {reason.toUpperCase()} {transferText(transfer)}
+                {hlda != null && ' · HLDA=' + Number(hlda)}
+              </div>
+            ))}
+          </div>
+        </details>}
+      </div>}
     </div>
   );
 }
@@ -210,7 +269,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
     return () => onWired386DXDisplay(null);
   }, [wiredDisplay, onWired386DXDisplay]);
   const setWired386DXRunning = wired386DX.setRunning;
-  const wired386DXRunning = wired386DX.receipt?.status === 'running';
+  const wired386DXRunning = ['running', 'paused'].includes(wired386DX.receipt?.status);
 
   // Subscribe to board changes for automatic re-rendering
   const { renderState, refresh } = useBoard(activeBoard, performanceProbe);
@@ -2021,7 +2080,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
           </div>
         )}
         {wired386DX.ownsRun && (
-          <Wired386DXStatus receipt={wired386DX.receipt} onRun={setWired386DXRunning} lang={lang} />
+          <Wired386DXStatus lesson={wired386DX} lang={lang} />
         )}
         {wiredDisplay && !onWired386DXDisplay && <Wired386DXPicture display={wiredDisplay} lang={lang} />}
         {wiredTerminal && !embedded && !onWired386DXTerminal && (

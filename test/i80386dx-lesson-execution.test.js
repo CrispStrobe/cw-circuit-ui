@@ -228,3 +228,154 @@ test('the installed IRQ Board reaches the handler after a Circuit reload and fau
     assert.equal(grounded.postByte, null);
     assert.match(grounded.error, /did not receive a timer interrupt/);
   });
+
+test('supply, jumpers and string terminal changes invalidate execution, cosmetic edits do not', () => {
+  const jump = {boardId: 'bb1', a: 'a1', b: 'b2', color: 'red'};
+  const circuit = {vcc: 5, parts: [], wires, holeWires: () => [jump]};
+  const key = wired386DXCircuitKey(circuit);
+  const changed = patch => wired386DXCircuitKey({...circuit, ...patch});
+  assert.equal(changed({holeWires: [{...jump, color: 'blue'}]}), key);
+  assert.notEqual(changed({vcc: 3.3}), key);
+  assert.notEqual(changed({holeWires: []}), key);
+  assert.notEqual(changed({holeWires: [{...jump, b: 'b3'}]}), key);
+  assert.notEqual(changed({holeWires: [{...jump, boardId: 'bb2'}]}), key);
+  assert.notEqual(changed({wires: [{...wires[0], fromTerminal: 'H13'}]}), key);
+});
+
+test('pause owns the outstanding callback even after resume and a paused Stop is final', () => {
+  const run = harness();
+  const control = run.start();
+  assert.equal(control.step(), false);
+  assert.equal(control.pause(), true);
+  assert.equal(control.pause(), false);
+  assert.equal(control.isRunning(), false);
+  assert.equal(control.isActive(), true);
+  assert.equal(run.receipts.at(-1).phases, 1);
+  assert.equal(control.resume(), true);
+  assert.equal(control.resume(), false);
+  run.tick(); // the cancelled tick must not take the new ticket
+  control.pause();
+  assert.equal(run.receipts.at(-1).phases, 1);
+  control.resume();
+  run.tick(); // another cancelled tick
+  run.tick();
+  control.pause();
+  assert.equal(run.receipts.at(-1).phases, 17);
+  control();
+  run.drain();
+  assert.equal(run.receipts.at(-1).status, 'stopped');
+  assert.equal(control.resume(), false);
+  assert.equal(control.nextEvent(), false);
+  assert.equal(control.isActive(), false);
+});
+
+function clockedLesson(profile, options = {}) {
+  const doc = createI80386DXLesson(createI80386DXMemoryBoard, {profile});
+  const circuit = Circuit.fromJSON(JSON.parse(JSON.stringify(doc)));
+  const ticks = [], receipts = [], output = [];
+  const control = startI80386DXLessonExecution(circuit.toJSON(), createI80386DXMemoryBoard,
+    value => receipts.push(value), {
+      schedule: tick => { ticks.push(tick); return tick; }, cancel: () => {},
+      startPaused: true, createCircuitBoard: wiredBoard.createI80386DXCircuitBoard,
+      createInterruptROM: wiredBoard.createI80386DXTimerInterruptROM,
+      createEchoROM: createI80386DXCOM1EchoROM, onSerial: byte => output.push(byte), ...options
+    });
+  const last = () => receipts.at(-1);
+  const drain = () => {
+    for (let n = 0; ticks.length && n < 100; n++) ticks.shift()();
+    assert.equal(ticks.length, 0);
+  };
+  return {control, ticks, receipts, output, last, drain};
+}
+
+for (const netBackend of ['compiled', 'reference']) {
+  test(`memory single phases, next transfer and Run agree on the ${netBackend} circuit`, () => {
+    const {control, ticks, last} = clockedLesson(undefined, {netBackend,
+      createCircuitBoard(document, options) {
+        assert.equal(options.netBackend, netBackend);
+        return wiredBoard.createI80386DXCircuitBoard(document, options);
+      }
+    });
+    assert.equal(ticks.length, 0);
+    assert.equal(last().status, 'paused');
+    assert.equal(last().phases, 1);
+    assert.equal(control.nextEvent(), true);
+    assert.equal(last().phase.reason, 'bus');
+    const read = last().phase.transfer;
+    assert.deepEqual([read.kind, read.address, read.width, read.value], ['code-read', 0xfffffff0, 1, 0xea]);
+    assert.ok(last().phases > 2);
+    while (last().status === 'paused' && last().phases < 512) {
+      const before = last().phases;
+      assert.equal(control.step(), true);
+      assert.equal(last().phases, before + 1);
+    }
+    const {status, phases, postByte, phase} = last();
+    assert.equal(status, 'halted');
+    assert.deepEqual([phases, postByte, phase.retired], [135, 0x5a, 7]);
+    assert.equal(ticks.length, 0);
+    assert.equal(control.step(), false);
+    const batch = clockedLesson(undefined, {netBackend, startPaused: false});
+    batch.drain();
+    assert.deepEqual(batch.last(), {status, phases, postByte, error: undefined});
+  });
+
+  test(`IRQ0 crosses HLT and reaches the same vector after event stepping on ${netBackend}`, () => {
+    const {control, receipts, last, drain} = clockedLesson(WIRED_386DX_IRQ, {netBackend});
+    for (let i = 0; i < 512 && !last().irq?.vector && last().status === 'paused'; i++) control.nextEvent();
+    assert.ok(receipts.some(r => r.phase?.transfer?.kind === 'interrupt-acknowledge'));
+    assert.ok(receipts.some(r => r.phase?.reason === 'irq'));
+    assert.ok(receipts.some(r => r.phase?.pit && r.phase.pic));
+    assert.equal(last().irq.vector, 8);
+    assert.ok(control.resume());
+    drain();
+    assert.deepEqual([last().status, last().phases, last().postByte, last().irq.count], ['halted', 433, 0x86, 1]);
+  });
+}
+
+test('COM1 queues input while paused and steps without injecting phantom bytes', () => {
+  const {control, ticks, last, output, drain} = clockedLesson(WIRED_386DX_COM1);
+  for (let i = 0; i < 12; i++) control.step();
+  assert.equal(last().phases, 13);
+  assert.deepEqual(output, []);
+  assert.ok(control.sendSerialBytes(Uint8Array.of(0x41, 0x42)));
+  assert.equal(ticks.length, 0);
+  for (let i = 0; i < 512 && !output.length; i++) control.nextEvent();
+  assert.deepEqual(output, [0x41]);
+  assert.ok(control.resume());
+  drain();
+  assert.deepEqual(output, [0x41, 0x42]);
+  control.pause();
+  control({silent: true});
+  assert.equal(control.sendSerial(0x43), false);
+});
+
+test('the trace retains the last sixteen manual events and never bridges an unobserved batch', () => {
+  const {control, last, receipts, ticks} = clockedLesson(WIRED_386DX_IRQ);
+  for (let i = 0; i < 20; i++) assert.ok(control.nextEvent());
+  const steps = receipts.slice(1);
+  assert.equal(steps[0].phase.trace.length, 1);
+  assert.equal(last().phase.trace.length, 16);
+  assert.deepEqual(last().phase.trace.map(e => e.phase), steps.slice(-16).map(s => s.phases));
+  assert.equal(last().phase.trace.at(-1).transfer, last().phase.transfer);
+  assert.ok(control.resume());
+  ticks.shift()();
+  assert.ok(control.pause());
+  assert.deepEqual(last().phase.trace, []);
+  control();
+});
+
+test('executing batches uses the returned snapshot without rereading the entire board', () => {
+  let snapshots = 0;
+  const {drain, last} = clockedLesson(undefined, {
+    startPaused: false,
+    createCircuitBoard(document, options) {
+      const result = wiredBoard.createI80386DXCircuitBoard(document, options);
+      const {snapshot} = result.board;
+      result.board.snapshot = () => { snapshots++; return snapshot(); };
+      return result;
+    }
+  });
+  drain();
+  assert.equal(last().postByte, 0x5a);
+  assert.equal(snapshots, 1);
+});

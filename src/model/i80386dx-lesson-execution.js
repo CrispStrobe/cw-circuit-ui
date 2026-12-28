@@ -1,3 +1,4 @@
+import {advanceWired386DX, createWired386DXClock, phaseDetail} from './i80386dx-clock.js';
 import {
   createI80386DXLessonRunner, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_IRQ, isWired386DXPCProfile, wired386DXProfile
 } from './i80386dx-wired-lesson.js';
@@ -11,9 +12,12 @@ const PICTURE_MAX_PHASES = 20_000_000;
 const MAX_QUEUED_BYTES = 256;
 
 /** A text which only changes with the circuit itself, not with the places, names and colors in the drawing. */
-export function wired386DXCircuitKey({parts, wires}) {
+export function wired386DXCircuitKey(circuit) {
+  const {parts, wires, vcc} = circuit;
+  const jumpers = typeof circuit.holeWires === 'function' ? circuit.holeWires() : circuit.holeWires ?? [];
   return JSON.stringify([
-    parts.map(({x, y, rotation, declName, ...part}) => part), wires.map(({from, to}) => [from, to])
+    vcc, circuit.nets, jumpers.map(({boardId, a, b}) => [boardId, a, b]),
+    parts.map(({x, y, rotation, declName, ...part}) => part), wires.map(({from, to, fromTerminal, toTerminal}) => [from, to, fromTerminal, toTerminal])
   ]);
 }
 
@@ -24,11 +28,12 @@ export function startI80386DXLessonExecution(document, createBoard, publish, opt
 
 function startLesson(document, createBoard, publish, {
   schedule = callback => setTimeout(callback, 0), cancel = clearTimeout, createEchoROM, createInterruptROM, createCGAROM,
-  createCircuitBoard, onSerial, onPicture
+  createCircuitBoard, onSerial, onPicture, workNow, startPaused = false, netBackend = 'compiled'
 }) {
   let runner;
-  let pending;
-  let receipt = {status: 'running', phases: 0, postByte: null};
+  // The runner advances only here. Reuse its last phase count instead of
+  // cloning device state just to read the clock before every slice.
+  let phases = 0;
   const profile = wired386DXProfile(document?.parts ?? []);
   const com1 = profile === WIRED_386DX_COM1;
   const irq = profile === WIRED_386DX_IRQ;
@@ -42,74 +47,67 @@ function startLesson(document, createBoard, publish, {
   };
   const input = [];
   let receiveDeadline = null;
-  const report = (status, error) => {
-    const snapshot = runner?.snapshot();
-    receipt = {status, phases: snapshot?.phases ?? 0, postByte: snapshot?.postByte ?? null, error};
+  const report = (status, error, event, silent) => {
+    if (silent) return;
+    const snapshot = event?.state ?? runner?.snapshot();
+    phases = snapshot?.phases ?? 0;
+    const receipt = {status, phases, postByte: snapshot?.postByte ?? null, error};
+    if (snapshot && (status === 'paused' || event?.trace)) receipt.phase = phaseDetail(snapshot, event);
     if (irq && snapshot) {
       receipt.irq = {waiting: waitingForInterrupt(snapshot.cpu), count: snapshot.cpu.interruptCount,
         vector: snapshot.cpu.lastVector, pending: snapshot.pic?.irr, inService: snapshot.pic?.isr};
     }
     publish(receipt);
   };
-  const requestSlice = () => {
-    if (pending === undefined && receipt.status === 'running') pending = schedule(slice);
-  };
-  function slice() {
-    pending = undefined;
-    if (receipt.status !== 'running') return;
-    try {
-      const now = runner.snapshot().phases;
-      if (com1 && receiveDeadline === null) {
-        runner.serialIn(input.shift());
-        receiveDeadline = now + maxPhases;
-      }
-      const deadline = com1 ? receiveDeadline : maxPhases;
-      const snapshot = runner.runPhases(Math.min(slicePhases, deadline - now));
-      showPicture();
-      if (snapshot.cpu.status === 'halted' && !waitingForInterrupt(snapshot.cpu)) {
-        report('halted');
-        return;
-      }
-      if (com1) {
-        const output = runner.drainSerial();
-        if (output.length) {
-          receiveDeadline = null;
-          for (const byte of output) onSerial?.(byte);
-        }
-      }
-      if (snapshot.phases === deadline && (!com1 || receiveDeadline !== null)) {
-        report('faulted', com1 ? `COM1 did not transmit within ${maxPhases} bus phases.` :
-          waitingForInterrupt(snapshot.cpu) ? '386DX halted and did not receive a timer interrupt.' :
-            `386DX did not halt within ${maxPhases} bus phases.`);
-      } else if (!com1 || receiveDeadline !== null || input.length) {
-        if (irq) report('running');
-        requestSlice();
-      }
-    } catch (error) {
-      report('faulted', error.message);
+  const clock = createWired386DXClock({
+    schedule, cancel, report, advance,
+    ready: () => !com1 || receiveDeadline !== null || input.length > 0
+  });
+  const {stop} = clock;
+  function advance(manualBudget) {
+    const now = phases;
+    if (com1 && receiveDeadline === null && input.length) {
+      runner.serialIn(input.shift());
+      receiveDeadline = now + maxPhases;
     }
+    // A learner can step the idle UART before sending the first byte.
+    const deadline = com1 ? receiveDeadline : maxPhases;
+    const budget = Math.min(manualBudget || slicePhases, deadline === null ? Infinity : deadline - now);
+    const event = advanceWired386DX(runner, manualBudget, budget, workNow);
+    const snapshot = event.state;
+    phases = snapshot.phases;
+    showPicture();
+    if (snapshot.cpu.status === 'halted' && !waitingForInterrupt(snapshot.cpu)) {
+      return {event, status: 'halted'};
+    }
+    if (com1) {
+      const output = runner.drainSerial();
+      if (output.length) {
+        receiveDeadline = null;
+        for (const byte of output) onSerial?.(byte);
+      }
+    }
+    if (snapshot.phases === deadline && (!com1 || receiveDeadline !== null)) {
+      return {event, status: 'faulted', error: com1 ? `COM1 did not transmit within ${maxPhases} bus phases.` :
+        waitingForInterrupt(snapshot.cpu) ? '386DX halted and did not receive a timer interrupt.' :
+          `386DX did not halt within ${maxPhases} bus phases.`};
+    }
+    return {event, changed: irq};
   }
   try {
     runner = createI80386DXLessonRunner(document, createBoard, {
-      netBackend: 'compiled', createEchoROM, createInterruptROM, createCGAROM, createCircuitBoard
+      netBackend, createEchoROM, createInterruptROM, createCGAROM, createCircuitBoard
     });
     runner.stepPhase({reset: true});
-    if (!com1) requestSlice();
-    report('running');
+    clock.start(startPaused);
   } catch (error) {
-    report('faulted', error.message);
+    clock.fail(error);
   }
-  const stop = ({silent = false} = {}) => {
-    if (receipt.status !== 'running') return;
-    if (pending !== undefined) cancel(pending);
-    if (silent) receipt = {...receipt, status: 'stopped'};
-    else report('stopped');
-  };
   stop.sendSerialBytes = bytes => {
-    if (!com1 || receipt.status !== 'running' || !(bytes instanceof Uint8Array) ||
+    if (!com1 || !stop.isActive() || !(bytes instanceof Uint8Array) ||
         bytes.length === 0 || bytes.length > MAX_QUEUED_BYTES - input.length) return false;
     input.push(...bytes);
-    requestSlice();
+    clock.request();
     return true;
   };
   stop.sendSerial = byte => Number.isInteger(byte) && byte >= 0 && byte <= 255 &&

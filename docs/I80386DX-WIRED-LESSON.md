@@ -59,6 +59,21 @@ Start the editor with `npm run dev` and add the query to the URL printed by
 Vite. Use Run beside the canvas to see POST `0x5A`. You can also open a saved
 lesson through the standalone editor's file picker.
 
+### Inspect execution
+
+Choose **Step** to reset at phase 1, then press it again for each bus
+phase. **Next event** looks ahead by at most 4,096 phases. The trace lists
+the last 16 manually observed events. **Resume** clears it and continues on
+the same board. **Pause** retains the drives and pending input, silences the
+speaker, and stops guest time. **Stop** ends the run.
+
+Memory, COM1 and timer lessons can compare the reference and compiled
+solvers. Both use the drawing. The CGA and PC profiles use compiled wiring.
+A changed wire can require the engine to solve every phase. The editor then
+checks elapsed host time between small chunks, aiming to yield after 12 ms
+of execution. A single chunk can take longer. The guest runs slower under
+load. Manual steps retain their phase counts.
+
 ## COM1 echo lesson
 
 The Circuit Editor uses the saved `com1-echo-v1` profile to select the
@@ -116,10 +131,12 @@ the circuit. Reopening the display restores the last frame.
 
 ## CGA PC and shared drive controls
 
-`/?lesson=386dx-pc` draws a whole PC: 69 parts and about 2,500 wires, with
-640 KB of memory and 2 MB more above 1 MB, an 80387DX coprocessor, two interrupt and two DMA controllers, timer, clock,
-keyboard controller with keyboard and mouse, floppy controller, hard disk, speaker
-and the graphics card. Choose a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette image,
+`/?lesson=386dx-pc` draws a PC with 71 parts and 2,562 wires. It has
+640 KB of memory and 2 MB more above 1 MB, an 80387DX coprocessor,
+two interrupt and two DMA controllers, a timer and a clock. It also
+includes a keyboard controller with keyboard and mouse, a floppy
+controller, a hard disk, a speaker, a graphics card, an LPT1 adapter
+and a printer. Choose a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette,
 press Run and click the screen to type. Shift+Tab leaves the screen. The `pc-v1` profile needs
 `createI80386DXCircuitBoard`, as the hardware comes from the drawing.
 
@@ -143,5 +160,28 @@ then load high and give its own drivers upper memory.
 
 The mouse moves in the PC while the screen has the focus; DOS programs need a
 mouse driver, as on a real PC. The speaker plays the tone of
-its last full wave, so music sounds right and sampled speech does not. No
-image is supplied with the editor.
+its last full wave, so music sounds right and sampled speech does not.
+The built-in demos use original boot sectors. Bring your own OS image.
+
+## Print from the CGA or VGA PC
+
+1. Stop the PC. Expand **LPT1 · Printer** in Controller and select
+   **Insert demo disk**. The diskette box keeps your previous image.
+2. Press **Run** and click the screen. The guest prints `LPT1`, then
+   sends each typed character to the printer using BIOS INT 17h.
+   Enter prints a carriage return and line feed. Esc halts the guest.
+3. Switch off **Paper** or **Online** and type a character. The guest
+   waits. Restore both switches to let it print and echo the character.
+4. **Save .prn** exports the last 64 KiB of unmodified bytes. The preview
+   shows up to 2,048 recent bytes as text. **Clear** empties the spool.
+   Output survives closing and reopening the display and restarting the
+   same PC. Save it before changing the circuit or leaving the editor.
+
+The LPT1 adapter occupies port 378h and connects its IRQ7 output to the
+PIC. Older drawings without the adapter still boot without printer controls.
+New drawings can also omit it with `{profile: WIRED_386DX_PC, printer: false}`.
+
+Run `node scripts/verify-i80386dx-printer.mjs` to boot saved drawings in
+the CLI. Cutting STROBE# prevents the printer from accepting bytes. Swapping
+PD0 and PD1 changes the printed header to `LPT2` and changes the control
+bytes too. The guest runs the same code in all three cases.

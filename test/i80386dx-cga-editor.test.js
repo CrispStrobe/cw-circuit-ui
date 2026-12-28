@@ -58,3 +58,19 @@ test('Stop ends the drawing, and a cut wire of the card faults', needsCard, () =
   cut.drain();
   assert.equal(cut.receipts.at(-1).status, 'faulted');
 });
+
+test('the CGA card can be inspected at reset and stopped without dispatching another frame', needsCard, () => {
+  const run = launch(lesson(), {startPaused: true});
+  assert.ok(run.stop.step());
+  assert.equal(run.receipts.at(-1).phases, 2);
+  assert.ok(run.stop.nextEvent());
+  assert.equal(run.receipts.at(-1).phase.transfer.address, 0xfffffff0);
+  assert.equal(run.ticks.length, 0);
+  assert.ok(run.stop.resume());
+  assert.ok(run.stop.pause());
+  run.stop();
+  const frames = run.pictures.length;
+  run.drain();
+  assert.equal(run.pictures.length, frames);
+  assert.equal(run.receipts.at(-1).status, 'stopped');
+});
