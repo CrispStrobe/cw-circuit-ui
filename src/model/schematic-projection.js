@@ -644,6 +644,15 @@ function projectChosen(parts, nets, options) {
       if (watchOf(t) > watchOf(best) || unitsApart(t) > unitsApart(best) || textLabels(t) > textLabels(best)) continue;
       if (ct < cb || (ct === cb && uprightOf(t) > uprightOf(best))) best = t;
     }
+    // judged again finished: the final tries can lower the old winner's
+    // watch counts and not the column's (pc111-diode-keypad: toggleFlip and
+    // moveNear took its backtrack off, the column kept one)
+    if (best !== was) {
+      const fw = finalTries(was, parts, nets), fb = finalTries(best, parts, nets);
+      const cw = layoutCost(fw), cb = layoutCost(fb);
+      const worse = cb > cw || watchOf(fb) > watchOf(fw) || unitsApart(fb) > unitsApart(fw) || textLabels(fb) > textLabels(fw);
+      return worse || (cb === cw && uprightOf(fb) <= uprightOf(fw)) ? fw : fb;
+    }
   }
   return finalTries(best, parts, nets);
 }
