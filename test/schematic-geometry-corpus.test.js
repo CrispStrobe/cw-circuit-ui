@@ -160,7 +160,7 @@ const KNOWN_UNCONNECTED_PINS = new Map([
  * Symbol lead ends that reach no pin. NOT a defect — measured, then DISPROVED
  * as one. Every entry is a part with a terminal this circuit does not use: a
  * potentiometer wired as a rheostat (`b` left open), a slide switch using one
- * throw, a relay's armature drawn mid-swing. Drawing the unused lead is how a
+ * throw, a relay's spare throw. Drawing the unused lead is how a
  * schematic says the terminal is there and unconnected, and hiding it would be
  * the lie. Recorded per KIND so the number cannot grow quietly.
  * MAY ONLY SHRINK.
@@ -187,7 +187,7 @@ const KNOWN_UNUSED_LEADS_BY_CORPUS = {
   // 74-ammeter / 76-multimeter / the two 555 benches wire the pot as a
   // RHEOSTAT — `a` and `wiper`, with `b` open.
   ['potentiometer', 18],
-  // pc25-relay-isolator: the armature end, drawn mid-swing between contacts.
+  // pc25-relay-isolator: the NC contact is unused.
   ['relay', 2],
 ]),
   // sb3-creator main de3c53c8 (2026-11-24): 130 lab-* benches and the school-*

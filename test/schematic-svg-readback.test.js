@@ -74,3 +74,54 @@ test('real KiCad import through saved SVG without pin net IDs, including unnamed
   assert.ok(checkSchematicSvg(svg.replace(/<g><line .*?<\/g>/g, ''), data).errors.length);
   assert.match(checkSchematicSvg(svg.replace(/<g transform=.*?<\/g>/, ''), data).errors.join(), /missing symbol/);
 });
+
+test('fractional symbol origins preserve exact translated lead endpoints', () => {
+  const x = 248.6;
+  const symbols = [{id:'R', label:'R', x, y:80, pins:[{name:'b', x:278.6, y:80}]}];
+  const check = end => checkSchematicSvg(
+    `<g transform="translate(${x} 80)"><path d="M 0 0 L ${end} 0"/><text x="0" y="-24">R</text></g>`,
+    {symbols, parts:[], resolvedNets:[]}).errors;
+  assert.deepEqual(check(30), []);
+  assert.match(check(29.999).join(), /missing lead/);
+});
+
+function relayDrawing(names, layout = {}) {
+  const parts = [{id:'K', kind:'relay', terminals:names},
+    ...names.map(id => ({id, kind:'resistor', terminals:['a', 'b']}))];
+  const resolvedNets = names.map(name => ({id:'net-' + name,
+    terminals:[{part:'K', terminal:name}, {part:name, terminal:'a'}]}));
+  const p = projectSchematic(parts, resolvedNets, {layout});
+  const relay = p.symbols.find(s => s.id === 'K');
+  const {svg} = renderSchematicSvgFromProjection(p);
+  assert.deepEqual(checkSchematicSvg(svg, {parts, resolvedNets, symbols:p.symbols}).errors, []);
+  return {relay, svg};
+}
+
+test('relay winding stays opposite the contacts, including when flipped with either throw open', () => {
+  for (const names of [['no','coil_b','com','coil_a'], ['nc','COIL_A','coil_b','com']]) {
+    const faces = new Set();
+    for (const toggleFlip of [[], ['K']]) {
+      const {relay, svg} = relayDrawing(names, {toggleFlip});
+      assert.equal(relay.generic, false);
+      const dir = relay.flipped ? -1 : 1;
+      faces.add(dir);
+      // The arm starts at common and touches the upper (NC) throw at rest.
+      assert.ok(svg.includes(`M ${30*dir} 0 L ${5*dir} 0 L ${14*dir} -14`));
+      const at = {coil_a:[-30,-9], coil_b:[-30,9], no:[30,14], nc:[30,-14], com:[30,0]};
+      assert.equal(relay.pins.length, names.length);
+      for (const pin of relay.pins) {
+        const [x,y] = at[pin.name.toLowerCase()];
+        assert.deepEqual([pin.x,pin.y], [relay.x + dir*x,relay.y + y]);
+      }
+    }
+    assert.equal(faces.size, 2);
+  }
+});
+
+test('fully wired, coil-only and unfamiliar relay connections retain a pin-labelled box', () => {
+  for (const names of [['coil_a','coil_b'], ['coil_a','coil_b','com','no','aux'],
+    ['com','coil_a','no','nc','coil_b']]) {
+    assert.equal(relayDrawing(names).relay.generic, true);
+  }
+  assert.equal(relayDrawing(['coil_a','coil_b','com','no'], {noRelayArt:true}).relay.generic, true);
+});

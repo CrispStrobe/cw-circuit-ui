@@ -3,7 +3,7 @@
   "totals": {
     "islands": 0,
     "lonePower": 0,
-    "brokenPairs": 13,
+    "brokenPairs": 11,
     "railLabels": 0,
     "autoNames": 0,
     "crossings": 2,
@@ -16,11 +16,11 @@
     "gndHigh": 0,
     "vccLow": 0,
     "structural": 0,
-    "fixable": 15,
+    "fixable": 13,
     "defectFree": 2540,
     "circuits": 2547,
     "watch": {
-      "backtracks": 113,
+      "backtracks": 110,
       "longPairs": 23,
       "unitsApart": 15
     }
@@ -28,8 +28,8 @@
   "sheets": {
     "i8086-blink/circuit.json": 1,
     "lab-astable-tone/circuit.json": 1,
-    "pc110-the-machine/circuit.json": 3,
-    "pc117-microcoded-machine/circuit.json": 4,
+    "pc110-the-machine/circuit.json": 2,
+    "pc117-microcoded-machine/circuit.json": 3,
     "pc118-eight-bit-machine/circuit.json": 4,
     "z80-bench/circuit-flat.json": 1,
     "z80-bench/circuit.json": 1

@@ -4,11 +4,45 @@ import './_setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Circuit, resetIds, terminalsForKind } from '../src/model/circuit.js';
-import { projectSchematic } from '../src/model/schematic-projection.js';
+import { projectSchematic, layoutCount, routeCount } from '../src/model/schematic-projection.js';
 import { FOOTPRINTS, computeLeadMap } from '../src/model/footprints.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, readFileSync } from 'node:fs';
+
+test('dense candidates share routing work without pruning the search or reusing an old drawing', () => {
+  const parts = [0, 1, 2].map(i => ({
+    id: 'U' + i, kind: 'generic_ic', params: {},
+    terminals: [...Array.from({ length: 24 }, (_, j) => 'p' + j), 'gnd'],
+  }));
+  const nets = [0, 1, 2].map(j => ({
+    id: 'bus' + j, terminals: parts.map((p, i) => ({ part: p.id, terminal: 'p' + (j * (i + 1) + i) })),
+  }));
+  nets.push({ id: 'G', terminals: parts.flatMap(p =>
+    p.terminals.slice(9).map(terminal => ({ part: p.id, terminal }))) });
+
+  function run(noRouteReuse) {
+    const layouts = layoutCount, routes = routeCount;
+    const previews = [];
+    const result = projectSchematic(parts, nets, {
+      noRouteReuse, onFirstLayout: p => previews.push(structuredClone(p)),
+    });
+    assert.equal(previews.length, 1);
+    assert.equal(previews[0].symbols.flatMap(s => s.pins).length, 57);
+    return { result, previews, layouts: layoutCount - layouts, routes: routeCount - routes };
+  }
+  const plain = run(true), shared = run(false);
+  assert.ok(shared.routes * 2 < plain.routes, JSON.stringify([shared.routes, plain.routes]));
+  assert.equal(shared.layouts, plain.layouts);
+  assert.deepEqual(shared.result, plain.result);
+  assert.deepEqual(shared.result._flags, plain.result._flags);
+  assert.deepEqual(shared.result._layoutOpts, plain.result._layoutOpts);
+  assert.deepEqual(shared.previews, plain.previews);
+  parts[0].declName = 'NewSocket';
+  const next = run(false);
+  assert.equal(next.result.symbols[0].label, 'NewSocket');
+  assert.equal(next.routes, shared.routes);
+});
 
 const buildSeated = () => {
   resetIds();
@@ -591,10 +625,10 @@ const corpusSheet = async (t, name) => {
   const file = root && path.join(root, name);
   if (!file || !existsSync(file)) { t.skip('no example corpus'); return null; }
   const { scoreSchematic } = await import('../src/model/schematic-score.js');
-  return (opts) => {
+  return (opts, evaluate = scoreSchematic) => {
     resetIds();
     const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
-    return scoreSchematic(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, ...opts }));
+    return evaluate(projectSchematic(c.parts, c.resolvedNets, { noUnits: true, ...opts }));
   };
 };
 
@@ -1023,6 +1057,65 @@ test('machine pins: a clock in a stack uses the power port’s corner', async (t
   assert.equal(on.crossings, 0);
   assert.equal(on.backtracks, off.backtracks);
   assert.equal(on.longPairs, off.longPairs);
+});
+
+async function compareMachineRoutes(project, layout) {
+  const {scoreSchematic, DEFECT_KEYS, WATCH_KEYS} = await import('../src/model/schematic-score.js');
+  const before = project({layout, noMachineRoutes: true}, r => r);
+  const after = project({layout, noMachineRoutes: false}, r => r);
+  const off = scoreSchematic(before), on = scoreSchematic(after);
+  for (const k of [...DEFECT_KEYS, ...WATCH_KEYS]) assert.ok(on[k] <= off[k], k);
+  const labels = (r, id) => r.netLabels.filter(l => l.netId === id).length;
+  for (const id of new Set(after.netLabels.map(l => l.netId))) {
+    assert.ok(labels(after, id) <= labels(before, id), 'no extra labelled pieces on ' + id);
+  }
+  return {off, on, removedLabels: before.netLabels.length - after.netLabels.length};
+}
+
+// Reuse the pre-pass winners to isolate the single extra routing attempt.
+test('machine routes: slide a parallel bus by one port after packing', async (t) => {
+  const score = await corpusSheet(t, 'pc110-the-machine/circuit.json');
+  if (!score) return;
+  const layout = {noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, chipWeight: 4,
+    noTreeRetry: true, stagger: true, stackSide: true, unwire: ['bb1:n-col-b13'], channelOrder: true,
+    alignBundle: ['inv3', 'left']};
+  const {off, on} = await compareMachineRoutes(score, layout);
+  assert.equal(off.brokenPairs, 2);
+  assert.equal(on.brokenPairs, 1, 'four RAM buffer inputs now reach their inverter');
+  assert.equal(on.crossings, off.crossings);
+  assert.equal(on.backtracks, 0);
+  assert.equal(on.longPairs, off.longPairs);
+});
+
+test('machine routes: nest stacked pairs and fit an overflow bundle from its last row', async (t) => {
+  const score = await corpusSheet(t, 'pc117-microcoded-machine/circuit.json');
+  if (!score) return;
+  const layout = {noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, chipWeight: 4,
+    noTreeRetry: true, stagger: true, stackSide: true, unwire: ['bb1:n-col-b34'], channelOrder: true,
+    swapPos: [['ir', 'oreg']], pinSwap: [['rom_hi', 'd2', 'd0'], ['and4', '2y', 'gnd']]};
+  const {off, on} = await compareMachineRoutes(score, layout);
+  assert.equal(off.brokenPairs, 4);
+  assert.equal(on.brokenPairs, 3, 'both ROMs reach the gate package');
+  assert.equal(off.backtracks, 2);
+  assert.equal(on.backtracks, 0, 'clock and XOR input no longer loop');
+  assert.equal(on.crossings, 0);
+  assert.equal(on.longPairs, off.longPairs);
+});
+
+test('machine routes: seat both halves of a split bus and join local control pins', async (t) => {
+  const score = await corpusSheet(t, 'pc118-eight-bit-machine/circuit.json');
+  if (!score) return;
+  const layout = {noFlow: true, machineSweep: true, pairFirst: true, chipWeight: 3, multiPendant: true,
+    deferSort: true, pairsFirst: ['bb12:n-col-t4'], channelOrder: true, pinSwap: [['rom_hi', 'd2', 'd0']],
+    alignBundle: ['xorb_h', 'left']};
+  const {off, on, removedLabels} = await compareMachineRoutes(score, layout);
+  assert.equal(off.brokenPairs, 4);
+  assert.equal(on.brokenPairs, 4);
+  assert.ok(removedLabels >= 8);
+  assert.equal(off.backtracks, 2);
+  assert.equal(on.backtracks, 1);
+  assert.equal(on.crossings, 0);
+  assert.equal(on.longPairs, 0);
 });
 
 // Stage 11z-watch: a potentiometer whose wiper points up at a pin below it

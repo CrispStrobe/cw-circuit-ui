@@ -250,11 +250,21 @@ export const SYMBOLS = {
   // Motor: the classic circled M, stubs entering left and right.
   dc_motor:      { paths: ['M -30 0 L -13 0 M 13 0 L 30 0'], circles: [{ cx: 0, cy: 0, r: 13 }],
     texts: [{ x: 0, y: 4, s: 'M', size: 11 }] },
-  // Relay: coil on the left, contact set on the right, dashed line for the
-  // mechanical (not electrical) link between them.
-  relay:         { paths: ['M -30 -8 L -18 -8 M -30 8 L -18 8', 'M -18 -14 L -2 -14 L -2 14 L -18 14 Z',
-    { d: 'M -2 0 L 12 0', w: 0.9 }, 'M 12 -10 L 30 -10 M 12 8 L 30 8', 'M 12 -10 L 28 4'],
-    circles: [{ cx: 12, cy: -10, r: 2 }, { cx: 12, cy: 8, r: 2 }] },
+  // Changeover relay at rest. The common arm touches NC. The two
+  // short dashes across the gap are the mechanical link to the coil.
+  relay: {
+    anchors: {
+      coil_a: { x: -30, y: -9, side: 'left' },
+      coil_b: { x: -30, y: 9, side: 'left' },
+      com: { x: 30, y: 0, side: 'right' },
+      nc: { x: 30, y: -14, side: 'right' },
+      no: { x: 30, y: 14, side: 'right' },
+    },
+    paths: ['M -30 -9 L -19 -9 M -30 9 L -19 9', 'M -19 -14 L -6 -14 L -6 14 L -19 14 Z',
+      { d: 'M -4 0 L -2 0 M 0 0 L 2 0', w: 0.9 },
+      'M 14 -14 L 30 -14 M 14 14 L 30 14 M 30 0 L 5 0 L 14 -14'],
+    circles: [{ cx: 5, cy: 0, r: 1.6 }, { cx: 14, cy: -14, r: 1.6 }, { cx: 14, cy: 14, r: 1.6 }],
+  },
   // Enhancement MOSFET: gate bar, a THREE-SEGMENT broken channel (that break
   // is what says "enhancement", i.e. off with no gate drive), drain and source
   // rails, and a body lead tied to the SOURCE -- not the drain, which is how
@@ -535,9 +545,19 @@ export function opticalArrow(from, to) {
   const dx = to.x - from.x, dy = to.y - from.y;
   const len = dist(dx, dy);
   if (len < 60) return null;
-  const ux = dx / len, uy = dy / len, cut = 28;
-  const a = {x: from.x + ux * cut, y: from.y + uy * cut};
-  const b = {x: to.x - ux * cut, y: to.y - uy * cut};
+  const ux = dx / len, uy = dy / len;
+  // A diagonal can reach inside a rectangular sensor even 28 pixels
+  // from its centre. Clip against the first edge it meets from inside.
+  const clearance = s => {
+    if (!s.generic) return 28;
+    const box = symbolBodyBounds(s);
+    return Math.max(28, Math.min((box.right - s.x + 2) / Math.abs(ux),
+      (box.bottom - s.y + 2) / Math.abs(uy)));
+  };
+  const start = clearance(from), end = clearance(to);
+  if (len <= start + end) return null;
+  const a = {x: from.x + ux * start, y: from.y + uy * start};
+  const b = {x: to.x - ux * end, y: to.y - uy * end};
   const back = (k, side) => [b.x, b.y, b.x - ux * k - uy * side * 4, b.y - uy * k + ux * side * 4];
   return {shaft: [a.x, a.y, b.x, b.y], head: [back(7, 1), back(7, -1)]};
 }
@@ -714,6 +734,23 @@ export function rotateShape (art, r) {
  */
 export function mirrorShapeY (art) {
   return art && rotateShape(rotateShape(mirrorShape(art), 90), 90);
+}
+
+export const PIN_PITCH = 18;
+
+// The same keep-out rectangle for the router, optical links and SVG
+// diagnostics. Upright two-lead artwork turns a quarter turn, including
+// the clearance around it. A generic box keeps its actual pin height.
+export function symbolBodyBounds(s) {
+  let dx = 25, dy = 22;
+  if (s.generic || !shapeFor(s.kind, s.params || {})) {
+    const rows = Math.max(1, s.pinsPerSide || Math.ceil((s.pins || []).length / 2));
+    dx = 26;
+    dy = Math.max(20, (rows - 1) * PIN_PITCH / 2 + 16);
+  } else if (s.rot) {
+    [dx, dy] = [dy, dx];
+  }
+  return {left: s.x - dx, right: s.x + dx, top: s.y - dy, bottom: s.y + dy};
 }
 
 /**

@@ -1775,7 +1775,7 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
     try { return renderSchematicSvgFromProjection(drawing.projection).svg; }
     catch { return null; }
   }, [designReportOpen, drawing, parts.length]);
-  const schematicStatus = !drawing ? t('schematicDrawing', lang)
+  const schematicStatus = !drawing || drawing.preview ? t('schematicDrawing', lang)
     : drawing.error || schematicSvg === null ? t('schematicFailed', lang) : '';
 
   const designReportData = React.useMemo(() => {
@@ -2336,8 +2336,8 @@ export function CircuitDesigner({ cpxState, onCpxInput, esp32S040PartId, onEsp32
             <div style={{ color: '#7f8c8d', fontFamily: 'monospace', fontSize: 10, marginBottom: 4 }}>
               {/^de/i.test(lang) ? 'Schaltplan — schreibgeschützte Darstellung der Schaltung oben. Bearbeiten in der realistischen Ansicht.' : 'Schematic — read-only projection of the circuit above. Edit in Realistic view.'}
             </div>
-            {drawing?.projection
-              ? <SchematicPanel projection={drawing.projection} lang={lang} />
+            {drawing?.projection || drawing?.preview
+              ? <SchematicPanel projection={drawing.projection} preview={drawing.preview} lang={lang} />
               : <div role={drawing?.error ? 'alert' : 'status'}>{schematicStatus}</div>}
           </div>
         )}

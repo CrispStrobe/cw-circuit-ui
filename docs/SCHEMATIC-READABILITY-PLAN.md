@@ -2293,3 +2293,120 @@ Full gate on `54d395ae` against the post-#322 rows (2,547 sheets):
   counted 40 defects on the hand drawings and two on the generated ones.
 - All regenerated baselines matched the reviewed files byte for byte.
   The schematic suite passed 219 tests with zero skips.
+
+### Dense imports, machine rows and optical leads (2026-12-27)
+
+A connector sheet with nine symbols and 288 visible pins tried 116
+layouts. Many candidates produced the same placed pins. Keep every
+candidate and tie break. Within a search of at most 30 symbols, reuse
+routes for drawings above 52 pins when the ordered symbol geometry,
+hub mode, gap widths and routing options match. The parts and nets are
+fixed for that search. Keep the candidate's placement flags separate
+from the shared routing result. Stop retaining results at 192 drawings
+or 4,194,304 key characters. The synthetic 57-pin control took
+17 routing passes instead of 48 for the same 38 layout attempts,
+including widenings. The control checks the chosen options and flags
+as well as the drawing. `noRouteReuse` disables the optimization.
+
+The first version only showed previews above 52 pins. One 42-pin
+import then waited almost ten seconds. The worker now sends the first
+full-package layout as it searches. The panel waits 160 ms for a possible
+quick finish before displaying the preview. Only the final result can
+reach SVG, PNG or the report. Tests hold actual worker messages and
+exercise cancellation, late delivery and 42- and 54-pin saves.
+
+In a single-CPU Chromium check of 58 imports, all final SVGs matched the
+previous version byte for byte. Independent readback matched 3,364
+connected pins. The first drawing appeared within 2.33 s on every sheet.
+The slowest final result fell from 47.1 to 30.9 s, while the median
+increased from 1.52 to 1.76 s. These were separate runs under shared
+load. Forty sheets showed a preview. The other 18 finished first.
+
+For a machine that still has defects, try one last layout after packing
+the parts. Slide a bundle over an adjacent supply port, face both ends
+of a stacked pair outwards or fit the row from the other end. Restore
+local legs when the forest routing budget ran out. Accept only if the
+defect classes, watch counts and label count on each net do not rise
+and a defect class or backtrack count falls. A candidate that restored
+one extra pair on pc118 split a seven-pin control wire and was rejected.
+`noMachineRoutes` turns off this pass.
+
+| Sheet | Defects | Backtracks | Labels | First layout | Full search |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| pc110 | 3 → 2 | 0 → 0 | 305 → 294 | 5.0 s | 271 s |
+| pc117 | 4 → 3 | 2 → 0 | 303 → 296 | 7.8 s | 209 s |
+| pc118 | 4 → 4 | 2 → 1 | 434 → 426 | 7.6 s | 410 s |
+
+Each full search on one low-priority CPU reproduced the reviewed winning
+SVG byte for byte. The independent reader matched 474, 461 and 675
+connected pins respectively. The three controls fail with the pass off.
+
+The SVG check used horizontal bounds for upright artwork. It reported a
+false crossing on lab-colour-sensor and missed wires near the long end.
+Use the same rotated box for the router, SVG checks and optical paths.
+One pitch is enough to separate the light paths on lab-led-heat-light.
+Keep arrowheads clear of pins and wire corners where possible and clip
+diagonals at the edge of a boxed sensor. On lab-fibre-tone the old
+approach followed the receiver's electrical lead. The optical changes
+leave electrical wiring alone.
+
+The full schematic gate compared the #321 drawings (`54d395ae`) to
+`c06cfa4c` over 2,547 sheets. Broken pairs fell from 13 to 11,
+crossings held at two and all other defect classes stayed at zero.
+Two sheets improved and none regressed. The 2,540 clear sheets stayed
+clear. Only the three rows above changed, each with one extra trial.
+Backtracks fell from 113 to 110. Long pairs (23) and separated units
+(15) stayed level. The audit passed with the same 89 Q2 leads on 71
+sheets. All 50 electrical checks passed, O3 agreement was 75% and the
+floor comparison found 40 hand and two generated defects. All 227
+schematic tests passed. The follow-up in `15565cad` changed preview
+delivery and browser coverage only. All five browser export tests
+passed with the final timing policy.
+
+### Relay terminals and serialized SVG checks (2026-12-27)
+
+Replaying all 2,547 winners from `c06cfa4c` reproduced every score.
+The independent SVG reader still flagged 13 leads on four sheets.
+On lab-led-shunt, adding the origin back to the local path endpoint
+gives exactly the pin coordinate. Subtracting the origin first had
+introduced a rounding error. Match in drawing order and retain exact
+equality. Moving an endpoint by 0.001 still fails.
+
+The other twelve leads were on lab-ring-relay and both pc25 drawings.
+The old art ended a pixel away from the pin rows, inside the ordinary
+stroke check's 1.5 px allowance. A nearby stroke can belong to the wrong
+terminal. On lab-ring-relay the coil connections landed on opposite
+sides of the relay, one on the switch. On pc25 the apparent spare lead
+was the armature. Draw both winding connections opposite common and
+the two throws. The arm touches NC at rest. The spare lead is now NC
+on all three drawings. Keep terminal names on a box for a fully wired relay, a
+coil alone or an unfamiliar layout. The `noRelayArt` layout option forces
+the box.
+
+The audit now serializes each winning layout once and reads it back
+against a key with no wire groups or projected net IDs. A missing
+readback result or a single error fails the gate. The three added
+drawing tests fail on the prior version. Eight Chromium downloads
+equalled local SVGs byte for byte. The panel showed every saved symbol
+path and readback matched all 213 connected pins. On one CPU the
+slowest of these was lab-nand-code-lock at 5.51 s, with a preview at
+0.67 s.
+
+The first candidate also replaced the five-terminal box. It passed
+SVG readback but changed the contact positions of lab-nand-code-lock,
+leaving 49 of 50 electrical comparisons passing. Both pc38 sheets grew
+from 243,360 to 289,440 square pixels. Keep their original pin-labelled
+boxes. All three of those drawings then matched #326 byte for byte.
+With one throw open, the correct relay leads cost two more bends on
+lab-ring-relay and one each on the two pc25 drawings.
+
+The full gate compared `c06cfa4c` and `255dab07` across 2,547 sheets.
+All 48,285 connected non-port pins passed SVG readback. Eleven broken
+pairs, two crossings and zero defects in every other class stayed
+unchanged. No sheet gained or lost a scored defect. The watch counts
+held at 110 backtracks, 23 long pairs and 15 separated units. The only
+three changed score rows were the relay sheets above. Lab-ring-relay
+took two extra layout trials. The 89 unused leads, tracked baseline
+drawings and ratchet held. All 50 electrical comparisons passed,
+O3 agreement stayed at 75% and the floor comparison found 40 hand
+and two generated defects. All 230 schematic tests passed.

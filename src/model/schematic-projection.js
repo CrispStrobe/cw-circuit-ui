@@ -17,7 +17,7 @@
  * @module
  */
 
-import { shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShape } from './schematic-symbols.js';
+import { PIN_PITCH, symbolBodyBounds, shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShape } from './schematic-symbols.js';
 import { scoreSchematic, watchNets, DEFECT_KEYS } from './schematic-score.js';
 import { dist } from './exact-hypot.js';
 import { findIdioms } from './schematic-idioms.js';
@@ -28,7 +28,7 @@ const ROW_H = 110;
 const MARGIN_X = 70;
 const MARGIN_Y = 55;
 const PIN_HALF = 30; // horizontal reach of a symbol's pins
-const PIN_PITCH = 18;
+
 // stage 11n: how far above its row a bank shunt's one-line text reaches
 const BANK_TEXT_UP = 20;
 const BANK_TEXT_DY = -11;
@@ -133,7 +133,7 @@ let projectionCache = null;
 export function setProjectionCache(cache) { projectionCache = cache; }
 
 export function projectSchematic(parts, nets, options = {}) {
-  if (!projectionCache || options.noCache) return projectSchematicUncached(parts, nets, options);
+  if (!projectionCache || options.noCache || options.onFirstLayout) return projectSchematicUncached(parts, nets, options);
   let key = null;
   try { key = JSON.stringify([parts, nets, options]); } catch { /* cyclic input: no cache */ }
   if (key == null) return projectSchematicUncached(parts, nets, options);
@@ -169,8 +169,9 @@ function projectSchematicUncached(parts, nets, options = {}) {
   }
   // An explicit layout stays a single drawing unless a probe asks to try
   // the pin pass on it. Run this once on the final winner, not per base.
-  if (options.noMachinePins ?? !!options.layout) return best;
-  return machinePins(best, parts, nets, options);
+  if (!(options.noMachinePins ?? !!options.layout)) best = machinePins(best, parts, nets, options);
+  if (options.noMachineRoutes ?? !!options.layout) return best;
+  return machineRoutes(best, parts, nets, options);
 }
 
 // A two-pin net left as labels may have its pin on the wrong side of
@@ -212,6 +213,111 @@ function machinePins(r, parts, nets, options) {
   }
   return best;
 }
+
+// Plan edits on the actual rows after packing. Separate problems may
+// share a package, so reserve each package at most once, giving missing
+// wires priority over detours.
+function machineRowPlan(r, broken) {
+  const ends = new Map(), used = new Set(), finalPinSwaps = [];
+  for (const s of r.symbols) for (const p of s.pins) if (p.netId) {
+    if (!ends.has(p.netId)) ends.set(p.netId, []);
+    ends.get(p.netId).push({s, p});
+  }
+  const rails = new Set(r.netLabels.filter(l => l.port).map(l => l.netId));
+  const port = p => rails.has(p.netId);
+  const peer = p => {
+    const pair = ends.get(p.netId);
+    if (pair?.length === 2 && !port(p)) return pair[0].p === p ? pair[1] : pair[0];
+  };
+
+  // Nest a U between two stacked packages. Use the same face on both,
+  // looking first on the side with more spare supply ports.
+  const stack = (pair) => {
+    const [a, b] = pair;
+    if (a.p.side === b.p.side) return;
+    const room = side => pair.reduce((n, {s}) => n + s.pins.filter(p => p.side === side && port(p)).length, 0);
+    for (const side of ['left', 'right'].sort((x, y) => room(y) - room(x))) {
+      const trades = [];
+      for (const {s, p} of pair) {
+        const toward = Math.sign((s === a.s ? b.s : a.s).y - s.y);
+        const edge = s.pins.find(q => q.side === side && port(q) &&
+          q.y === s.y + toward * (s.pinsPerSide - 1) * PIN_PITCH / 2);
+        if (edge) trades.push([s.id, p.name, edge.name]);
+        else if (p.side !== side) { trades.length = 0; break; }
+      }
+      if (!trades.length) continue;
+      finalPinSwaps.push(...trades);
+      used.add(a.s); used.add(b.s);
+      break;
+    }
+  };
+
+  const patch = {finalPinSwaps};
+  for (const net of [...broken, ...watchNets(r).backtracks]) {
+    const pair = ends.get(net);
+    if (pair?.length !== 2 || pair.some(({s}) => !s.generic || s.bank || !s.pinLayout || used.has(s))) continue;
+    const [a, b] = pair;
+    if (a.s === b.s) continue;
+    if (a.s.x === b.s.x) { stack(pair); continue; }
+    for (const [{s, p}, {s: t, p: q}] of [[a, b], [b, a]]) {
+      const side = t.x < s.x ? 'left' : 'right';
+      if (p.side !== side) {
+        // If the top-aligned bundle would collide, try the last row.
+        if (patch.alignLastBundle) continue;
+        const facing = s.pins.filter(x => {
+          const other = peer(x);
+          return other && (side === 'left' ? other.s.x < s.x : other.s.x > s.x);
+        });
+        if (facing.length <= s.pinsPerSide) continue;
+        patch.alignLastBundle = [s.id, side];
+      } else {
+        // Slide parallel lines one row toward their peers. Only the
+        // neighbouring supply port changes its order relative to the bus.
+        const dir = Math.sign(q.y - p.y);
+        if (!dir || q.side === p.side) continue;
+        const row = s.pins.filter(x => x.side === side).sort((x, y) => dir * (x.y - y.y));
+        const start = row.indexOf(p);
+        let i = start;
+        while (i < row.length) {
+          const other = peer(row[i]);
+          if (other?.s !== t || dir * (other.p.y - row[i].y) < PIN_PITCH) break;
+          i++;
+        }
+        if (i - start < 2 || i === row.length || !port(row[i])) continue;
+        for (let k = i - 1; k >= start; k--) finalPinSwaps.push([s.id, row[i].name, row[k].name]);
+      }
+      used.add(s);
+      break;
+    }
+  }
+  if (!finalPinSwaps.length && !patch.alignLastBundle) return null;
+  if (r._flags?.forestStarved) patch.shortLegs = true;
+  return patch;
+}
+
+// One extra routing attempt on the final machine winner. Keep a watch
+// improvement on a tie, but never split a previously wired net into
+// more labelled pieces to buy another wire.
+function machineRoutes(r, parts, nets, options) {
+  const o = r._layoutOpts;
+  if (!o?.machineSweep || layoutCost(r) === 0 || r.symbols.some(s => s.unit)) return r;
+  const before = scoreSchematic(r, {details: true});
+  const patch = machineRowPlan(r, before.details.brokenPairs.map(b => b.net));
+  if (!patch) return r;
+  const a = projectFromBase(parts, nets, {...options, noUnits: true, layout: {...o, ...patch}}, null);
+  const m = scoreSchematic(a);
+  if (m.backtracks > before.backtracks || m.longPairs > before.longPairs || m.unitsApart > before.unitsApart ||
+      DEFECT_KEYS.some(k => m[k] > before[k])) return r;
+  if (m.backtracks === before.backtracks && !DEFECT_KEYS.some(k => m[k] < before[k])) return r;
+  const labels = new Map();
+  for (const l of r.netLabels) labels.set(l.netId, (labels.get(l.netId) || 0) + 1);
+  for (const l of a.netLabels) {
+    if (!labels.get(l.netId)) return r;
+    labels.set(l.netId, labels.get(l.netId) - 1);
+  }
+  return a;
+}
+
 function projectFromBase(parts, nets, options, base) {
   const baseWas = machineBase;
   machineBase = base;
@@ -234,7 +340,7 @@ function projectSchematicOnce(parts, nets, options = {}) {
   // (experiments and tests that need one candidate's drawing)
   // options.noUnits: multi-unit chips stay one box (stage 11t off)
   const desWas = designatorOverride;
-  const run = (ps, ns) => options.layout ? layoutWithWidening(ps, ns, options.layout) : projectChosen(ps, ns);
+  const run = (ps, ns) => options.layout ? layoutWithWidening(ps, ns, options.layout) : projectChosen(ps, ns, options);
   try {
     const split = options.noUnits ? null : splitUnits(parts, nets);
     if (!split) return run(parts, nets);
@@ -308,8 +414,18 @@ const isBig = (parts) => nSymbols(parts) > FOREST_DIRECT_SYMBOLS;
 const nSymbols = (parts) => parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length;
 let mazeEnabled = true;
 
-function projectChosen(parts, nets) {
-  let {layout, opts, runnersUp = []} = bestFlatLayout(parts, nets);
+function projectChosen(parts, nets, options) {
+  // Many placement variants put a bank of large connectors in exactly
+  // the same place. Keep their order, scores and individual flags, but
+  // only run the expensive router once for equal inputs. A units search
+  // gets its own table, as does each new projection.
+  const reuse = !options.noRouteReuse && nSymbols(parts) <= CANDIDATE_MAX_SYMBOLS;
+  const routes = reuse ? {table: new Map(), remaining: ROUTE_KEY_CHARS} : null;
+  const draw = opts => layoutWithWidening(parts, nets, opts, routes);
+  // Only the first full-package search may publish a preview. Machine
+  // alternatives and split units run later and can still win the search.
+  const onBase = !machineBase && !designatorOverride ? options.onFirstLayout : null;
+  let {layout, opts, runnersUp = []} = bestFlatLayout(parts, draw, onBase);
   // Stage 11k: nets inside one package grouped on one side (selfGroup),
   // tried on the chosen layout like the upright variant below, and kept only
   // if the sheet's cost falls: it wins in combination with whichever
@@ -328,7 +444,7 @@ function projectChosen(parts, nets) {
       // (stage 11x's levelFirst on a big sheet: the chosen layout only)
       for (const base of v.levelFirst ? [opts] : [opts, ...runnersUp]) {
         if (Object.keys(v).every(k => base[k])) continue;
-        const o = {...base, ...v}, g = layoutWithWidening(parts, nets, o);
+        const o = {...base, ...v}, g = draw(o);
         if (layoutCost(g) < layoutCost(layout)) { layout = g; opts = o; }
         if (layoutCost(layout) === 0) break;
       }
@@ -344,10 +460,10 @@ function projectChosen(parts, nets) {
   // (lane orders, a part mirrored, two like parts swapped), each kept only
   // if the cost falls (pc117 9 -> 7, pc110 6 -> 5)
   if (!UPRIGHT_PARTS || layout.symbols.length > UPRIGHT_MAX_SYMBOLS) return finalVariants(layout, parts, nets);
-  let up = layoutWithWidening(parts, nets, {...opts, upright: true});
+  let up = draw({...opts, upright: true});
   // stage 11q: standing pull-ups may interleave only once they stand
   if (layoutCost(up) > 0 && !opts.shuntSwap && (up._flags?.shuntSwappable || layout._flags?.shuntSwappable)) {
-    const sw = layoutWithWidening(parts, nets, {...opts, upright: true, shuntSwap: true});
+    const sw = draw({...opts, upright: true, shuntSwap: true});
     if (layoutCost(sw) < layoutCost(up)) { up = sw; Object.defineProperty(up, '_opts', {value: {...opts, upright: true, shuntSwap: true}, enumerable: false}); }
   }
   let upOpts = {...opts, upright: true};
@@ -366,7 +482,7 @@ function projectChosen(parts, nets) {
       const key = JSON.stringify(base, Object.keys(base).sort());
       if (seen.has(key)) continue;
       seen.add(key);
-      const t = layoutWithWidening(parts, nets, {...base, idioms: true});
+      const t = draw({...base, idioms: true});
       if (layoutCost(t) < layoutCost(best) || (!bestT && layoutCost(t) <= layoutCost(best))) { best = t; bestT = t; }
       if (bestT && layoutCost(best) === 0) break;
     }
@@ -381,7 +497,7 @@ function projectChosen(parts, nets) {
       const key = JSON.stringify(base, Object.keys(base).sort());
       if (seen.has(key)) continue;
       seen.add(key);
-      const t = layoutWithWidening(parts, nets, {...base, idioms: true, idiomCluster: true});
+      const t = draw({...base, idioms: true, idiomCluster: true});
       if (layoutCost(t) < layoutCost(best) || (layoutCost(t) === layoutCost(best) && watchOf(t) <= watchOf(best))) {
         best = t;
         if (layoutCost(best) === 0) break;
@@ -999,7 +1115,7 @@ const IDIOM_TRIES = 2; // runners-up a template is also tried on
 const forestCould = (r) => r.collisionRoutedNets.some(c =>
   (r.symbols.flatMap(s => s.pins || []).filter(p => p.netId === c.netId).length) > 2);
 
-function bestFlatLayout(parts, nets) {
+function bestFlatLayout(parts, draw, onBase) {
   // Stage 7a: every candidate is first laid out without forests (cheap: a
   // forest layout costs ~3x), then the FOREST_TRIES cheapest get theirs;
   // a forest version wins ties against its own plain version.
@@ -1010,7 +1126,7 @@ function bestFlatLayout(parts, nets) {
   const machine = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length >= MACHINE_MIN_SYMBOLS;
   const plain = (opts) => (big ? opts : {...opts, noForest: true});
   const tried = [];
-  const tryOne = (opts) => { const layout = layoutWithWidening(parts, nets, plain(opts)); tried.push({layout, opts}); return layout; };
+  const tryOne = (opts) => { const layout = draw(plain(opts)); tried.push({layout, opts}); return layout; };
   // flow (7b) only up to CANDIDATE_MAX_SYMBOLS for now: bigger sheets keep
   // their 7a layout; where flow ties the plain layout, flow is kept
   const small = parts.filter(p => !['breadboard', 'meter', ...PORT_KINDS].includes(p.kind)).length <= CANDIDATE_MAX_SYMBOLS;
@@ -1022,6 +1138,7 @@ function bestFlatLayout(parts, nets) {
     : small ? {} : {noFlow: true};
   if (machine && machineBase) Object.assign(baseOpts, machineBase);
   const base = tryOne(baseOpts);
+  onBase?.(base);
   if (!CANDIDATE_LAYOUTS || layoutCost(base) === 0) return {layout: base, opts: plain(baseOpts)};
   // Each candidate is a full layout. Every drawing the candidates made clean
   // has at most 20 symbols, while a 100-symbol computer sheet took 14x its
@@ -1099,7 +1216,7 @@ function bestFlatLayout(parts, nets) {
       ...byCost.filter(t => t.opts.stagger).slice(0, 2)];
   for (const t of ranked) {
     if (big || !forestCould(t.layout)) continue;
-    const f = layoutWithWidening(parts, nets, t.opts);
+    const f = draw(t.opts);
     const fc = layoutCost(f), bc = layoutCost(best.layout);
     if (fc < bc || (fc === bc && best === t)) best = {layout: f, opts: t.opts, forest: true};
   }
@@ -1229,19 +1346,20 @@ function drawnCrossings(r, wireSegs) {
 // nets fall back to labels.
 // layouts drawn so far (a load-independent measure of a projection's work)
 export let layoutCount = 0;
-function layoutWithWidening(parts, nets, opts) {
+export let routeCount = 0;
+function layoutWithWidening(parts, nets, opts, routes) {
   // the options a drawing was laid out with, for probes (not enumerable)
   const tag = (r) => (Object.defineProperty(r, '_layoutOpts', {value: opts, enumerable: false, configurable: true}), r);
   layoutCount++;
-  return tag(layoutWithWideningOnce(parts, nets, opts));
+  return tag(layoutWithWideningOnce(parts, nets, opts, routes));
 }
-function layoutWithWideningOnce(parts, nets, opts) {
-  const first = projectOnce(parts, nets, new Map(), opts);
+function layoutWithWideningOnce(parts, nets, opts, routes) {
+  const first = projectOnce(parts, nets, new Map(), opts, routes);
   const starved = first.starvedGaps;
   delete first.starvedGaps;
   if (!starved.size) return first;
   const extra = new Map([...starved].map(([g, n]) => [g, Math.min(GAP_WIDEN_MAX, n * GAP_WIDEN_PER_NET)]));
-  const second = projectOnce(parts, nets, extra, opts);
+  const second = projectOnce(parts, nets, extra, opts, routes);
   delete second.starvedGaps;
   return second.collisionRoutedNets.length < first.collisionRoutedNets.length ? second : first;
 }
@@ -1293,7 +1411,21 @@ export function designatorsFor(parts) {
   return shown;
 }
 
-function projectOnce(parts, nets, gapExtra, opts = {}) {
+// These options act only before routing. Any other option (including
+// a new option) distinguishes routes until it has been checked here.
+const PLACEMENT_ONLY = new Set([
+  'above', 'noSource', 'noFace', 'noFlip', 'nearEdge', 'shapeNoFace', 'noFlow',
+  'pendant', 'multiPendant', 'stagger', 'bank', 'growShift', 'pairFirst',
+  'noDivider', 'selfGroup', 'noSelfPair', 'shuntSwap', 'stackSide', 'upright',
+  'idioms', 'idiomCluster',
+]);
+// Bound both the number of retained drawings and the total size of
+// their keys. Small sheets do not pay to serialize every candidate.
+const ROUTE_LIMIT = 192;
+const ROUTE_KEY_CHARS = 4 * 1024 * 1024;
+export const denseDrawing = symbols => symbols.reduce((n, s) => n + s.pins.length, 0) > 52;
+
+function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   // What a variant could change on this sheet, so bestFlatLayout tries only
   // those (stage 11n: each extra layout costs a second on a 50-part sheet).
   const flags = {bank: false, staggerable: false, selfPaired: false, selfHub: false, treeRetried: false, shuntSwappable: false, deferSortable: false, idioms: false, stackable: false, levelCrossed: false};
@@ -1406,11 +1538,22 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     });
     return used.length ? used : all.slice(0, 2);
   };
+  // Proximity to a stroke cannot tell a relay winding from a contact.
+  // Show the unused throw when the other four pins are wired. Fully
+  // wired relays retain the labelled five-pin layout used in reference
+  // drawings. Coil-only and nonstandard connections keep their boxes.
+  const partShape = p => {
+    const art = shapeFor(p.kind, p.params ?? {});
+    if (p.kind !== 'relay') return art;
+    const pins = connectedTerms(p).map(t => String(t).toLowerCase());
+    return !opts.noRelayArt && pins.length === 4 && pins.includes('coil_a') && pins.includes('coil_b')
+      && pins.includes('com') && (pins.includes('no') || pins.includes('nc')) ? art : null;
+  };
   // art anchors bind only where they cover every connected terminal: a
   // dual op-amp with both sections wired keeps the labelled box, and must
   // keep the box's pin-side planning too (lab-2bit-adc 0 -> 2 crossings)
   const boundAnchors = (p) => {
-    const a = shapeFor(p.kind, p.params ?? {})?.anchors;
+    const a = partShape(p)?.anchors;
     return a && connectedTerms(p).every(t => a[String(t).toLowerCase()]) ? a : null;
   };
 
@@ -2540,7 +2683,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     // above. It used to be written twice; two copies of a rule are two rules.
     const terms = connectedTerms(p);
     const perSide = boxPerSide(p, terms);
-    const art = flipped.has(p.id) ? mirrorShape(shapeFor(p.kind, p.params ?? {})) : shapeFor(p.kind, p.params ?? {});
+    const shape = partShape(p);
+    const art = flipped.has(p.id) ? mirrorShape(shape) : shape;
     const layOut = (useAnchors) => terms.map((name, i) => {
       const anchor = useAnchors ? art?.anchors?.[String(name).toLowerCase()] : null;
       if (anchor) {
@@ -3544,9 +3688,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   // Only after placement: growing the package during the machine sweep
   // reshuffles the whole column. If more point-to-point pins want one
   // side than fit there, add just the missing rows in the space vacated
-  // by pendants. Match the first peer row and preserve the peers' order.
-  if (opts.alignBundle) {
-    const [id, side] = opts.alignBundle;
+  // by pendants. Match an end row and preserve the peers' order.
+  for (const bundle of [opts.alignBundle, opts.alignLastBundle]) {
+    if (!bundle) continue;
+    const [id, side] = bundle;
     const s = symbols.find(o => o.id === id);
     if (s?.generic && s.pinLayout && !s.bank) {
       const peers = new Map();
@@ -3557,7 +3702,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       const rest = s.pins.filter(q => !peers.has(q.netId)).sort((a, b) => a.y - b.y);
       const n = facing.length;
       if (n > s.pinsPerSide && rest.every(q => q.side !== side)) {
-        const first = peers.get(facing[0].netId).y;
+        const first = bundle === opts.alignLastBundle
+          ? peers.get(facing.at(-1).netId).y - (n - 1) * PIN_PITCH
+          : peers.get(facing[0].netId).y;
         const y = first + (n - 1) * PIN_PITCH / 2;
         const half = (rows) => Math.max(28, (rows - 1) * PIN_PITCH / 2 + 16);
         const occupied = symbols.some(t => t !== s && Math.abs(t.x - s.x) < 2 * PIN_HALF + SYMBOL_GAP_Y &&
@@ -3572,6 +3719,37 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       }
     }
   }
+
+  // Apply machine edits to physical rows only. Pin names, nets and
+  // identities stay attached to the original pins through every trade.
+  for (const [id, from, to] of opts.finalPinSwaps ?? []) {
+    const s = symbols.find(o => o.id === id);
+    if (!s?.generic || s.bank || !s.pinLayout) continue;
+    const a = s.pins.find(q => q.name === from), b = s.pins.find(q => q.name === to);
+    if (!a || !b) continue;
+    for (const field of ['x', 'y', 'side']) [a[field], b[field]] = [b[field], a[field]];
+    s.pinNameSize = pinNameSize(s.pins);
+  }
+
+  flags.bank = bankParts().size > 0;
+  let routeKey;
+  if (routes && denseDrawing(symbols)) {
+    // The part list, parameters, net membership and rail names are
+    // fixed throughout this search. Include the complete ordered pin
+    // geometry, even the pins with no net, and the widening of each gap.
+    const routing = Object.entries(opts).filter(([k]) => !PLACEMENT_ONLY.has(k));
+    routeKey = JSON.stringify([symbols.map(({params, ...s}) => s), hubPlaced, [...gapExtra], routing]);
+    const hit = routes.table.get(routeKey);
+    if (hit) {
+      // The caller tags the result and removes starvedGaps. Never let
+      // those changes leak into another candidate, even when it ties.
+      const copy = {...hit.drawing};
+      Object.defineProperty(copy, '_flags', {value: Object.assign(flags, hit.flags)});
+      return copy;
+    }
+  }
+  routeCount++;
+  const routedFlags = {};
 
   // Net routing: every trunk lives in a GAP between symbol columns, never
   // inside one — a trunk snapped to a pin midpoint used to run straight
@@ -3949,25 +4127,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         top: Math.min(...ys) - 1, bottom: Math.max(...ys) + 1});
     }
   };
-  // Cached per symbol: placedShape mirrors the symbol's art paths on every
-  // call, and routing asks for every body on every candidate segment (26%
-  // of pc118's projection time). The key is everything the box depends on.
-  const boundsCache = new WeakMap();
-  const bodyBounds = (s) => {
-    const key = `${s.x},${s.y},${s.pinsPerSide},${s.generic ? 1 : 0},${s.flipped ? 1 : 0},${s.rot ?? 0},${s.kind}`;
-    const hit = boundsCache.get(s);
-    if (hit && hit.key === key) return hit.box;
-    const art = s.generic ? null : placedShape(s);
-    let box;
-    if (art && s.rot) box = {left: s.x - 22, right: s.x + 22, top: s.y - 25, bottom: s.y + 25};
-    else if (art) box = {left: s.x - 25, right: s.x + 25, top: s.y - 22, bottom: s.y + 22};
-    else {
-      const halfH = Math.max(20, ((Math.max(1, s.pinsPerSide) - 1) * PIN_PITCH) / 2 + 16);
-      box = {left: s.x - 26, right: s.x + 26, top: s.y - halfH, bottom: s.y + halfH};
-    }
-    boundsCache.set(s, {key, box});
-    return box;
-  };
+  // Placement is fixed until the final translation of the whole drawing.
+  // Compute these once, even when a net tries thousands of segments.
+  const bodyBoxes = symbols.map(symbolBodyBounds);
+  const bounds = new Map(symbols.map((s, i) => [s, bodyBoxes[i]]));
+  const bodyBounds = s => bounds.get(s);
   // A conductor may run through its OWN net's pins — that is what a stub does.
   // Through ANOTHER net's pin it must not: a line touching a pin reads as
   // attached to it, and `bodyBounds` above stops 26px from a symbol's centre
@@ -4384,8 +4548,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   let kept = null;
   const rulesFor = (netId, boxes, plain) => {
     const sizes = [allConductors.length, labelBoxes.length, netLabels.length, reservedSlots.length];
-    if (!kept || kept.netId !== netId || sizes.some((n, i) => n !== kept.sizes[i]) || boxes.some((box, i) => box !== kept.boxes[i])) {
-      kept = {netId, sizes, boxes, rules: lineRules(netId, boxes, plain)};
+    if (!kept || kept.netId !== netId || sizes.some((n, i) => n !== kept.sizes[i])) {
+      kept = {netId, sizes, rules: lineRules(netId, boxes, plain)};
     }
     return kept.rules;
   };
@@ -4412,7 +4576,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     // endpoints twice when projection bounds translate symbols and wires.
     start = {x: start.x, y: start.y};
     end = {x: end.x, y: end.y};
-    const boxes = symbols.map(bodyBounds);
+    const boxes = bodyBoxes;
     const plain = ([a, b]) => (a.x === b.x || a.y === b.y) &&
       !boxes.some(box => segmentCrossesBody(a, b, box)) &&
       !segmentHitsForeignPin(a, b, netId) &&
@@ -4510,7 +4674,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
           && rules.clear(false, x, start.y, y) && rules.clear(true, y, x, end.x)) consider(columnFirst());
       }
     }
-    if (!best || best.crossings) flags.routeTight = true; // fineGrid may find a lane
+    if (!best || best.crossings) routedFlags.routeTight = true; // fineGrid may find a lane
     if ((best && !best.crossings) || opts.noMaze || !mazeEnabled || (symbols.length > MAZE_MAX_SYMBOLS && !opts.machineSweep) || mazeBudget <= 0) return best;
     // no clear shape, or only one that crosses: a maze path may do without
     const maze = mazeRoute(start, end, [...xs], [...ys], rules);
@@ -4646,13 +4810,13 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         for (const alt of pairs.slice(1, 5)) {
           const s2 = obstacleRoute(alt.t, alt.q, r.netId);
           if (!s2 || meetsOwn(s2, alt.t, alt.q) || s2.crossings >= segs.crossings) continue;
-          best = alt; segs = s2; flags.treeRetried = true;
+          best = alt; segs = s2; routedFlags.treeRetried = true;
           if (!segs.crossings) break;
         }
       }
       crossed += segs.crossings;
       if (crossed > (opts.treeStrict ? 0 : TREE_MAX_CROSSINGS)) return null;
-      if (crossed) flags.treeCrossed = true;
+      if (crossed) routedFlags.treeCrossed = true;
       legs.push(segs);
       own.push(...segs);
       degree.set(best.t, degree.get(best.t) + 1);
@@ -4703,7 +4867,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       // no budget (aurora65: glue1D moved beside glue1A's output found the
       // budget spent on the bus nets, and stayed an island)
       if (!(opts.shortLegs && dist <= SHORT_LEG_DIST)) {
-        if (forestBudget <= 0) { flags.forestStarved = true; if (opts.shortLegs) continue; break; }
+        if (forestBudget <= 0) { routedFlags.forestStarved = true; if (opts.shortLegs) continue; break; }
         forestBudget--;
       }
       const segs = obstacleRoute(pins[i], pins[j], r.netId);
@@ -4782,7 +4946,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
         if (k < 0) k = info.findIndex((_, j) => !done.has(j));
         done.add(k); topo.push(mates[k]);
       }
-      if (topo.some((id, i) => id !== mates[i])) flags.channelOrder = true;
+      if (topo.some((id, i) => id !== mates[i])) routedFlags.channelOrder = true;
       // (the sort keys only up to 24 nets: the cost is quadratic in pins)
       if (mates.length > 24) { if (opts.channelOrder) gapUse.set(gap, topo); continue; }
       if (opts.channelOrder) candidates.unshift(topo);
@@ -4921,7 +5085,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
     if (!(Math.abs(p1.y - p2.y) < 1e-9 && p2.x - p1.x > 1 && facing)) return false;
     const direct = {netId: r.netId, segments: [[{x: p1.x, y: p1.y}, {x: p2.x, y: p2.y}]]};
     if (routeCollisions(direct).length) return false;
-    if (crossCount(direct.segments[0][0], direct.segments[0][1], r.netId) !== 0) { flags.levelCrossed = true; return false; }
+    if (crossCount(direct.segments[0][0], direct.segments[0][1], r.netId) !== 0) { routedFlags.levelCrossed = true; return false; }
     wires.push(direct);
     registerRoute(direct);
     return true;
@@ -5108,7 +5272,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
       (Math.max(...r.pins.map(p => p.y)) - Math.min(...r.pins.map(p => p.y)));
     const sorted = [...deferred].sort((u, v) => extent(u.r) - extent(v.r));
     if (sorted.some((d, i) => d !== deferred[i])) {
-      flags.deferSortable = true;
+      routedFlags.deferSortable = true;
       if (opts.deferSort) deferred.splice(0, deferred.length, ...sorted);
     }
   }
@@ -5351,11 +5515,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}) {
   const width = (maxX - minX) + MARGIN_X * 2;
   const height = (maxY - minY) + MARGIN_Y * 2;
 
-  flags.bank = bankParts().size > 0;
   const out = { starvedGaps, symbols, wires, junctions, netLabels, labelledRouting, collisionRoutedNets,
     detouredRoutingNets, forestNets, width, height,
     opticalLinks: opticalLinks.filter(l => symbols.some(s => s.id === l.from) && symbols.some(s => s.id === l.to)) };
-  Object.defineProperty(out, '_flags', {value: flags, enumerable: false});
+  if (routeKey && routes.table.size < ROUTE_LIMIT && routeKey.length <= routes.remaining) {
+    routes.table.set(routeKey, {drawing: {...out}, flags: routedFlags});
+    routes.remaining -= routeKey.length;
+  }
+  Object.defineProperty(out, '_flags', {value: Object.assign(flags, routedFlags), enumerable: false});
   return out;
 }
 
