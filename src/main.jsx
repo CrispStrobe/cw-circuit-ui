@@ -114,7 +114,7 @@ function App() {
     const profile = loadCOM1 ? WIRED_386DX_COM1 : loadCGA ? WIRED_386DX_CGA :
       loadVGA ? WIRED_386DX_VGA_PC : loadPC ? WIRED_386DX_PC : undefined;
     try {
-      return {data: createI80386DXLesson(createI80386DXMemoryBoard, {profile})};
+      return {data: createI80386DXLesson(createI80386DXMemoryBoard, {profile, network: (loadPC || loadVGA) && params.get('network') === '1'})};
     } catch (error) {
       return {error: error.message};
     }

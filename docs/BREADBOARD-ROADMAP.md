@@ -227,8 +227,17 @@ can use the existing meters and scopes before the P4 extensions.
   The [LPT1 lesson](I80386DX-WIRED-LESSON.md#print-from-the-cga-or-vga-pc)
   covers BIOS printing, the status switches, an open strobe and swapped
   printer data lines on the wired PC.
-  **Next** — exercise IRQ7-driven printing, byte lanes, ISA arbitration, LOCK# and pipelining
-  with editable examples and trace checks for W386-08–09.
+  The [wired386 command](I80386DX-WIRED-LESSON.md#run-a-drawing-from-the-terminal)
+  boots saved drawings, checks POST and peripheral bytes, and records the
+  first bus events and final screen for comparisons across wiring edits.
+  The [IRQ7 boot lesson](I80386DX-WIRED-LESSON.md#print-by-interrupt)
+  checks the printer handshake on both PC drawings. Run its assembly with
+  `bwc wired386 pc-v1 --boot-asm docs/lessons/irq7.asm`.
+  [Bus lessons](lessons/bus.md) exercise byte lanes, ISA arbitration,
+  LOCK# and pipelining. The dedicated BS16# target covers 16-bit cycles.
+  **Next** — integrate dynamic bus sizing with the full SRAM scheduler,
+  expose the optional Ethernet drawing in host Machines, and compare
+  interpreter changes against the same ROM on a quiet host.
   **Done when** the editor reproduces ordered ownership transitions and
   identifies a missing acknowledgement for each supported profile. W386-10–12
   require the wired traces for boot and protected mode, followed by reference

@@ -1,5 +1,5 @@
 import {useCallback, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {hasWired386DXPrinter, isI80386DXLesson, wired386DXProfile, isWired386DXPCProfile, WIRED_386DX_CGA} from '../model/i80386dx-wired-lesson.js';
+import {hasWired386DXHardDisk, hasWired386DXNetwork, hasWired386DXPrinter, isI80386DXLesson, wired386DXProfile, isWired386DXPCProfile, WIRED_386DX_CGA} from '../model/i80386dx-wired-lesson.js';
 import {createWired386DXSession} from '../model/i80386dx-session.js';
 import {createDisketteBox} from '../model/diskette-box.js';
 import {updateBuzzerAudio} from '../audio/buzzer-audio.js';
@@ -13,6 +13,7 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
   const hardDisk = useRef({name: null, image: null});
   // Keep the large display lessons on their compiled circuit. The short
   // lessons can also run the reference solver within their phase budgets.
+  const [clocked, setClocked] = useState(false);
   const [solver, setSolver] = useState('compiled');
   const shortLesson = !isWired386DXPCProfile(profile) && profile !== WIRED_386DX_CGA;
   const netBackend = shortLesson ? solver : 'compiled';
@@ -20,8 +21,12 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
   // A part which only moves does not end the run.
   const key = useMemo(() => ownsRun ? wired386DXCircuitKey(circuit) : null, [circuit, circuit.parts, circuit.wires, circuit.vcc, revision, ownsRun]);
   const hasPrinter = isWired386DXPCProfile(profile) && hasWired386DXPrinter(circuit.parts);
-  const session = useMemo(() => createWired386DXSession(profile, diskettes, hardDisk, hasPrinter),
-    [circuit, key, profile, hasPrinter, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM, diskettes]);
+  const hasNetwork = isWired386DXPCProfile(profile) && hasWired386DXNetwork(circuit.parts);
+  // Unplugging IDE detaches the image for this drawing. Keep the editor's
+  // copy intact for undo and for returning to a PC that has a drive.
+  const drive = isWired386DXPCProfile(profile) && hasWired386DXHardDisk(circuit.parts) ? hardDisk : null;
+  const session = useMemo(() => createWired386DXSession(profile, diskettes, drive, hasPrinter, hasNetwork),
+    [circuit, key, profile, drive, hasPrinter, hasNetwork, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM, diskettes]);
 
   // What a run wrote stays on the disks.
   const removeRun = useCallback(() => {
@@ -38,19 +43,21 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
   const begin = useCallback(startPaused => {
     removeRun();
     session.publishPicture(null);
+    session.publishNetwork(null);
     if (typeof createBoard !== 'function') {
       setReceipt({status: 'faulted', error: 'Wired 386DX execution is unavailable in this build.'});
       return;
     }
     session.stop = startI80386DXLessonExecution(circuit.toJSON(), createBoard, setReceipt, {
-      workNow: () => performance.now(), startPaused, netBackend, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM,
+      workNow: () => performance.now(), clocked, startPaused, netBackend, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM,
       ...session.printerOptions(),
       onSerial: session.publishSerial, onPicture: session.publishPicture,
-      diskette: diskettes.image, hardDisk: hardDisk.current.image,
+      onNetwork: hasNetwork ? session.publishNetwork : undefined,
+      diskette: diskettes.image, hardDisk: drive?.current.image,
       onTone: tone => updateBuzzerAudio('wired-386dx-speaker', tone)
     });
   }, [circuit, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM,
-    session, removeRun, diskettes, netBackend]);
+    session, removeRun, diskettes, drive, netBackend, clocked, hasNetwork]);
 
   const setRunning = useCallback(running => {
     if (!ownsRun) return false;
@@ -65,6 +72,6 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
   return {
     ownsRun, receipt, setRunning, terminal: session.terminal, display: session.display,
     pause: () => session.stop?.pause(), step, nextEvent: () => session.stop?.nextEvent(),
-    netBackend, setSolver: shortLesson ? setSolver : null
+    clocked, setClocked, netBackend, setSolver: shortLesson ? setSolver : null
   };
 }

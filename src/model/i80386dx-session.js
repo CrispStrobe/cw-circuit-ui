@@ -1,13 +1,17 @@
-import {createPrinterDiskette, createPrinterPaper} from './i80386dx-printer.js';
+import {createIRQ7Diskette, createPrinterDiskette, createPrinterPaper} from './i80386dx-printer.js';
+import {createNetworkDiskette} from './i80386dx-network.js';
 import {
   disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
 } from './i80386dx-wired-lesson.js';
 
+// Only reuse media created by us, including after a wiring edit.
+const deviceDemos = new WeakMap();
+
 // Drives belong to the editor. Its run, listeners and last frame belong to the wiring.
-export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter = false) {
+export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter = false, hasNetwork = false) {
   const pc = isWired386DXPCProfile(profile);
   const printer = pc && hasPrinter ? createPrinterPaper() : null;
-  let printerDisk = null;
+
   const vga = profile === WIRED_386DX_VGA_PC;
   const com1 = profile === WIRED_386DX_COM1;
   const hasDisplay = pc || profile === WIRED_386DX_CGA;
@@ -15,6 +19,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   // A diskette which was not chosen is only the engine's empty one.
   const keepDiskette = () => diskettes.inserted !== null && diskettes.keep(current.stop?.exportDiskette?.());
   const keepHardDisk = () => {
+    if (!hardDisk) return;
     // The built-in color demo never writes to the placeholder drive.
     // Saving it as user media would boot an empty disk on the second Run.
     if (vga && !hardDisk.current.image && diskettes.inserted === null) return;
@@ -44,7 +49,20 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   };
   const listeners = new Set();
   const viewers = new Set();
+  const networkViewers = new Set();
   let lastPicture = null;
+  let lastNetwork = null;
+  function insertDemo(name, create) {
+    if (ownsDrives()) return false;
+    const demos = deviceDemos.get(diskettes) ?? new Map();
+    if (demos.has(name)) return current.display.reinsertDiskette(demos.get(name));
+    const image = create();
+    return changeDiskette(image, () => {
+      diskettes.add(name, image);
+      demos.set(name, diskettes.inserted);
+      deviceDemos.set(diskettes, demos);
+    });
+  }
   const current = {
     stop: null,
     printerOptions: printer ? () => ({printer: printer.settings(), onPrint: printer.append}) : () => ({}),
@@ -56,6 +74,10 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     publishPicture(picture) {
       lastPicture = picture;
       for (const viewer of viewers) viewer(picture);
+    },
+    publishNetwork(network) {
+      lastNetwork = network;
+      for (const viewer of networkViewers) viewer(network);
     }
   };
   current.terminal = com1 ? {
@@ -79,22 +101,24 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       setPrinter: settings => printer.set(settings, current.stop),
       clearPaper: printer.clear,
       exportPaper: printer.exportBytes,
-      insertPrinterDemo() {
-        if (ownsDrives()) return false;
-        if (printerDisk) return current.display.reinsertDiskette(printerDisk);
-        const image = createPrinterDiskette();
-        return changeDiskette(image, () => {
-          diskettes.add('LPT1.img', image);
-          printerDisk = diskettes.inserted;
-        });
-      }
+      insertPrinterDemo: () => insertDemo('LPT1.img', createPrinterDiskette),
+      insertIRQ7Demo: () => insertDemo('IRQ7.img', createIRQ7Diskette)
+    }),
+    ...(pc && hasNetwork && {
+      onNetwork(viewer) {
+        networkViewers.add(viewer);
+        viewer(lastNetwork);
+        return () => networkViewers.delete(viewer);
+      },
+      insertNetworkDemo: () => insertDemo('NE2000.img', createNetworkDiskette),
+      sendNetworkTestFrame: () => current.stop?.sendNetworkTestFrame?.() ?? false
     }),
     ...(pc && {
       sendKey: (codes, repeated) => current.stop?.sendKey?.(codes, repeated) ?? false,
       moveMouse: motion => current.stop?.moveMouse?.(motion) ?? false,
       disks: () => ({
-        diskettes: diskettes.names, diskette: diskettes.inserted, hardDisk: hardDisk.current.name,
-        demo: vga && !diskettes.image && !hardDisk.current.image
+        diskettes: diskettes.names, diskette: diskettes.inserted, hardDisk: hardDisk?.current.name ?? null,
+        demo: vga && !diskettes.image && !hardDisk?.current.image
       }),
       ejectDiskette() {
         if (ownsDrives()) return false;
@@ -109,7 +133,9 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       exportDiskette() {
         keepDiskette();
         return diskettes.image;
-      },
+      }
+    }),
+    ...(pc && hardDisk && {
       // A hard disk stays in the PC until it is off.
       installHardDisk(image, name) {
         hardDiskGeometry(image);

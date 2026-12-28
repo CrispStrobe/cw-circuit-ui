@@ -25,7 +25,10 @@ function runFrame(runner, budget, workNow) {
   }
 }
 
-export function advanceWired386DX(runner, manualBudget, batchBudget, workNow) {
+export function advanceWired386DX(runner, manualBudget, batchBudget, workNow, clocked = false) {
+  // A full clock slice can end early at an IRQ or DMA boundary. Return
+  // its actual phase count so the next callback resumes at that edge.
+  if (clocked && !manualBudget) return runner.runUntilEvent(Math.min(1024, batchBudget), {stopOnBus: false});
   if (!manualBudget) return {state: runFrame(runner, batchBudget, workNow)};
   const budget = Math.min(manualBudget, batchBudget);
   if (runner.runUntilEvent) return runner.runUntilEvent(budget);
