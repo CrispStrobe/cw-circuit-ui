@@ -1,6 +1,6 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {disketteGeometry, hardDiskGeometry} from '../model/i80386dx-wired-lesson.js';
-import {createPCKeyboard} from '../model/pc-keyboard.js';
+import {bindPCScreenInput} from '../model/pc-screen-input.js';
 
 function PrinterPanel({display, de, saveImage, insert}) {
   const [sheet, setSheet] = useState(null);
@@ -90,8 +90,6 @@ export function Wired386DXPicture({display, lang, fit = false}) {
   const reads = useRef({});
   const pc = typeof display.sendKey === 'function';
   const {diskettes, diskette, hardDisk, demo, networkDemo} = pc ? display.disks() : {};
-  const keyboard = useMemo(() => createPCKeyboard((codes, repeated) => display.sendKey(codes, repeated),
-    {lockEvents: /^Mac/.test(navigator.platform)}), [display]);
   useEffect(() => {
     const canvas = canvasRef.current;
     const context = canvas.getContext('2d');
@@ -108,32 +106,12 @@ export function Wired386DXPicture({display, lang, fit = false}) {
   }, [display]);
   React.useLayoutEffect(() => {
     setErrors({});
+    const detach = pc && bindPCScreenInput(canvasRef.current, display);
     return () => {
       reads.current = {};
-      if (pc) {
-        display.moveMouse({buttons: 0});
-        keyboard.release();
-      }
+      if (pc) detach();
     };
-  }, [display, keyboard, pc]);
-  const onKey = event => {
-    if (!keyboard.onKey(event)) return;
-    event.preventDefault();
-    event.stopPropagation();
-  };
-  const onPointer = event => {
-    if (document.activeElement !== event.currentTarget) return;
-    display.moveMouse({dx: Math.round(event.movementX), dy: -Math.round(event.movementY), buttons: event.buttons & 7});
-  };
-  const onPointerDown = event => {
-    event.currentTarget.focus();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    onPointer(event);
-  };
-  const releaseKeys = () => {
-    display.moveMouse({buttons: 0});
-    keyboard.release();
-  };
+  }, [display, pc]);
   // The hook keeps the disks, and a new state of the errors shows their names.
   const change = (drive, refusal, action) => {
     delete reads.current[drive];
@@ -219,8 +197,7 @@ export function Wired386DXPicture({display, lang, fit = false}) {
         aria-label={!pc ? de ? 'Bild der Grafikkarte' : 'Picture of the graphics card' :
           de ? 'Bildschirm des PCs. Tasten und Maus gehen an den PC, Umschalt+Tab verlässt ihn.' :
             'Screen of the PC. Keys and mouse go to the PC, Shift+Tab leaves it.'}
-        {...(pc && {tabIndex: 0, onKeyDown: onKey, onKeyUp: onKey, onBlur: releaseKeys,
-          onPointerDown, onPointerMove: onPointer, onPointerUp: onPointer, onPointerCancel: onPointer, onContextMenu: event => event.preventDefault()})}
+        {...(pc && {tabIndex: 0, onContextMenu: event => event.preventDefault()})}
         style={{display: 'block', touchAction: pc ? 'none' : undefined,
           // A short window keeps room for the circuit below.
           width: fit ? '100%' : pc ? 'min(640px, 100%, 75vh)' : 'min(320px, 100%)', aspectRatio: '4 / 3',

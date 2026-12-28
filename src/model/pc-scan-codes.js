@@ -19,6 +19,8 @@ const CODES = new Map([
 
 /** Scan codes for a key which goes down or up; null for a key the PC lacks. */
 export function pcScanCodes(code, released = false) {
+  if (code === 'PrintScreen') return released ? [0xe0, 0xb7, 0xe0, 0xaa] : [0xe0, 0x2a, 0xe0, 0x37];
+  if (code === 'Pause') return released ? [] : [0xe1, 0x1d, 0x45, 0xe1, 0x9d, 0xc5];
   const make = CODES.get(code);
   if (!make) return null;
   return released ? [...make.slice(0, -1), make.at(-1) | 0x80] : [...make];

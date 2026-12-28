@@ -158,8 +158,10 @@ The four AS6C4008 chips hold the memory above 1 MB, behind the A20 gate and port
 Programs reach it as on an AT, through a driver such as `HIMEMX`. FreeDOS can
 then load high and give its own drivers upper memory.
 
-The mouse moves in the PC while the screen has the focus; DOS programs need a
-mouse driver, as on a real PC. The speaker plays the tone of
+Click the PC screen to use the keyboard and mouse. Shift+Tab leaves the
+screen. Changing windows or hiding the tab releases held keys and buttons.
+The keyboard sends the full AT sequences for Print Screen and Pause.
+DOS programs need a mouse driver, as on a real PC. The speaker plays the tone of
 its last full wave, so music sounds right and sampled speech does not.
 The built-in demos use original boot sectors. Bring your own OS image.
 
