@@ -69,6 +69,9 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    Measured on the goldens: rail parts upright with the supply end outward
    (180 / 240, none reversed), flow left to right (34 / 35), batteries
    left of the outputs (17 / 17), depth already matched.
+   Stage 12d draws a pipeline sheet (chips in 3+ stage columns) in
+   columns by signal depth (pc114 h 33 -> 87 %, lab-counter-timer 58 ->
+   75 %; goldens pair-weighted h 52.7 -> 60.6 %, panel unchanged).
    Next: the order of siblings and stages at one depth (most h reversals;
    lab-noise-drum's three transistor stages are drawn out of order). Judge
    every change on the 58 external KiCad sheets too (SCHEM-EXT-GOLDENS:
