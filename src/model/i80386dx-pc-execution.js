@@ -128,6 +128,8 @@ export function startI80386DXPC(document, createBoard, publish, {
   stop.changeDiskette = image => stop.isActive() && runner.replaceFloppy(image, {writable: true});
   /** The diskette with all that was written to it; null without one. */
   stop.exportDiskette = () => runner?.exportFloppyImage() ?? null;
+  // Older circuit builders have no cheap write counter.
+  stop.hardDiskRevision = () => runner?.hardDiskRevision?.();
   /** The hard disk with all that was written to it; null without one. */
   stop.exportHardDisk = () => runner?.exportHardDiskImage() ?? null;
   return stop;

@@ -20,13 +20,21 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   const ownsDrives = () => current.stop?.isActive?.() ?? current.stop?.isRunning?.();
   // A diskette which was not chosen is only the engine's empty one.
   const keepDiskette = () => diskettes.inserted !== null && diskettes.keep(current.stop?.exportDiskette?.());
+  // Each new PC starts its own counter. Do not retain an old runner and
+  // its memory after replacing a drive or starting another session.
+  const savedRevisions = new WeakMap();
   const keepHardDisk = () => {
     if (!hardDisk) return;
     // The built-in boot demo never writes to the placeholder drive.
     // Saving it as user media would boot an empty disk on the second Run.
     if (defaultBoot()) return;
-    const image = current.stop?.exportHardDisk?.();
+    const run = current.stop;
+    const revision = run?.hardDiskRevision?.();
+    const tracked = Number.isSafeInteger(revision) && revision >= 0;
+    if (tracked && (revision === 0 || savedRevisions.get(run) === revision)) return;
+    const image = run?.exportHardDisk?.();
     if (!image) return;
+    if (tracked) savedRevisions.set(run, revision);
     if ((vga || hasNetwork) && !hardDisk.current.image) {
       // A diskette can partition the blank drive. Retain even a single
       // write, but ejecting a read-only demo must restore the default boot.

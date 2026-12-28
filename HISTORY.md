@@ -4,6 +4,13 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX disk retention (2026-12-28)
+
+Controller keeps one copy per committed ATA revision and PC run. Read-only
+guests can reuse the original disk without a full image export. Older boards
+continue exporting on each save. The same BIOS write guest passed with both
+the previous board and the revision-aware engine.
+
 ## Wired 386DX boot media (2026-12-28)
 
 Run starts the offline network demo on a drawn CGA or VGA PC with a
