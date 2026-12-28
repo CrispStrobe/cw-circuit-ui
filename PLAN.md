@@ -72,6 +72,9 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    Stage 12d draws a pipeline sheet (chips in 3+ stage columns) in
    columns by signal depth (pc114 h 33 -> 87 %, lab-counter-timer 58 ->
    75 %; goldens pair-weighted h 52.7 -> 60.6 %, panel unchanged).
+   Stage 12e seats chains of transistor stages left to right in chain
+   order (lab-noise-drum h 24 -> 76 %, lab-motorboat 36 -> 64 %; goldens
+   O3 79.6 -> 80.6, lab-astable-tone 1 -> 0 defects).
    Next: the order of siblings and stages at one depth (most h reversals;
    lab-noise-drum's three transistor stages are drawn out of order). Judge
    every change on the 58 external KiCad sheets too (SCHEM-EXT-GOLDENS:

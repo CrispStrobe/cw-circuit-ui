@@ -2644,3 +2644,66 @@ loops: the columns cost 2 crossings there and lose. eater6502-blink,
 lab-motorboat, lab-schmitt-clap and z80-bench are no pipelines by the
 flag (one chip column or none); their h reversals are sibling order at
 one depth, still open.
+
+### Stage 11x-stage-chains: transistor stages in chain order (stage 12e, 2026-12-28)
+
+Discrete amplifier chains were drawn out of order: lab-motorboat's golden
+reads V1 / SW1 / R1 | R2 / C1 / SW2 | Q1 -C2- Q2 -C3- Q3 - LS1, ours stood
+Q2, Q3, Q1 with the supply section on the right; lab-noise-drum's golden
+has npn_4 / npn_6 / npn_10 at x 200 / 480 / 800, ours 182 / 902 / 506.
+
+Stage 12e (`stageChain`, a candidate on flagged sheets):
+
+- `stageColumns`: a stage is a transistor (npn, pnp, nmos, pmos, tip120);
+  stage A feeds stage B where A's collector / emitter / drain / source net
+  reaches B's base / gate directly or through at most two two-lead parts
+  in series (not an emitter straight into a base: a Darlington pair is one
+  compound stage, lab-touch-darlington). The chain is the longest path; of
+  equally long ones the one ending nearer a sink (speaker, earphone, LED)
+  runs forward (a feedback path closes the chain into a ring:
+  lab-noise-drum read Q3 Q1 Q2). Columns: the supply section (sources,
+  switches and what only they reach) first, each stage with the parts that
+  touch only it, the coupling parts touching two stages between them, the
+  rest by signal nets from there. Flag `stageChain` (and the chain's ids)
+  where a chain has two stages or more.
+- The columns are placed by stage 12d's machinery (partner order, stage
+  9's row sweep without its column balance, copper where clean). A part
+  across one stage (a collector-base bias resistor) has its base lead left.
+- In projectChosen, after stage 12d, only where the finished winner draws
+  two consecutive stages of the chain right to left (`stageReversals`):
+  three layouts (pendants on; upright with rail chains; plain), each
+  finished with the final tries and kept where the cost falls, or ties
+  with no watch count, unitsApart or text-labelled count rising, fewer
+  stage reversals and no fewer rail parts upright (`uprightOf`; without it
+  lab-touch-darlington lost its LED columns, 77 -> 69 %). `noStageChains`
+  turns the candidate off.
+
+O3 (golden-compare; base = lane/pipeline-columns at 8cfdac6c):
+
+| | score | h | v | copper | ports | orient |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| goldens, base | 79.6 % | 64.9 % | 62.5 % | 94.4 % | 98.0 % | 78.0 % |
+| goldens, 12e | 80.6 % | 67.3 % | 63.7 % | 95.2 % | 98.0 % | 78.8 % |
+| pair-weighted, base | | 60.6 % | 57.1 % | 91.9 % | 96.9 % | 73.1 % |
+| pair-weighted, 12e | | 63.4 % | 58.6 % | 92.5 % | 96.9 % | 73.7 % |
+| panel (58), base and 12e | 64.0 % | 38.2 % | 40.4 % | 79.9 % | 96.7 % | 55.6 % |
+
+Four goldens changed, all better: lab-noise-drum 71 -> 84 (h 24 -> 76),
+lab-motorboat 64 -> 74 (h 36 -> 64, orient 77 -> 62: its bias resistors
+lie flat beside the stages, the golden's under them), lab-touch-paper
+74 -> 84 (h 50 -> 88), lab-ce-vs-follower 59 -> 77 (orient 13 -> 63). The
+panel's VCF feedback VCA (the sheet stage 12d had to exclude) is 68 % on
+both sides. lab-schmitt-clap, lab-astable-blinker and lab-toggle-flip-flop
+have their chain (two stages) already in order: no try.
+
+Quick checks against head-11xi rows, base and lane both run: the 139
+sentinels up to 60 symbols worse 0, defects 4 -> 3 (lab-astable-tone 1 ->
+0, one of the last defects), backtracks 12 -> 8, no watch count rises,
+layouts 3,170 -> 3,194; the 35 flagged sheets of the 952 up to 60 symbols
+worse 0, defects 1 -> 0, backtracks 13 -> 8, longPairs 0 -> 0, no watch
+count rises, layouts 2,397 -> 2,523. The candidate wins on 9 of them
+(lab-motorboat, lab-astable-tone, lab-noise-drum, lab-noise-hiss,
+lab-ce-vs-follower, lab-diff-pair, lab-transistor-flip-flop,
+lab-touch-paper and the sentinel lab-astable-tone); the SVG readback
+(`analyse`) of every winner has no svgErrors and every coordinate is a
+whole number.
