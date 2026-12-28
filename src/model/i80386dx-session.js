@@ -1,7 +1,7 @@
 import {createIRQ7Diskette, createPrinterDiskette, createPrinterPaper} from './i80386dx-printer.js';
 import {createNetworkDiskette} from './i80386dx-network.js';
 import {
-  disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
+  createVGAColorDiskette, disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
 } from './i80386dx-wired-lesson.js';
 
 // Only reuse media created by us, including after a wiring edit.
@@ -13,6 +13,8 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   const printer = pc && hasPrinter ? createPrinterPaper() : null;
 
   const vga = profile === WIRED_386DX_VGA_PC;
+  const defaultBoot = () => diskettes.image || hardDisk?.current.image ? null :
+    pc && hasNetwork ? 'network' : vga ? 'color' : null;
   const com1 = profile === WIRED_386DX_COM1;
   const hasDisplay = pc || profile === WIRED_386DX_CGA;
   const ownsDrives = () => current.stop?.isActive?.() ?? current.stop?.isRunning?.();
@@ -20,14 +22,14 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   const keepDiskette = () => diskettes.inserted !== null && diskettes.keep(current.stop?.exportDiskette?.());
   const keepHardDisk = () => {
     if (!hardDisk) return;
-    // The built-in color demo never writes to the placeholder drive.
+    // The built-in boot demo never writes to the placeholder drive.
     // Saving it as user media would boot an empty disk on the second Run.
-    if (vga && !hardDisk.current.image && diskettes.inserted === null) return;
+    if (defaultBoot()) return;
     const image = current.stop?.exportHardDisk?.();
     if (!image) return;
-    if (vga && !hardDisk.current.image) {
+    if ((vga || hasNetwork) && !hardDisk.current.image) {
       // A diskette can partition the blank drive. Retain even a single
-      // write, but ejecting a read-only demo must restore the color bars.
+      // write, but ejecting a read-only demo must restore the default boot.
       let i = 0;
       while (i < image.length && image[i] === 0) i++;
       if (i === image.length) return;
@@ -126,6 +128,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
         current.publishNetwork(lastNetwork);
         return true;
       },
+      ...(vga && {insertColorDemo: () => insertDemo('VGA.img', createVGAColorDiskette)}),
       insertNetworkDemo: () => insertDemo('NE2000.img', createNetworkDiskette),
       sendNetworkTestFrame: () => current.stop?.sendNetworkTestFrame?.() ?? false
     }),
@@ -134,7 +137,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       moveMouse: motion => current.stop?.moveMouse?.(motion) ?? false,
       disks: () => ({
         diskettes: diskettes.names, diskette: diskettes.inserted, hardDisk: hardDisk?.current.name ?? null,
-        demo: vga && !diskettes.image && !hardDisk?.current.image
+        demo: defaultBoot() === 'color', networkDemo: defaultBoot() === 'network'
       }),
       ejectDiskette() {
         if (ownsDrives()) return false;

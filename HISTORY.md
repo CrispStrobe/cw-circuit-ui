@@ -4,6 +4,19 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX boot media (2026-12-28)
+
+Run starts the offline network demo on a drawn CGA or VGA PC with a
+wired NE2000 and empty drives in the editor. User media keep their boot
+priority. The Controller offers the VGA color disk on the network PC.
+The automatic demo stays out of the drive box across drawing changes.
+
+## Wired 386DX cable timing (2026-12-28)
+
+The wired CLI can replay cable changes at fixed guest phases and reports
+the frame counters for each change. A late disconnect leaves an accepted
+reply intact. A failed run also detaches the simulated card.
+
 ## Wired 386DX Ethernet cable (2026-12-28)
 
 The offline peer now answers even without a packet viewer. Controller
