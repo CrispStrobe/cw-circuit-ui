@@ -2492,3 +2492,38 @@ on the app inputs counted 40 defects in the hand drawings and one in
 the generated drawings, down from two. The remaining pair is on the
 app version of pc114-alu-flags, whose source differs from the gallery.
 All 238 schematic tests passed without skips.
+
+### The carry between adders on the app's pc114 (2026-12-28)
+
+The app and gallery versions of pc114-alu-flags have the same 54
+terminal groups. Moving five packages to different breadboard rows
+changes column IDs. Sorting by those IDs gave earlier signals the
+tracks that join the low adder's carry out to the high adder's carry
+in. Reordering the input array alone made no difference. Routing the
+carry first cost two extra labels. Swapping the rows of the two ends
+also left shared lines split.
+
+For a 31–69 symbol machine sweep using whole packages, retry the final
+placement once when a pair remains broken. Order routes by their
+sorted part and terminal names. Accept only with fewer broken pairs,
+fewer labelled signals, fewer signal labels and no higher defect or
+watch count. Use `noTerminalOrder` to compare. An explicit layout
+still runs alone unless the caller asks for the retry.
+
+On the app drawing the carry is now continuous. Three signals lose
+their labels and two gain them. The number of labelled signals falls
+from 16 to 15 and the total label count from 103 to 101. Bends rise
+from 60 to 70. Both saved SVGs passed readback on 188 connected pins.
+The regression test changes the seating, checks all terminal groups
+and fails on the previous router. Copper agreement rises from 76% to
+78%, taking the sheet from 65% to 66%.
+
+Full gate on `2971a484` against `0ae770ed`. The app floor comparison
+now counts 40 hand and **zero generated** defects across 50 references.
+All 50 electrical checks pass. Mean O3 holds at 75%. The 2,547 gallery
+score rows, ratchet and baseline drawings are byte-identical. Every
+defect class stays at zero, with 107 backtracks, 20 long pairs and
+15 separated units. The truth audit passes with 48,285 connected pins
+and 89 unused leads on 71 sheets. All 239 schematic tests pass.
+The one-layout checks on pc110, pc117 and pc118 took 2.48, 2.27 and
+4.54 seconds respectively, including assertions.

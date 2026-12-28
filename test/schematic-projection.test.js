@@ -669,6 +669,40 @@ test('stage 11l: pull-downs step out along their row when the spot beside the pi
   assert.equal(on.islands, 0, 'stepped out: every pull-down on copper');
 });
 
+test('a change of breadboard holes cannot strand the carry between the two adders', async t => {
+  const {findCorpus} = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'pc114-alu-flags/circuit.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const {scoreSchematic, DEFECT_KEYS, WATCH_KEYS} = await import('../src/model/schematic-score.js');
+  const doc = JSON.parse(readFileSync(file, 'utf8'));
+  const load = () => { resetIds(); return Circuit.fromJSON(doc); };
+  const membership = c => c.resolvedNets.map(n => JSON.stringify(n.terminals.map(t => [t.part, t.terminal]).sort())).sort();
+  const original = membership(load());
+  // The app example seats these packages across rows f/a instead of
+  // e/f. The same terminal groups acquire different column IDs.
+  for (const id of ['add_lo', 'add_hi', 'xor_lo', 'xor_hi', 'zero']) {
+    const leads = doc.parts.find(p => p.id === id).seat.leadMap;
+    for (const [pin, hole] of Object.entries(leads)) leads[pin] = (hole[0] === 'e' ? 'f' : 'a') + hole.slice(1);
+  }
+  const c = load();
+  assert.deepEqual(membership(c), original);
+  const layout = {noFlow: true, machineSweep: true, pairFirst: true, multiPendant: true, bank: true,
+    stagger: true, stackSide: true, channelOrder: true, moveNear: [['led_zero', 'zero', 'pqb', 60]]};
+  const run = noTerminalOrder => projectSchematic(c.parts, c.resolvedNets, {layout, noUnits: true, noCache: true, noTerminalOrder});
+  const off = run(true), on = run(false);
+  const before = scoreSchematic(off, {details: true}), after = scoreSchematic(on);
+  assert.equal(before.brokenPairs, 1);
+  const [{net, a, b}] = before.details.brokenPairs;
+  assert.deepEqual([a.pin, b.pin].sort(), ['cin', 'cout']);
+  assert.ok(DEFECT_KEYS.every(k => after[k] === 0));
+  assert.ok(WATCH_KEYS.every(k => after[k] <= before[k]));
+  assert.ok(on.wires.some(w => w.netId === net));
+  assert.ok(!on.netLabels.some(l => l.netId === net));
+  const split = p => new Set(p.netLabels.filter(l => !l.port).map(l => l.netId)).size;
+  assert.ok(split(on) < split(off) && on.netLabels.length < off.netLabels.length);
+});
+
 test('stage 11n: a switch bank spreads to 36 px and every pull-down sits in its line', async (t) => {
   const { findCorpus } = await import('./corpus-root.mjs');
   const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
