@@ -25,6 +25,11 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **386DX-LINK** (Codex, 2026-12-28). On feat/386dx-ethernet-link from
+  0ebc548d, make local Ethernet independent of the packet viewer and
+  support unplugging in Controller. Cover the PC runner, session, network
+  model, hook, display controls and focused network tests.
+
 - **SCHEM-ZERO** (Codex, 2026-12-28). Route the remaining labelled
   pairs and crossings on seven sheets. Preserve electrical checks,
   reference drawings, watch counts and the existing scoring rules.
