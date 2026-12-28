@@ -1224,7 +1224,8 @@ for (const [name, missing, crossings, patch] of machineWinners) {
     if (!run) return;
     const {scoreSchematic, DEFECT_KEYS, WATCH_KEYS} = await import('../src/model/schematic-score.js');
     const layout = {noFlow: true, machineSweep: true, pairFirst: true, noTreeRetry: true, channelOrder: true, ...patch};
-    const before = run({layout, noMachineGrid: true}, r => scoreSchematic(r, {details: true}));
+    const hub = run({layout, noMachineGrid: true}, r => r);
+    const before = scoreSchematic(hub, {details: true});
     assert.equal(before.brokenPairs, missing);
     assert.equal(before.crossings, crossings);
     const previews = [], count = layoutCount;
@@ -1234,6 +1235,15 @@ for (const [name, missing, crossings, patch] of machineWinners) {
     const after = scoreSchematic(result);
     for (const k of [...DEFECT_KEYS, ...WATCH_KEYS]) assert.equal(after[k], 0, k);
     for (const k of ['labels', 'bends', 'area']) assert.ok(after[k] < before[k], k);
+    // The seven-terminal control must not be split to buy another pair.
+    const control = hub.symbols.find(s => s.id === 'inv1').pins.find(p => p.name === '1y').netId;
+    const labels = r => r.netLabels.filter(l => l.netId === control).length;
+    assert.equal(result.symbols.flatMap(s => s.pins).filter(p => p.netId === control).length, 7);
+    assert.ok(labels(result) <= labels(hub));
+    if (name === 'pc110-the-machine') {
+      const enable = result.symbols.find(s => s.id === 'inv1').pins.find(p => p.name === '4y').netId;
+      assert.ok(!result.netLabels.some(l => l.netId === enable));
+    }
     for (const {net, a, b} of before.details.brokenPairs) {
       const pin = end => result.symbols.find(s => s.id === end.symbol).pins.find(q => q.name === end.pin);
       assert.ok(!result.netLabels.some(l => l.netId === net));

@@ -119,6 +119,7 @@ function seatPins(v, nets, half, pinNameSize) {
   const seat = (p, right, order = 0) => {
     if (unused.delete(p)) sides[right ? 1 : 0].push({p, order});
   };
+  for (const {p, right, order} of v.control ?? []) seat(p, right, order);
   for (const [w, pins] of v.links) {
     // Stack neighbours use the extreme rows and reverse order at one
     // end so the U-turns nest. Facing bundles use the same order.
@@ -141,8 +142,57 @@ function seatPins(v, nets, half, pinNameSize) {
   s.pinNameSize = pinNameSize(s.pins);
 }
 
+// Shared control signals need their own channel as well. Choose rows
+// before allocating the unused pins, leaving all direct bundles intact.
+function alignControls(nodes, nets) {
+  for (const ends of nets.values()) {
+    if (ends.some(t => !t.v)) continue;
+    const chips = [...new Set(ends.map(t => t.v))];
+    if (chips.length !== 3) continue;
+    if (ends.length === 3) {
+      const row = chips.filter(v => chips.some(w => w !== v && v.y === w.y && v.links.has(w)));
+      if (row.length !== 2) continue;
+      // Two chips in a row and a third diagonally beyond the end.
+      // Route round the near corners of the row and down to the third.
+      const third = chips.find(v => !row.includes(v));
+      const [a, b] = row.sort((u, v) => Math.abs(u.x - third.x) - Math.abs(v.x - third.x));
+      const dx = a.x - third.x, dy = third.y - a.y;
+      if (Math.abs(dx) !== 1 || Math.abs(dy) !== 1 || b.x - a.x !== dx || !third.links.has(a)) continue;
+      for (const {v, p} of ends) {
+        const right = v === third ? dx > 0 : dx < 0;
+        (v.control ??= []).push({p, right, order: dy * (v === third ? -0.5 : 3)});
+      }
+      continue;
+    }
+    // Gather repeated inputs on one side of each chip. For adjacent
+    // chips in a stack use the facing corners and bring the third chip
+    // across the gap when it has no point-to-point connection to lose.
+    const pins = v => ends.filter(t => t.v === v);
+    const stack = chips.filter(v => pins(v).length > 1).sort((a, b) => a.y - b.y);
+    if (stack.length !== 2) continue;
+    const [top, bottom] = stack;
+    const source = chips.find(v => !stack.includes(v));
+    if (top.x !== bottom.x || top.y + 1 !== bottom.y) {
+      for (const v of stack) for (const {p} of pins(v)) (v.control ??= []).push({p, right: source.x > v.x, order: 0});
+      continue;
+    }
+    if (source.fan.length || source.links.size !== 1) continue;
+    if ([...source.links.values()][0].some(p => nets.get(p.netId).length === 2)) continue;
+    const d = [1, -1].find(dx => !nodes.some(v => v.y === top.y && v.x === top.x + dx));
+    if (d) {
+      source.x = top.x + d;
+      source.y = top.y;
+    }
+    for (const {v, p} of ends) {
+      if (!d && v === source) continue;
+      const right = v === source ? d < 0 : d !== -1;
+      (v.control ??= []).push({p, right, order: v === bottom ? -1.5 : 1.5});
+    }
+  }
+}
+
 export function machineGrid(original, rail, pinNameSize, half) {
-  if (original.some(s => s.bank || s.rot || s.unit || (s.generic ? !s.pinLayout :
+  if (original.some(s => s.bank || s.rot || s.unit || s.pins.length > 32 || (s.generic ? !s.pinLayout :
     !['led', 'resistor'].includes(s.kind) || s.pins.length !== 2))) return null;
   // Do not change the original placement if the graph or artwork does
   // not fit. Only geometry moves, never terminal names or net membership.
@@ -200,6 +250,7 @@ export function machineGrid(original, rail, pinNameSize, half) {
   }
   const grid = pack(nodes);
   if (!grid) return null;
+  alignControls(nodes, nets);
   const flat = ({s, p}, x, y, d) => {
     if (p.side !== (d === 1 ? 'left' : 'right')) s.flipped = !s.flipped;
     s.x = x;
@@ -225,6 +276,18 @@ export function machineGrid(original, rail, pinNameSize, half) {
     if (pull) flat(pull, x - 90, y, -1);
     chainAt(chain, x, y, 1);
   });
+  // Slide a leaf by at most one pin pitch when the whole bundle then
+  // runs straight through. No other chip-to-chip bundle can move with it.
+  for (const v of nodes) {
+    if (v.links.size !== 1 || v.fan.length) continue;
+    const [[w, pins]] = v.links;
+    if (v.y !== w.y || pins.length < 2) continue;
+    const other = w.links.get(v);
+    const dy = other[0].y - pins[0].y;
+    if (Math.abs(dy) > PIN_PITCH || pins.some((p, i) => other[i].y - p.y !== dy)) continue;
+    v.s.y += dy;
+    for (const p of v.s.pins) p.y += dy;
+  }
   const bounds = symbols.map(symbolBodyBounds);
   if (bounds.some((a, i) => bounds.slice(0, i).some(b =>
     a.left < b.right + 8 && a.right > b.left - 8 && a.top < b.bottom + 14 && a.bottom > b.top - 14))) return null;

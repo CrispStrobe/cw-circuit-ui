@@ -5196,6 +5196,18 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   if (!opts.noPendGap) for (const r of routed) {
     if (supplyKindOf(r.netId) || r.pins.length <= 2) continue;
     const isPend = (pin) => symbols.some(sy => sy.pendant && sy.pins.some(q => q.netId === r.netId && q.x === pin.x && q.y === pin.y));
+    // Reserve the straight run between adjacent chips sharing a
+    // control input, just as for a shunt. A long bus trunk across
+    // this gap can otherwise isolate both chips.
+    if (grid && r.pins.length === 3) for (const a of r.pins) {
+      if (a.side !== 'right') continue;
+      const b = r.pins.find(q => q.side === 'left' && q.y === a.y && q.x - a.x === CELL_WIDTH - 2 * PIN_HALF);
+      if (b) {
+        const box = {netId: r.netId, left: a.x, right: b.x, top: a.y - 1, bottom: a.y + 1};
+        pendGaps.push(box);
+        reservedSlots.push(box);
+      }
+    }
     for (const a of r.pins.filter(isPend)) {
       const b = r.pins.filter(q => !isPend(q) && Math.abs(q.y - a.y) < 0.5 && Math.abs(q.x - a.x) <= PAIR_REACH)
         .sort((u, v) => Math.abs(u.x - a.x) - Math.abs(v.x - a.x))[0];
