@@ -112,6 +112,12 @@ const INPUT_KINDS = new Set(['button', 'switch', 'slide_switch', 'potentiometer'
 const MCU_KIND = /^(arduino_|mcu$|pi_pico|attiny|atmega|stm32|stc1|stc8|esp32|esp8266|microbit|calliope|rp2040)/;
 const FLOW_SLACK = 4;
 const LIGHT_KINDS = new Set(['led', 'rgb_led', 'diode', 'zener']); // stage 10: lie in rows on a pair
+const RAIL_CHAIN_MAX = 4;
+// stage 12c: sources stand on their own (stage 10), never in a rail chain
+const RAIL_CHAIN_SKIP = new Set(['vsource', 'battery', 'isource', 'signal_generator', 'function_generator']);
+const RAIL_BANK_MIN = 3;
+// stage 12c: where all chains at once lose, each group alone, up to this many
+const RAIL_SINGLE_TRIES = 3; // stage 12c: two-lead parts in one rail chain at most
 const DROP_GAP = 10; // stage 7c: lead-to-lead gap in a chain dropped to ground // pins one side may run ahead of the other for flow
 // Lead names of two-terminal and discrete parts: they say which END of a
 // part a pin is, not what signal the net carries.
@@ -187,19 +193,41 @@ function flowBackwards(r) {
 // 240, never reversed, 60 flat); a backwards sheet reads against the flow.
 function conventionOf(r) {
   if (r._conv != null) return r._conv;
+  const n = uprightOf(r) - (flowBackwards(r) ? 2 : 0);
+  Object.defineProperty(r, '_conv', {value: n, enumerable: false});
+  return n;
+}
+// the upright part of the convention alone (stage 12c compares candidates
+// before stage 12a mirrors the winner, so the flow term would mislead)
+function uprightOf(r) {
   const port = new Map();
   for (const l of r.netLabels) if (l.port) port.set(l.netId, /gnd/i.test(l.port) ? 'gnd' : 'vcc');
   let n = 0;
+  // stage 12c: the rest of a rail chain (two-lead parts in series from that
+  // part through two-pin nets) stands too, in the goldens in one column
+  const on = new Map();
+  for (const s of r.symbols) for (const p of s.pins || []) if (p.netId) {
+    if (!on.has(p.netId)) on.set(p.netId, []);
+    on.get(p.netId).push(s);
+  }
+  const vert = (s) => Math.abs(s.pins[0].y - s.pins[1].y) > Math.abs(s.pins[0].x - s.pins[1].x);
   for (const s of r.symbols) {
     if ((s.pins || []).length !== 2) continue;
     const [a, b] = s.pins;
     if (port.has(a.netId) === port.has(b.netId)) continue;
     const sp = port.has(a.netId) ? a : b, op = sp === a ? b : a;
-    if (Math.abs(a.y - b.y) <= Math.abs(a.x - b.x)) continue;
+    let cur = s, net = op.netId;
+    for (let k = 0; k < 4; k++) {
+      const nx = (on.get(net) ?? []).filter(o => o !== cur);
+      if (nx.length !== 1 || (nx[0].pins || []).length !== 2) break;
+      const o = nx[0].pins.find(p => p.netId !== net);
+      if (!o || port.has(o.netId)) break;
+      cur = nx[0]; net = o.netId;
+      if (vert(cur) && Math.abs(cur.x - s.x) < 1) n++;
+    }
+    if (!vert(s)) continue;
     n += (port.get(sp.netId) === 'gnd' ? sp.y > op.y : sp.y < op.y) ? 1 : -1;
   }
-  if (flowBackwards(r)) n -= 2;
-  Object.defineProperty(r, '_conv', {value: n, enumerable: false});
   return n;
 }
 // a beats b: fewer defects, or as many and more conventional
@@ -223,10 +251,13 @@ export function mirrorProjection(r) {
   const pivot = Math.min(...xs) + Math.max(...xs);
   const X = (x) => pivot - x;
   const pt = (q) => ({...q, x: X(q.x)});
-  const maxCol = Math.max(0, ...r.symbols.map(s => s.col ?? 0));
+  // (about the columns in use: a sheet whose column 0 emptied, stage 12c's
+  // chains seated in their pin's column, mirrors back onto itself)
+  const cols = r.symbols.filter(s => s.col !== undefined).map(s => s.col);
+  const colPivot = cols.length ? Math.min(...cols) + Math.max(...cols) : 0;
   const symbols = r.symbols.map(s => {
     const o = {...s, x: X(s.x), pins: (s.pins || []).map(p => ({...p, x: X(p.x), side: SIDE_MIRROR[p.side] ?? p.side}))};
-    if (s.col !== undefined) o.col = maxCol - s.col;
+    if (s.col !== undefined) o.col = colPivot - s.col;
     // an upright part (rot 90 / 270) mirrored on the page is mirrored top
     // to bottom in its own frame
     if (s.rot === 90 || s.rot === 270) { if (s.vflipped) delete o.vflipped; else o.vflipped = true; }
@@ -425,6 +456,9 @@ function projectSchematicOnce(parts, nets, options = {}) {
   // options.noIdioms: no stage 11r idiom templates (tests compare both)
   const idiomsWas = idiomTemplates;
   idiomTemplates = !options.noIdioms;
+  // options.noRailChains: no stage 12c rail-chain candidate
+  const chainsWas = railChainsOn;
+  railChainsOn = !options.noRailChains;
   // options.noBigVariants: no final-drawing variants on big sheets (11x-machines-2)
   const bigVarWas = bigVariants;
   bigVariants = !options.noBigVariants;
@@ -492,8 +526,9 @@ function projectSchematicOnce(parts, nets, options = {}) {
     // (a small sheet's ran inside projectChosen)
     if (best !== boxes) { const w = watchVariants(best, split.parts, split.nets); if (w !== best) best = restoreUnits(w, split.units); }
     return best;
-  } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; designatorOverride = desWas; bigVariants = bigVarWas; }
+  } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; railChainsOn = chainsWas; designatorOverride = desWas; bigVariants = bigVarWas; }
 }
+let railChainsOn = true;
 let designatorOverride = null;
 // pc109 (61) gains from units. Stage 11x: past UNITS_PLAIN_SYMBOLS a sheet
 // gets ONE units layout with the boxes' options (pc110 10 -> 6; pc117 and
@@ -596,8 +631,32 @@ function projectChosen(parts, nets, options) {
       }
     }
   }
+  // Stage 12c: rail chains stood as columns over the pin they feed
+  // (`railChains`), on the chosen drawing's options. Kept where the cost
+  // falls, or ties with no watch count rising and the column reading more
+  // conventionally (owner ruling: never a defect or a watch count's price).
+  if (railChainsOn && best._flags?.railChains) {
+    const seen = new Set();
+    const bases = [best._layoutOpts ?? (best === layout ? opts : upOpts), upOpts].filter(b => !b.railChains);
+    const ids = best._flags.railChainIds ?? [];
+    const tries = [...bases.map(b => ({...b, railChains: true})), ...(ids.length > 1 ? ids.slice(0, RAIL_SINGLE_TRIES).map(id => ({...bases[0], railChains: [id]})) : [])];
+    const was = best;
+    for (const o of tries) {
+      const key = JSON.stringify(o, Object.keys(o).sort());
+      if (seen.has(key)) continue;
+      seen.add(key);
+      // (the single groups only where no all-chains drawing won)
+      if (Array.isArray(o.railChains) && best !== was) break;
+      const t = draw(o);
+      const ct = layoutCost(t), cb = layoutCost(best);
+      if (watchOf(t) > watchOf(best) || unitsApart(t) > unitsApart(best) || textLabels(t) > textLabels(best)) continue;
+      if (ct < cb || (ct === cb && uprightOf(t) > uprightOf(best))) best = t;
+    }
+  }
   return finalTries(best, parts, nets);
 }
+// signal nets drawn with text labels instead of copper (O3 `copper`)
+const textLabels = (r) => r.netLabels.filter(l => !l.port).length;
 function finalTries(r, parts, nets) {
   r = crossFlipped(laneVariants(facedChains(alignedParallel(r, parts, nets), parts, nets), parts, nets), parts, nets);
   r = unwired(r, parts, nets, true);
@@ -1509,7 +1568,7 @@ const PLACEMENT_ONLY = new Set([
   'above', 'noSource', 'noFace', 'noFlip', 'nearEdge', 'shapeNoFace', 'noFlow',
   'pendant', 'multiPendant', 'stagger', 'bank', 'growShift', 'pairFirst',
   'noDivider', 'selfGroup', 'noSelfPair', 'shuntSwap', 'stackSide', 'upright',
-  'idioms', 'idiomCluster',
+  'idioms', 'idiomCluster', 'railChains',
 ]);
 // Bound both the number of retained drawings and the total size of
 // their keys. Small sheets do not pay to serialize every candidate.
@@ -2972,6 +3031,199 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       if (flip) { if (s.flipped) delete s.flipped; else s.flipped = true; }
       s.pendant = true;
       if (moved.bankText) s.bankText = true;
+    }
+  }
+
+  // Stage 12c, rail chains (`railChains`, a candidate; see railChained). A
+  // series chain of two-lead parts from a supply port to a node (+9V -> R ->
+  // LED -> a transistor's collector, lab-touch-darlington) stands as ONE
+  // column directly above (VCC) or below (GND) the pin it feeds, the rail
+  // end outward, as people draw it (goldens: 238 chains, 167 in one upright
+  // column, the projection mostly in rows). Only where the column, its
+  // names and its port fit; nothing else moves.
+  const railSeated = new Set();
+  {
+    const plain = (s) => !s.generic && !s.rot && s.pins.length === 2 && !PORT_KINDS.has(s.kind) && !xShift.has(s.id) &&
+      s.pins.every(p => p.netId && (p.side === 'left' || p.side === 'right') && p.y === s.y &&
+        Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9);
+    const pinsOn = new Map();
+    for (const s of symbols) for (const p of s.pins) if (p.netId && !PORT_KINDS.has(s.kind)) {
+      if (!pinsOn.has(p.netId)) pinsOn.set(p.netId, []);
+      pinsOn.get(p.netId).push({s, p});
+    }
+    const chains = [];
+    for (const s of symbols) {
+      if (!plain(s)) continue;
+      const sup = s.pins.filter(p => isSupplyNet(p.netId));
+      if (sup.length !== 1) continue;
+      const rail = supplyKindOf(sup[0].netId);
+      const chain = [s];
+      let cur = s, net = s.pins.find(p => p !== sup[0]).netId, ok = true;
+      for (;;) {
+        const on = (pinsOn.get(net) ?? []).filter(x => x.s !== cur);
+        if (on.length !== 1 || !plain(on[0].s) || chain.includes(on[0].s)) break;
+        const nx = on[0].s, other = nx.pins.find(p => p !== on[0].p);
+        if (isSupplyNet(other.netId)) { ok = false; break; }
+        chain.push(nx); cur = nx; net = other.netId;
+      }
+      const ends = (pinsOn.get(net) ?? []).filter(x => x.s !== cur);
+      if (!ok || !ends.length || chain.length > RAIL_CHAIN_MAX) continue;
+      // a single part on a shared net is stage 6b's (it stands about its
+      // own signal lead); a single part into one pin is a chain here
+      if (chain.length === 1 && ends.length > 1) continue;
+      chains.push({chain, rail, net, ends});
+    }
+    // (without the option, a dry run: the flag says a chain would seat, so
+    // the candidate is drawn only on sheets where it changes something)
+    if (chains.length) {
+      const boxOf = (s) => {
+        if (s.rot) return {l: s.x - 12, r: s.x + 14 + TEXT_ADVANCE * 9 * String(s.label || '').length,
+          t: Math.min(...s.pins.map(p => p.y)) - 2, b: Math.max(...s.pins.map(p => p.y)) + 2};
+        const xs = [s.x - PIN_HALF, s.x + PIN_HALF, ...s.pins.map(p => p.x)];
+        const ys = s.pins.map(p => p.y);
+        const half = s.pins.length > 2 ? Math.max(20, ((s.pinsPerSide || 1) - 1) * PIN_PITCH / 2 + 16) : 14;
+        return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4,
+          t: Math.min(s.y - half, ...ys) - 16, b: Math.max(s.y + half, ...ys) + (s.generic ? 2 : 12)};
+      };
+      const hit = (a, b) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+      // rot 90 turns the left lead up, 270 turns it down
+      const stand = (s, topPin, cx, cy) => {
+        const rot = topPin.side === 'left' ? 90 : 270;
+        return {rot, x: cx, y: cy, pins: s.pins.map(p => {
+          const lx = p.x - s.x;
+          const ly = rot === 90 ? lx : -lx;
+          return {...p, side: ly < 0 ? 'top' : 'bottom', x: cx, y: cy + ly};
+        })};
+      };
+      // longest first: a chain of three claims its column before a single part
+      chains.sort((a, b) => b.chain.length - a.chain.length || a.chain[0].y - b.chain[0].y || a.chain[0].x - b.chain[0].x);
+      // one chain's column, from the node-end lead (cx, ey) outward
+      const column = ({chain, rail, net}, cx, ey) => {
+        const up = rail === 'vcc';
+        const order = [...chain].reverse();
+        const nearPin = (s, i) => i === 0 ? s.pins.find(p => p.netId === net) : s.pins.find(p => order[i - 1].pins.some(q => q.netId === p.netId));
+        const placed = order.map((s, i) => {
+          const cy = ey + (up ? -1 : 1) * (PIN_HALF + i * (2 * PIN_HALF + DROP_GAP));
+          const np = nearPin(s, i);
+          return {s, ...stand(s, up ? s.pins.find(p => p !== np) : np, cx, cy)};
+        });
+        const boxes = placed.map(m => boxOf({...m.s, ...m, s: undefined}));
+        // the rail end's port glyph
+        const outer = boxes[boxes.length - 1];
+        if (up) outer.t -= 22; else outer.b += 22;
+        return {placed, boxes};
+      };
+      const width = (c) => { const bs = column(c, 0, 0).boxes; return Math.max(...bs.map(b => b.r)) - Math.min(...bs.map(b => b.l)); };
+      // Chains into one shared node on one rail (four LED branches off an
+      // op-amp output, lab-led-threshold) hang side by side off one pin, a
+      // column each; else a chain alone.
+      const groups = [];
+      for (const c of chains) {
+        const g = c.ends.length > 1 && groups.find(x => x[0].net === c.net && x[0].rail === c.rail);
+        if (g) g.push(c); else groups.push([c]);
+      }
+      // A chain into a pin level with its part's centre (a base, a gate
+      // output) turns a corner: its first part lies in line with the pin,
+      // the rest stand in a column from that part's far lead (goldens:
+      // 38-npn-switch's base resistor, pc90's LED off a gate output). A
+      // pin offset toward the rail (a collector) takes the column itself.
+      const centred = (e, up) => e.s.pins.length > 2 && (up ? e.s.y - e.p.y : e.p.y - e.s.y) < PIN_PITCH / 2;
+      const lie = (s, near, x, y, dir) => {
+        // flat, `near` lead facing back toward the pin (mirrored if needed)
+        const want = dir > 0 ? 'left' : 'right';
+        const flip = near.side !== want;
+        return {s, flat: true, flip, x, y, pins: s.pins.map(p => {
+          const side = p === near ? want : (want === 'left' ? 'right' : 'left');
+          return {...p, side, x: x + (side === 'left' ? -PIN_HALF : PIN_HALF), y};
+        })};
+      };
+      const trySeat = (group) => {
+        const own = new Set(group.flatMap(c => c.chain));
+        const up = group[0].rail === 'vcc';
+        const want = up ? 'top' : 'bottom';
+        const c0 = group[0].chain[0];
+        // the pin fed: a 3+-lead part's first, one facing the rail, nearest
+        const at = group[0].ends.filter(e => !own.has(e.s) && (e.p.side === want || e.p.side === 'left' || e.p.side === 'right'))
+          .sort((a, b) => (a.s.pins.length > 2 ? 0 : 1) - (b.s.pins.length > 2 ? 0 : 1) ||
+            (a.p.side === want ? 0 : 1) - (b.p.side === want ? 0 : 1) ||
+            (Math.abs(a.p.x - c0.x) + Math.abs(a.p.y - c0.y)) - (Math.abs(b.p.x - c0.x) + Math.abs(b.p.y - c0.y)));
+        const rest = symbols.filter(o => !own.has(o));
+        const pitch = Math.max(...group.map(width)) + 8;
+        for (const e of at) {
+          const q = e.p;
+          const dir = q.side === 'left' ? -1 : 1;
+          const corner = q.side !== want && centred(e, up);
+          if (corner && (group.length > 1 || group[0].chain.length < 2)) continue;
+          const eb = boxOf(e.s);
+          // the corner: the part at the node lies in line with the pin, the
+          // column starts from its far lead (fx, q.y)
+          let flat = null, fx = q.x;
+          if (corner) {
+            const c = group[0], s0 = c.chain[c.chain.length - 1];
+            const near = s0.pins.find(p => p.netId === c.net);
+            const lx = q.x + dir * (PENDANT_LINK + PIN_HALF);
+            flat = lie(s0, near, lx, q.y, dir);
+            fx = lx + dir * PIN_HALF;
+          }
+          const x0s = q.side === want ? [q.x] : [1, 2, 3].map(k => fx + dir * (k * PIN_PITCH + 6));
+          for (const x0 of x0s) for (const g of [PIN_HALF, PIN_HALF + PIN_PITCH, PIN_HALF + 2 * PIN_PITCH]) {
+            const ey = q.y + (up ? -g : g); // the node-end leads
+            const cols = group.map((c, k) => {
+              if (!flat) return column(c, x0 + dir * k * pitch, ey);
+              const tail = {...c, chain: c.chain.slice(0, -1), net: flat.pins.find(p => p.netId !== c.net).netId};
+              return column(tail, x0, ey);
+            });
+            const xs = [q.x, ...cols.map((_, k) => x0 + dir * k * pitch)];
+            // the wire from the pin out along the node and down (up) each column
+            const wire = [{l: Math.min(...xs) - 2, r: Math.max(...xs) + 2, t: q.y - 2, b: q.y + 2},
+              ...cols.map((_, k) => { const cx = x0 + dir * k * pitch; return {l: cx - 2, r: cx + 2, t: Math.min(ey, q.y) - 2, b: Math.max(ey, q.y) + 2}; })];
+            const boxes = cols.flatMap(c => c.boxes);
+            if (flat) boxes.push(boxOf({...flat.s, ...flat, s: undefined, rot: undefined}));
+            if ([...boxes, ...wire].some(b => rest.some(o => o !== e.s && hit(b, boxOf(o))))) continue;
+            // the fed part itself: only the wire's own corridor may touch it
+            if (boxes.some(b => hit(b, eb))) continue;
+            return {e, placed: [...cols.flatMap(c => c.placed), ...(flat ? [flat] : [])]};
+          }
+        }
+        return null;
+      };
+      const seat = ({e, placed}, key) => {
+        flags.railChains = true;
+        if (!(flags.railChainIds ??= []).includes(key)) flags.railChainIds.push(key);
+        if (!opts.railChains) return;
+        for (const m of placed) {
+          const s = m.s;
+          s.x = m.x; s.y = m.y; s.pins = m.pins; s.col = e.s.col;
+          if (m.flat) { delete s.rot; if (m.flip) { if (s.flipped) delete s.flipped; else s.flipped = true; } } else s.rot = m.rot;
+          delete s.pendant; railSeated.add(s);
+        }
+      };
+      // a chip's outputs driving three or more chains are a bank people
+      // draw in rows (pc105's decoder LEDs, lab-counter-timer's counter
+      // outputs); left as they are
+      const chipNets = new Map();
+      for (const c of chains) for (const e of c.ends) if (e.s.pins.length > 2) {
+        if (!chipNets.has(e.s.id)) chipNets.set(e.s.id, new Set());
+        chipNets.get(e.s.id).add(c.net);
+      }
+      const banked = (c) => c.ends.some(e => (chipNets.get(e.s.id)?.size ?? 0) >= RAIL_BANK_MIN);
+      // (an array names the groups to seat, by their first chain's rail part)
+      const only = Array.isArray(opts.railChains) ? new Set(opts.railChains) : null;
+      for (const group of groups) {
+        if (group.some(c => c.chain.some(s => RAIL_CHAIN_SKIP.has(s.kind)) || banked(c))) continue;
+        const key = group[0].chain[0].id;
+        if (only && !only.has(key)) continue;
+        const before = flags.railChainIds?.length ?? 0;
+        const fits = group.length > 1 && group.every(c => !c.chain.some(s => railSeated.has(s))) ? trySeat(group) : null;
+        if (fits) seat(fits, key);
+        else for (const c of group) {
+          if (c.chain.some(s => railSeated.has(s))) continue;
+          const one = trySeat([c]);
+          if (one) seat(one, key);
+        }
+        if (!opts.railChains && (flags.railChainIds?.length ?? 0) > before && flags.railChainIds.length >= RAIL_SINGLE_TRIES) break;
+      }
+      if (opts.railChains) flags.railSeated = [...railSeated].map(s => s.id);
     }
   }
 
