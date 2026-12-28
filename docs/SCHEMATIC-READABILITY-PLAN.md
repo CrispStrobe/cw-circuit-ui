@@ -2410,3 +2410,32 @@ took two extra layout trials. The 89 unused leads, tracked baseline
 drawings and ratchet held. All 50 electrical comparisons passed,
 O3 agreement stayed at 75% and the floor comparison found 40 hand
 and two generated defects. All 230 schematic tests passed.
+
+### Other engines on our circuits (study of 2026-12-21, recorded 2026-12-28)
+
+A study on branch `feat/schematic-baselines` (never merged: its reports
+name host paths; the raw tables and adapters stay there) drew our circuits
+with other schematic engines and scored them with OUR scorer and O3. The
+engines are yardsticks, never a dependency (the same rule as elkjs).
+
+- Round 1 (structural defects, 2,547 sheets, projection of 12-21): ours
+  459, schematizer 2,615 (328 errors), tscircuit 11,471. No engine beat
+  ours by 3 or more defects on any sheet.
+- Round 2, fair input (exact values, typed parts, a conversion guard that
+  re-renders every converted drawing and checks its wires against the
+  engine's own): on the 53 golden and machine sheets ours had 4.04 mean
+  defects (60 % clean); schematizer 18.8, tscircuit 24 to 256 by mode,
+  tscircuit's trace solver on our placement 13.8, NetlistDraw 207 / 565,
+  netlistsvg huge (overlapping wires), circuitgen 0.4 but on 34 of 53
+  sheets and 0 % power ports, wirewright 6 of 53, ASG none (does not run).
+- But on O3, agreement with the hand-drawn goldens, three engines beat our
+  12-21 projection (67 %): schematizer 72 % (orient 70 % vs our 46 %),
+  NetlistDraw-elk 74 %, netlistsvg 73 % (75 % on the 31-sheet common
+  panel). They draw nets as straight runs in reading order and stand
+  parts the way people do; they lose on crossings and overlaps, which our
+  scorer counts and O3 does not.
+
+Since then ours reached O3 75 % (orient 70 %), so orientation caught up;
+left-right and top-bottom order (h and v, both about 56 %) did not. That
+is the open lever now that the defect count is near zero (see PLAN).
+
