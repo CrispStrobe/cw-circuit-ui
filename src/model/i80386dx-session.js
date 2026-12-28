@@ -9,6 +9,24 @@ const deviceDemos = new WeakMap();
 // Keep one detached image per editor across wiring changes, never a stack of large images.
 const previousDisks = new WeakMap();
 
+// An editor can outlive a drawing. Retain a stopped runner only while a
+// failed snapshot needs retrying, even if the drive is unplugged meanwhile.
+const pendingSnapshots = new WeakMap();
+function snapshot(drive, currentRun, save) {
+  const run = pendingSnapshots.get(drive) ?? currentRun;
+  if (!run || run.hasDiskRunner === false) return true;
+  try {
+    if (save(run) !== false) {
+      pendingSnapshots.delete(drive);
+      return true;
+    }
+  } catch {
+    // The next Save or Run can retry the same bytes.
+  }
+  if (!run.isActive?.()) pendingSnapshots.set(drive, run);
+  return false;
+}
+
 // Drives belong to the editor. Its run, listeners and last frame belong to the wiring.
 export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter = false, hasNetwork = false) {
   const pc = isWired386DXPCProfile(profile);
@@ -21,21 +39,25 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   const hasDisplay = pc || profile === WIRED_386DX_CGA;
   const ownsDrives = () => current.stop?.isActive?.() ?? current.stop?.isRunning?.();
   // A diskette which was not chosen is only the engine's empty one.
-  const keepDiskette = () => diskettes.inserted !== null && diskettes.keep(current.stop?.exportDiskette?.());
+  const keepDiskette = () => !pc || diskettes.inserted === null ||
+    snapshot(diskettes, current.stop, run => {
+      if (!run.exportDiskette) return;
+      const image = run.exportDiskette();
+      if (!image) return false;
+      diskettes.keep(image);
+    });
   // Each new PC starts its own counter. Do not retain an old runner and
   // its memory after replacing a drive or starting another session.
   const savedRevisions = new WeakMap();
-  const keepHardDisk = () => {
-    if (!hardDisk) return;
-    // The built-in boot demo never writes to the placeholder drive.
-    // Saving it as user media would boot an empty disk on the second Run.
-    if (defaultBoot()) return;
-    const run = current.stop;
-    const revision = run?.hardDiskRevision?.();
+  const keepHardDisk = () => !hardDisk || snapshot(hardDisk, current.stop, run => {
+    const revision = run.hardDiskRevision?.();
     const tracked = Number.isSafeInteger(revision) && revision >= 0;
     if (tracked && (revision === 0 || savedRevisions.get(run) === revision)) return;
-    const image = run?.exportHardDisk?.();
-    if (!image) return !tracked;
+    // Older engines cannot distinguish an untouched demo drive from a
+    // guest write. A positive revision always takes priority over the demo.
+    if (!tracked && defaultBoot() && !pendingSnapshots.has(hardDisk)) return;
+    const image = run.exportHardDisk?.();
+    if (!image) return !tracked && !hardDisk.current.image && !pendingSnapshots.has(hardDisk);
     if (tracked) savedRevisions.set(run, revision);
     if (!tracked && (vga || hasNetwork) && !hardDisk.current.image) {
       // A diskette can partition the blank drive. Retain even a single
@@ -45,11 +67,11 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       if (i === image.length) return;
     }
     hardDisk.current.image = image;
-  };
+  });
   // The next Run boots from it, and a running PC finds it in the drive.
   const changeDiskette = (image, take) => {
     disketteGeometry(image);
-    keepDiskette();
+    if (!keepDiskette()) return false;
     if (ownsDrives()) {
       if (!current.stop.changeDiskette(image)) return false;
     } else {
@@ -94,8 +116,14 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     networkOptions: () => pc && hasNetwork ? {networkConnected: connected, onNetwork: current.publishNetwork} : {},
     printerOptions: printer ? () => ({printer: printer.settings(), onPrint: printer.append}) : () => ({}),
     keepDisks() {
-      keepDiskette();
-      return keepHardDisk() !== false;
+      const floppySaved = keepDiskette();
+      return keepHardDisk() && floppySaved;
+    },
+    finishRun() {
+      current.stop?.({silent: true});
+      const saved = current.keepDisks();
+      current.stop = null;
+      return saved;
     },
     publishSerial(byte) { for (const listener of listeners) listener(byte); },
     publishPicture(picture) {
@@ -177,8 +205,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       reinsertDiskette: name => name === diskettes.inserted ||
         changeDiskette(diskettes.imageOf(name), () => diskettes.insert(name)),
       exportDiskette() {
-        keepDiskette();
-        return diskettes.image;
+        return keepDiskette() ? diskettes.image : null;
       }
     }),
     ...(pc && hardDisk && {

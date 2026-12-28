@@ -8,7 +8,8 @@ keeps the full per-stage schematic ledger.
 
 The Controller can eject, restore, swap and download a previous drive across
 wiring edits. One detached image stays in memory until explicitly discarded.
-A failed snapshot of known guest writes blocks drive replacement until retry.
+If saving either drive fails, the editor keeps the stopped PC for retry.
+Run and Step wait for recovery, including after a wiring edit.
 
 ## Circuit Designer packaging (2026-12-28)
 

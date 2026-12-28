@@ -170,7 +170,13 @@ export function Wired386DXPicture({display, lang, fit = false}) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
   // Keep the extension even if the drive has two images with the same name.
-  const saveDiskette = () => saveImage(display.exportDiskette(), diskette.replace(/(\.[^. ]+) (\(\d+\))$/, ' $2$1'));
+  const saveDiskette = () => change('diskette', de ?
+    'Diskette konnte nicht gesichert werden.' : 'Could not save diskette changes.', () => {
+    const image = display.exportDiskette();
+    if (!image) return false;
+    saveImage(image, diskette.replace(/(\.[^. ]+) (\(\d+\))$/, ' $2$1'));
+    return true;
+  });
   const saveHardDisk = previous => change('hardDisk', diskFailure, () => {
     const image = previous ? display.exportPreviousHardDisk() : display.exportHardDisk();
     if (!image) throw new Error(hasHardDiskImage || previous ? diskFailure :

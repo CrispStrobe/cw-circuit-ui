@@ -757,3 +757,89 @@ test('drive changes retain even zero-filled guest writes with a revision and iso
   assert.ok(display.restoreHardDisk());
   assert.ok(display.exportHardDisk() === blank);
 });
+
+test('drive changes retain a stopped PC until restart can recover writes across rewiring', () => {
+  const box = createDisketteBox();
+  const drive = {current: {image: new Uint8Array(516096), name: 'work.img'}};
+  const wire = () => createWired386DXSession(WIRED_386DX_PC, box, drive);
+  const old = wire();
+  const edited = drive.current.image.slice();
+  edited[90] = 123;
+  let stops = 0, attempts = 0, ready = false;
+  old.stop = Object.assign(({silent}) => {
+    assert.ok(silent);
+    stops++;
+  }, {
+    hardDiskRevision: () => 1,
+    exportHardDisk() {
+      attempts++;
+      if (attempts === 1) throw new Error('snapshot unavailable');
+      return ready ? edited : null;
+    }
+  });
+  assert.equal(old.finishRun(), false);
+  assert.equal(old.stop, null);
+  const next = wire();
+  assert.equal(next.finishRun(), false);
+  assert.equal(next.display.ejectHardDisk(), false);
+  assert.ok(next.display.exportHardDisk() === null);
+  ready = true;
+  assert.ok(next.finishRun());
+  assert.equal(stops, 1);
+  assert.ok(next.display.exportHardDisk() === edited);
+  assert.ok(next.finishRun());
+  assert.equal(attempts, 5);
+});
+
+test('drive changes do not discard tracked guest writes on a fallback boot', () => {
+  const box = createDisketteBox();
+  const drive = {current: {image: null, name: null}};
+  const session = createWired386DXSession(WIRED_386DX_VGA_PC, box, drive);
+  const edited = new Uint8Array(516096);
+  edited[0] = 99;
+  session.stop = {hardDiskRevision: () => 1, exportHardDisk: () => edited};
+  assert.ok(session.display.exportHardDisk() === edited);
+  assert.equal(session.display.disks().demo, false);
+});
+
+test('drive changes keep floppy writes after IDE removal and refuse stale downloads', () => {
+  const box = createDisketteBox();
+  const drive = {current: {image: null, name: null}};
+  const session = createWired386DXSession(WIRED_386DX_PC, box, drive);
+  assert.ok(session.display.insertDiskette(diskette(0x41), 'boot.img'));
+  const edited = diskette(0x42);
+  const stopped = Object.assign(() => {}, {exportDiskette: () => null});
+  session.stop = stopped;
+  assert.equal(session.finishRun(), false);
+  const next = createWired386DXSession(WIRED_386DX_PC, box, null);
+  assert.ok(next.display.exportDiskette() === null);
+  assert.equal(next.display.insertDiskette(diskette(0x43), 'other.img'), false);
+  assert.equal(next.display.ejectDiskette(), false);
+  stopped.exportDiskette = () => edited;
+  assert.ok(next.display.exportDiskette() === edited);
+  assert.ok(next.display.ejectDiskette());
+  assert.ok(next.display.reinsertDiskette('boot.img'));
+  assert.ok(box.image === edited);
+});
+
+test('drive changes after a construction fault allow boot media to be corrected', () => {
+  const box = createDisketteBox();
+  const session = createWired386DXSession(WIRED_386DX_PC, box, null);
+  assert.ok(session.display.insertDiskette(diskette(0x41), 'boot.img'));
+  session.stop = Object.assign(() => {}, {hasDiskRunner: false, exportDiskette: () => null});
+  assert.ok(session.finishRun());
+  assert.ok(session.display.ejectDiskette());
+});
+
+test('drive changes on legacy PCs never substitute the mounted file for a failed export', () => {
+  const drive = {current: {image: new Uint8Array(516096), name: 'work.img'}};
+  const session = createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), drive);
+  const stopped = Object.assign(() => {}, {exportHardDisk: () => null});
+  session.stop = stopped;
+  assert.equal(session.finishRun(), false);
+  assert.ok(session.display.exportHardDisk() === null);
+  const edited = drive.current.image.slice();
+  edited[5] = 123;
+  stopped.exportHardDisk = () => edited;
+  assert.ok(session.display.exportHardDisk() === edited);
+});

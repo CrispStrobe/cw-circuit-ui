@@ -99,6 +99,9 @@ export function startI80386DXPC(document, createBoard, publish, {
   } catch (error) {
     clock.fail(error);
   }
+  // A construction fault has no guest writes to recover. A null export
+  // from a PC that did start, however, must never overwrite editor media.
+  stop.hasDiskRunner = Boolean(runner);
   stop.setPrinter = settings => stop.isActive() && (runner.setPrinter?.(settings) ?? false);
   stop.setNetworkConnected = value => stop.isActive() && (link?.setConnected(value) ?? false);
   stop.sendNetworkTestFrame = () => stop.isActive() && (link?.sendTestFrame() ?? false);
