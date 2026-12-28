@@ -28,20 +28,16 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
   const session = useMemo(() => createWired386DXSession(profile, diskettes, drive, hasPrinter, hasNetwork),
     [circuit, key, profile, drive, hasPrinter, hasNetwork, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM, diskettes]);
 
-  // What a run wrote stays on the disks.
-  const removeRun = useCallback(() => {
-    session.stop?.({silent: true});
-    session.keepDisks();
-    session.stop = null;
-  }, [session]);
-
   useLayoutEffect(() => {
     setReceipt(null);
-    return removeRun;
-  }, [session, removeRun]);
+    return () => { session.finishRun(); };
+  }, [session]);
 
   const begin = useCallback(startPaused => {
-    removeRun();
+    if (!session.finishRun()) {
+      setReceipt({status: 'faulted', error: 'Could not save disk changes. Retry Run before closing the editor.'});
+      return;
+    }
     session.publishPicture(null);
     session.publishNetwork(null);
     if (typeof createBoard !== 'function') {
@@ -57,7 +53,7 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
       onTone: tone => updateBuzzerAudio('wired-386dx-speaker', tone)
     });
   }, [circuit, createBoard, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM,
-    session, removeRun, diskettes, drive, netBackend, clocked]);
+    session, diskettes, drive, netBackend, clocked]);
 
   const setRunning = useCallback(running => {
     if (!ownsRun) return false;
