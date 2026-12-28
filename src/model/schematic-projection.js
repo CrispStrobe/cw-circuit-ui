@@ -699,7 +699,9 @@ function projectChosen(parts, nets, options) {
       const f = finalTries(t, parts, nets);
       const cf = layoutCost(f), cw = layoutCost(won);
       if (watchOf(f) > watchOf(won) || unitsApart(f) > unitsApart(won) || textLabels(f) > textLabels(won)) continue;
-      if (cf < cw || (cf === cw && stageReversals(f, chainIds) < stageReversals(won, chainIds))) won = f;
+      // (a tie never stands fewer rail parts upright: lab-touch-darlington's
+      // LED columns, stage 12c)
+      if (cf < cw || (cf === cw && stageReversals(f, chainIds) < stageReversals(won, chainIds) && uprightOf(f) >= uprightOf(won))) won = f;
     }
     if (won !== was) Object.defineProperty(won, '_prePipe', {value: was._prePipe ?? was._preFinal ?? was._layoutOpts, enumerable: false, configurable: true});
   }
@@ -6093,9 +6095,13 @@ function stageColumns(placeable, partNets, netPins, isSupplyLike, nTerms) {
     return seen;
   };
   const next = new Map(stages.map(s => [s.id, new Set()]));
+  // (an emitter straight into the next base is a Darlington pair, one
+  // compound stage people draw as a pair: lab-touch-darlington)
+  const emitter = /^(e|emitter|s|source)$/i;
   for (const a of stages) {
     const outs = pinsOf(a.id, STAGE_OUT);
-    const near = new Set(outs.flatMap(n => [...reach(n).keys()]));
+    const near = new Map();
+    for (const n of outs) for (const [m, k] of reach(n)) if (!(k === 0 && emitter.test(String((netPins.get(n) ?? []).find(t => t.part === a.id)?.terminal)))) near.set(m, k);
     for (const b of stages) if (b !== a && pinsOf(b.id, STAGE_IN).some(n => near.has(n))) next.get(a.id).add(b.id);
   }
   // distance back from the sinks (earphone, speaker, LED): of two chains
