@@ -450,6 +450,9 @@ function projectSchematicOnce(parts, nets, options = {}) {
   // options.noPipeline: no stage 12d pipeline candidate
   const pipeWas = pipelineOn;
   pipelineOn = !options.noPipeline;
+  // options.noStageChains: no stage 12e stage-chain candidate
+  const stageWas = stageChainsOn;
+  stageChainsOn = !options.noStageChains;
   // options.noBigVariants: no final-drawing variants on big sheets (11x-machines-2)
   const bigVarWas = bigVariants;
   bigVariants = !options.noBigVariants;
@@ -517,7 +520,7 @@ function projectSchematicOnce(parts, nets, options = {}) {
     // (a small sheet's ran inside projectChosen)
     if (best !== boxes) { const w = watchVariants(best, split.parts, split.nets); if (w !== best) best = restoreUnits(w, split.units); }
     return best;
-  } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; railChainsOn = chainsWas; pipelineOn = pipeWas; designatorOverride = desWas; bigVariants = bigVarWas; }
+  } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; railChainsOn = chainsWas; pipelineOn = pipeWas; stageChainsOn = stageWas; designatorOverride = desWas; bigVariants = bigVarWas; }
 }
 let railChainsOn = true;
 let designatorOverride = null;
@@ -665,8 +668,8 @@ function projectChosen(parts, nets, options) {
   // flow (flowReversals). Restricted to the flagged sheets.
   // (the pipeline tries are judged finished against the finished winner)
   const fin = finished ?? finalTries(best, parts, nets);
-  if (!pipelineOn || !(best._flags?.pipeline || layout._flags?.pipeline) || layoutCost(fin) === 0 && flowReversals(fin) === 0) return fin;
   let won = fin;
+  if (pipelineOn && (best._flags?.pipeline || layout._flags?.pipeline) && !(layoutCost(fin) === 0 && flowReversals(fin) === 0)) {
   const bank = best._flags?.bank || layout._flags?.bank;
   const pipeBase = {pipeline: true, pendant: true, multiPendant: true, ...(bank ? {bank: true} : {})};
   const pipeTries = [pipeBase, {...pipeBase, above: true}];
@@ -683,7 +686,32 @@ function projectChosen(parts, nets, options) {
   // (a mid sheet draws its units with the boxes' options: the options the
   // boxes had before the pipeline won stay a base for them, pc99)
   if (won !== fin) Object.defineProperty(won, '_prePipe', {value: fin._preFinal ?? fin._layoutOpts, enumerable: false, configurable: true});
+  }
+  // Stage 12e: a chain of transistor stages (flag `stageChain`, see
+  // stageColumns) drawn left to right in chain order, judged finished the
+  // same way; a tie wins with fewer stage pairs drawn out of chain order.
+  const chainIds = best._flags?.stageChainIds ?? layout._flags?.stageChainIds;
+  if (stageChainsOn && chainIds && stageReversals(won, chainIds) > 0) {
+    const was = won;
+    for (const o of [{stageChain: true, pendant: true, multiPendant: true}, {stageChain: true, upright: true, railChains: true}, {stageChain: true}]) {
+      const t = draw(o);
+      if (layoutCost(t) > layoutCost(won)) continue;
+      const f = finalTries(t, parts, nets);
+      const cf = layoutCost(f), cw = layoutCost(won);
+      if (watchOf(f) > watchOf(won) || unitsApart(f) > unitsApart(won) || textLabels(f) > textLabels(won)) continue;
+      if (cf < cw || (cf === cw && stageReversals(f, chainIds) < stageReversals(won, chainIds))) won = f;
+    }
+    if (won !== was) Object.defineProperty(won, '_prePipe', {value: was._prePipe ?? was._preFinal ?? was._layoutOpts, enumerable: false, configurable: true});
+  }
   return won;
+}
+let stageChainsOn = true;
+// Stage 12e: consecutive stages of the chain drawn right to left (12 px slack)
+function stageReversals(r, ids) {
+  const x = new Map(r.symbols.map(s => [s.id, s.x]));
+  let n = 0;
+  for (let i = 0; i + 1 < ids.length; i++) if (x.has(ids[i]) && x.has(ids[i + 1]) && x.get(ids[i + 1]) < x.get(ids[i]) - 12) n++;
+  return n;
 }
 let pipelineOn = true;
 // Stage 12d: signal pairs drawn against the flow. Distance from the flow
@@ -1623,7 +1651,7 @@ const PLACEMENT_ONLY = new Set([
   'above', 'noSource', 'noFace', 'noFlip', 'nearEdge', 'shapeNoFace', 'noFlow',
   'pendant', 'multiPendant', 'stagger', 'bank', 'growShift', 'pairFirst',
   'noDivider', 'selfGroup', 'noSelfPair', 'shuntSwap', 'stackSide', 'upright',
-  'idioms', 'idiomCluster', 'railChains', 'pipeline',
+  'idioms', 'idiomCluster', 'railChains', 'pipeline', 'stageChain',
 ]);
 // Bound both the number of retained drawings and the total size of
 // their keys. Small sheets do not pay to serialize every candidate.
@@ -2118,9 +2146,13 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   const pipeShunt = new Map(); // shunt -> its driver's terminal on its net
   {
     const placeable = electrical.filter(p => !PORT_KINDS.has(p.kind));
-    const layers = pipelineLayers(placeable, partNets, netPins, isSupplyLike, (p) => connectedTerms(p).length);
-    if (layers) flags.pipeline = true;
-    if (layers && opts.pipeline) {
+    const nT = (p) => connectedTerms(p).length;
+    // stage 12e: a chain of transistor stages lays its columns the same way
+    const chain = !opts.pipeline ? stageColumns(placeable, partNets, netPins, isSupplyLike, nT) : null;
+    if (chain) { flags.stageChain = true; flags.stageChainIds = chain.chain; }
+    const layers = opts.stageChain ? chain : pipelineLayers(placeable, partNets, netPins, isSupplyLike, nT);
+    if (layers && !opts.stageChain) flags.pipeline = true;
+    if (layers && (opts.pipeline || opts.stageChain)) {
       piped = true;
       for (const [id, q] of layers.driver) {
         const n = [...(partNets.get(id) ?? [])].find(x => !isSupplyLike(x));
@@ -2150,7 +2182,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
         const back = reach.findIndex(r => r !== null && r < 0);
         const fwd = reach.findIndex(r => r !== null && r > 0);
         const sides = ts.map(sideOf);
-        if ((back >= 0 && sides[back] === 'right') || (back < 0 && fwd >= 0 && sides[fwd] === 'left')) flipped.add(p.id);
+        // (stage 12e: a part across one stage, a feedback resistor from
+        // collector to base, has its base lead left as the stage reads)
+        const stagePin = (name, re) => (netPins.get(findPinNet(nets, p.id, name)) ?? []).some(t => STAGE_KINDS.has(partById.get(t.part)?.kind) && re.test(String(t.terminal)));
+        const inLead = opts.stageChain && back < 0 && fwd < 0 ? ts.findIndex((name, i) => stagePin(name, STAGE_IN) && !stagePin(ts[1 - i], STAGE_IN) && stagePin(ts[1 - i], STAGE_OUT)) : -1;
+        if ((back >= 0 && sides[back] === 'right') || (back < 0 && fwd >= 0 && sides[fwd] === 'left') || (inLead >= 0 && sides[inLead] === 'right')) flipped.add(p.id);
       }
       layoutCol.clear(); yOf.clear();
       for (const c of [...byCol.keys()].sort((a, b) => a - b)) {
@@ -6016,6 +6052,109 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   }
   Object.defineProperty(out, '_flags', {value: Object.assign(flags, routedFlags), enumerable: false});
   return out;
+}
+
+// Stage 12e, stage chains (`stageChain`, a candidate): discrete amplifier
+// stages in series (lab-motorboat: Q1 -C2- Q2 -C3- Q3 -LS1) are drawn left
+// to right in chain order, as people draw them. A stage is a transistor;
+// stage A feeds stage B where A's collector / emitter / drain / source net
+// reaches B's base / gate directly or through at most two two-lead parts in
+// series. The chain is the longest path through that graph (a cycle, an
+// astable's cross-coupling, is cut where it closes). Columns: the supply
+// section (parts no stage reaches without passing a source or switch)
+// first, then per stage its own column (bias and load parts that touch only
+// it) and a column between stages for the coupling parts touching both.
+// Other parts take the column of the nearest placed part on a signal net.
+// Returns null without a chain of STAGE_CHAIN_MIN stages.
+const STAGE_KINDS = new Set(['npn', 'pnp', 'nmos', 'pmos', 'tip120']);
+const STAGE_IN = /^(b|base|g|gate)$/i;
+const STAGE_OUT = /^(c|collector|e|emitter|d|drain|s|source)$/i;
+const STAGE_CHAIN_MIN = 2;
+const STAGE_LINK_PARTS = 2;
+function stageColumns(placeable, partNets, netPins, isSupplyLike, nTerms) {
+  const byId = new Map(placeable.map(p => [p.id, p]));
+  const stages = placeable.filter(p => STAGE_KINDS.has(p.kind));
+  if (stages.length < STAGE_CHAIN_MIN) return null;
+  const pinsOf = (id, re) => [...(partNets.get(id) ?? [])].filter(n => !isSupplyLike(n) &&
+    (netPins.get(n) ?? []).some(t => t.part === id && re.test(String(t.terminal))));
+  const twoLead = (id) => { const p = byId.get(id); return p && !STAGE_KINDS.has(p.kind) && !FLOW_SOURCES.has(p.kind) && nTerms(p) === 2; };
+  // nets reachable from a net through up to STAGE_LINK_PARTS series parts
+  const reach = (start) => {
+    const seen = new Map([[start, 0]]);
+    const q = [start];
+    while (q.length) {
+      const n = q.shift();
+      if (seen.get(n) >= STAGE_LINK_PARTS) continue;
+      for (const t of netPins.get(n) ?? []) {
+        if (!twoLead(t.part)) continue;
+        for (const m of partNets.get(t.part) ?? []) if (m !== n && !isSupplyLike(m) && !seen.has(m)) { seen.set(m, seen.get(n) + 1); q.push(m); }
+      }
+    }
+    return seen;
+  };
+  const next = new Map(stages.map(s => [s.id, new Set()]));
+  for (const a of stages) {
+    const outs = pinsOf(a.id, STAGE_OUT);
+    const near = new Set(outs.flatMap(n => [...reach(n).keys()]));
+    for (const b of stages) if (b !== a && pinsOf(b.id, STAGE_IN).some(n => near.has(n))) next.get(a.id).add(b.id);
+  }
+  // distance back from the sinks (earphone, speaker, LED): of two chains
+  // of one length the one that ends nearer a sink runs forward (a feedback
+  // path closes the chain into a ring; lab-noise-drum read Q3 Q1 Q2)
+  const back = new Map();
+  const bq = placeable.filter(p => OUTPUT_KINDS.has(p.kind) || p.kind === 'earphone' || p.kind === 'speaker').map(p => p.id);
+  for (const id of bq) back.set(id, 0);
+  while (bq.length) {
+    const id = bq.shift();
+    for (const n of partNets.get(id) ?? []) if (!isSupplyLike(n)) for (const t of netPins.get(n) ?? []) {
+      if (back.has(t.part) || !byId.has(t.part) || FLOW_SOURCES.has(byId.get(t.part).kind)) continue;
+      back.set(t.part, back.get(id) + 1); bq.push(t.part);
+    }
+  }
+  const lean = (path) => (back.get(path[0]) ?? 99) - (back.get(path.at(-1)) ?? 99);
+  // longest simple path (stages are few: a search is cheap)
+  let best = [];
+  const walk = (path) => {
+    if (path.length > best.length || (path.length === best.length && (lean(path) > lean(best) || (lean(path) === lean(best) && path.join() < best.join())))) best = [...path];
+    if (path.length > 8) return;
+    for (const n of [...next.get(path.at(-1))].sort()) if (!path.includes(n)) { path.push(n); walk(path); path.pop(); }
+  };
+  for (const s of stages) walk([s.id]);
+  if (best.length < STAGE_CHAIN_MIN) return null;
+  const col = new Map(best.map((id, i) => [id, 2 * i + 2]));
+  // parts touching the stages' own nets
+  const stageOfNet = new Map();
+  for (const id of best) for (const n of partNets.get(id) ?? []) if (!isSupplyLike(n)) {
+    if (!stageOfNet.has(n)) stageOfNet.set(n, new Set());
+    stageOfNet.get(n).add(col.get(id));
+  }
+  for (const p of placeable) {
+    if (col.has(p.id) || FLOW_SOURCES.has(p.kind)) continue;
+    const cs = new Set([...(partNets.get(p.id) ?? [])].flatMap(n => [...(stageOfNet.get(n) ?? [])]));
+    if (!cs.size) continue;
+    const lo = Math.min(...cs), hi = Math.max(...cs);
+    col.set(p.id, hi > lo ? lo + 1 : lo);
+  }
+  // the rest by signal nets, not through a source or switch
+  const q = [...col.keys()];
+  while (q.length) {
+    const id = q.shift();
+    for (const n of partNets.get(id) ?? []) {
+      if (isSupplyLike(n)) continue;
+      for (const t of netPins.get(n) ?? []) {
+        const p = byId.get(t.part);
+        if (!p || col.has(p.id) || FLOW_SOURCES.has(p.kind) || STAGE_KINDS.has(p.kind)) continue;
+        col.set(p.id, col.get(id)); q.push(p.id);
+      }
+    }
+  }
+  // the supply section (sources, switches, what hangs off them) first
+  for (const p of placeable) if (!col.has(p.id)) col.set(p.id, 0);
+  const used = [...new Set(col.values())].sort((a, b) => a - b);
+  const layers = new Map([...col].map(([id, c]) => [id, used.indexOf(c)]));
+  layers.driver = new Map();
+  layers.chain = best;
+  return layers;
 }
 
 // Stage 12d, pipeline columns (`pipeline`, a candidate): a sheet that reads
