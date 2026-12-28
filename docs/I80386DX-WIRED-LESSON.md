@@ -247,8 +247,14 @@ address pipelining, ISA DMA and LOCK#. The BS16# experiment has its own
 ## Exchange a frame with a local peer
 
 In the standalone editor open `?lesson=386dx-pc&network=1` or
-`?lesson=386dx-vga&network=1`. Expand **NE2000**, insert the network demo
-and press **Run**. The guest programs the card at 300h, sends a frame and
+`?lesson=386dx-vga&network=1`. With no disk images selected, press **Run**.
+The wired Ethernet card selects the network demo automatically.
+An inserted diskette or hard disk keeps its normal boot priority. Expand
+**NE2000** to choose the network demo explicitly or switch to **VGA color
+bars** on a VGA PC. Stop before changing demo disks. Ejecting the diskette
+restores the automatic demo when no hard disk image is installed.
+
+The guest programs the card at 300h, sends a frame and
 reads the reply from its receive ring. POST 6Eh indicates success. The
 panel retains the last 16 frame headers and short payload previews. The
 peer uses experimental Ethernet type 88B5h and stays inside the simulator.
