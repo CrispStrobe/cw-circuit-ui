@@ -1224,3 +1224,45 @@ test('stage 12c: a rail chain stands as one column over the pin it feeds', async
   const o1 = off.symbols.find(s => s.id === 'r1'), o2 = off.symbols.find(s => s.id === 'd1');
   assert.ok(o1.x !== o2.x || !o1.rot || !o2.rot, 'noRailChains leaves the chain to the other stages');
 });
+
+test('stage 12d: a pipeline sheet is drawn in stage columns', async () => {
+  const { scoreSchematic, DEFECT_KEYS } = await import('../src/model/schematic-score.js');
+  // two switches with pull-downs | an XOR | an adder | a compare chip | its
+  // LED (pc114-alu-flags in small): the adder touches the switches too, but
+  // it drives the compare chip, so it stands a stage further
+  const t = (part, terminal) => ({part, terminal});
+  const parts = [{id: 'v', kind: 'vcc', terminals: ['vcc']}, {id: 'g', kind: 'gnd', terminals: ['gnd']},
+    {id: 'sa', kind: 'switch', terminals: ['a', 'b']}, {id: 'sb', kind: 'switch', terminals: ['a', 'b']},
+    {id: 'ra', kind: 'resistor', terminals: ['a', 'b']}, {id: 'rb', kind: 'resistor', terminals: ['a', 'b']},
+    {id: 'x', kind: '74hc86', terminals: ['1a', '1b', '1y', 'vcc', 'gnd']},
+    {id: 'add', kind: '74hc283', terminals: ['a0', 'b0', 's0', 'vcc', 'gnd']},
+    {id: 'cmp', kind: '74hc688', terminals: ['p0', 'q0', 'pqb', 'vcc', 'gnd']},
+    {id: 'led', kind: 'led', terminals: ['anode', 'cathode']}, {id: 'rl', kind: 'resistor', terminals: ['a', 'b']}];
+  const nets = [
+    {id: 'vcc', terminals: [t('v', 'vcc'), t('sa', 'a'), t('sb', 'a'), t('x', 'vcc'), t('add', 'vcc'), t('cmp', 'vcc'), t('rl', 'a')]},
+    {id: 'gnd', terminals: [t('g', 'gnd'), t('ra', 'b'), t('rb', 'b'), t('x', 'gnd'), t('add', 'gnd'), t('cmp', 'gnd'), t('cmp', 'q0')]},
+    {id: 'A', terminals: [t('sa', 'b'), t('ra', 'a'), t('add', 'a0')]},
+    {id: 'B', terminals: [t('sb', 'b'), t('rb', 'a'), t('x', '1a')]},
+    {id: 'M', terminals: [t('sa', 'b'), t('x', '1b')]},
+    {id: 'Y', terminals: [t('x', '1y'), t('add', 'b0')]},
+    {id: 'S', terminals: [t('add', 's0'), t('cmp', 'p0')]},
+    {id: 'Z', terminals: [t('cmp', 'pqb'), t('led', 'cathode')]},
+    {id: 'L', terminals: [t('led', 'anode'), t('rl', 'b')]}];
+  // (A and M are one net: sa.b feeds the adder and the XOR)
+  nets[2].terminals.push(...nets[4].terminals.slice(1)); nets.splice(4, 1);
+  const p = projectSchematic(parts, nets, {noCache: true, noUnits: true, layout: {pipeline: true, multiPendant: true}});
+  assert.ok(p._flags?.pipeline, 'the sheet is flagged a pipeline');
+  const x = (id) => p.symbols.find(s => s.id === id).x;
+  assert.ok(x('sa') < x('x') && x('sb') < x('x'), 'the switches first');
+  assert.ok(x('x') < x('add'), 'the XOR before the adder it feeds');
+  assert.ok(x('add') < x('cmp'), 'the adder before the compare chip');
+  assert.ok(x('cmp') < x('led'), 'the LED last');
+  const led = p.symbols.find(s => s.id === 'led');
+  const pin = (name) => led.pins.find(q => q.name === name);
+  assert.ok(pin('cathode').x < pin('anode').x, 'the LED turns its cathode toward the compare chip');
+  const cost = (r) => { const m = scoreSchematic(r); return DEFECT_KEYS.reduce((a, k) => a + m[k], 0); };
+  assert.equal(cost(p), 0, 'the columns draw clean');
+  // without the option the sheet keeps its hub drawing
+  const h = projectSchematic(parts, nets, {noCache: true, noUnits: true, layout: {multiPendant: true}});
+  assert.ok(h._flags?.pipeline && !h._layoutOpts?.pipeline, 'the flag alone moves nothing');
+});

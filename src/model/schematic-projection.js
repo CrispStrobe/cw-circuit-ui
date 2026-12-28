@@ -657,8 +657,12 @@ function projectChosen(parts, nets, options) {
   if (!pipelineOn || !(best._flags?.pipeline || layout._flags?.pipeline) || layoutCost(fin) === 0 && flowReversals(fin) === 0) return fin;
   let won = fin;
   const bank = best._flags?.bank || layout._flags?.bank;
-  for (const o of [{pipeline: true, multiPendant: true, ...(bank ? {bank: true} : {})}, {pipeline: true}]) {
+  const pipeBase = {pipeline: true, pendant: true, multiPendant: true, ...(bank ? {bank: true} : {})};
+  const pipeTries = [pipeBase, {...pipeBase, above: true}];
+  for (const o of pipeTries) {
     const t = draw(o);
+    // (pendants stepped out along their row where one found its spot taken)
+    if (o === pipeBase && t._flags?.staggerable) pipeTries.push({...pipeBase, stagger: true});
     if (layoutCost(t) > layoutCost(won)) continue;
     const f = finalTries(t, parts, nets);
     const cf = layoutCost(f), cw = layoutCost(won);
