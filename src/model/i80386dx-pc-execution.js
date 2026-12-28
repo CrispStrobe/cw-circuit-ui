@@ -14,7 +14,7 @@ const SILENCE_PHASES = 50 * PHASES_PER_MS;
 /** Run the drawn PC in real time until it halts for good, faults or is stopped. */
 export function startI80386DXPC(document, createBoard, publish, {
   schedule = callback => setTimeout(callback, FRAME_MS), cancel = clearTimeout, now = () => performance.now(),
-  createCircuitBoard, diskette, hardDisk, onPicture, onTone, printer, onPrint, onNetwork, workNow, clocked = false, startPaused = false
+  createCircuitBoard, diskette, hardDisk, onPicture, onTone, printer, onPrint, onNetwork, networkConnected = true, workNow, clocked = false, startPaused = false
 } = {}) {
   let runner;
   let link;
@@ -93,13 +93,14 @@ export function startI80386DXPC(document, createBoard, publish, {
     runner = createI80386DXLessonRunner(document, createBoard, {netBackend: 'compiled', createCircuitBoard, diskette, hardDisk, onSpeaker});
     runner.stepPhase({reset: true});
     if (printer && !runner.setPrinter?.(printer)) throw new Error('The wired PC has no LPT1 printer.');
-    if (onNetwork && runner.networkCard) link = connectWired386DXNetwork(runner.networkCard, onNetwork);
+    if (runner.networkCard) link = connectWired386DXNetwork(runner.networkCard, onNetwork, networkConnected);
     last = now();
     clock.start(startPaused);
   } catch (error) {
     clock.fail(error);
   }
   stop.setPrinter = settings => stop.isActive() && (runner.setPrinter?.(settings) ?? false);
+  stop.setNetworkConnected = value => stop.isActive() && (link?.setConnected(value) ?? false);
   stop.sendNetworkTestFrame = () => stop.isActive() && (link?.sendTestFrame() ?? false);
   /** Scan codes of one key; false if the PC is off or does not keep up. It always gets a release. */
   stop.sendKey = (codes, repeated = false) => {

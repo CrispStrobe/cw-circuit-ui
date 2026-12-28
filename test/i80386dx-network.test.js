@@ -64,3 +64,65 @@ test('the drawn PC boots the network diskette and reads the peer reply through i
   assert.equal(session.display.sendNetworkTestFrame(), false);
   unsubscribe();
 });
+
+test('headless PC connects its NE2000 without a viewer and drops the link on stop', () => {
+  const received = [];
+  const card = {deliver: frame => received.push(frame)};
+  const pc = {stepPhase() {}, snapshot: () => ({cpu: {}, phases: 1}), networkCard: card};
+  const doc = {vcc: 5, parts: [{kind: 'i80386dx_pga', params: {wired386dx: WIRED_386DX_PC}}], wires: []};
+  const stop = startI80386DXPC(doc, createBoard, () => {}, {
+    startPaused: true, diskette: new Uint8Array(1474560), createCircuitBoard: () => ({board: pc})
+  });
+  assert.equal(stop.isActive(), true);
+  const transmit = () => card.link?.send(Uint8Array.of(2, 0, 0, 139, 134, 2, 2, 0, 0, 139, 134, 1, 136, 181, 1), card);
+  transmit();
+  assert.equal(received[0][14], 2);
+  assert.equal(stop.setNetworkConnected(false), true);
+  assert.equal(card.link, null);
+  transmit();
+  assert.equal(received.length, 1);
+  assert.equal(stop.setNetworkConnected(true), true);
+  transmit();
+  assert.equal(received.length, 2);
+  stop();
+  assert.equal(card.link, null);
+  assert.equal(stop.setNetworkConnected(true), false);
+});
+
+test('Controller keeps cable selection across run and remount and blocks disconnected test frames', () => {
+  const session = createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), null, false, true);
+  const {display} = session;
+  assert.equal(display.setNetworkConnected(false), true);
+  const options = session.networkOptions();
+  assert.equal(options.networkConnected, false);
+  const card = {deliver() {}, inspect: () => ({mac: [2, 0, 0, 139, 134, 1], running: true})};
+  const link = connectWired386DXNetwork(card, options.onNetwork, options.networkConnected);
+  session.stop = {isActive: () => true, setNetworkConnected: link.setConnected, sendNetworkTestFrame: link.sendTestFrame};
+  link.update(true);
+  let snapshot, cable;
+  const off = display.onNetwork((state, value) => { snapshot = state; cable = value; });
+  assert.equal(cable, false);
+  assert.equal(display.sendNetworkTestFrame(), false);
+  assert.equal(display.setNetworkConnected(true), true);
+  assert.equal(cable, true);
+  assert.equal(display.sendNetworkTestFrame(), true);
+  assert.equal(snapshot.total, 1);
+  assert.equal(display.setNetworkConnected(false), true);
+  assert.equal(snapshot.connected, false);
+  assert.equal(display.sendNetworkTestFrame(), false);
+  assert.equal(snapshot.total, 1);
+  link.close();
+  off();
+  assert.equal(session.networkOptions().networkConnected, false);
+  session.stop = null;
+  let remounted;
+  const detach = display.onNetwork((state, value) => { remounted = {state, value}; });
+  assert.equal(remounted.value, false);
+  assert.equal(remounted.state.active, false);
+  assert.equal(display.setNetworkConnected(true), true);
+  assert.equal(remounted.value, true);
+  assert.equal(remounted.state.total, 1);
+  assert.equal(session.networkOptions().networkConnected, true);
+  detach();
+  assert.equal(createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), null).display.setNetworkConnected, undefined);
+});

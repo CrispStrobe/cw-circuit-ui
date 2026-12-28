@@ -52,6 +52,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   const networkViewers = new Set();
   let lastPicture = null;
   let lastNetwork = null;
+  let connected = true;
   function insertDemo(name, create) {
     if (ownsDrives()) return false;
     const demos = deviceDemos.get(diskettes) ?? new Map();
@@ -65,6 +66,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   }
   const current = {
     stop: null,
+    networkOptions: () => pc && hasNetwork ? {networkConnected: connected, onNetwork: current.publishNetwork} : {},
     printerOptions: printer ? () => ({printer: printer.settings(), onPrint: printer.append}) : () => ({}),
     keepDisks() {
       keepDiskette();
@@ -77,7 +79,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     },
     publishNetwork(network) {
       lastNetwork = network;
-      for (const viewer of networkViewers) viewer(network);
+      for (const viewer of networkViewers) viewer(network, connected);
     }
   };
   current.terminal = com1 ? {
@@ -107,8 +109,22 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     ...(pc && hasNetwork && {
       onNetwork(viewer) {
         networkViewers.add(viewer);
-        viewer(lastNetwork);
+        viewer(lastNetwork, connected);
         return () => networkViewers.delete(viewer);
+      },
+      setNetworkConnected(value) {
+        if (typeof value !== 'boolean') return false;
+        if (value === connected) return true;
+        const previous = connected;
+        connected = value;
+        if (current.stop?.isActive()) {
+          if (current.stop.setNetworkConnected(value)) return true;
+          connected = previous;
+          return false;
+        }
+        // Keep the last run's packet trace while changing the next boot.
+        current.publishNetwork(lastNetwork);
+        return true;
       },
       insertNetworkDemo: () => insertDemo('NE2000.img', createNetworkDiskette),
       sendNetworkTestFrame: () => current.stop?.sendNetworkTestFrame?.() ?? false
