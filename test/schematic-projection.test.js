@@ -1266,3 +1266,36 @@ test('stage 12d: a pipeline sheet is drawn in stage columns', async () => {
   const h = projectSchematic(parts, nets, {noCache: true, noUnits: true, layout: {multiPendant: true}});
   assert.ok(h._flags?.pipeline && !h._layoutOpts?.pipeline, 'the flag alone moves nothing');
 });
+
+test('stage 12e: transistor stages in series stand left to right in chain order', async () => {
+  const { scoreSchematic, DEFECT_KEYS } = await import('../src/model/schematic-score.js');
+  // three common-emitter stages (lab-motorboat's shape): a collector
+  // resistor to VCC, a collector-base bias resistor, a coupling cap to the
+  // next base; the last drives a speaker. Ids out of chain order on purpose.
+  const t = (part, terminal) => ({part, terminal});
+  const ids = ['qz', 'qa', 'qm']; // chain order: qz -> qa -> qm
+  const parts = [{id: 'v', kind: 'vcc', terminals: ['vcc']}, {id: 'g', kind: 'gnd', terminals: ['gnd']},
+    {id: 'ls', kind: 'speaker', terminals: ['a', 'b']}];
+  const nets = [{id: 'vcc', terminals: [t('v', 'vcc'), t('ls', 'a')]}, {id: 'gnd', terminals: [t('g', 'gnd')]}];
+  ids.forEach((q, i) => {
+    parts.push({id: q, kind: 'npn', terminals: ['base', 'collector', 'emitter']},
+      {id: `rb${i}`, kind: 'resistor', terminals: ['a', 'b']});
+    if (i < 2) parts.push({id: `rc${i}`, kind: 'resistor', terminals: ['a', 'b']}, {id: `c${i}`, kind: 'capacitor', terminals: ['a', 'b']});
+    nets[0].terminals.push(...(i < 2 ? [t(`rc${i}`, 'a')] : []));
+    nets[1].terminals.push(t(q, 'emitter'));
+    nets.push({id: `b${i}`, terminals: [t(q, 'base'), t(`rb${i}`, 'a'), ...(i > 0 ? [t(`c${i - 1}`, 'b')] : [])]});
+    nets.push({id: `k${i}`, terminals: [t(q, 'collector'), t(`rb${i}`, 'b'), ...(i < 2 ? [t(`rc${i}`, 'b'), t(`c${i}`, 'a')] : [t('ls', 'b')])]});
+  });
+  const p = projectSchematic(parts, nets, {noCache: true, layout: {stageChain: true}});
+  assert.deepEqual(p._flags?.stageChainIds, ids, 'the chain is found in signal order');
+  const x = (id) => p.symbols.find(s => s.id === id).x;
+  assert.ok(x('qz') < x('c0') && x('c0') < x('qa') && x('qa') < x('c1') && x('c1') < x('qm'), 'stages and coupling caps left to right');
+  const rb = p.symbols.find(s => s.id === 'rb1');
+  const pin = (name) => rb.pins.find(q => q.name === name);
+  assert.ok(pin('a').x < pin('b').x, 'the bias resistor has its base lead left');
+  for (const s of p.symbols) assert.ok(Number.isInteger(s.x) && Number.isInteger(s.y), `${s.id} on whole coordinates`);
+  const cost = (r) => { const m = scoreSchematic(r); return DEFECT_KEYS.reduce((a, k) => a + m[k], 0); };
+  const full = projectSchematic(parts, nets, {noCache: true});
+  const off = projectSchematic(parts, nets, {noCache: true, noStageChains: true});
+  assert.ok(cost(full) <= cost(off), `the candidate costs no defect (${cost(full)} vs ${cost(off)})`);
+});
