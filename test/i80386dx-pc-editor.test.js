@@ -666,3 +666,94 @@ test('paused wired PC hands a stalled key and both click edges to the same board
   assert.equal(run.stop.sendKey(pcScanCodes('ControlRight', true)), false);
   assert.equal(run.stop.moveMouse({buttons: 1}), false);
 });
+
+test('drive changes preserve guest writes across wiring edits and restore automatic boot', () => {
+  for (const network of [false, true]) {
+    const drive = {current: {name: null, image: null}};
+    const box = createDisketteBox();
+    const wire = () => createWired386DXSession(WIRED_386DX_VGA_PC, box, drive, false, network);
+    const session = wire();
+    const image = new Uint8Array(516096);
+    const edited = image.slice();
+    edited[301] = 9;
+    const {display} = session;
+    assert.equal(display.restoreHardDisk(), false);
+    assert.ok(display.installHardDisk(image, 'work.img'));
+    session.stop = {hardDiskRevision: () => 1, exportHardDisk: () => edited};
+    assert.ok(display.ejectHardDisk());
+    assert.equal(session.stop, null);
+    assert.equal(display.disks()[network ? 'networkDemo' : 'demo'], true);
+    assert.ok(display.exportHardDisk() === null);
+    const rebuilt = wire().display;
+    assert.equal(rebuilt.disks().previousHardDisk, 'work.img');
+    assert.ok(rebuilt.restoreHardDisk());
+    assert.equal(rebuilt.disks().previousHardDisk, null);
+    assert.equal(rebuilt.exportHardDisk(), edited);
+    assert.equal(rebuilt.disks()[network ? 'networkDemo' : 'demo'], false);
+  }
+});
+
+test('drive changes swap without copying and never silently overwrite the detached disk', () => {
+  const first = new Uint8Array(516096);
+  const second = first.slice();
+  const drive = {current: {image: first, name: 'one.img'}};
+  const session = createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), drive);
+  const {display} = session;
+  assert.ok(display.installHardDisk(second, 'two.img'));
+  session.stop = {isActive: () => true, isRunning: () => false};
+  assert.equal(display.restoreHardDisk(), false);
+  assert.equal(display.ejectHardDisk(), false);
+  session.stop = null;
+  assert.equal(display.ejectHardDisk(), false);
+  assert.equal(display.installHardDisk(second.slice(), 'three.img'), false);
+  assert.equal(display.exportHardDisk(), second);
+  assert.ok(display.restoreHardDisk());
+  assert.equal(display.exportHardDisk(), first);
+  assert.equal(display.disks().previousHardDisk, 'two.img');
+  assert.ok(display.exportPreviousHardDisk() === second);
+  assert.ok(display.forgetPreviousHardDisk());
+  assert.ok(display.exportPreviousHardDisk() === null);
+  assert.equal(display.restoreHardDisk(), false);
+  assert.ok(display.ejectHardDisk());
+  assert.ok(display.installHardDisk(second, 'two.img'));
+  assert.equal(display.disks().previousHardDisk, 'one.img');
+});
+
+test('drive changes refuse a failed dirty snapshot and retry without exporting stale bytes', () => {
+  const drive = {current: {image: null, name: null}};
+  const session = createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), drive);
+  const image = new Uint8Array(516096);
+  const {display} = session;
+  assert.ok(display.installHardDisk(image, 'old.img'));
+  const stopped = {hardDiskRevision: () => 2, exportHardDisk: () => null};
+  session.stop = stopped;
+  assert.ok(display.exportHardDisk() === null);
+  assert.equal(display.installHardDisk(image.slice(), 'new.img'), false);
+  assert.equal(display.ejectHardDisk(), false);
+  assert.equal(display.ejectDiskette(), false);
+  assert.equal(session.stop, stopped);
+  const edited = image.slice();
+  edited[50] = 1;
+  stopped.exportHardDisk = () => edited;
+  assert.ok(display.installHardDisk(image, 'new.img'));
+  assert.ok(display.restoreHardDisk());
+  assert.equal(display.exportHardDisk(), edited);
+});
+
+test('drive changes retain even zero-filled guest writes with a revision and isolate editors', () => {
+  const box = createDisketteBox();
+  const drive = {current: {image: null, name: null}};
+  const session = createWired386DXSession(WIRED_386DX_VGA_PC, box, drive);
+  const {display} = session;
+  assert.ok(display.insertDiskette(diskette(0x41), 'boot.img'));
+  const blank = new Uint8Array(516096);
+  session.stop = {hardDiskRevision: () => 1, exportHardDisk: () => blank};
+  assert.ok(display.ejectDiskette());
+  assert.equal(display.disks().hasHardDiskImage, true);
+  assert.ok(display.ejectHardDisk());
+  assert.equal(display.disks().previousHardDisk, 'hard-disk.img');
+  const other = createWired386DXSession(WIRED_386DX_VGA_PC, box, {current: {image: null, name: null}});
+  assert.equal(other.display.restoreHardDisk(), false);
+  assert.ok(display.restoreHardDisk());
+  assert.ok(display.exportHardDisk() === blank);
+});

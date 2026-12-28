@@ -6,6 +6,8 @@ import {
 
 // Only reuse media created by us, including after a wiring edit.
 const deviceDemos = new WeakMap();
+// Keep one detached image per editor across wiring changes, never a stack of large images.
+const previousDisks = new WeakMap();
 
 // Drives belong to the editor. Its run, listeners and last frame belong to the wiring.
 export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter = false, hasNetwork = false) {
@@ -33,9 +35,9 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     const tracked = Number.isSafeInteger(revision) && revision >= 0;
     if (tracked && (revision === 0 || savedRevisions.get(run) === revision)) return;
     const image = run?.exportHardDisk?.();
-    if (!image) return;
+    if (!image) return !tracked;
     if (tracked) savedRevisions.set(run, revision);
-    if ((vga || hasNetwork) && !hardDisk.current.image) {
+    if (!tracked && (vga || hasNetwork) && !hardDisk.current.image) {
       // A diskette can partition the blank drive. Retain even a single
       // write, but ejecting a read-only demo must restore the default boot.
       let i = 0;
@@ -51,12 +53,25 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     if (ownsDrives()) {
       if (!current.stop.changeDiskette(image)) return false;
     } else {
-      keepHardDisk();
+      if (keepHardDisk() === false) return false;
       current.stop = null;
     }
     take();
     return true;
   };
+  function changeHardDisk(next, restoring = false) {
+    if (ownsDrives() || !current.keepDisks()) return false;
+    const mounted = hardDisk.current;
+    if (mounted.image) {
+      if (!restoring && previousDisks.has(hardDisk)) return false;
+      previousDisks.set(hardDisk, mounted);
+    } else if (restoring) {
+      previousDisks.delete(hardDisk);
+    } else if (!next.image) return false;
+    hardDisk.current = next;
+    current.stop = null;
+    return true;
+  }
   const listeners = new Set();
   const viewers = new Set();
   const networkViewers = new Set();
@@ -80,7 +95,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     printerOptions: printer ? () => ({printer: printer.settings(), onPrint: printer.append}) : () => ({}),
     keepDisks() {
       keepDiskette();
-      keepHardDisk();
+      return keepHardDisk() !== false;
     },
     publishSerial(byte) { for (const listener of listeners) listener(byte); },
     publishPicture(picture) {
@@ -145,11 +160,15 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       moveMouse: motion => current.stop?.moveMouse?.(motion) ?? false,
       disks: () => ({
         diskettes: diskettes.names, diskette: diskettes.inserted, hardDisk: hardDisk?.current.name ?? null,
+        ...(hardDisk && {
+          hasHardDiskImage: Boolean(hardDisk.current.image),
+          previousHardDisk: previousDisks.has(hardDisk) ? previousDisks.get(hardDisk).name ?? 'hard-disk.img' : null
+        }),
         demo: defaultBoot() === 'color', networkDemo: defaultBoot() === 'network'
       }),
       ejectDiskette() {
         if (ownsDrives()) return false;
-        current.keepDisks();
+        if (!current.keepDisks()) return false;
         current.stop = null;
         diskettes.eject();
         return true;
@@ -164,16 +183,20 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     }),
     ...(pc && hardDisk && {
       // A hard disk stays in the PC until it is off.
+      hardDiskBusy: () => Boolean(ownsDrives()),
+      exportPreviousHardDisk: () => previousDisks.get(hardDisk)?.image ?? null,
       installHardDisk(image, name) {
         hardDiskGeometry(image);
-        if (ownsDrives()) return false;
-        keepDiskette();
-        hardDisk.current = {name, image};
-        current.stop = null;
-        return true;
+        return changeHardDisk({name, image});
       },
+      ejectHardDisk: () => changeHardDisk({image: null, name: null}),
+      restoreHardDisk() {
+        const previous = previousDisks.get(hardDisk);
+        return Boolean(previous) && changeHardDisk(previous, true);
+      },
+      forgetPreviousHardDisk: () => previousDisks.delete(hardDisk),
       exportHardDisk() {
-        keepHardDisk();
+        if (keepHardDisk() === false) return null;
         return hardDisk.current.image;
       }
     })

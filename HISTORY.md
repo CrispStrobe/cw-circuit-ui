@@ -4,6 +4,12 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX hard disks (2026-12-28)
+
+The Controller can eject, restore, swap and download a previous drive across
+wiring edits. One detached image stays in memory until explicitly discarded.
+A failed snapshot of known guest writes blocks drive replacement until retry.
+
 ## Circuit Designer packaging (2026-12-28)
 
 [Host #3068](https://github.com/CrispStrobe/crispwright/pull/3068)
