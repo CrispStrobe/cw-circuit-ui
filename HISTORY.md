@@ -4,6 +4,16 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Schematic gallery and app reference drawings (2026-12-28)
+
+- #331 routes eleven broken pairs and two crossings across seven sheets.
+  The gallery ratchet holds every defect class at zero. The false-contact
+  tests use the astable's pre-rescue layout to keep a real crossing.
+- #333 connects the carry on the app's second seating of pc114-alu-flags.
+  The generated drawings in the reference comparison now score zero too.
+  All 239 schematic tests passed. The [ledger](docs/SCHEMATIC-READABILITY-PLAN.md)
+  records the checks, label changes and remaining latency.
+
 ## Wired 386DX screen input, 28 December 2026
 
 The Controller accepts Print Screen and Pause. It releases held keys
