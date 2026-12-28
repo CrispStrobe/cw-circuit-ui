@@ -1,4 +1,6 @@
 import './_setup.js';
+import {advanceWired386DX} from '../src/model/i80386dx-clock.js';
+
 import {
   createI80386DXCOM1EchoROM, createI80386DXMemoryBoard
 } from 'cw-board/experimental/i80386dx-memory-board.js';
@@ -378,4 +380,53 @@ test('executing batches uses the returned snapshot without rereading the entire 
   drain();
   assert.equal(last().postByte, 0x5a);
   assert.equal(snapshots, 1);
+});
+
+test('scheduled frames yield on time with one board snapshot', () => {
+  const calls = [];
+  let phases = 0, snapshots = 0, now = 0;
+  const runner = {
+    advancePhases(budget) {
+      calls.push(budget);
+      phases += budget;
+      now += 5;
+      return budget;
+    },
+    snapshot() {
+      snapshots++;
+      return {phases, cpu: {status: 'running'}};
+    },
+    runPhases() { assert.fail('an intermediate chunk must not take a snapshot'); }
+  };
+  const {state} = advanceWired386DX(runner, 0, 100000, () => now);
+  assert.deepEqual(calls, [1024, 512, 256]);
+  assert.equal(snapshots, 1);
+  assert.equal(state.phases, 1792);
+});
+
+test('scheduled frames stop after a short phase count and preserve older board paths', () => {
+  const halt = {phases: 62, cpu: {status: 'halted', eflags: 0}};
+  let calls = 0;
+  const runner = {
+    advancePhases(budget) {
+      assert.equal(budget, 1024);
+      calls++;
+      return 61;
+    },
+    runPhases(budget) {
+      assert.equal(budget, 8192);
+      return halt;
+    },
+    runUntilEvent(budget) {
+      return {budget, state: halt};
+    },
+    snapshot: () => halt
+  };
+  assert.equal(advanceWired386DX(runner, 0, 8192, () => 0).state, halt);
+  assert.equal(advanceWired386DX(runner, 0, 8192).state, halt);
+  assert.equal(advanceWired386DX(runner, 1, 8192, () => 0).budget, 1);
+  assert.equal(advanceWired386DX(runner, 0, 8192, () => 0, true).budget, 1024);
+  assert.equal(calls, 1);
+  const old = {runPhases: () => halt};
+  assert.equal(advanceWired386DX(old, 0, 8192, () => 0).state, halt);
 });

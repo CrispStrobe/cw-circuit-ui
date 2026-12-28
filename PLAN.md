@@ -25,7 +25,6 @@ start; move it to `HISTORY.md` when it lands.
   an unknown part (`generic_ic`).
 
 ## Lanes in progress
-- **WIRED-PC-FRAME** Inspect the wired 386DX board once per scheduled frame (perf/wired-386-frame-1228).
 
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
