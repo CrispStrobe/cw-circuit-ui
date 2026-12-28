@@ -207,7 +207,7 @@ const usage = () => {
   console.log('bwc — circuit workshop CLI\n'
     + '  bwc info    <file>\n'
     + '  bwc wired386 <lesson|drawing.json> [--save drawing.json] [--phases n] [--trace n] [--solver compiled|reference] [--mode wired|clocked]\n'
-    + '              [--serial text] [--diskette raw.img | --boot-asm boot.asm | --printer-demo | --printer-irq7 | --network-demo] [--hard-disk raw.img] [--ne2000] [--unplugged]\n'
+    + '              [--serial text] [--diskette raw.img | --boot-asm boot.asm | --printer-demo | --printer-irq7 | --network-demo] [--hard-disk raw.img] [--ne2000] [--unplugged] [--cable-at N[,N...]]\n'
     + '              [--keys KeyA,Enter,Escape] [--key-phase n] [--frame out.ppm] [--expect-post 0x5a] [--printer online|offline|empty] [--expect-print text]\n'
     + '              lessons: memory-v1, com1-echo-v1, timer-irq-v1, cga-rings-v1, pc-v1, pc-vga-v1\n'
     + '  bwc op      <file> [--kcl [--json]] [--derive-junctions]\n'
