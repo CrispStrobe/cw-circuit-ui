@@ -25,12 +25,14 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
-- **W386 disk retention** (Codex, 2026-12-28). Avoid redundant IDE image copies on Stop, save and wiring edits with a fallback for older engines.
+- **SCHEM-APP-PAIR** (Codex, 2026-12-28). Follow up #331 on the last
+  labelled pair in the app reference set. Compare the two breadboard
+  seatings of pc114-alu-flags. Preserve gallery scores, reference
+  sources, watches and electrical checks.
 
-- **W386 boot media** (Codex, 2026-12-28). Select the offline PC demo by wiring when no user media are present and expose the VGA disk in Controller.
-
-- **W386 cable timing** (Codex, 2026-12-28). Schedule and verify offline Ethernet cable changes by guest phase in the wired CLI.
-
+- **WIRED-PC-INPUT** (Codex, 2026-12-28). Wired 386DX keyboard,
+  pointer focus and capture, bounded input queues, focused tests and
+  lesson notes on fix/wired-386-input-1228.
 
 - **SCHEM-ZERO** (Codex, 2026-12-28). Route the remaining labelled
   pairs and crossings on seven sheets. Preserve electrical checks,
