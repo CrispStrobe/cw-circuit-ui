@@ -109,6 +109,10 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
 
 8. **Found on the contact sheet, scored 0 by every metric** (visual review
    of 8 random clean sheets, 2026-12-24):
+   - An upright LED drawn mirrored (stage 12c columns, 6b stood parts)
+     keeps its light arrows on one side and pointing into the body, so it
+     reads as a photodiode (panel sheet Avitech-Led, D2). The arrows must
+     point away from the body whatever the flip.
    - `earth` now has its glyph (11t), but on the ground net it also gets a
      GND port on its own lead. Dropping that port needs the three read-back
      checks (audit, rendered-netlist, electrical-correspondence) to count an
