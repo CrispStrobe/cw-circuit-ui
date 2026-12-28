@@ -177,7 +177,13 @@ function projectSchematicUncached(parts, nets, options = {}) {
     }
   }
   const r = projectFromBase(parts, nets, options, null);
-  if (nSymbols(parts) < MACHINE_MIN_SYMBOLS || layoutCost(r) === 0) return r;
+  if (size < MACHINE_MIN_SYMBOLS) {
+    if (size > CANDIDATE_MAX_SYMBOLS && !(options.noTerminalOrder ?? !!options.layout)) {
+      return retryTerminalOrder(r, parts, nets, options);
+    }
+    return r;
+  }
+  if (layoutCost(r) === 0) return r;
   let best = r;
   if (!options.layout && !options.noMachineAlts) {
     for (const alt of MACHINE_ALTS) {
@@ -312,6 +318,26 @@ function machineRowPlan(r, broken) {
   if (!finalPinSwaps.length && !patch.alignLastBundle) return null;
   if (r._flags?.forestStarved) patch.shortLegs = true;
   return patch;
+}
+
+// A breadboard net's ID can change when chips move to different holes
+// even if every connected terminal stays the same. Equal-cost tracks
+// go to the first net routed. Give a mid-size, unsplit package layout
+// with an open pair one more pass ordered by its actual terminals.
+function retryTerminalOrder(r, parts, nets, options) {
+  const o = r._layoutOpts;
+  if (!o?.machineSweep || o.terminalOrder || r.symbols.some(s => s.unit) || !layoutCost(r)) return r;
+  const before = scoreSchematic(r);
+  if (!before.brokenPairs) return r;
+  const a = projectFromBase(parts, nets, {...options, noUnits: true, layout: {...o, terminalOrder: true}}, null);
+  const after = scoreSchematic(a);
+  if (after.brokenPairs >= before.brokenPairs || DEFECT_KEYS.some(k => after[k] > before[k]) ||
+      WATCH_KEYS.some(k => after[k] > before[k])) return r;
+  // Rerouting the whole channel can trade which shared lines use
+  // labels. Require fewer labelled signals and fewer pieces in total.
+  const signals = p => p.netLabels.filter(l => !l.port).map(l => l.netId);
+  const old = signals(r), next = signals(a);
+  return next.length < old.length && new Set(next).size < new Set(old).size ? a : r;
 }
 
 // One extra routing attempt on the final machine winner. Keep a watch
@@ -3990,7 +4016,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
         top: sym.y + 19 - 6, bottom: sym.y + 19 + 2});
     }
   }
-  const netIds = [...netPins.keys()].sort();
+  const netIds = [...netPins.keys()];
+  if (opts.terminalOrder) {
+    const keys = new Map();
+    for (const [id, pins] of netPins) {
+      keys.set(id, pins.map(t => JSON.stringify([t.part, t.terminal])).sort().join(','));
+    }
+    netIds.sort((a, b) => keys.get(a) < keys.get(b) ? -1 : keys.get(a) > keys.get(b) ? 1 : 0);
+  } else netIds.sort();
   // First pass: pick each net's gap (between column g-1 and g).
   const routed = [];
   const gapUse = new Map(); // gap index → nets in it
