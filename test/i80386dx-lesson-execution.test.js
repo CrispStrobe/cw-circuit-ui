@@ -430,3 +430,35 @@ test('scheduled frames stop after a short phase count and preserve older board p
   const old = {runPhases: () => halt};
   assert.equal(advanceWired386DX(old, 0, 8192, () => 0).state, halt);
 });
+
+test('pasted UTF-8 reaches the same COM1 phase as individually sampled UART output', () => {
+  const bytes = new TextEncoder().encode('Grüße, wired DX\n');
+  const run = batched => {
+    const ticks = [], output = [];
+    let board;
+    const doc = createI80386DXLesson(createI80386DXMemoryBoard, {profile: WIRED_386DX_COM1});
+    const stop = startI80386DXLessonExecution(doc, options => {
+      board = createI80386DXMemoryBoard(options);
+      if (!batched) board.runWhileSerialQuiet = undefined;
+      return board;
+    }, () => {}, {
+      createEchoROM: createI80386DXCOM1EchoROM, workNow: () => 0,
+      onSerial: byte => output.push(byte), schedule: cb => ticks.push(cb), cancel() {}
+    });
+    let count = 0;
+    assert.ok(stop.sendSerialBytes(bytes));
+    while (ticks.length && count < 500) {
+      count++;
+      ticks.shift()();
+    }
+    assert.equal(ticks.length, 0);
+    assert.deepEqual(output, [...bytes]);
+    stop();
+    return {count, state: board.snapshot()};
+  };
+  const sampled = run(false);
+  const batched = run(true);
+  assert.deepEqual(batched.state, sampled.state);
+  assert.equal(batched.count, 2);
+  assert.ok(batched.count < sampled.count);
+});

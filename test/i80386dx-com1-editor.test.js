@@ -150,3 +150,68 @@ test('a line that exceeds the remaining UART queue is rejected without sending i
   assert.deepEqual(h.output, [...Array(255).fill(0x41), 0x44]);
   assert.equal(h.ticks.length, 0);
 });
+
+function serialBurst({workNow, onByte, echo = true} = {}) {
+  const h = harness({echo});
+  const stop = startI80386DXLessonExecution(h.doc, options => {
+    const runner = h.factory(options);
+    runner.runWhileSerialQuiet = (budget, sample) => {
+      assert.equal(sample, 16);
+      assert.equal(budget, 512);
+      let state;
+      for (let elapsed = 0; elapsed < (echo ? 32 : budget); elapsed += sample) state = runner.runPhases(sample);
+      return state;
+    };
+    return runner;
+  }, receipt => h.receipts.push(receipt), {
+    createEchoROM, workNow, schedule: cb => h.ticks.push(cb), cancel() {},
+    onSerial(byte) { h.output.push(byte); onByte?.(stop, byte); }
+  });
+  return {...h, stop};
+}
+
+test('COM1 bursts preserve byte order and yield between groups and at the time limit', () => {
+  const bytes = Uint8Array.from({length: 35}, (_, i) => i);
+  const h = serialBurst();
+  assert.ok(h.stop.sendSerialBytes(bytes));
+  h.ticks.shift()();
+  assert.equal(h.output.length, 16);
+  h.ticks.shift()();
+  assert.equal(h.output.length, 32);
+  h.ticks.shift()();
+  assert.deepEqual(h.output, [...bytes]);
+  assert.equal(h.ticks.length, 0);
+  let time = 0;
+  const slow = serialBurst({workNow: () => time += 7});
+  slow.stop.sendSerialBytes(bytes);
+  slow.ticks.shift()();
+  assert.deepEqual(slow.output, [0]);
+  slow.stop();
+});
+
+test('COM1 bursts honor pause, resume, Stop and input queued by an echo listener', () => {
+  const h = serialBurst({onByte(stop, byte) {
+    if (byte === 0) stop.pause();
+    if (byte === 1) stop.sendSerial(2);
+    if (byte === 2) stop();
+  }});
+  h.stop.sendSerialBytes(Uint8Array.of(0, 1));
+  h.ticks.shift()();
+  assert.deepEqual(h.output, [0]);
+  assert.equal(h.ticks.length, 0);
+  assert.ok(h.stop.resume());
+  h.ticks.shift()();
+  assert.deepEqual(h.output, [0, 1]);
+  h.drain();
+  assert.deepEqual(h.output, [0, 1, 2]);
+  assert.equal(h.receipts.at(-1).status, 'stopped');
+});
+
+test('COM1 bursts report a missing response at the original 512-phase deadline', () => {
+  const h = serialBurst({echo: false});
+  assert.ok(h.stop.sendSerial(65));
+  h.ticks.shift()();
+  assert.equal(h.receipts.at(-1).status, 'faulted');
+  assert.equal(h.receipts.at(-1).phases, 513);
+  assert.equal(h.ticks.length, 0);
+});
