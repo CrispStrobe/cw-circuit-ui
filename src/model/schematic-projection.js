@@ -6031,6 +6031,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
 // null where the sheet is no pipeline: chips (3+ wired pins) in fewer than
 // PIPELINE_MIN_CHIP_LAYERS columns, or nothing reached from a source.
 const PIPELINE_MIN_CHIP_LAYERS = 3;
+// and of those, chips with four wired pins or more (or units of one) in two
+// columns at least: transistor stages alone are no pipeline (the KiCad
+// panel's VCF feedback VCA: three NPNs and an op-amp, drawn as a ladder,
+// h 53 -> 31 % as columns)
+const PIPELINE_CHIP_PINS = 4;
 function pipelineLayers(placeable, partNets, netPins, isSupplyLike, nTerms) {
   const byId = new Map(placeable.map(p => [p.id, p]));
   const signalNets = (id) => [...(partNets.get(id) ?? [])].filter(n => !isSupplyLike(n));
@@ -6084,8 +6089,8 @@ function pipelineLayers(placeable, partNets, netPins, isSupplyLike, nTerms) {
     for (const n of preds.get(id) ?? []) l = Math.max(l, L.get(n) + 1);
     L.set(id, l);
   }
-  const chipLayers = new Set(placeable.filter(p => L.has(p.id) && nTerms(p) >= 3 && !FLOW_SOURCES.has(p.kind)).map(p => L.get(p.id)));
-  if (chipLayers.size < PIPELINE_MIN_CHIP_LAYERS) return null;
+  const layersOf = (min) => new Set(placeable.filter(p => L.has(p.id) && (nTerms(p) >= min || p.unitOf) && !FLOW_SOURCES.has(p.kind)).map(p => L.get(p.id)));
+  if (layersOf(3).size < PIPELINE_MIN_CHIP_LAYERS || layersOf(PIPELINE_CHIP_PINS).size < 2) return null;
   const half = new Map();
   for (const [id, l] of L) half.set(id, 2 * l);
   // a split chip's supply box beside its first unit
