@@ -2440,3 +2440,35 @@ Since then ours reached O3 75 % (orient 70 %), so orientation caught up;
 left-right and top-bottom order (h and v, both about 56 %) did not. That
 is the open lever now that the defect count is near zero (see PLAN).
 
+### Stage 12a/12b (2026-12-28): how people draw, past the defect count
+
+With 13 defects left and another lane on them, the target is agreement with
+the hand-drawn goldens (O3). Master: score 75.1 %, but pair-weighted h
+50.8 %, v 54.8 %, orient 65.3 % (three-way signs: left / level / right).
+
+Measured on the goldens first (conventions a rule can use):
+- Flow: sources (inputs, batteries, probes) left of sinks (LEDs, meters,
+  motors) in 34 of the 35 goldens that have both.
+- Rail parts: of 240 two-lead parts with one lead on a supply net, 180
+  stand upright with the supply end outward, none reversed, 60 flat.
+- Depth: between neighbours at different signal distance from the sources,
+  the farther part is right in 78 % (283 / 362). Ours already does this
+  (232 vs the goldens' 246 on the same pairs): not where h is lost.
+
+Where O3 is lost (858 pairs): h 243 reversed, 88 + 88 level mismatches;
+v 182 reversed, 117 where we draw a row and people a column, 89 the other
+way. Reversals are spread over every kind pair (resistor-LED, resistor-cap,
+switch-gate): local, mostly between parts at the same depth.
+
+- 12a `flowMirrored`: a drawing whose sinks stand left of its sources is
+  reflected as a whole (`mirrorProjection`: every x, art mirrored, upright
+  parts top to bottom in their own frame, pin sides and text anchors);
+  kept unless the cost rises. Gate: 13 defects, worse 0, backtracks
+  113 -> 110. O3 75.1 -> 75.7 (lab-meter-shunt 55 -> 67, pico03 67 -> 80,
+  lab-touch-paper 48 -> 55, lab-counter-timer 59 -> 66; lab-noise-drum
+  77 -> 68: its battery and power switch read as sources, the amplifier
+  chain is the real flow).
+- 12b `conventionOf`: candidates of equal cost ranked by rail parts upright
+  (supply out) and flow. Changed nothing on the four sheets tried: no
+  candidate stands a rail chain; the rail-chains lane seats them.
+
