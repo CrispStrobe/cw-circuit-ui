@@ -4,7 +4,7 @@ import './_setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Circuit, resetIds, terminalsForKind } from '../src/model/circuit.js';
-import { projectSchematic, layoutCount, routeCount } from '../src/model/schematic-projection.js';
+import { projectSchematic, layoutCount, routeCount, mirrorProjection } from '../src/model/schematic-projection.js';
 import { FOOTPRINTS, computeLeadMap } from '../src/model/footprints.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1146,4 +1146,39 @@ test('faceTurn: a wiper pointing away from its partner is turned to face it', as
   const an = placedShape(pot).anchors.wiper;
   assert.equal(w.side, 'bottom');
   assert.deepEqual([pot.x + an.x, pot.y + an.y, an.side], [w.x, w.y, w.side], 'the art meets the pin');
+});
+
+test('stage 12a: a sheet drawn backwards is mirrored whole; the mirror is exact', async () => {
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const { placedShape } = await import('../src/model/schematic-symbols.js');
+  // battery -> switch -> resistor -> LED -> ground: the switch (an input) is
+  // drawn left of the LED (a sink), whatever the placement chose
+  const parts = [{id: 'b1', kind: 'vsource', terminals: ['pos', 'neg']}, {id: 'sw', kind: 'switch', terminals: ['a', 'b']},
+    {id: 'r1', kind: 'resistor', terminals: ['a', 'b']}, {id: 'd1', kind: 'led', terminals: ['anode', 'cathode']},
+    {id: 'q1', kind: 'npn', terminals: ['c', 'b', 'e']}, {id: 'r2', kind: 'resistor', terminals: ['a', 'b']}];
+  const t = (part, terminal) => ({part, terminal});
+  const nets = [
+    {id: 'p', terminals: [t('b1', 'pos'), t('sw', 'a'), t('d1', 'anode')]},
+    {id: 's', terminals: [t('sw', 'b'), t('r2', 'a')]},
+    {id: 'base', terminals: [t('r2', 'b'), t('q1', 'b')]},
+    {id: 'k', terminals: [t('d1', 'cathode'), t('r1', 'a')]},
+    {id: 'c', terminals: [t('r1', 'b'), t('q1', 'c')]},
+    {id: 'g', terminals: [t('b1', 'neg'), t('q1', 'e')]}];
+  const p = projectSchematic(parts, nets);
+  const x = (id) => p.symbols.find(s => s.id === id).x;
+  assert.ok(x('d1') >= x('sw') - 20, `the LED is not left of the switch (${x('d1')} vs ${x('sw')})`);
+  // the mirror itself: twice is the same drawing, once scores the same and
+  // every part's art still meets its pins
+  const m = mirrorProjection(p);
+  assert.deepEqual(JSON.parse(JSON.stringify(mirrorProjection(m))), JSON.parse(JSON.stringify(p)));
+  const a = scoreSchematic(p), b = scoreSchematic(m);
+  for (const k of ['islands', 'brokenPairs', 'crossings', 'backtracks', 'longPairs']) assert.equal(b[k], a[k], k);
+  for (const s of m.symbols) {
+    if (s.generic) continue;
+    const art = placedShape(s);
+    for (const pin of s.pins) {
+      const an = art?.anchors?.[String(pin.name).toLowerCase()];
+      if (an) assert.deepEqual([s.x + an.x, s.y + an.y], [pin.x, pin.y], `${s.id}.${pin.name} meets its art`);
+    }
+  }
 });
