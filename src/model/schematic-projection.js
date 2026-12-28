@@ -447,6 +447,9 @@ function projectSchematicOnce(parts, nets, options = {}) {
   // options.noRailChains: no stage 12c rail-chain candidate
   const chainsWas = railChainsOn;
   railChainsOn = !options.noRailChains;
+  // options.noPipeline: no stage 12d pipeline candidate
+  const pipeWas = pipelineOn;
+  pipelineOn = !options.noPipeline;
   // options.noBigVariants: no final-drawing variants on big sheets (11x-machines-2)
   const bigVarWas = bigVariants;
   bigVariants = !options.noBigVariants;
@@ -514,7 +517,7 @@ function projectSchematicOnce(parts, nets, options = {}) {
     // (a small sheet's ran inside projectChosen)
     if (best !== boxes) { const w = watchVariants(best, split.parts, split.nets); if (w !== best) best = restoreUnits(w, split.units); }
     return best;
-  } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; railChainsOn = chainsWas; designatorOverride = desWas; bigVariants = bigVarWas; }
+  } finally { mazeEnabled = mazeWas; exactCost = costWas; idiomTemplates = idiomsWas; railChainsOn = chainsWas; pipelineOn = pipeWas; designatorOverride = desWas; bigVariants = bigVarWas; }
 }
 let railChainsOn = true;
 let designatorOverride = null;
@@ -645,7 +648,49 @@ function projectChosen(parts, nets, options) {
       if (ct < cb || (ct === cb && uprightOf(t) > uprightOf(best))) best = t;
     }
   }
-  return finalTries(best, parts, nets);
+  // Stage 12d: a pipeline sheet (flag `pipeline`, see pipelineLayers) is
+  // drawn in stage columns too, each try with its own final tries. Kept
+  // where the final cost falls, or ties with no watch count, unitsApart or
+  // count of text-labelled nets rising and fewer wires running against the
+  // flow (flowReversals). Restricted to the flagged sheets.
+  const fin = finalTries(best, parts, nets);
+  if (!pipelineOn || !(best._flags?.pipeline || layout._flags?.pipeline) || layoutCost(fin) === 0 && flowReversals(fin) === 0) return fin;
+  let won = fin;
+  const bank = best._flags?.bank || layout._flags?.bank;
+  for (const o of [{pipeline: true, multiPendant: true, ...(bank ? {bank: true} : {})}, {pipeline: true}]) {
+    const t = draw(o);
+    if (layoutCost(t) > layoutCost(won)) continue;
+    const f = finalTries(t, parts, nets);
+    const cf = layoutCost(f), cw = layoutCost(won);
+    if (watchOf(f) > watchOf(won) || unitsApart(f) > unitsApart(won) || textLabels(f) > textLabels(won)) continue;
+    if (cf < cw || (cf === cw && flowReversals(f) < flowReversals(won))) won = f;
+  }
+  return won;
+}
+let pipelineOn = true;
+// Stage 12d: signal pairs drawn against the flow. Distance from the flow
+// sources over signal nets on the drawing; a pair on one net whose farther
+// part stands left of the nearer one (beyond 12 px) is reversed.
+function flowReversals(r) {
+  const port = new Set(r.netLabels.filter(l => l.port).map(l => l.netId));
+  const on = new Map();
+  for (const s of r.symbols) for (const p of s.pins || []) if (p.netId && !port.has(p.netId)) {
+    if (!on.has(p.netId)) on.set(p.netId, new Set());
+    on.get(p.netId).add(s);
+  }
+  const d = new Map();
+  const q = r.symbols.filter(s => FLOW_SOURCES.has(s.kind));
+  for (const s of q) d.set(s, 0);
+  while (q.length) {
+    const s = q.shift();
+    for (const p of s.pins || []) for (const o of on.get(p.netId) ?? []) if (!d.has(o)) { d.set(o, d.get(s) + 1); q.push(o); }
+  }
+  let n = 0;
+  for (const ss of on.values()) {
+    const xs = [...ss].filter(s => d.has(s));
+    for (const a of xs) for (const b of xs) if (d.get(a) < d.get(b) && b.x < a.x - 12) n++;
+  }
+  return n;
 }
 // signal nets drawn with text labels instead of copper (O3 `copper`)
 const textLabels = (r) => r.netLabels.filter(l => !l.port).length;
@@ -1560,7 +1605,7 @@ const PLACEMENT_ONLY = new Set([
   'above', 'noSource', 'noFace', 'noFlip', 'nearEdge', 'shapeNoFace', 'noFlow',
   'pendant', 'multiPendant', 'stagger', 'bank', 'growShift', 'pairFirst',
   'noDivider', 'selfGroup', 'noSelfPair', 'shuntSwap', 'stackSide', 'upright',
-  'idioms', 'idiomCluster', 'railChains',
+  'idioms', 'idiomCluster', 'railChains', 'pipeline',
 ]);
 // Bound both the number of retained drawings and the total size of
 // their keys. Small sheets do not pay to serialize every candidate.
@@ -2047,6 +2092,69 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   }
   const xShift = new Map(); // id -> dx from its column (a cluster member)
 
+  // Stage 12d, pipeline columns (candidate `pipeline`, see pipelineLayers):
+  // columns by signal depth from the inputs replace the hub and spokes;
+  // each column starts in its partners' order and the sweep below (stage
+  // 9's row packing, without its column balance) lines the pins up.
+  let piped = false;
+  const pipeShunt = new Map(); // shunt -> its driver's terminal on its net
+  {
+    const placeable = electrical.filter(p => !PORT_KINDS.has(p.kind));
+    const layers = pipelineLayers(placeable, partNets, netPins, isSupplyLike, (p) => connectedTerms(p).length);
+    if (layers) flags.pipeline = true;
+    if (layers && opts.pipeline) {
+      piped = true;
+      for (const [id, q] of layers.driver) {
+        const n = [...(partNets.get(id) ?? [])].find(x => !isSupplyLike(x));
+        const t = (netPins.get(n) ?? []).find(x => x.part === q);
+        if (t) pipeShunt.set(id, t);
+      }
+      const maxL = Math.max(...layers.values());
+      for (const p of placeable) if (!layers.has(p.id)) layers.set(p.id, maxL + 1); // unreached: right of everything
+      const byCol = new Map();
+      for (const p of placeable) {
+        const c = layers.get(p.id);
+        if (!byCol.has(c)) byCol.set(c, []);
+        byCol.get(c).push(p);
+      }
+      // a two-lead part turns its lead toward the earlier stage to the left
+      // (led_zero's cathode toward the compare chip, as pc114's golden)
+      for (const p of placeable) {
+        const ts = connectedTerms(p);
+        if (ts.length !== 2 || pipeShunt.has(p.id)) continue;
+        const sideOf = (name, i) => boundAnchors(p)?.[String(name).toLowerCase()]?.side ?? (i === 0 ? 'left' : 'right');
+        const reach = ts.map(name => {
+          const n = findPinNet(nets, p.id, name);
+          if (!n || isSupplyLike(n)) return null;
+          const ls = (netPins.get(n) ?? []).filter(t => t.part !== p.id && layers.has(t.part) && !pipeShunt.has(t.part)).map(t => layers.get(t.part) - layers.get(p.id));
+          return ls.length ? Math.min(...ls) : null;
+        });
+        const back = reach.findIndex(r => r !== null && r < 0);
+        const fwd = reach.findIndex(r => r !== null && r > 0);
+        const sides = ts.map(sideOf);
+        if ((back >= 0 && sides[back] === 'right') || (back < 0 && fwd >= 0 && sides[fwd] === 'left')) flipped.add(p.id);
+      }
+      layoutCol.clear(); yOf.clear();
+      for (const c of [...byCol.keys()].sort((a, b) => a - b)) {
+        const bary = (p) => {
+          let sum = 0, n = 0;
+          for (const netId of partNets.get(p.id) ?? []) {
+            if (isSupplyLike(netId)) continue;
+            for (const t of netPins.get(netId) ?? []) if (t.part !== p.id && yOf.has(t.part)) { sum += yOf.get(t.part); n++; }
+          }
+          return n ? sum / n : Infinity;
+        };
+        const members = byCol.get(c).map(p => ({p, k: bary(p)})).sort((a, b) => (a.k - b.k) || a.p.id.localeCompare(b.p.id)).map(x => x.p);
+        let cursor = MARGIN_Y;
+        for (const p of members) {
+          const h = halfHeight(p);
+          layoutCol.set(p.id, c); yOf.set(p.id, cursor + h);
+          cursor += 2 * h + SYMBOL_GAP_Y;
+        }
+      }
+    }
+  }
+
   // ── Placement by topology: hub and spokes ────────────────────────────────
   // Most shipped circuits are one MCU (or one big IC) with peripherals hung
   // off its pins. The rank grid above cannot spread that star: every
@@ -2087,7 +2195,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
         : decl !== hub.decl ? decl > hub.decl : p.id < hub.p.id));
       if (better) hub = {p, n, src, decl, mcu};
     }
-    if (hub) {
+    if (hub && !piped) {
       hubPlaced = true;
       const h = hub.p;
       const terms = connectedTerms(h);
@@ -2364,12 +2472,15 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       const netId = findPinNet(nets, p.id, name);
       const supply = netId && isSupplyLike(netId);
       let pull = 0, ys = [], stacked = 0;
+      const np0 = (n) => netPins.get(n) ?? [];
       // A supply pin is drawn as a port glyph: where the other ends of its
       // rail sit says nothing about which side it should face.
       if (!supply) for (const t of netPins.get(netId) ?? []) {
         if (t.part === p.id || !layoutCol.has(t.part)) continue;
         const dc = layoutCol.get(t.part) - col;
-        pull += Math.sign(dc);
+        // (stage 12d: in a pipeline a sink pulls no pin: an adder's sum
+        // runs on to the compare chip, the LED on the sum hangs off it)
+        if (!(piped && OUTPUT_KINDS.has(partById.get(t.part)?.kind) && np0(netId).some(u => u.part !== t.part && u.part !== p.id && !OUTPUT_KINDS.has(partById.get(u.part)?.kind)))) pull += Math.sign(dc);
         if (dc === 0) stacked++;
         // The hub's own pin row, not its centre: a box beside an MCU then
         // runs in the MCU's pin order (crossings 558 -> 468, stage 4g).
@@ -2528,7 +2639,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   // (median, so a lone clock net does not drag a whole bus off its partner).
   // Pin rows are packed as an isotonic (pool-adjacent-violators) sequence so
   // boxes never overlap and the page keeps a readable order.
-  if (opts.machineSweep) {
+  if (opts.machineSweep || piped) {
     const medianOf = (vals, fallback) => {
       if (!vals.length) return fallback;
       vals.sort((a, b) => a[0] - b[0]);
@@ -2548,7 +2659,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       && netPinsOf.every(t => connectedTerms(partById.get(t.part) ?? {}).length > 3) ? opts.chipWeight : 1;
     const heightOf = (p) => halfHeight(p) * 2 + SYMBOL_GAP_Y;
     const half = new Map(electrical.map(p => [p.id, halfHeight(p)]));
-    {
+    // (a pipeline keeps its columns: they are its stages)
+    if (!piped) {
       // Balance the existing columns by weighted connectivity. A 2-pin net
       // wants its ends in adjacent columns; shared multi-pin buses count
       // for less (1/(n-2)) so their all-to-all clique cannot flatten the
@@ -2607,12 +2719,15 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       if (!colMembers.has(c)) colMembers.set(c, []);
       colMembers.get(c).push(p);
     }
+    // (stage 12d: a pipeline's shunts are no column members; each stands
+    // level with its driver's pin, for the pendant pass to seat beside it)
+    for (const [c, list] of colMembers) colMembers.set(c, list.filter(p => !pipeShunt.has(p.id)));
     for (const list of colMembers.values()) list.sort((a, b) =>
       (yOf.get(a.id) ?? 0) - (yOf.get(b.id) ?? 0) || a.id.localeCompare(b.id));
     const adj = new Map(electrical.map(p => [p.id, new Map()]));
     for (const [netId, pins] of netPins) {
       if (isSupplyLike(netId)) continue;
-      const ids = [...new Set(pins.map(t => t.part).filter(id => layoutCol.has(id)))];
+      const ids = [...new Set(pins.map(t => t.part).filter(id => layoutCol.has(id) && !pipeShunt.has(id)))];
       if (ids.length < 2) continue;
       const w = ids.length === 2 ? 2 * pairW(pins) : 0.25 / (ids.length - 2);
       for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
@@ -2623,7 +2738,17 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     }
     const ys = new Map(yOf);
     const colsSorted = [...colMembers.keys()].sort((a, b) => a - b);
+    // (stage 12d: a split chip's supply box under its units)
+    const powerBelow = (id) => {
+      const p = partById.get(id);
+      if (!piped || !p?.powerUnit) return null;
+      const sib = electrical.filter(q => q.unitOf === p.unitOf && q.id !== id && ys.has(q.id)).map(q => ys.get(q.id));
+      return sib.length ? Math.max(...sib) + 1 : null;
+    };
     const idealOf = (id) => {
+      if (powerBelow(id) !== null) return powerBelow(id);
+      // (stage 12d: a shunt stands level with the part it hangs from)
+      if (pipeShunt.has(id)) return ys.get(pipeShunt.get(id).part) ?? ys.get(id);
       let sw = 0, sy = 0;
       for (const [n, w] of adj.get(id) ?? []) {
         if (!ys.has(n)) continue;
@@ -2713,7 +2838,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       if (isSupplyLike(netId)) continue;
       const uniq = [], seenPart = new Set();
       for (const t of pins) {
-        if (!layoutCol.has(t.part) || seenPart.has(t.part)) continue;
+        if (!layoutCol.has(t.part) || pipeShunt.has(t.part) || seenPart.has(t.part)) continue;
         seenPart.add(t.part);
         uniq.push(t);
       }
@@ -2727,6 +2852,12 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       }
     }
     const idealPin = (id) => {
+      if (powerBelow(id) !== null) return powerBelow(id);
+      if (pipeShunt.has(id)) {
+        // (a bank's pins stand two pitches apart)
+        const t = pipeShunt.get(id);
+        return ys.has(t.part) ? ys.get(t.part) + pinOff(t.part, t.terminal) * (bankPre.has(t.part) ? 2 : 1) : ys.get(id);
+      }
       const vals = [];
       for (const e of padj.get(id) ?? []) {
         if (!ys.has(e.other)) continue;
@@ -2735,6 +2866,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       return medianOf(vals, ys.get(id));
     };
     pack(idealPin, 8, true);
+    for (const id of pipeShunt.keys()) ys.set(id, idealPin(id));
     updateY();
     pinSides.clear();
     for (const [id, m] of hubEntries) pinSides.set(id, m);
@@ -3014,7 +3146,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
         const tgt = symbols.find(o => o.pins.includes(qq));
         if (tgt?.bank && k === 0) m.bankText = true;
         const mb = boxOf(m);
-        if (symbols.some(o => o !== s && hit(mb, boxOf(o)))) continue;
+        // (a pipeline's shunts not yet seated are no obstacle: each moves
+        // to its own pin)
+        if (symbols.some(o => o !== s && !(pipeShunt.has(o.id) && !o.pendant) && hit(mb, boxOf(o)))) continue;
         moved = m; break;
       }
       if (!moved) { if (onNet.length > 2 && !opts.stagger) flags.staggerable = true; continue; }
@@ -4181,7 +4315,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   // A dense sheet placed around a hub keeps its copper where copper is
   // clean: a trunk that would cross another net is labelled instead
   // (strictTrunks), rather than labelling every net up front.
-  const strictTrunks = dense && hubPlaced;
+  // (a pipeline's columns too: stage 12d)
+  const strictTrunks = dense && (hubPlaced || piped);
   const labelledRouting = dense && !strictTrunks;
   const netName = (r, index) => {
     const kind = supplyKindOf(r.netId);
@@ -5861,6 +5996,97 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   }
   Object.defineProperty(out, '_flags', {value: Object.assign(flags, routedFlags), enumerable: false});
   return out;
+}
+
+// Stage 12d, pipeline columns (`pipeline`, a candidate): a sheet that reads
+// as a chain of stages (switches | XOR units | adders | compare | LEDs on
+// pc114-alu-flags) is drawn in columns by signal depth from its inputs, the
+// way people draw it, instead of hub and spokes round its biggest chip.
+// Layer of a part = the longest path to it from a flow source over signal
+// nets, the edges oriented by breadth-first distance (so a net between
+// parts at one distance, a carry, binds no order); a sink (LED, display)
+// stands one column past every part it shares a net with; a shunt (a
+// two-lead part with one lead on a supply) takes a half column right of the
+// part that drives its net, so a bank's pull-downs stand beside it. Returns
+// null where the sheet is no pipeline: chips (3+ wired pins) in fewer than
+// PIPELINE_MIN_CHIP_LAYERS columns, or nothing reached from a source.
+const PIPELINE_MIN_CHIP_LAYERS = 3;
+function pipelineLayers(placeable, partNets, netPins, isSupplyLike, nTerms) {
+  const byId = new Map(placeable.map(p => [p.id, p]));
+  const signalNets = (id) => [...(partNets.get(id) ?? [])].filter(n => !isSupplyLike(n));
+  const isShunt = (p) => !FLOW_SOURCES.has(p.kind) && nTerms(p) === 2 && [...(partNets.get(p.id) ?? [])].filter(isSupplyLike).length === 1
+    && signalNets(p.id).length === 1;
+  const shunt = new Set(placeable.filter(isShunt).map(p => p.id));
+  const nbs = (id) => {
+    const out = new Set();
+    for (const n of signalNets(id)) for (const t of netPins.get(n) ?? []) if (t.part !== id && byId.has(t.part) && !shunt.has(t.part)) out.add(t.part);
+    return out;
+  };
+  const srcs = placeable.filter(p => FLOW_SOURCES.has(p.kind) && !p.powerUnit);
+  if (!srcs.length) return null;
+  const d = new Map(srcs.map(p => [p.id, 0]));
+  const queue = srcs.map(p => p.id);
+  while (queue.length) {
+    const id = queue.shift();
+    for (const n of nbs(id)) if (!d.has(n)) { d.set(n, d.get(id) + 1); queue.push(n); }
+  }
+  // distance back from the sinks: of two parts at one distance from the
+  // inputs the one nearer the outputs is the later stage (pc114: the XOR
+  // units and the adders both touch the switches; the adders drive the LEDs)
+  const sinkIds = [...d.keys()].filter(id => OUTPUT_KINDS.has(byId.get(id).kind) && d.get(id) > 0);
+  const back = new Map(sinkIds.map(id => [id, 0]));
+  const bq = [...sinkIds];
+  while (bq.length) {
+    const id = bq.shift();
+    for (const n of nbs(id)) if (d.has(n) && !back.has(n)) { back.set(n, back.get(id) + 1); bq.push(n); }
+  }
+  const key = (id) => d.get(id) - (back.get(id) ?? 0);
+  // A net is driven from its earliest members: the rest follow them, not
+  // each other (an adder's sum feeds the compare chip and an LED: both
+  // stand one column on, side by side, and the net runs in one gap).
+  const preds = new Map();
+  const seenNet = new Set();
+  for (const id of d.keys()) for (const n of signalNets(id)) {
+    if (seenNet.has(n)) continue;
+    seenNet.add(n);
+    const ms = [...new Set((netPins.get(n) ?? []).map(t => t.part))].filter(q => d.has(q));
+    if (ms.length < 2) continue;
+    const k0 = Math.min(...ms.map(key));
+    const first = ms.filter(q => key(q) === k0);
+    for (const q of ms) if (key(q) > k0) {
+      if (!preds.has(q)) preds.set(q, new Set());
+      for (const f of first) preds.get(q).add(f);
+    }
+  }
+  const L = new Map();
+  for (const id of [...d.keys()].sort((a, b) => key(a) - key(b))) {
+    let l = 0;
+    for (const n of preds.get(id) ?? []) l = Math.max(l, L.get(n) + 1);
+    L.set(id, l);
+  }
+  const chipLayers = new Set(placeable.filter(p => L.has(p.id) && nTerms(p) >= 3 && !FLOW_SOURCES.has(p.kind)).map(p => L.get(p.id)));
+  if (chipLayers.size < PIPELINE_MIN_CHIP_LAYERS) return null;
+  const half = new Map();
+  for (const [id, l] of L) half.set(id, 2 * l);
+  // a split chip's supply box beside its first unit
+  for (const p of placeable) {
+    if (half.has(p.id) || !p.powerUnit) continue;
+    const sib = placeable.filter(q => q.unitOf === p.unitOf && half.has(q.id)).map(q => half.get(q.id));
+    if (sib.length) half.set(p.id, Math.min(...sib));
+  }
+  const driver = new Map(); // shunt -> the part it hangs from
+  for (const id of shunt) {
+    const drv = signalNets(id).flatMap(n => (netPins.get(n) ?? []).map(t => t.part)).filter(q => q !== id && half.has(q) && !shunt.has(q));
+    if (!drv.length) continue;
+    const lo = Math.min(...drv.map(q => half.get(q)));
+    half.set(id, lo + 1);
+    driver.set(id, drv.find(q => half.get(q) === lo));
+  }
+  // compress to consecutive columns
+  const used = [...new Set(half.values())].sort((a, b) => a - b);
+  const layers = new Map([...half].map(([id, h]) => [id, used.indexOf(h)]));
+  layers.driver = driver;
+  return layers;
 }
 
 function findPinNet(nets, partId, terminal) {
