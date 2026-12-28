@@ -941,6 +941,60 @@ test('stage 11x-small-3: two chip boxes of one height trade places (swapPos)', a
   assert.ok(sum(on) < sum(off), `${sum(off)} -> ${sum(on)}`);
 });
 
+async function compareSmallRouteRescue(run, options) {
+  const { scoreSchematic, DEFECT_KEYS, WATCH_KEYS } = await import('../src/model/schematic-score.js');
+  const evaluate = proj => ({proj, score: scoreSchematic(proj, {details: true})});
+  const off = run({...options, noSmallRouteRescue: true}, evaluate);
+  const on = run({...options, noSmallRouteRescue: false}, evaluate);
+  assert.equal(DEFECT_KEYS.reduce((sum, k) => sum + off.score[k], 0), 1);
+  assert.ok(DEFECT_KEYS.every(k => on.score[k] === 0));
+  assert.ok(WATCH_KEYS.every(k => on.score[k] <= off.score[k]));
+  const labelsOn = (drawing, net) => drawing.netLabels.filter(l => l.netId === net).length;
+  assert.ok(on.proj.netLabels.every(l => labelsOn(on.proj, l.netId) <= labelsOn(off.proj, l.netId)));
+  return {off, on};
+}
+
+test('small route rescue: seat a port-fed upright part on its crossing pair', async (t) => {
+  const run = await corpusSheet(t, 'lab-astable-tone/circuit.json');
+  if (!run) return;
+  const layout = {above: true, nearEdge: true, noFlow: true, deferSort: true, upright: true};
+  const {off, on} = await compareSmallRouteRescue(run, {layout});
+  assert.equal(off.score.crossings, 1);
+  const {net} = off.score.details.crossings[0].h;
+  const pair = on.proj.wires.find(w => w.netId === net);
+  assert.ok(pair?.segments, 'the two-pin net stays wired');
+  const length = segs => segs.reduce((sum, [a, b]) => sum + Math.abs(b.x - a.x) + Math.abs(b.y - a.y), 0);
+  assert.ok(length(pair.segments) < length(off.proj.wires.find(w => w.netId === net).segments));
+});
+
+const smallBoxPairs = [
+  {
+    files: ['z80-bench/circuit.json', 'z80-bench/circuit-flat.json'],
+    layout: {above: true, nearEdge: true, noFlow: true, deferSort: true, upright: true,
+      toggleFlip: ['glue1:D'], moveNear: [['glue1:D', 'ram', 'csb', 60]], unitsNear: true, unitsNearCol: true},
+  },
+  {
+    files: ['i8086-blink/circuit.json'],
+    layout: {deferSort: true, upright: true, fineGrid: true, swapPos: [['deci', 'decm'], ['rom86', 'ram86']],
+      unitsNear: true, unitsNearCol: true},
+  },
+];
+
+for (const {files, layout} of smallBoxPairs) for (const file of files) {
+  test(`small route rescue: facing box rows recover both ends of a labelled pair (${file})`, async (t) => {
+    const run = await corpusSheet(t, file);
+    if (!run) return;
+    const {off, on} = await compareSmallRouteRescue(run, {layout, noUnits: false});
+    assert.equal(off.score.brokenPairs, 1);
+    const {net} = off.score.details.brokenPairs[0];
+    const pins = on.proj.symbols.flatMap(s => s.pins.filter(p => p.netId === net));
+    const tips = on.proj.wires.filter(w => w.netId === net).flatMap(w => (w.segments ?? w.stubs).flat());
+    assert.equal(pins.length, 2);
+    assert.ok(pins.every(p => tips.some(q => q.x === p.x && q.y === p.y)), 'wire reaches both projected pins');
+    assert.ok(on.proj.netLabels.every(l => l.netId !== net));
+  });
+}
+
 test('stage 11x-small-3: trees take no crossing (treeStrict)', async (t) => {
   const score = await corpusSheet(t, 'z80-pd-bench/circuit.json');
   if (!score) return;

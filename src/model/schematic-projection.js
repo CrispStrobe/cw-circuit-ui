@@ -18,7 +18,7 @@
  */
 
 import { PIN_PITCH, symbolBodyBounds, shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShape } from './schematic-symbols.js';
-import { scoreSchematic, watchNets, DEFECT_KEYS } from './schematic-score.js';
+import { scoreSchematic, watchNets, DEFECT_KEYS, WATCH_KEYS } from './schematic-score.js';
 import { dist } from './exact-hypot.js';
 import { findIdioms } from './schematic-idioms.js';
 import { splitUnits, restoreUnits, unitLabel } from './schematic-units.js';
@@ -343,14 +343,15 @@ function projectSchematicOnce(parts, nets, options = {}) {
   const run = (ps, ns) => options.layout ? layoutWithWidening(ps, ns, options.layout) : projectChosen(ps, ns, options);
   try {
     const split = options.noUnits ? null : splitUnits(parts, nets);
-    if (!split) return run(parts, nets);
+    if (!split) return smallRouteRescue(run(parts, nets), parts, nets, options);
     // designators of the CHIPS, so a chip is U1 and its units U1A, U1B
     const chips = designatorsFor(parts.filter(p => p.kind !== 'breadboard' && p.kind !== 'meter' && p.kind !== 'light_path'));
     const des = new Map(chips);
     for (const [id, u] of split.units) des.set(id, unitLabel(chips.get(u.part) ?? u.part, u.letter));
     if (options.layout) {
       designatorOverride = des;
-      return restoreUnits(run(split.parts, split.nets), split.units);
+      const units = restoreUnits(run(split.parts, split.nets), split.units);
+      return smallRouteRescue(units, split.parts, split.nets, options, split.units);
     }
     // a candidate, like the idiom templates, on a budget: the chip boxes get
     // the full candidate search; the units are drawn with the options the
@@ -366,7 +367,9 @@ function projectSchematicOnce(parts, nets, options = {}) {
     if (nSymbols(parts) <= CANDIDATE_MAX_SYMBOLS) {
       designatorOverride = des;
       const units = restoreUnits(run(split.parts, split.nets), split.units);
-      return layoutCost(units) <= layoutCost(boxes) ? units : boxes;
+      return layoutCost(units) <= layoutCost(boxes)
+        ? smallRouteRescue(units, split.parts, split.nets, options, split.units)
+        : smallRouteRescue(boxes, parts, nets, options);
     }
     designatorOverride = des;
     // (a machine's boxes may have won with final variants that name a box's
@@ -661,6 +664,123 @@ function facedTurns(r, parts, nets) {
 // above chose, so a sheet they cannot improve keeps its drawing
 function smallVariants(r, parts, nets) {
   return pairSided(strictTrees(boxSwapped(stackFaced(r, parts, nets), parts, nets), parts, nets), parts, nets);
+}
+
+const SMALL_CROSS_RESCUE_TRIES = 4;
+const SMALL_PAIR_RESCUE_TRIES = 18;
+const SMALL_PAIR_ROWS = 6;
+
+function smallRouteRescue(r, parts, nets, options, units) {
+  const o = r._layoutOpts;
+  if (!o || (options.noSmallRouteRescue ?? !!options.layout) || r.symbols.length > CANDIDATE_MAX_SYMBOLS || layoutCost(r) === 0) return r;
+  const before = scoreSchematic(r, {details: true});
+  const ends = new Map();
+  for (const s of r.symbols) for (const p of s.pins) {
+    if (!p.netId) continue;
+    if (!ends.has(p.netId)) ends.set(p.netId, []);
+    ends.get(p.netId).push({s, p});
+  }
+  const tries = [
+    ...seatCrossingPairs(r, before.details.crossings, ends).slice(0, SMALL_CROSS_RESCUE_TRIES),
+    ...seatBrokenPairs(r, before.details.brokenPairs, ends).slice(0, SMALL_PAIR_RESCUE_TRIES),
+  ];
+  for (const patch of tries) {
+    let a = layoutWithWidening(parts, nets, {...o, ...patch});
+    if (units) a = restoreUnits(a, units);
+    const after = scoreSchematic(a);
+    if (DEFECT_KEYS.some(k => after[k] > before[k]) || WATCH_KEYS.some(k => after[k] > before[k])) continue;
+    if (DEFECT_KEYS.some(k => after[k] < before[k]) && keepsLabelPieces(r, a)) return a;
+  }
+  return r;
+}
+
+// Seat a standing two-lead part beside the pin it feeds when their wire
+// crosses the rest of the circuit. Its other lead already has a port and
+// can move with it. Give the short pair the first route and require its
+// neighbours to find clear paths on this drawing.
+function seatCrossingPairs(r, crossings, ends) {
+  const crossed = new Set(crossings.flatMap(x => [x.h.net, x.v.net]));
+  const ports = new Set(r.netLabels.filter(l => l.port).map(l => l.netId));
+  const o = r._layoutOpts;
+  const moved = new Set(o.moveNear?.map(([id]) => id) ?? []);
+  const tries = [];
+  for (const net of crossed) {
+    const pair = ends.get(net);
+    if (pair?.length !== 2) continue;
+    for (const [{s, p}, {s: t, p: q}] of [pair, [...pair].reverse()]) {
+      if (s.generic || s.pins.length !== 2 || s.pendant || moved.has(s.id) || s === t) continue;
+      if ((p.side !== 'top' && p.side !== 'bottom') || (q.side !== 'left' && q.side !== 'right')) continue;
+      if (!s.pins.some(other => other !== p && ports.has(other.netId))) continue;
+      tries.push({
+        moveNear: [...(o.moveNear ?? []), [s.id, t.id, q.display ?? q.name, PENDANT_LINK + PIN_PITCH, 'hang']],
+        earlyClearPairs: [net],
+        treeStrict: true,
+      });
+    }
+  }
+  return tries;
+}
+
+function seatBrokenPairs(r, broken, ends) {
+  if (!broken.length) return [];
+  const atPin = (pt, netId) => JSON.stringify([pt.x, pt.y, netId]);
+  const labelPins = new Set(r.netLabels.filter(l => !l.port).map(l => atPin({x: l.x1, y: l.y1}, l.netId)));
+  const copperPins = new Set(r.wires.flatMap(w => (w.segments ?? w.stubs).flat().map(pt => atPin(pt, w.netId))));
+  const spare = p => !p.netId || (labelPins.has(atPin(p, p.netId)) && !copperPins.has(atPin(p, p.netId)));
+  const boxes = s => s.generic && s.pinLayout && !s.bank && !s.unit;
+  const backtracks = new Set(watchNets(r).backtracks);
+  const baseSwaps = r._layoutOpts.finalPinSwaps ?? [];
+  const tries = [];
+  for (const {net} of broken.slice(0, PAIR_SIDE_PAIRS)) {
+    const pair = ends.get(net);
+    if (pair?.length !== 2 || pair[0].s === pair[1].s || pair.some(({s}) => !boxes(s))) continue;
+    const [a, b] = pair;
+    if (a.s.x === b.s.x) {
+      // Stacked packages need a common face. If that face is full and a
+      // displaced pair already loops round the package, grow the face and
+      // seat both pins at the near edge in the order of their peers.
+      for (const [{s, p}, {s: t, p: q}] of [pair, [...pair].reverse()]) {
+        const side = q.side;
+        if (p.side === side || s.pins.filter(pin => pin.side === side).length < s.pinsPerSide) continue;
+        const overflow = s.pins.find(pin => pin.side !== side && backtracks.has(pin.netId) &&
+          ends.get(pin.netId).some(e => e.s !== s && (side === 'right' ? e.s.x > s.x : e.s.x < s.x)));
+        if (!overflow) continue;
+        const peer = ends.get(overflow.netId).find(e => e.s !== s);
+        const toward = Math.sign(t.y - s.y);
+        if (!toward) continue;
+        const names = toward * (peer.p.y - q.y) < 0 ? [overflow.name, p.name] : [p.name, overflow.name];
+        tries.push({extraFaceRows: [[s.id, side, names, toward]]});
+      }
+      continue;
+    }
+    // Across columns, borrow rows facing the gap from pins with labels
+    // and no copper at their old tips. Try the shortest spans first.
+    const rows = ({s, p}, t, q) => {
+      const side = t.x < s.x ? 'left' : 'right';
+      return s.pins.filter(pin => pin.side === side && (pin === p || spare(pin)))
+        .sort((u, v) => Math.abs(u.y - q.y) - Math.abs(v.y - q.y)).slice(0, SMALL_PAIR_ROWS);
+    };
+    const rightRows = rows(b, a.s, a.p);
+    const combinations = rows(a, b.s, b.p).flatMap(u => rightRows.map(v => [u, v]));
+    combinations.sort(([u, v], [w, x]) => Math.abs(u.y - v.y) - Math.abs(w.y - x.y));
+    for (const [u, v] of combinations) {
+      const swaps = [];
+      if (u !== a.p) swaps.push([a.s.id, a.p.name, u.name]);
+      if (v !== b.p) swaps.push([b.s.id, b.p.name, v.name]);
+      if (swaps.length) tries.push({finalPinSwaps: [...baseSwaps, ...swaps]});
+    }
+  }
+  return tries;
+}
+
+function keepsLabelPieces(before, after) {
+  const labels = new Map();
+  for (const l of before.netLabels) labels.set(l.netId, (labels.get(l.netId) ?? 0) + 1);
+  for (const l of after.netLabels) {
+    if (!labels.get(l.netId)) return false;
+    labels.set(l.netId, labels.get(l.netId) - 1);
+  }
+  return true;
 }
 // Stage 11x-small-2: a small part (a gate unit, a two-lead part) at one end
 // of a label pair, a crossing's two-pin net or an island is moved beside
@@ -3731,6 +3851,31 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     s.pinNameSize = pinNameSize(s.pins);
   }
 
+  for (const [id, side, names, toward] of opts.extraFaceRows ?? []) {
+    const s = symbols.find(o => o.id === id);
+    if (!s?.generic || s.bank || !s.pinLayout) continue;
+    const additions = names.map(name => s.pins.find(q => q.name === name));
+    if (additions.some(q => !q)) continue;
+    const edge = s.y + toward * (s.pinsPerSide - 1) * PIN_PITCH / 2;
+    const dy = -toward * additions.length * PIN_PITCH;
+    const grown = {...s, y: s.y + dy / 2, pinsPerSide: s.pinsPerSide + additions.length};
+    const box = symbolBodyBounds(grown);
+    if (symbols.some(t => {
+      if (t === s) return false;
+      const b = symbolBodyBounds(t);
+      return box.left < b.right + 8 && box.right > b.left - 8 && box.top < b.bottom + 14 && box.bottom > b.top - 14;
+    })) continue;
+    s.y = grown.y;
+    s.pinsPerSide = grown.pinsPerSide;
+    for (const q of s.pins) q.y += dy;
+    additions.forEach((q, i) => {
+      q.side = side;
+      q.x = s.x + (side === 'left' ? -PIN_HALF : PIN_HALF);
+      q.y = edge + dy + toward * (i + 1) * PIN_PITCH;
+    });
+    s.pinNameSize = pinNameSize(s.pins);
+  }
+
   flags.bank = bankParts().size > 0;
   let routeKey;
   if (routes && denseDrawing(symbols)) {
@@ -5101,8 +5246,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       if (levelPair(r)) copperPairs.add(r.netId);
     }
   }
-  if (opts.pairsFirst && strictTrunks) {
-    const want = new Set(opts.pairsFirst);
+  if (opts.earlyClearPairs || (opts.pairsFirst && strictTrunks)) {
+    const want = new Set([...(opts.earlyClearPairs ?? []), ...(strictTrunks ? opts.pairsFirst ?? [] : [])]);
     for (const [, r] of order) {
       if (!want.has(r.netId) || r.pins.length !== 2 || copperPairs.has(r.netId)) continue;
       const segments = obstacleRoute(r.pins[0], r.pins[1], r.netId);
@@ -5213,7 +5358,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       if (!opts.noPinRow && !collisions.length && route.stubs.some(([a, b]) => pinsNear(pinsByY, b.y).some(pin =>
         pin.netId !== r.netId && Math.abs(pin.y - b.y) < 0.5 && Math.abs(pin.x - b.x) <= PIN_ROW_CLEARANCE &&
         (pin.x - b.x) * (b.x - a.x) > 0))) collisions.push('__pinrow__');
-      if (strictTrunks && !collisions.length) {
+      if ((strictTrunks || opts.earlyClearPairs) && !collisions.length) {
         const segs = [[{x: route.trunk.x, y: minY}, {x: route.trunk.x, y: maxY}], ...route.stubs];
         if (segs.some(([a, b]) => crossCount(a, b, r.netId) > 0)) collisions.push('__crossing__');
       }
