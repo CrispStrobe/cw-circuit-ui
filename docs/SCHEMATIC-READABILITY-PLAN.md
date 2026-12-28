@@ -2413,7 +2413,8 @@ and two generated defects. All 230 schematic tests passed.
 
 ### Other engines on our circuits (study of 2026-12-21, recorded 2026-12-28)
 
-A study on branch `feat/schematic-baselines` (never merged: its reports
+A study on branch `feat/schematic-baselines` (now the tag
+`archive/feat/schematic-baselines`; never merged: its reports
 name host paths; the raw tables and adapters stay there) drew our circuits
 with other schematic engines and scored them with OUR scorer and O3. The
 engines are yardsticks, never a dependency (the same rule as elkjs).
