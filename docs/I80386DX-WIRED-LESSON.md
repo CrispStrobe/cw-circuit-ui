@@ -247,8 +247,14 @@ address pipelining, ISA DMA and LOCK#. The BS16# experiment has its own
 ## Exchange a frame with a local peer
 
 In the standalone editor open `?lesson=386dx-pc&network=1` or
-`?lesson=386dx-vga&network=1`. Expand **NE2000**, insert the network demo
-and press **Run**. The guest programs the card at 300h, sends a frame and
+`?lesson=386dx-vga&network=1`. With no disk images selected, press **Run**.
+The wired Ethernet card selects the network demo automatically.
+An inserted diskette or hard disk keeps its normal boot priority. Expand
+**NE2000** to choose the network demo explicitly or switch to **VGA color
+bars** on a VGA PC. Stop before changing demo disks. Ejecting the diskette
+restores the automatic demo when no hard disk image is installed.
+
+The guest programs the card at 300h, sends a frame and
 reads the reply from its receive ring. POST 6Eh indicates success. The
 panel retains the last 16 frame headers and short payload previews. The
 peer uses experimental Ethernet type 88B5h and stays inside the simulator.
@@ -263,10 +269,20 @@ Changing the cable after a halt preserves the trace until the next run.
 ```sh
 node bin/bwc.mjs wired386 pc-v1 --network-demo
 node bin/bwc.mjs wired386 pc-v1 --network-demo --unplugged --expect-post 0xe2
+node bin/bwc.mjs wired386 pc-v1 --network-demo --unplugged --cable-at 1,220000
 node bin/bwc.mjs wired386 pc-vga-v1 --ne2000 --save lan.json
 node bin/bwc.mjs wired386 lan.json --network-demo --expect-post 0x6e
 node bin/bwc.mjs wired386 timer-irq-v1 --mode clocked
 ```
+
+Use `--cable-at N[,N...]` to toggle the cable after each listed phase.
+The example starts unplugged, reconnects after reset and disconnects
+again after the reply. Each entry in the JSON `cable` array gives the
+phase, new connection state and counts of sent and received frames.
+Both execution modes honor the same schedule, including during a trace.
+Choose up to 64 increasing positive phases below the phase limit.
+An unapplied change at halt fails the run. The demo checks the POST
+byte against the cable state at transmission unless you set `--expect-post`.
 
 A saved drawing needs the actual NE2000 hardware to run this demo. The
 CLI leaves the wiring intact. Use `--ne2000` on a built-in PC to fit a card

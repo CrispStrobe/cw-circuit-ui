@@ -7,7 +7,7 @@ import {createDisketteBox} from '../src/model/diskette-box.js';
 import {connectWired386DXNetwork} from '../src/model/i80386dx-network.js';
 import {startI80386DXPC} from '../src/model/i80386dx-pc-execution.js';
 import {createWired386DXSession} from '../src/model/i80386dx-session.js';
-import {createI80386DXLesson, hasWired386DXNetwork, WIRED_386DX_PC} from '../src/model/i80386dx-wired-lesson.js';
+import {createI80386DXLesson, hasWired386DXNetwork, WIRED_386DX_PC, WIRED_386DX_VGA_PC, createVGAColorDiskette} from '../src/model/i80386dx-wired-lesson.js';
 
 test('the offline peer captures bounded frames, replies locally and disconnects', () => {
   const mac = [2, 0, 0, 0x8b, 0x86, 1];
@@ -125,4 +125,70 @@ test('Controller keeps cable selection across run and remount and blocks disconn
   assert.equal(session.networkOptions().networkConnected, true);
   detach();
   assert.equal(createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), null).display.setNetworkConnected, undefined);
+});
+
+for (const profile of [WIRED_386DX_PC, WIRED_386DX_VGA_PC]) {
+  test(profile + ' boots the wired peer without inserting or retaining a demo disk', () => {
+    const doc = createI80386DXLesson(createBoard, {profile, network: true});
+    const box = createDisketteBox();
+    const drive = {current: {image: null, name: null}};
+    const session = createWired386DXSession(profile, box, drive, false, true);
+    assert.equal(session.display.disks().networkDemo, true);
+    assert.equal(session.display.disks().demo, false);
+    const ticks = [];
+    let result, packets;
+    const detach = session.display.onNetwork(next => { packets = next; });
+    session.stop = startI80386DXPC(doc, createBoard, state => { result = state; }, {
+      createCircuitBoard, ...session.networkOptions(),
+      schedule: tick => ticks.push(tick), cancel: () => {}, now: (() => { let t = 0; return () => t += 20; })()
+    });
+    for (let i = 0; i < 12 && session.stop.isRunning(); i++) ticks.shift()();
+    assert.equal(result.status, 'halted', result.error);
+    assert.equal(result.postByte, 0x6e);
+    assert.deepEqual([packets.sent, packets.received], [1, 1]);
+    session.keepDisks();
+    assert.deepEqual(box.names, []);
+    assert.equal(drive.current.image, null);
+    detach();
+  });
+}
+
+test('the network fallback respects user media and keeps the VGA demo separate across edits', () => {
+  const box = createDisketteBox();
+  const drive = {current: {image: null, name: null}};
+  const connect = network => createWired386DXSession(WIRED_386DX_VGA_PC, box, drive, false, network).display;
+  const display = connect(true);
+  const own = new Uint8Array(368640);
+  assert.ok(display.insertDiskette(own, 'VGA.img'));
+  assert.equal(display.disks().networkDemo, false);
+  assert.ok(display.insertColorDemo());
+  assert.equal(box.inserted, 'VGA.img (2)');
+  assert.deepEqual(box.image, createVGAColorDiskette());
+  assert.equal(box.imageOf('VGA.img'), own);
+  assert.ok(display.ejectDiskette());
+  assert.equal(display.disks().networkDemo, true);
+  assert.equal(connect(false).disks().demo, true);
+  assert.ok(connect(true).insertColorDemo());
+  assert.equal(box.names.length, 2);
+  assert.ok(display.ejectDiskette());
+  assert.ok(display.installHardDisk(new Uint8Array(516096), 'boot.img'));
+  assert.equal(display.disks().networkDemo, false);
+});
+
+test('a guest disk overrides automatic Ethernet boot even with an attached card', () => {
+  const doc = createI80386DXLesson(createBoard, {profile: WIRED_386DX_VGA_PC, network: true});
+  for (const media of [{diskette: new Uint8Array(368640)}, {hardDisk: new Uint8Array(516096)}]) {
+    let options;
+    const stop = startI80386DXPC(doc, createBoard, () => {}, {
+      ...media, startPaused: true,
+      createCircuitBoard: (drawing, inputs) => {
+        options = inputs;
+        return createCircuitBoard(drawing, inputs);
+      }
+    });
+    assert.ok(stop.isActive());
+    if (media.diskette) assert.equal(options.floppyImage, media.diskette);
+    else assert.equal(options.hardDisk.boot, true);
+    stop();
+  }
 });
