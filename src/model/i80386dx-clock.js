@@ -12,13 +12,22 @@ function runFrame(runner, budget, workNow) {
   const started = workNow();
   let time = started;
   let chunk = 1024;
+  const countOnly = typeof runner.advancePhases === 'function';
   while (true) {
     const count = Math.min(chunk, budget);
-    const state = runner.runPhases(count);
+    let state, halted;
+    if (countOnly) {
+      // The board stopped early at a halt boundary. Inspect it only when
+      // yielding, so intermediate chunks never copy CPU and device state.
+      halted = runner.advancePhases(count) < count;
+    } else {
+      state = runner.runPhases(count);
+      halted = state.cpu.status === 'halted' && !(state.cpu.eflags & 0x200);
+    }
     budget -= count;
-    if (!budget || (state.cpu.status === 'halted' && !(state.cpu.eflags & 0x200))) return state;
+    if (!budget || halted) return state ?? runner.snapshot();
     const end = workNow();
-    if (end - started >= 12) return state;
+    if (end - started >= 12) return state ?? runner.snapshot();
     if (end - time < 2) chunk = Math.min(32768, chunk * 2);
     else if (end - time > 4) chunk = Math.max(256, chunk / 2);
     time = end;

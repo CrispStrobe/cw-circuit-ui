@@ -4,6 +4,23 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX serial and frame pacing (2026-12-29)
+
+The compiled COM1 lesson samples every 16 phases in the Board and hands
+control back after up to 16 replies or 6 ms between replies. A fixed-clock
+18-byte UTF-8 echo took two scheduled callbacks, down from 91, ending at
+phase 1,457 in both cases. Run now accounts for guest work in each PC
+frame timer. The display reuses unchanged CGA pictures and the network
+panel consumes the frame's device state. CPU shutdown ends the run.
+
+## Wired 386DX frame scheduling (2026-12-28)
+
+When the Board provides a phase count, a scheduled frame takes one snapshot
+at yield. Manual phase and event paths still publish the same detailed state.
+The older Board API remains supported. Six focused tests passed on the pinned
+Board. The new Board ran three batches with one snapshot and produced the
+same state and COM1 echo as the existing batch API.
+
 ## Wired 386DX hard disks (2026-12-28)
 
 The Controller can eject, restore, swap and download a previous drive across

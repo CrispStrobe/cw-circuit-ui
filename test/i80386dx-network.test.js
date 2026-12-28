@@ -192,3 +192,72 @@ test('a guest disk overrides automatic Ethernet boot even with an attached card'
     stop();
   }
 });
+
+test('PC frame pacing includes guest work and never catches up paused time', t => {
+  let time = 0, cost = 11, phases = 1, drains = 0;
+  const ticks = [], budgets = [], receipts = [];
+  t.mock.method(globalThis, 'setTimeout', (callback, delay) => {
+    const tick = {callback, delay};
+    ticks.push(tick);
+    return tick;
+  });
+  const board = {
+    stepPhase() {},
+    serialPending: false,
+    drainSerial() { drains++; },
+    snapshot() { return {phases, cpu: {status: 'running'}, postByte: null}; },
+    runPhases(budget) {
+      time += cost;
+      phases += budget;
+      budgets.push(budget);
+      return this.snapshot();
+    }
+  };
+  const doc = {vcc: 5, parts: [{kind: 'i80386dx_pga', params: {wired386dx: WIRED_386DX_PC}}], wires: []};
+  const stop = startI80386DXPC(doc, createBoard, value => receipts.push(value), {
+    now: () => time, cancel() {}, diskette: new Uint8Array(368640), createCircuitBoard: () => ({board})
+  });
+  const run = delay => {
+    const tick = ticks.shift();
+    assert.equal(tick.delay, delay);
+    time += delay;
+    tick.callback();
+  };
+  run(16);
+  cost = 24;
+  run(5);
+  assert.equal(drains, 0);
+  board.serialPending = true;
+  run(0);
+  assert.equal(drains, 1);
+  assert.equal(stop.pause(), true);
+  time += 60000;
+  assert.equal(stop.resume(), true);
+  run(0); // already cancelled
+  run(16);
+  assert.deepEqual(budgets, [152727, 152727, 229091, 152727]);
+  board.snapshot = () => ({phases, cpu: {status: 'shutdown'}});
+  run(0);
+  assert.equal(receipts.at(-1).status, 'faulted');
+  assert.match(receipts.at(-1).error, /shutdown/);
+  assert.equal(ticks.length, 0);
+});
+
+test('network display uses the frame snapshot and still reports changes to the same MAC array', () => {
+  const mac = [2, 0, 0, 0x8b, 0x86, 1];
+  const states = [];
+  let reads = 0;
+  const frame = {running: true, mac};
+  const card = {deliver() {}, inspect() { reads++; return frame; }};
+  const link = connectWired386DXNetwork(card, state => states.push(state));
+  link.update(true, frame);
+  link.update(true, frame);
+  assert.equal(states.length, 1);
+  mac[5] = 2;
+  link.update(true, frame);
+  assert.equal(states.length, 2);
+  assert.notEqual(states[0].mac, states[1].mac);
+  assert.equal(reads, 0);
+  link.close();
+  assert.equal(states.at(-1).active, false);
+});

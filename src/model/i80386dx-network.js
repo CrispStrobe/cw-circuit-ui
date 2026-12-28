@@ -21,7 +21,7 @@ export function connectWired386DXNetwork(card, publish, connected = true) {
   const lan = new Lan({name: '386DX bench'});
   const packets = [];
   let total = 0;
-  let last = '';
+  let last;
   let closed = false;
   const peer = lan.attach({deliver(frame) {
     if (frame[14] !== REQUEST || !PEER.every((byte, i) => byte === frame[i]) ||
@@ -41,15 +41,15 @@ export function connectWired386DXNetwork(card, publish, connected = true) {
       source: macText(frame.subarray(6, 12)), destination: macText(frame),
       type: hex(frame.subarray(12, 14)).replace(' ', ''), payload: hex(frame.subarray(14, 30))});
   });
-  function update(active) {
+  function update(active, snapshot) {
     if (!publish) return;
-    const {running, sent, received, ignored, dropped, waiting, mac, irq} = card.inspect();
-    const state = {running, sent, received, ignored, dropped, waiting, mac: macText(mac), irq, active, connected, total};
-    const key = JSON.stringify(state);
-    if (key !== last) {
-      last = key;
-      publish({...state, packets: [...packets]});
-    }
+    const {running, sent, received, ignored, dropped, waiting, mac, irq} = snapshot ?? card.inspect();
+    if (last && last.running === running && last.sent === sent && last.received === received &&
+        last.ignored === ignored && last.dropped === dropped && last.waiting === waiting &&
+        last.irq === irq && last.active === active && last.connected === connected &&
+        last.total === total && mac.every((byte, i) => byte === last.mac[i])) return;
+    last = {running, sent, received, ignored, dropped, waiting, mac: mac.slice(), irq, active, connected, total};
+    publish({...last, mac: macText(mac), packets: [...packets]});
   }
   return {
     update,

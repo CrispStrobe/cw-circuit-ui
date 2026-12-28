@@ -13,7 +13,7 @@ const SILENCE_PHASES = 50 * PHASES_PER_MS;
 
 /** Run the drawn PC in real time until it halts for good, faults or is stopped. */
 export function startI80386DXPC(document, createBoard, publish, {
-  schedule = callback => setTimeout(callback, FRAME_MS), cancel = clearTimeout, now = () => performance.now(),
+  schedule, cancel = clearTimeout, now = () => performance.now(),
   createCircuitBoard, diskette, hardDisk, onPicture, onTone, printer, onPrint, onNetwork, networkConnected = true, workNow, clocked = false, startPaused = false
 } = {}) {
   let runner;
@@ -41,17 +41,21 @@ export function startI80386DXPC(document, createBoard, publish, {
   };
   const report = (status, error, event, silent) => {
     if (status !== 'running') reportTone(Infinity);
-    if (status === 'running' || status === 'paused') link?.update(true);
-    else link?.close();
+    const active = status === 'running' || status === 'paused';
+    if (!active) link?.close();
     if (silent) return;
     const snapshot = event?.state ?? runner?.snapshot();
+    if (active && !event) link?.update(true, snapshot?.network);
     phases = snapshot?.phases ?? 0;
     receipt = {status, phases, postByte: snapshot?.postByte ?? null, error};
     if (snapshot && (status === 'paused' || event?.trace)) receipt.phase = phaseDetail(snapshot, event);
     publish(receipt);
   };
   const clock = createWired386DXClock({
-    schedule, cancel, report, advance,
+    // Account for time spent running and drawing this frame. Even when
+    // behind, yield to the host before resuming the guest.
+    schedule: schedule ?? (callback => setTimeout(callback, Math.max(0, FRAME_MS - (now() - last)))),
+    cancel, report, advance,
     // Paused time never becomes a burst of guest clocks.
     onResume: () => { last = now(); }
   });
@@ -69,17 +73,18 @@ export function startI80386DXPC(document, createBoard, publish, {
     const snapshot = event.state;
     phases = snapshot.phases;
     // The copy of the text on COM1 has no reader here.
-    runner.drainSerial();
+    if (runner.serialPending !== false) runner.drainSerial();
     if (snapshot.printer && snapshot.printer.printed !== printed) {
       printed = snapshot.printer.printed;
       const bytes = runner.drainPrinter();
       if (bytes.length) onPrint?.(bytes);
     }
-    link?.update(true);
+    link?.update(true, snapshot.network);
     if (!manualBudget) reportTone(snapshot.phases);
     const picture = onPicture && runner.renderDisplay();
     if (picture && picture !== shown) onPicture(picture);
     shown = picture;
+    if (snapshot.cpu.status === 'shutdown') return {event, status: 'faulted', error: '386DX CPU shutdown.'};
     // A restart also halts the CPU, but its phases go on.
     if (event.reason === 'halted' || (snapshot.cpu.status === 'halted' && snapshot.phases === before)) {
       return {event, status: 'halted'};

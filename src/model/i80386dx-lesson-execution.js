@@ -10,6 +10,8 @@ const MAX_PHASES = 512;
 const PICTURE_SLICE_PHASES = 200_000;
 const PICTURE_MAX_PHASES = 20_000_000;
 const MAX_QUEUED_BYTES = 256;
+const SERIAL_BATCH_BYTES = 16;
+const SERIAL_BATCH_MS = 6;
 
 /** A text which only changes with the circuit itself, not with the places, names and colors in the drawing. */
 export function wired386DXCircuitKey(circuit) {
@@ -41,9 +43,11 @@ function startLesson(document, createBoard, publish, {
   const cga = profile === WIRED_386DX_CGA;
   const slicePhases = cga ? PICTURE_SLICE_PHASES : SLICE_PHASES;
   const maxPhases = cga ? PICTURE_MAX_PHASES : MAX_PHASES;
+  let shown;
   const showPicture = () => {
     const picture = cga && onPicture ? runner.renderDisplay() : null;
-    if (picture) onPicture(picture);
+    if (picture && picture !== shown) onPicture(picture);
+    shown = picture;
   };
   const input = [];
   let receiveDeadline = null;
@@ -65,6 +69,25 @@ function startLesson(document, createBoard, publish, {
   });
   const {stop} = clock;
   function advance(manualBudget) {
+    // Preserve the UART sampling interval while letting the board skip
+    // quiet samples. A line paste yields to the editor between short bursts.
+    if (!com1 || manualBudget || clocked || netBackend !== 'compiled' || !runner.runWhileSerialQuiet) {
+      return advanceSlice(manualBudget);
+    }
+    // A listener can queue another byte from onSerial. Its own callback
+    // owns that input, so cap this burst at the bytes already waiting.
+    const queued = input.length + Number(receiveDeadline !== null);
+    const limit = Math.min(queued, SERIAL_BATCH_BYTES);
+    const started = workNow?.();
+    let result;
+    for (let count = 0; count < limit; count++) {
+      result = advanceSlice(0, true);
+      if (result.status || !stop.isRunning() || receiveDeadline !== null ||
+          (workNow && workNow() - started >= SERIAL_BATCH_MS)) break;
+    }
+    return result;
+  }
+  function advanceSlice(manualBudget, serialBatch = false) {
     const now = phases;
     if (com1 && receiveDeadline === null && input.length) {
       runner.serialIn(input.shift());
@@ -73,19 +96,22 @@ function startLesson(document, createBoard, publish, {
     // A learner can step the idle UART before sending the first byte.
     const deadline = com1 ? receiveDeadline : maxPhases;
     const budget = Math.min(manualBudget || slicePhases, deadline === null ? Infinity : deadline - now);
-    const event = advanceWired386DX(runner, manualBudget, budget, workNow, clocked);
+    const event = serialBatch ?
+      {state: runner.runWhileSerialQuiet(deadline - now, slicePhases)} :
+      advanceWired386DX(runner, manualBudget, budget, workNow, clocked);
     const snapshot = event.state;
     phases = snapshot.phases;
     showPicture();
-    if (snapshot.cpu.status === 'halted' && !waitingForInterrupt(snapshot.cpu)) {
-      return {event, status: 'halted'};
-    }
-    if (com1) {
+    if (com1 && runner.serialPending !== false) {
       const output = runner.drainSerial();
       if (output.length) {
         receiveDeadline = null;
         for (const byte of output) onSerial?.(byte);
       }
+    }
+    if (snapshot.cpu.status === 'shutdown') return {event, status: 'faulted', error: '386DX CPU shutdown.'};
+    if (snapshot.cpu.status === 'halted' && !waitingForInterrupt(snapshot.cpu)) {
+      return {event, status: 'halted'};
     }
     if (snapshot.phases === deadline && (!com1 || receiveDeadline !== null)) {
       return {event, status: 'faulted', error: com1 ? `COM1 did not transmit within ${maxPhases} bus phases.` :
