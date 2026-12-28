@@ -187,6 +187,39 @@ function flowBackwards(r) {
   const src = mean(FLOW_SOURCES), snk = mean(FLOW_SINKS);
   return src !== null && snk !== null && snk < src - FLOW_MIRROR_MIN_PX;
 }
+// the upright part of the convention alone (stage 12c compares candidates
+// before stage 12a mirrors the winner, so the flow term would mislead)
+function uprightOf(r) {
+  const port = new Map();
+  for (const l of r.netLabels) if (l.port) port.set(l.netId, /gnd/i.test(l.port) ? 'gnd' : 'vcc');
+  let n = 0;
+  // stage 12c: the rest of a rail chain (two-lead parts in series from that
+  // part through two-pin nets) stands too, in the goldens in one column
+  const on = new Map();
+  for (const s of r.symbols) for (const p of s.pins || []) if (p.netId) {
+    if (!on.has(p.netId)) on.set(p.netId, []);
+    on.get(p.netId).push(s);
+  }
+  const vert = (s) => Math.abs(s.pins[0].y - s.pins[1].y) > Math.abs(s.pins[0].x - s.pins[1].x);
+  for (const s of r.symbols) {
+    if ((s.pins || []).length !== 2) continue;
+    const [a, b] = s.pins;
+    if (port.has(a.netId) === port.has(b.netId)) continue;
+    const sp = port.has(a.netId) ? a : b, op = sp === a ? b : a;
+    let cur = s, net = op.netId;
+    for (let k = 0; k < 4; k++) {
+      const nx = (on.get(net) ?? []).filter(o => o !== cur);
+      if (nx.length !== 1 || (nx[0].pins || []).length !== 2) break;
+      const o = nx[0].pins.find(p => p.netId !== net);
+      if (!o || port.has(o.netId)) break;
+      cur = nx[0]; net = o.netId;
+      if (vert(cur) && Math.abs(cur.x - s.x) < 1) n++;
+    }
+    if (!vert(s)) continue;
+    n += (port.get(sp.netId) === 'gnd' ? sp.y > op.y : sp.y < op.y) ? 1 : -1;
+  }
+  return n;
+}
 function flowMirrored(r) {
   if (!flowBackwards(r)) return r;
   const m = mirrorProjection(r);
