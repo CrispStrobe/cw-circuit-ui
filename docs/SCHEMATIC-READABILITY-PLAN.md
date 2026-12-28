@@ -2440,3 +2440,74 @@ Since then ours reached O3 75 % (orient 70 %), so orientation caught up;
 left-right and top-bottom order (h and v, both about 56 %) did not. That
 is the open lever now that the defect count is near zero (see PLAN).
 
+
+### Stage 11x-rail-chains: rail chains stand upright (stage 12c, 2026-12-28)
+
+In the hand-drawn goldens a series chain of two-lead parts from a supply
+port to a node (+9V -> r1 -> led1 -> q1's collector on
+lab-touch-darlington) is a vertical column directly above (VCC) or below
+(GND) the pin it feeds: 238 such chains on the 50 goldens, 167 in one
+upright column, 180 with the rail end outward and none reversed. Stage 6b
+stands a single part between a rail and a shared net, after placement;
+it never covered a chain, and ours lay in rows.
+
+Stage 12c (`railChains`, a candidate) finds the chains on the placed
+symbols (each part a plain flat two-lead part, every inner net a two-pin
+net, at most four parts, no source in it) and seats each as one column of
+standing parts before stage 6b runs:
+
+- into a pin facing the rail (or a sideways pin offset toward the rail, a
+  collector): the column straight over (under) the pin or one to three
+  pitches beside it, its node lead 30 to 66 px from the pin;
+- into a sideways pin level with its part's centre (a base, a gate
+  output): round a corner, the part at the node lying in line with the pin
+  and the rest standing from its far lead (38-npn-switch's base resistor,
+  pc90's LED); a single part there is left to stages 6a/6b;
+- several chains into one shared node hang side by side off one pin, a
+  column each (lab-led-threshold's four LED branches off the op-amp);
+- a chip feeding three or more chains is a bank people draw in rows
+  (pc105, lab-counter-timer): left as it is.
+
+Only where every column, its names and its port glyph miss every other
+part; nothing else moves. Without the option the pass is a dry run that
+flags the sheets where a chain would seat (and which groups), so the
+candidate costs a layout only there. In projectChosen it is drawn on the
+chosen options, the plain upright base and the first runner-up, and where
+all chains at once lose, each group alone (up to three). A drawing is kept
+only if the cost does not rise, no watch count (backtracks + longPairs,
+unitsApart) and no count of text-labelled nets rises, and on a tie it
+stands more parts upright (`uprightOf`: stage 12b's convention without its
+flow term, which misjudged drawings stage 12a mirrors afterwards; chain
+parts standing in their rail part's column count too). `noRailChains`
+turns the candidate off. mirrorProjection now pivots columns over the
+columns in use (a sheet whose column 0 emptied mirrored onto other columns
+and back off them).
+
+O3 (golden-compare, 50 goldens; base = feat/schematic-flow-mirror):
+
+| metric | before | after | pair-weighted before | after |
+| --- | ---: | ---: | ---: | ---: |
+| score | 76.2 % | 79.6 % | | |
+| h | 60.9 % | 63.8 % | 51.6 % | 52.9 % |
+| v | 57.4 % | 62.8 % | 55.2 % | 58.5 % |
+| copper | 93.5 % | 94.2 % | 90.6 % | 91.3 % |
+| ports | 98.0 % | 98.0 % | 96.9 % | 96.9 % |
+| orient | 71.2 % | 79.2 % | 67.6 % | 74.9 % |
+
+Sixteen goldens changed, fourteen better (lab-touch-darlington 60 -> 77,
+lab-touch-paper 55 -> 74, lab-led-threshold 56 -> 77, lab-schmitt-clap
+52 -> 75, 06-active-low-high 65 -> 100, pico03-two-tasks 80 -> 100),
+two worse: lab-battery-threshold 85 -> 80 (its chain stands, but the
+sheet then reads the other way: h 73 -> 33, stage 12a's choice) and
+lab-amp-horn 76 -> 74 (SW1 -> R2 hangs as a column under C1's node; the
+golden lays the switch flat). No golden gained a defect.
+
+Quick checks against head-11xi rows (base and lane both run): the 139
+sentinels up to 60 symbols worse 0, defects 4 -> 4, watch counts equal
+on every sheet, layouts 3,018 -> 3,150; a sample of 200 of the 1,607
+sheets with a chain (every 8th up to 40 symbols) worse 0, defects 0,
+backtracks 13 -> 10 and longPairs 1 -> 1 (no sheet rises), layouts
+2,238 -> 2,504. The candidate won on 22 sentinels and 49 sampled sheets.
+The geometry audit on the 27 circuits of the changed goldens (flat twins
+included) is identical before and after (one Q2 lead, no polar part
+backwards).

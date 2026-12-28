@@ -3038,7 +3038,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     }
   }
 
-  // Stage 12c, rail chains (`railChains`, a candidate; see railChained). A
+  // Stage 12c, rail chains (`railChains`, a candidate in projectChosen). A
   // series chain of two-lead parts from a supply port to a node (+9V -> R ->
   // LED -> a transistor's collector, lab-touch-darlington) stands as ONE
   // column directly above (VCC) or below (GND) the pin it feeds, the rail
@@ -3046,7 +3046,8 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   // column, the projection mostly in rows). Only where the column, its
   // names and its port fit; nothing else moves.
   const railSeated = new Set();
-  {
+  // (a sheet past UPRIGHT_MAX_SYMBOLS never tries the candidate: no dry run)
+  if (opts.railChains || symbols.length <= UPRIGHT_MAX_SYMBOLS) {
     const plain = (s) => !s.generic && !s.rot && s.pins.length === 2 && !PORT_KINDS.has(s.kind) && !xShift.has(s.id) &&
       s.pins.every(p => p.netId && (p.side === 'left' || p.side === 'right') && p.y === s.y &&
         Math.abs(Math.abs(p.x - s.x) - PIN_HALF) < 1e-9);
