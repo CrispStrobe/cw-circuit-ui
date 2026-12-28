@@ -157,6 +157,75 @@ export function projectSchematic(parts, nets, options = {}) {
 const MACHINE_ALTS = [{chipWeight: 4}, {chipWeight: 3}];
 let machineBase = null;
 function projectSchematicUncached(parts, nets, options = {}) {
+  const r = projectSchematicCore(parts, nets, options);
+  return options.layout || options.noFlowMirror ? r : flowMirrored(r);
+}
+
+// Stage 12a, signal flow on the whole sheet: people draw inputs and sources
+// on the left and what they drive on the right (34 of the 35 goldens with
+// both: lab-meter-shunt's supply and r_feed left of its meters,
+// lab-touch-paper's probe left of its LED). A drawing whose sinks stand
+// left of its sources is the same drawing read backwards: it is mirrored
+// as a whole (every x reflected, each part's art mirrored), which keeps
+// every wire, crossing and junction, and kept unless the cost rises (text
+// can land elsewhere). Stage 7b's flow rule leans a hub's pins the same way;
+// this one covers sheets with no hub.
+const FLOW_SOURCES = new Set([...INPUT_KINDS, 'vsource', 'battery', 'field_probe', 'signal_generator', 'function_generator']);
+const FLOW_SINKS = new Set([...OUTPUT_KINDS, 'voltmeter', 'ammeter', 'analog_meter', 'oscilloscope', 'dc_motor_encoder', 'lamp']);
+const FLOW_MIRROR_MIN_PX = 20;
+function flowBackwards(r) {
+  const mean = (set) => {
+    const xs = r.symbols.filter(s => set.has(s.kind)).map(s => s.x);
+    return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
+  };
+  const src = mean(FLOW_SOURCES), snk = mean(FLOW_SINKS);
+  return src !== null && snk !== null && snk < src - FLOW_MIRROR_MIN_PX;
+}
+function flowMirrored(r) {
+  if (!flowBackwards(r)) return r;
+  const m = mirrorProjection(r);
+  if (layoutCost(m) > layoutCost(r)) return r;
+  if (r._flags) Object.defineProperty(m, '_flags', {value: {...r._flags, flowMirrored: true}, enumerable: false});
+  return m;
+}
+const SIDE_MIRROR = {left: 'right', right: 'left'};
+const ANCHOR_MIRROR = {start: 'end', end: 'start'};
+/** The projection reflected left to right about its own extent: geometry
+ *  only, the same wires, junctions and labels. */
+export function mirrorProjection(r) {
+  const xs = [];
+  for (const s of r.symbols) { xs.push(s.x); for (const p of s.pins || []) xs.push(p.x); }
+  for (const w of r.wires) for (const seg of w.segments || []) for (const q of seg) xs.push(q.x);
+  for (const l of r.netLabels) xs.push(l.x, l.x1, l.x2);
+  const pivot = Math.min(...xs) + Math.max(...xs);
+  const X = (x) => pivot - x;
+  const pt = (q) => ({...q, x: X(q.x)});
+  const maxCol = Math.max(0, ...r.symbols.map(s => s.col ?? 0));
+  const symbols = r.symbols.map(s => {
+    const o = {...s, x: X(s.x), pins: (s.pins || []).map(p => ({...p, x: X(p.x), side: SIDE_MIRROR[p.side] ?? p.side}))};
+    if (s.col !== undefined) o.col = maxCol - s.col;
+    // an upright part (rot 90 / 270) mirrored on the page is mirrored top
+    // to bottom in its own frame
+    if (s.rot === 90 || s.rot === 270) { if (s.vflipped) delete o.vflipped; else o.vflipped = true; }
+    else if (s.flipped) delete o.flipped; else o.flipped = true;
+    if (s.labelAt) o.labelAt = {...s.labelAt, dx: -s.labelAt.dx};
+    if (s.valueAt) o.valueAt = {...s.valueAt, dx: -s.valueAt.dx, anchor: ANCHOR_MIRROR[s.valueAt.anchor] ?? s.valueAt.anchor};
+    return o;
+  });
+  const wires = r.wires.map(w => {
+    const o = {...w};
+    if (w.segments) o.segments = w.segments.map(seg => seg.map(pt));
+    if (w.stubs) o.stubs = w.stubs.map(seg => seg.map(pt));
+    if (w.trunk) o.trunk = {...w.trunk, x: X(w.trunk.x)};
+    return o;
+  });
+  const netLabels = r.netLabels.map(l => ({...l, x: X(l.x), x1: X(l.x1), x2: X(l.x2), anchor: ANCHOR_MIRROR[l.anchor] ?? l.anchor}));
+  const out = {...r, symbols, wires, junctions: r.junctions.map(pt), netLabels};
+  for (const k of ['_flags', '_layoutOpts']) if (r[k] !== undefined) Object.defineProperty(out, k, {value: r[k], enumerable: false, configurable: true});
+  return out;
+}
+
+function projectSchematicCore(parts, nets, options = {}) {
   const r = projectFromBase(parts, nets, options, null);
   if (nSymbols(parts) < MACHINE_MIN_SYMBOLS || layoutCost(r) === 0) return r;
   let best = r;
