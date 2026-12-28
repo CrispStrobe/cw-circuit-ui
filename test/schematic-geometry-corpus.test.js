@@ -602,12 +602,12 @@ describe('schematic geometry across the whole shipped corpus', () => {
   // ── Mutation proofs for the detector this gate exists for ────────────
 
   /** Project a real corpus circuit, so a mutation acts on real geometry. */
-  function projectOne(idFragment) {
+  function projectOne(idFragment, options = {}) {
     const f = files.find(x => x.id.includes(idFragment));
     assert.ok(f, `fixture ${idFragment} not in corpus`);
     resetIds();
     const loaded = Circuit.fromJSON(JSON.parse(readFileSync(f.path, 'utf-8')));
-    return { proj: projectSchematic(loaded.parts, loaded.resolvedNets || []), path: f.path, loaded };
+    return { proj: projectSchematic(loaded.parts, loaded.resolvedNets || [], options), id: f.id, path: f.path, loaded };
   }
 
   /**
@@ -619,29 +619,30 @@ describe('schematic geometry across the whole shipped corpus', () => {
   function findForeignCrossing() {
     const near = (a, b) => Math.abs(a - b) < 0.75;
     const inside = (v, p, q) => v > Math.min(p, q) + 0.75 && v < Math.max(p, q) - 0.75;
-    for (const f of files) {
-      try {
-        resetIds();
-        const loaded = Circuit.fromJSON(JSON.parse(readFileSync(f.path, 'utf-8')));
-        const proj = projectSchematic(loaded.parts, loaded.resolvedNets || []);
-        // Mutations move these refs, so both must be STORED geometry: a
-        // trunk's ref is synthesised from x/y1/y2 and moving it moves nothing.
-        const stored = new Set((proj.wires || []).flatMap(w => (w.segments || w.stubs || []).map(([a]) => a)));
-        const segs = segmentRefsOf(proj).filter(x => stored.has(x.a));
-        const hs = segs.filter(x => near(x.a.y, x.b.y) && !near(x.a.x, x.b.x));
-        const vs = segs.filter(x => near(x.a.x, x.b.x) && !near(x.a.y, x.b.y));
-        for (const h of hs) {
-          for (const v of vs) {
-            if (h.netId === v.netId) continue;
-            if (inside(v.a.x, h.a.x, h.b.x) && inside(h.a.y, v.a.y, v.b.y)) {
-              return { proj, id: f.id, h, v };
-            }
-          }
+    // Default layouts can all be crossing-free. Pin the pre-rescue layout
+    // of the astable so F/L/M keep exercising a real crossing in that case.
+    const { proj, id } = projectOne('lab-astable-tone/circuit.json', {
+      layout: { above: true, nearEdge: true, noFlow: true, deferSort: true, upright: true },
+      noUnits: true, noCache: true, noSmallRouteRescue: true,
+    });
+    // A trunk has synthetic endpoints. Store each wire as its equivalent
+    // segments so the detectors see both endpoint edits and restorations.
+    proj.wires = proj.wires.map(w => w.segments ? w : {
+      netId: w.netId,
+      segments: segmentRefsOf({ wires: [w] }).map(({ a, b }) => [a, b]),
+    });
+    const segs = segmentRefsOf(proj);
+    const hs = segs.filter(x => near(x.a.y, x.b.y) && !near(x.a.x, x.b.x));
+    const vs = segs.filter(x => near(x.a.x, x.b.x) && !near(x.a.y, x.b.y));
+    for (const h of hs) {
+      for (const v of vs) {
+        if (h.netId === v.netId) continue;
+        if (inside(v.a.x, h.a.x, h.b.x) && inside(h.a.y, v.a.y, v.b.y)) {
+          return { proj, id, h, v };
         }
-      } catch { /* another gate's problem */ }
+      }
     }
-    assert.fail('no circuit in the corpus has two different nets properly crossing — the L/M '
-      + 'detectors are never exercised, so their zero means nothing');
+    assert.fail(`missing proper crossing for F/L/M mutations in ${id}`);
   }
 
   test('MUTATION: shortening one net onto another turns class L red', () => {
@@ -813,11 +814,11 @@ describe('schematic geometry across the whole shipped corpus', () => {
   }
 
   test('MUTATION: a junction dot on a foreign crossing turns class F red', () => {
-    const { proj, id } = findProjection(
-      p => crossingsOf(p).anyForeignCrossing, 'a crossing between two different nets');
+    const { proj, id } = findForeignCrossing();
     console.log(`\n  class F mutation fixture: ${id}`);
     assert.equal(crossingsOf(proj).foreignCrossWithDot.length, 0, 'fixture must be clean');
     const spot = crossingsOf(proj).anyForeignCrossing;
+    assert.ok(spot, `missing foreign crossing in ${id}`);
     proj.junctions.push({ x: spot.x, y: spot.y, netId: spot.a });
     assert.ok(crossingsOf(proj).foreignCrossWithDot.length > 0,
       'a junction dot placed on a crossing between two DIFFERENT nets was NOT caught — the '

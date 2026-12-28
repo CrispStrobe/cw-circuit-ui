@@ -44,9 +44,12 @@ test('details change no count, and every record count equals its class count', {
 
 test('the probe CLI prints a score line for a sheet', { skip }, () => {
   const script = path.join(here, '..', 'scripts', 'schematic-probe.mjs');
-  const out = execFileSync(process.execPath, [script, SHEETS[0]], {
+  const probe = (...args) => execFileSync(process.execPath, [script, ...args, SHEETS[0]], {
     env: { ...process.env, EXAMPLES_DIR: root }, encoding: 'utf8',
   });
+  assert.match(probe().trim(), /^pc110-the-machine\/circuit\.json\s+defects 0$/);
+  // Keep the non-empty diagnostics test on an explicit hub layout.
+  const out = probe('--layout', '{}');
   const lines = out.trim().split('\n');
   assert.match(lines[0], /pc110-the-machine\/circuit\.json\s+defects \d+/,
     'first line is the score line');
