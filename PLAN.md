@@ -62,16 +62,17 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    Left: loops that are the circuit (followers, latches), whole chips, the
    6502/Z80 glue gates, the machines (> 60 symbols get no tries).
 2. **How people draw: agreement with the hand drawings (O3).** The
-   defect count is near zero; O3 is not (score 75.7 %, pair-weighted h
-   51 %, v 55 %, orient 65 %). Stage 12a mirrors a sheet drawn backwards
-   (+0.6), 12b ranks equal-cost candidates by convention. Measured on the
-   goldens: rail parts upright with the supply end outward (180 / 240,
-   none reversed), flow left to right (34 / 35), depth already matched.
-   Next: rail chains seated as columns above / below the node they feed
-   (lane `lane/rail-chains`); then the order of siblings at one depth (most
-   h reversals); a battery or power switch is no flow source
-   (lab-noise-drum). Check gains on the 58 external KiCad sheets too
-   (SCHEM-EXT-GOLDENS), so the 50 goldens are not overfitted.
+   defect count is near zero; O3 is not. Stage 12a mirrors a sheet drawn
+   backwards; stage 12c stands rail chains as columns over the pin they
+   feed (O3 on the goldens 76.2 -> 79.6, orient 71 -> 79 %). Stage 12b,
+   a convention tie-break, was dropped (no golden gained, one sheet worse).
+   Measured on the goldens: rail parts upright with the supply end outward
+   (180 / 240, none reversed), flow left to right (34 / 35), batteries
+   left of the outputs (17 / 17), depth already matched.
+   Next: the order of siblings and stages at one depth (most h reversals;
+   lab-noise-drum's three transistor stages are drawn out of order). Judge
+   every change on the 58 external KiCad sheets too (SCHEM-EXT-GOLDENS:
+   O3 64 %, h only 26-29 %), so the 50 goldens are not overfitted.
 3. **The last 13 defects.** Nine are on pc110 (2), pc117 (3) and
    pc118 (4). Inspect the remaining glue outputs and stacked adders.
    Keep the shared control wires intact when recovering a pair. The
