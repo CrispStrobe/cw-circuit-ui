@@ -1,3 +1,8 @@
+## Remaining schematic routes — OPEN 2026-12-28
+
+Codex on `schem/dec28-zero` with a small-sheet worktree. Schematic
+layout and routing, focused tests, audit, baselines and documentation.
+
 ## Dense schematic imports and remaining routes — MERGED #326
 
 The gate on `c06cfa4c` restored two pairs with no sheet regressions.

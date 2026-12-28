@@ -25,6 +25,10 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM-ZERO** (Codex, 2026-12-28). Route the remaining labelled
+  pairs and crossings on seven sheets. Preserve electrical checks,
+  reference drawings, watch counts and the existing scoring rules.
+
 - **SCHEM-DENSITY** (Codex, 2026-12-27). Profile and reduce the cost of
   dense imports (#326 merged, host packaging pending). Check the
   packaged drawings for both machine and optical routes and
