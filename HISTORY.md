@@ -4,6 +4,14 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX frame scheduling (2026-12-28)
+
+When the Board provides a phase count, a scheduled frame takes one snapshot
+at yield. Manual phase and event paths still publish the same detailed state.
+The older Board API remains supported. Six focused tests passed on the pinned
+Board. The new Board ran three batches with one snapshot and produced the
+same state and COM1 echo as the existing batch API.
+
 ## Wired 386DX hard disks (2026-12-28)
 
 The Controller can eject, restore, swap and download a previous drive across
