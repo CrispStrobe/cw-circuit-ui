@@ -25,6 +25,8 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **W386 boot media** (Codex, 2026-12-28). Select the offline PC demo by wiring when no user media are present and expose the VGA disk in Controller.
+
 - **W386 cable timing** (Codex, 2026-12-28). Schedule and verify offline Ethernet cable changes by guest phase in the wired CLI.
 
 
