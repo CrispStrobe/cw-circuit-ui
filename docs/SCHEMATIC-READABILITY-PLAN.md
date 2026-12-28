@@ -2466,8 +2466,11 @@ switch-gate): local, mostly between parts at the same depth.
   kept unless the cost rises. Gate: 13 defects, worse 0, backtracks
   113 -> 110. O3 75.1 -> 75.7 (lab-meter-shunt 55 -> 67, pico03 67 -> 80,
   lab-touch-paper 48 -> 55, lab-counter-timer 59 -> 66; lab-noise-drum
-  77 -> 68: its battery and power switch read as sources, the amplifier
-  chain is the real flow).
+  77 -> 68). The source list is right: the battery stands left of the
+  outputs in all 17 goldens with one (signal inputs 27 left, 3 level,
+  3 right). lab-noise-drum loses because its stages are out of order
+  (golden npn_4 200, npn_6 480, npn_10 800; ours 182, 902, 506): mirroring
+  a scrambled chain cannot fix it. That is sibling order, not flow.
 - 12b `conventionOf`: candidates of equal cost ranked by rail parts upright
   (supply out) and flow. Changed nothing on the goldens tried (no
   candidate stood a rail chain) and changed 78-a2-calculator's drawing for

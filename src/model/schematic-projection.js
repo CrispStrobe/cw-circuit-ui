@@ -3141,7 +3141,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
             (a.p.side === want ? 0 : 1) - (b.p.side === want ? 0 : 1) ||
             (Math.abs(a.p.x - c0.x) + Math.abs(a.p.y - c0.y)) - (Math.abs(b.p.x - c0.x) + Math.abs(b.p.y - c0.y)));
         const rest = symbols.filter(o => !own.has(o));
-        const pitch = Math.max(...group.map(width)) + 8;
+        // on the grid: art widths are fractional, and off-grid columns shift
+        // the whole sheet off it (pc84-led-herz lost its op-amp leads in SVG)
+        const pitch = Math.ceil((Math.max(...group.map(width)) + 8) / 10) * 10;
         for (const e of at) {
           const q = e.p;
           const dir = q.side === 'left' ? -1 : 1;
