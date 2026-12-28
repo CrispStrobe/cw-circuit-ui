@@ -637,7 +637,11 @@ function projectChosen(parts, nets, options) {
   // conventionally (owner ruling: never a defect or a watch count's price).
   if (railChainsOn && best._flags?.railChains) {
     const seen = new Set();
-    const bases = [best._layoutOpts ?? (best === layout ? opts : upOpts), upOpts].filter(b => !b.railChains);
+    // (the chosen options first, then the plain upright base and the first
+    // runner-up: a column needs room the winner's options can leave none of,
+    // lab-schmitt-clap 52 -> 75 % O3)
+    const bases = [best._layoutOpts ?? (best === layout ? opts : upOpts), upOpts, {upright: true},
+      ...runnersUp.slice(0, 1).map(o => ({...o, upright: true}))].filter(b => !b.railChains);
     const ids = best._flags.railChainIds ?? [];
     const tries = [...bases.map(b => ({...b, railChains: true})), ...(ids.length > 1 ? ids.slice(0, RAIL_SINGLE_TRIES).map(id => ({...bases[0], railChains: [id]})) : [])];
     const was = best;

@@ -1182,3 +1182,45 @@ test('stage 12a: a sheet drawn backwards is mirrored whole; the mirror is exact'
     }
   }
 });
+
+test('stage 12c: a rail chain stands as one column over the pin it feeds', async () => {
+  const { scoreSchematic, DEFECT_KEYS } = await import('../src/model/schematic-score.js');
+  const { placedShape } = await import('../src/model/schematic-symbols.js');
+  // VCC -> r1 -> LED -> the transistor's collector (lab-touch-darlington's
+  // first stage); the base resistor and switch are a second chain
+  const parts = [{id: 'v', kind: 'vcc', terminals: ['vcc']}, {id: 'g', kind: 'gnd', terminals: ['gnd']},
+    {id: 'r1', kind: 'resistor', terminals: ['a', 'b']}, {id: 'd1', kind: 'led', terminals: ['anode', 'cathode']},
+    {id: 'q1', kind: 'npn', terminals: ['collector', 'base', 'emitter']}, {id: 'rb', kind: 'resistor', terminals: ['a', 'b']},
+    {id: 'sw', kind: 'button', terminals: ['a', 'b']}];
+  const t = (part, terminal) => ({part, terminal});
+  const nets = [
+    {id: 'vcc', terminals: [t('v', 'vcc'), t('r1', 'a'), t('sw', 'a')]},
+    {id: 'k', terminals: [t('r1', 'b'), t('d1', 'anode')]},
+    {id: 'c', terminals: [t('d1', 'cathode'), t('q1', 'collector')]},
+    {id: 's', terminals: [t('sw', 'b'), t('rb', 'a')]},
+    {id: 'b', terminals: [t('rb', 'b'), t('q1', 'base')]},
+    {id: 'gnd', terminals: [t('g', 'gnd'), t('q1', 'emitter')]}];
+  const cost = (p) => { const m = scoreSchematic(p); return DEFECT_KEYS.reduce((a, k) => a + m[k], 0); };
+  const p = projectSchematic(parts, nets, {noCache: true});
+  const off = projectSchematic(parts, nets, {noCache: true, noRailChains: true});
+  assert.ok(cost(p) <= cost(off), `the column costs no defect (${cost(p)} vs ${cost(off)})`);
+  const sym = (id) => p.symbols.find(s => s.id === id);
+  const pin = (id, name) => sym(id).pins.find(q => q.name === name);
+  const r1 = sym('r1'), d1 = sym('d1');
+  assert.ok([90, 270].includes(r1.rot) && [90, 270].includes(d1.rot), 'both stand');
+  assert.equal(r1.x, d1.x, 'in one column');
+  assert.ok(pin('r1', 'a').y < pin('r1', 'b').y && pin('r1', 'b').y < pin('d1', 'anode').y && pin('d1', 'anode').y < pin('d1', 'cathode').y,
+    'VCC on top, then r1, then the LED, anode up');
+  const c = pin('q1', 'collector');
+  assert.ok(pin('d1', 'cathode').y < c.y && Math.abs(d1.x - c.x) <= 3 * 18 + 6, 'directly above the collector');
+  for (const s of [r1, d1]) {
+    const art = placedShape(s);
+    for (const q of s.pins) {
+      const an = art?.anchors?.[String(q.name).toLowerCase()];
+      if (an) assert.deepEqual([s.x + an.x, s.y + an.y], [q.x, q.y], `${s.id}.${q.name} meets its art`);
+    }
+  }
+  // the option off: the chain is not seated as a column
+  const o1 = off.symbols.find(s => s.id === 'r1'), o2 = off.symbols.find(s => s.id === 'd1');
+  assert.ok(o1.x !== o2.x || !o1.rot || !o2.rot, 'noRailChains leaves the chain to the other stages');
+});
