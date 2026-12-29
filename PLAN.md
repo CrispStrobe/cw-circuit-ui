@@ -26,23 +26,23 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM indicator banks** Codex from 888cb281, fix/indicator-banks-1229.
+  Keep parallel LED outputs together where a controller can drive the
+  whole bank on one side. Preserve direct wires and check both layouts.
+
+- **SCHEM bank clearance** Codex from e8575d35, fix/bank-clearance-1229.
+  Separate pull-down resistor bodies in dense switch banks, including
+  the board-free Z80 bench. Preserve the mechanical overlap check.
+
 - **SCHEM switched supplies** Codex from 4f69cb7a, fix/switched-supply-1229.
   Connect detached supply switches to the loads they feed in small
   schematics. Check separate input and switched rails, pin connectivity,
   readability and export on Alarm Sounder and related circuits.
 
-- **W386 display subscribers** Codex from bb809fc2, perf/wired-viewer-1229.
-  Defer wired PC and CGA scanout while the Controller is detached. Own
-  session, execution, hook and focused display tests.
-
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
   repo). Use them as evidence for conventions, via
   `scripts/golden-panel-stats.mjs`.
-
-- **W386 Controller input** Codex from a9e59256, perf/wired-viewer-1229.
-  Own pc-screen-input, pc-keyboard and pc-input tests for fractional moves,
-  capture fallback and keyboard focus transitions.
 
 ## Next schematic tasks, in order
 

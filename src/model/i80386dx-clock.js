@@ -46,6 +46,34 @@ export function advanceWired386DX(runner, manualBudget, batchBudget, workNow, cl
   return {state: runner.snapshot(), transfer, reason: transfer ? 'bus' : 'budget'};
 }
 
+// Keep display work out of the bus loop while the Controller is detached.
+// The run owns the pending read, so releasing a drive cannot retain a board.
+export function createWired386DXScanout(clock, read, onPicture, wantsPicture) {
+  let pending = false;
+  let shown = null;
+  const refresh = () => {
+    if (!pending) return;
+    pending = false;
+    const picture = read() ?? null;
+    if (picture === shown) return;
+    shown = picture;
+    onPicture(picture);
+  };
+  // Remount runs outside the scheduler's exception boundary.
+  clock.stop.refreshPicture = () => {
+    try {
+      refresh();
+    } catch (error) {
+      clock.fail(error);
+    }
+  };
+  return () => {
+    if (!onPicture) return;
+    pending = true;
+    if (!wantsPicture || wantsPicture()) refresh();
+  };
+}
+
 // Both the PC and the short lessons own exactly one scheduled callback.
 // Cancel can leave a callback queued, even through pause followed by resume.
 export function createWired386DXClock({schedule, cancel, report, advance, ready = () => true, onResume}) {
