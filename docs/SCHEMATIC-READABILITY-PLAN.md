@@ -2829,3 +2829,32 @@ lab-touch-paper; lab-astable-tone and lab-diff-pair are also
 sentinels); the SVG readback
 (`analyse`) of every winner has no svgErrors and every coordinate is a
 whole number.
+
+## 2026-12-29 · Switched supplies
+
+The previous layout treated both sides of a supply switch as ports.
+Every pin could pass electrical readback while the switch appeared
+detached. The final candidate tries a wire from the switched side to
+its load or from the positive source to the switch and common contact.
+The incoming and switched supplies remain distinct. The option
+`noSupplyFeed` provides a control. The change leaves large sheets alone.
+
+The private CPU gate compared 80183dc4 with the 6f5b93da reference rows.
+All 2,547 circuits loaded, the truth audit passed and Q2 was unchanged.
+Defects remained at zero. Backtracks, long pairs and separate unit boxes
+held at 86, 15 and 11. The search tried 28,987 layouts, up from 28,973.
+Twelve sheets used fewer labels. Alarm Sounder fell from nine to five
+and each calculator variant from 26 to 25. Fourteen rows changed overall.
+All 50 goldens remained electrically equivalent. Mean agreement was 81%.
+The baseline files and ratchet were unchanged. The suite passed 245
+tests with zero failures. The copy lacked a Git revision, so the duplicate
+revision-dependent ratchet test skipped. The standalone comparison ran.
+
+Independent exported SVG checks covered 322 connected pins across six app
+inputs, including both calculator layouts. Cutting the supply wire in
+the saved Alarm Sounder drawing produced an open circuit. The two-bit
+DAC uses both switch throws and its SVG was byte-identical to the control.
+
+One uncached run on a loaded Mac at low priority took 28.28 s for pc118,
+8.13 s for pc117 and 21.09 s for pc110. Process CPU times were 4.13,
+1.96 and 1.68 s respectively. The three reference rows did not change.

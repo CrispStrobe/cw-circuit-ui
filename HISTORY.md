@@ -4,6 +4,14 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Switched supplies on small schematics (2026-12-29)
+
+Alarm Sounder now shows the wire from SW1 to the timing resistor and
+the 555 supply and reset pins. The calculators show the switched OLED
+feed and distinguish VSW from the incoming VCC. The changeover relay
+shows its common and coil switch connected to the positive source.
+See the schematic ledger for connectivity and readability checks.
+
 ## Wired 386DX Controller input (2026-12-29)
 
 The screen carries fractional movement between events, uses client positions

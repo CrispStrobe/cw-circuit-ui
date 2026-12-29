@@ -1475,3 +1475,50 @@ test('stage 12e: transistor stages in series stand left to right in chain order'
   const off = projectSchematic(parts, nets, {noCache: true, noStageChains: true});
   assert.ok(cost(full) <= cost(off), `the candidate costs no defect (${cost(full)} vs ${cost(off)})`);
 });
+
+test('supply feed: a switched 555 rail reaches the timing resistor, VCC and RESET in copper', async t => {
+  const draw = await corpusSheet(t, 'pc75-alarmgeber/circuit.json');
+  if (!draw) return;
+  const off = draw({noSupplyFeed: true}, p => p);
+  assert.ok(off.symbols.find(s => s.kind === 'button').pins.every(pin => !touches(off, pin)));
+  const on = draw({}, p => p);
+  const pin = (kind, name) => on.symbols.find(s => s.kind === kind).pins.find(q => q.name === name);
+  const input = pin('button', 'a'), out = pin('button', 'b');
+  assert.notEqual(input.netId, out.netId);
+  assert.ok(on.netLabels.some(l => l.netId === input.netId && l.port === 'vcc' && l.text === 'VCC'));
+  assert.ok(!on.netLabels.some(l => l.netId === out.netId));
+  const driven = on.symbols.flatMap(s => s.pins.filter(q => q.netId === out.netId));
+  assert.equal(driven.length, 4);
+  assert.ok(driven.includes(pin('555', 'vcc')) && driven.includes(pin('555', 'reset')));
+  assert.ok(driven.every(q => touches(on, q)));
+});
+
+test('supply feed: a distributed keypad rail carries the switch to its load without losing SCL', async t => {
+  const draw = await corpusSheet(t, '70-calculator/circuit.json');
+  if (!draw) return;
+  const on = draw({}, p => p);
+  const sw = on.symbols.find(s => s.id === 'pwr');
+  assert.deepEqual(sw.pins.map(p => p.name).sort(), ['a', 'com'], 'the spare SPDT throw stays unused');
+  const input = sw.pins.find(p => p.name === 'a'), out = sw.pins.find(p => p.name === 'com');
+  const oled = on.symbols.find(s => s.id === 'oled1');
+  const vcc = oled.pins.find(p => p.name === 'vcc');
+  assert.notEqual(input.netId, out.netId);
+  assert.equal(out.netId, vcc.netId);
+  assert.ok(touches(on, out) && touches(on, vcc));
+  for (const [pin, text] of [[input, 'VCC'], [out, 'VSW']]) {
+    const labels = on.netLabels.filter(l => l.netId === pin.netId);
+    assert.ok(labels.length && labels.every(l => l.port === 'vcc' && l.text === text));
+  }
+  for (const pin of oled.pins.filter(p => p.name === 'scl' || p.name === 'sda')) assert.ok(touches(on, pin));
+});
+
+test('supply feed: wire the relay common and coil switch to the positive source terminal', async t => {
+  const draw = await corpusSheet(t, 'pc38-relay-changeover/circuit.json');
+  if (!draw) return;
+  const on = draw({}, p => p);
+  const src = on.symbols.find(s => s.id === 'src').pins.find(p => p.name === 'pos');
+  const rail = on.symbols.flatMap(s => s.pins.filter(p => p.netId === src.netId));
+  assert.equal(rail.length, 3);
+  assert.ok(rail.every(pin => touches(on, pin)));
+  assert.ok(!on.netLabels.some(l => l.text === 'VSW'), 'the DC source itself is unswitched');
+});
