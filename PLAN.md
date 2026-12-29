@@ -26,6 +26,11 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM shift-register inputs** Codex from 5f5b7a8d,
+  fix/bank-input-side-1229. Check whether a controller between LED
+  branches can sit on the input side of a shift register. Measure
+  signal order, direct wires and exported connections on both layouts.
+
 - **SCHEM split chip supply placement** Codex from f5f46ca4,
   fix/power-unit-distance-1229. Bring isolated supply sections closer
   to a matching gate. Check saved connections, label counts, clearance
