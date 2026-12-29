@@ -1657,20 +1657,25 @@ test('split supply ports move beside a gate without disturbing the 6502 bus', as
   }
 });
 
-test('LED chaser keeps the control bus upstream and all eight outputs evenly spaced', () => {
+for (const [kind, data, clock, latch, bits] of [
+  ['shift_register', 'data', 'clock', 'latch', '01234567'],
+  ['74hc595', 'ser', 'srclk', 'rclk', 'abcdefgh'],
+]) test(`LED chaser with ${kind} keeps the bus upstream and the LEDs in bit order`, () => {
   resetIds();
   const c = new Circuit(5);
   const ground = c.addPart('gnd', {}, 0, 0);
   const controller = c.addPart('mcu', { pins: ['gp5', 'gp4', 'gp14'] }, 0, 0);
-  const shift = c.addPart('shift_register', {}, 0, 0);
-  c.addWire(controller.id, 'gp5', shift.id, 'data');
-  c.addWire(controller.id, 'gp4', shift.id, 'clock');
-  c.addWire(controller.id, 'gp14', shift.id, 'latch');
+  const shift = c.addPart(kind, {}, 0, 0);
+  c.addWire(controller.id, 'gp5', shift.id, data);
+  c.addWire(controller.id, 'gp4', shift.id, clock);
+  c.addWire(controller.id, 'gp14', shift.id, latch);
   c.addWire(shift.id, 'oe', ground.id, 'gnd');
+  const ids = [];
   for (let i = 0; i < 8; i++) {
     const resistor = c.addPart('resistor', { ohms: 330 }, 0, 0);
     const led = c.addPart('led', {}, 0, 0);
-    c.addWire(shift.id, 'q' + i, resistor.id, 'a');
+    ids.push(led.id);
+    c.addWire(shift.id, 'q' + bits[i], resistor.id, 'a');
     c.addWire(resistor.id, 'b', led.id, 'anode');
     c.addWire(led.id, 'cathode', ground.id, 'gnd');
   }
@@ -1679,7 +1684,7 @@ test('LED chaser keeps the control bus upstream and all eight outputs evenly spa
   const driver = p.symbols.find(s => s.id === shift.id);
   const leds = p.symbols.filter(s => s.kind === 'led').sort((a, b) => a.y - b.y);
   assert.ok(mcu.x < driver.x);
-  assert.equal(leds.length, 8);
+  assert.deepEqual(leds.map(s => s.id), ids);
   assert.ok(leds.every(s => s.x === leds[0].x && s.x > driver.x));
   const pitch = leds[1].y - leds[0].y;
   assert.ok(pitch > 0 && leds.every((s, i) => s.y === leds[0].y + i * pitch));

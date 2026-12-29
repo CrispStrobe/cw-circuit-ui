@@ -2424,6 +2424,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       return gs.map(g => [...g].sort(byPartner)).flat();
     };
     const L = sortSide(left), R = sortSide(right);
+    // A complete parallel display reads in bit order. The 595 package
+    // starts at QB and wraps round to QA on the opposite edge.
+    if (singleBus && R.length === 8 && R.every(name => /^q[a-h]$/.test(name))) R.sort();
     for (const name of vcc) (L.length <= R.length ? L : R).unshift(name);
     for (const name of gnd) (L.length <= R.length ? L : R).push(name);
     // Facing pin names share one row of the box: at the smallest pin-name
