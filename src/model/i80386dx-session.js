@@ -1,7 +1,7 @@
 import {createIRQ7Diskette, createPrinterDiskette, createPrinterPaper} from './i80386dx-printer.js';
 import {createNetworkDiskette} from './i80386dx-network.js';
 import {
-  createVGAColorDiskette, disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
+  createCGAColorDiskette, createVGAColorDiskette, disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
 } from './i80386dx-wired-lesson.js';
 
 // Only reuse media created by us, including after a wiring edit.
@@ -34,9 +34,13 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
 
   const vga = profile === WIRED_386DX_VGA_PC;
   const defaultBoot = () => diskettes.image || hardDisk?.current.image ? null :
-    pc && hasNetwork ? 'network' : vga ? 'color' : null;
+    pc && hasNetwork ? 'network' : pc ? 'color' : null;
   const com1 = profile === WIRED_386DX_COM1;
   const hasDisplay = pc || profile === WIRED_386DX_CGA;
+  // Invalidate pending file reads even if a run starts and stops while
+  // the file is in flight. Do not retain an old PC through the file promise.
+  let run = null, generation = 0;
+  const mediaRevision = {diskette: 0, hardDisk: 0};
   const ownsDrives = () => current.stop?.isActive?.() ?? current.stop?.isRunning?.();
   // A diskette which was not chosen is only the engine's empty one.
   const keepDiskette = () => !pc || diskettes.inserted === null ||
@@ -59,7 +63,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     const image = run.exportHardDisk?.();
     if (!image) return !tracked && !hardDisk.current.image && !pendingSnapshots.has(hardDisk);
     if (tracked) savedRevisions.set(run, revision);
-    if (!tracked && (vga || hasNetwork) && !hardDisk.current.image) {
+    if (!tracked && !hardDisk.current.image) {
       // A diskette can partition the blank drive. Retain even a single
       // write, but ejecting a read-only demo must restore the default boot.
       let i = 0;
@@ -74,9 +78,19 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     current.stop?.refreshPicture?.();
     current.stop = null;
   }
-  // The next Run boots from it, and a running PC finds it in the drive.
-  const changeDiskette = (image, take) => {
+  // The BIOS fixes the drive format at boot, including automatic demos.
+  function checkDiskette(image, de = false) {
     disketteGeometry(image);
+    const bytes = ownsDrives() && current.stop.floppySize;
+    if (bytes && bytes !== (image.length ?? image.size)) {
+      throw new RangeError(de ?
+        `Das Laufwerk erwartet ${bytes / 1024} KiB. Zum Formatwechsel den PC stoppen und die Diskette erneut wählen.` :
+        `This drive expects ${bytes / 1024} KiB. Stop the PC and select the diskette again to change formats.`);
+    }
+  }
+  // The next Run boots from it, and a running PC finds it in the drive.
+  const changeDiskette = (image, take, de = false) => {
+    checkDiskette(image, de);
     if (!keepDiskette()) return false;
     if (ownsDrives()) {
       if (!current.stop.changeDiskette(image)) return false;
@@ -85,6 +99,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       releaseRunner();
     }
     take();
+    mediaRevision.diskette++;
     return true;
   };
   function changeHardDisk(next, restoring = false) {
@@ -97,6 +112,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       previousDisks.delete(hardDisk);
     } else if (!next.image) return false;
     hardDisk.current = next;
+    mediaRevision.hardDisk++;
     releaseRunner();
     return true;
   }
@@ -118,7 +134,11 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     });
   }
   const current = {
-    stop: null,
+    get stop() { return run; },
+    set stop(next) {
+      if (run !== next) generation++;
+      run = next;
+    },
     networkOptions: () => pc && hasNetwork ? {networkConnected: connected, onNetwork: current.publishNetwork} : {},
     printerOptions: printer ? () => ({printer: printer.settings(), onPrint: printer.append}) : () => ({}),
     keepDisks() {
@@ -188,11 +208,18 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
         current.publishNetwork(lastNetwork);
         return true;
       },
-      ...(vga && {insertColorDemo: () => insertDemo('VGA.img', createVGAColorDiskette)}),
       insertNetworkDemo: () => insertDemo('NE2000.img', createNetworkDiskette),
       sendNetworkTestFrame: () => current.stop?.sendNetworkTestFrame?.() ?? false
     }),
     ...(pc && {
+      checkDiskette,
+      // Compare both the run and its live state. Halt can leave the stopped
+      // runner attached until the next media change.
+      mediaVersion: drive => [generation, Boolean(ownsDrives()), mediaRevision[drive]].join('/'),
+      colorAdapter: vga ? 'VGA' : 'CGA',
+      insertColorDemo: () => vga ? insertDemo('VGA.img', createVGAColorDiskette) :
+        insertDemo('CGA.img', createCGAColorDiskette),
+      tapKey: code => current.stop?.tapKey?.(code) ?? false,
       sendKey: (codes, repeated) => current.stop?.sendKey?.(codes, repeated) ?? false,
       moveMouse: motion => current.stop?.moveMouse?.(motion) ?? false,
       disks: () => ({
@@ -208,11 +235,12 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
         if (!current.keepDisks()) return false;
         releaseRunner();
         diskettes.eject();
+        mediaRevision.diskette++;
         return true;
       },
       insertDiskette: (image, name) => changeDiskette(image, () => diskettes.add(name, image)),
-      reinsertDiskette: name => name === diskettes.inserted ||
-        changeDiskette(diskettes.imageOf(name), () => diskettes.insert(name)),
+      reinsertDiskette: (name, de = false) => name === diskettes.inserted ||
+        changeDiskette(diskettes.imageOf(name), () => diskettes.insert(name), de),
       exportDiskette() {
         return keepDiskette() ? diskettes.image : null;
       }

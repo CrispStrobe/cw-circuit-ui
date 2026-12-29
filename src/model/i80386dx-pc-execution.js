@@ -1,6 +1,6 @@
 import {createPCInputQueue} from './pc-input-queue.js';
 import {advanceWired386DX, createWired386DXClock, createWired386DXScanout, phaseDetail} from './i80386dx-clock.js';
-import {createI80386DXLessonRunner, hasWired386DXNetwork} from './i80386dx-wired-lesson.js';
+import {createCGAColorDiskette, createI80386DXLessonRunner, hasWired386DXNetwork, wired386DXProfile, WIRED_386DX_PC} from './i80386dx-wired-lesson.js';
 import {connectWired386DXNetwork, createNetworkDiskette} from './i80386dx-network.js';
 
 // Eight bus phases for each tick of the 1.193182 MHz timer.
@@ -16,7 +16,7 @@ export function startI80386DXPC(document, createBoard, publish, {
   schedule, cancel = clearTimeout, now = () => performance.now(),
   createCircuitBoard, diskette, hardDisk, onPicture, wantsPicture, onTone, printer, onPrint, onNetwork, networkConnected = true, workNow, clocked = false, startPaused = false
 } = {}) {
-  let runner;
+  let runner, floppySize;
   let link;
   let printed = 0;
   // The runner advances only here. Reuse its last phase count instead of
@@ -92,8 +92,13 @@ export function startI80386DXPC(document, createBoard, publish, {
   try {
     // A boot fallback belongs to this run. Never insert it into the editor's
     // persistent drive box or let it follow the user to another drawing.
-    if (!diskette && !hardDisk && hasWired386DXNetwork(document?.parts ?? [])) diskette = createNetworkDiskette();
-    runner = createI80386DXLessonRunner(document, createBoard, {netBackend: 'compiled', createCircuitBoard, diskette, hardDisk, onSpeaker});
+    if (!diskette && !hardDisk) {
+      const parts = document?.parts ?? [];
+      if (hasWired386DXNetwork(parts)) diskette = createNetworkDiskette();
+      else if (wired386DXProfile(parts) === WIRED_386DX_PC) diskette = createCGAColorDiskette();
+    }
+    runner = createI80386DXLessonRunner(document, createBoard, {netBackend: 'compiled', createCircuitBoard, diskette, hardDisk,
+      onSpeaker, onFloppySize: size => { floppySize = size; }});
     runner.stepPhase({reset: true});
     if (printer && !runner.setPrinter?.(printer)) throw new Error('The wired PC has no LPT1 printer.');
     if (runner.networkCard) link = connectWired386DXNetwork(runner.networkCard, onNetwork, networkConnected);
@@ -108,8 +113,10 @@ export function startI80386DXPC(document, createBoard, publish, {
   stop.setPrinter = settings => stop.isActive() && (runner.setPrinter?.(settings) ?? false);
   stop.setNetworkConnected = value => stop.isActive() && (link?.setConnected(value) ?? false);
   stop.sendNetworkTestFrame = () => stop.isActive() && (link?.sendTestFrame() ?? false);
+  stop.tapKey = code => stop.isActive() && input.tapKey(code);
   stop.sendKey = (codes, repeated) => stop.isActive() && input.sendKey(codes, repeated);
   stop.moveMouse = motion => stop.isActive() && input.moveMouse(motion);
+  stop.floppySize = floppySize;
   /** Change the diskette of a running PC; false if the drive is busy. */
   stop.changeDiskette = image => stop.isActive() && runner.replaceFloppy(image, {writable: true});
   /** The diskette with all that was written to it; null without one. */

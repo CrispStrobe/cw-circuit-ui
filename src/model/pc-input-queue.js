@@ -1,3 +1,5 @@
+import {pcScanCodes} from './pc-scan-codes.js';
+
 // Inputs wait between wired PC slices. Only accepted presses may take
 // extra room for their release when the normal queue is full.
 const LIMIT = 64;
@@ -6,6 +8,19 @@ export function createPCInputQueue() {
   const keys = [], motions = [];
   const held = new Set();
   return {
+    // Reserve the entire gesture before sending anything. Keep physical
+    // modifier ownership separate and preserve packet boundaries at the KBC.
+    tapKey(code) {
+      if (held.size || typeof code !== 'string') return false;
+      const chord = code === 'CtrlAltDelete' ? ['ControlLeft', 'AltLeft', 'Delete'] : [code];
+      const packets = [...chord.map(key => pcScanCodes(key)),
+        ...chord.reverse().map(key => pcScanCodes(key, true))];
+      if (packets.includes(null)) return false;
+      const nonempty = packets.filter(bytes => bytes.length);
+      if (keys.length + nonempty.length > LIMIT) return false;
+      keys.push(...nonempty);
+      return true;
+    },
     sendKey(codes, repeated = false) {
       if (!(Array.isArray(codes) || codes instanceof Uint8Array) || !codes.length || codes.length > 16) return false;
       const bytes = Array.from(codes);

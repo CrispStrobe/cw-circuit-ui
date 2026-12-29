@@ -136,8 +136,17 @@ the circuit. Reopening the display restores the last frame.
 two interrupt and two DMA controllers, a timer and a clock. It also
 includes a keyboard controller with keyboard and mouse, a floppy
 controller, a hard disk, a speaker, a graphics card, an LPT1 adapter
-and a printer. Choose a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette,
-press Run and click the screen to type. Shift+Tab leaves the screen. The `pc-v1` profile needs
+and a printer. With empty drives, press **Run** and click the screen.
+The guest writes eight bands of spaces with different background colors
+to CGA text memory at B800h. Press a key to rotate the colors or Esc to
+halt. The automatic demo leaves the drive list empty. A PC with an NE2000
+boots its network demo instead.
+
+To keep a copy, stop the PC, choose **CGA color bars** or **VGA color bars**
+beside the drive, then choose **Save diskette**. The demo keeps its own
+name if a user disk has the same name. To boot your own program, choose
+a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette, press Run and click
+the screen to type. Shift+Tab leaves the screen. The `pc-v1` profile needs
 `createI80386DXCircuitBoard`, as the hardware comes from the drawing.
 
 The PC runs in real time where the host is fast enough, and slower otherwise.
@@ -155,7 +164,7 @@ like the diskette, and **Save hard disk** downloads it. Stop the PC before chang
 in memory. **Restore disk** puts it back. If another disk is mounted, use
 **Swap disks** to exchange them. To make room for a third disk, use
 **Save previous** and then **Forget previous…**. Closing the editor loses
-unsaved images. With both drives empty, Run returns to the automatic VGA or
+unsaved images. With both drives empty, Run returns to the automatic CGA, VGA or
 network demo on PCs that include one. Without an image the PC
 has an empty disk of about 20 MB, which `FDISK` and `FORMAT` can prepare.
 
@@ -163,8 +172,19 @@ The four AS6C4008 chips hold the memory above 1 MB, behind the A20 gate and port
 Programs reach it as on an AT, through a driver such as `HIMEMX`. FreeDOS can
 then load high and give its own drivers upper memory.
 
+While the PC is running or paused, swap diskettes of the same size
+when the drive is idle. Stop the PC before changing diskette formats.
+The BIOS uses the format selected at boot, including the 360 KiB color
+demo. If the run or selected drive changes during a file read, choose
+the file again.
+
 Click the PC screen to use the keyboard and mouse. Shift+Tab leaves the
 screen. Changing windows or hiding the tab releases held keys and buttons.
+On touch screens or keyboards with reserved shortcuts, choose a PC key
+beside the drive controls and press **Send key**. Selection alone sends
+nothing. Each press queues both make and break codes and returns focus
+to the screen. Ctrl+Alt+Del sends the chord to the guest. The guest
+decides how to respond. Release any held keys before sending a shortcut.
 The keyboard sends the full AT sequences for Print Screen and Pause.
 DOS programs need a mouse driver, as on a real PC. The speaker plays the tone of
 its last full wave, so music sounds right and sampled speech does not.

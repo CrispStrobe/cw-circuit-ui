@@ -423,3 +423,32 @@ test('macOS lock events remain available to the host when the guest refuses inpu
   const keyboard = createPCKeyboard(() => false, {lockEvents: true});
   for (const type of ['keydown', 'keyup']) assert.equal(keyboard.onKey({type, code: 'CapsLock'}), false);
 });
+
+test('guest shortcuts retain separate controller packets across pauses in delivery', () => {
+  const input = createPCInputQueue(), seen = [];
+  assert.equal(input.tapKey('Bogus'), false);
+  assert.ok(input.tapKey('CtrlAltDelete'));
+  assert.ok(input.tapKey('Pause'));
+  assert.ok(input.tapKey('PrintScreen'));
+  input.deliver({keyboardIn: bytes => seen.length < 2 && seen.push(bytes)});
+  assert.deepEqual(seen, [[29], [56]]);
+  input.deliver({keyboardIn: bytes => seen.push(bytes)});
+  assert.deepEqual(seen.slice(2), [[224, 83], [224, 211], [184], [157],
+    [225, 29, 69, 225, 157, 197], [224, 42, 224, 55], [224, 183, 224, 170]]);
+});
+
+test('a guest tap never steals a held modifier or partially fills a busy queue', () => {
+  const input = createPCInputQueue(), seen = [];
+  assert.ok(input.sendKey([29]));
+  assert.equal(input.tapKey('CtrlAltDelete'), false);
+  assert.ok(input.sendKey([157]));
+  for (let i = 0; i < 29; i++) assert.ok(input.tapKey('F12'));
+  assert.equal(input.tapKey('CtrlAltDelete'), false);
+  assert.ok(input.tapKey('Home'));
+  assert.ok(input.tapKey('End'));
+  assert.equal(input.tapKey('Tab'), false);
+  input.deliver({keyboardIn: bytes => seen.push(bytes)});
+  assert.equal(seen.length, 64);
+  assert.deepEqual(seen.slice(0, 4), [[29], [157], [88], [216]]);
+  assert.deepEqual(seen.slice(-4), [[224, 71], [224, 199], [224, 79], [224, 207]]);
+});

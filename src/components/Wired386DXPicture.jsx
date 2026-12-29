@@ -3,6 +3,15 @@ import {disketteGeometry, hardDiskGeometry} from '../model/i80386dx-wired-lesson
 import {bindPCScreenOutput} from '../model/pc-screen-output.js';
 import {bindPCScreenInput} from '../model/pc-screen-input.js';
 
+const specialKeys = [
+  ['Enter', 'Enter'], ['Escape', 'Esc'], ['Space', 'Space', 'Leertaste'], ['Tab', 'Tab'],
+  ['ArrowLeft', '←'], ['ArrowRight', '→'], ['ArrowUp', '↑'], ['ArrowDown', '↓'],
+  ['Home', 'Home', 'Pos1'], ['End', 'End', 'Ende'], ['PageUp', 'PgUp', 'Bild ↑'], ['PageDown', 'PgDn', 'Bild ↓'],
+  ['Backspace', 'Backspace', 'Rücktaste'], ['Insert', 'Ins', 'Einfg'], ['Delete', 'Del', 'Entf'],
+  ...Array.from({length: 12}, (_, i) => ['F' + (i + 1), 'F' + (i + 1)]),
+  ['PrintScreen', 'Print Screen', 'Druck'], ['Pause', 'Pause'], ['CtrlAltDelete', 'Ctrl+Alt+Del', 'Strg+Alt+Entf']
+];
+
 function PrinterPanel({display, de, saveImage, insert}) {
   const [sheet, setSheet] = useState(null);
   const preview = useRef(null);
@@ -65,8 +74,6 @@ function NetworkPanel({display, de, insert, automatic}) {
         </label>}
         <button type="button" onClick={() => insert(display.insertNetworkDemo)}>
           {de ? 'Netzwerkdemo' : 'Network demo'}</button>
-        {display.insertColorDemo && <button type="button" onClick={() => insert(display.insertColorDemo)}>
-          {de ? 'VGA-Farbbalken' : 'VGA color bars'}</button>}
         <button type="button" disabled={!connected || !network?.active || !network.running || network.waiting > 0}
           onClick={display.sendNetworkTestFrame}>{de ? 'Testframe senden' : 'Send test frame'}</button>
         <span>300h · IRQ3{network && ` · ${network.mac}`}</span>
@@ -86,6 +93,7 @@ function NetworkPanel({display, de, insert, automatic}) {
 /** The picture which the wired 386DX draws, and the keyboard, mouse and disks of the PC. */
 export function Wired386DXPicture({display, lang, fit = false}) {
   const de = /^de/i.test(lang);
+  const keyRef = useRef(null);
   const canvasRef = useRef(null);
   const [errors, setErrors] = useState({});
   const [confirmForget, setConfirmForget] = useState(false);
@@ -119,11 +127,12 @@ export function Wired386DXPicture({display, lang, fit = false}) {
     event.target.value = '';
     if (!file) return;
     // A previous file can finish loading after eject, rewiring or another selection.
+    const version = display.mediaVersion?.(drive);
     const request = {};
     reads.current[drive] = request;
     try {
       // Reject a wrong-size file before allocating an entire image in the WebView.
-      if (drive === 'diskette') disketteGeometry(file);
+      if (drive === 'diskette') (display.checkDiskette ?? disketteGeometry)(file, de);
       else {
         if (display.hardDiskBusy()) throw new Error(stopMessage);
         if (full) throw new Error(fullMessage);
@@ -131,6 +140,8 @@ export function Wired386DXPicture({display, lang, fit = false}) {
       }
       const image = new Uint8Array(await file.arrayBuffer());
       if (reads.current[drive] !== request) return;
+      if (version !== display.mediaVersion?.(drive)) throw new Error(de ?
+        'PC oder Laufwerk geändert. Datei erneut wählen.' : 'PC or drive changed. Select the file again.');
       if (image.byteLength !== file.size) throw new Error(de ?
         'Abbild unvollständig gelesen.' : 'Incomplete disk image read.');
       change(drive, refusal, () => insert(image, file.name));
@@ -141,6 +152,9 @@ export function Wired386DXPicture({display, lang, fit = false}) {
     }
   };
   const busy = de ? 'Das Laufwerk ist beschäftigt.' : 'The drive is busy.';
+  const insertDemo = action => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
+    'Stop the PC before inserting the demo.', action);
+  const adapter = display.colorAdapter ?? 'VGA';
   const chooseDiskette = chooseImage('diskette', display.insertDiskette, busy);
   const full = Boolean(previousHardDisk && hasHardDiskImage);
   const fullMessage = de ? 'Zuerst die vorige Festplatte entfernen.' : 'Forget the previous disk first.';
@@ -175,14 +189,31 @@ export function Wired386DXPicture({display, lang, fit = false}) {
   return (
     <section aria-label={de ? 'Bildschirm' : 'Screen'} style={{padding: '0 8px 8px', fontSize: 12, flex: 'none'}}>
       {pc && <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4}}>
+        {display.tapKey && <span style={{display: 'inline-flex', gap: 4}}>
+          <select ref={keyRef} aria-label={de ? 'PC-Taste' : 'PC key'}>
+            {specialKeys.map(([code, label, german]) =>
+              <option key={code} value={code}>{de && german ? german : label}</option>)}
+          </select>
+          <button type="button" onClick={() => {
+            const sent = display.tapKey(keyRef.current.value);
+            setErrors(previous => ({...previous, key: sent ? null : de ?
+              'PC starten, Tasten loslassen und erneut versuchen.' :
+              'Start the PC, release held keys and try again.'}));
+            if (sent) canvasRef.current.focus({preventScroll: true});
+          }}>{de ? 'Taste senden' : 'Send key'}</button>
+        </span>}
+        {errors.key && <span role="alert">{errors.key}</span>}
         <label>{de ? 'Diskettenabbild öffnen ' : 'Open diskette image '}
           <input type="file" accept=".img,.ima,.flp,.vfd" onChange={chooseDiskette} />
         </label>
         {diskettes.length > 0 && <select value={diskette ?? ''} aria-label={de ? 'Diskette im Laufwerk' : 'Diskette in the drive'}
-          onChange={event => change('diskette', busy, () => display.reinsertDiskette(event.target.value))}>
+          onChange={event => change('diskette', busy, () => display.reinsertDiskette(event.target.value, de))}>
           {!diskette && <option value="" disabled>{de ? 'Keine Diskette' : 'No diskette'}</option>}
           {diskettes.map(name => <option key={name}>{name}</option>)}
         </select>}
+        {display.insertColorDemo && <button type="button" onClick={() => insertDemo(display.insertColorDemo)}
+          title={de ? 'Demo als Diskette einlegen' : 'Insert demo as a diskette'}>
+          {adapter}{de ? '-Farbbalken' : ' color bars'}</button>}
         {diskette && <button type="button" onClick={saveDiskette}>{de ? 'Diskette speichern' : 'Save diskette'}</button>}
         {diskette && <button type="button" onClick={() => change('diskette',
           de ? 'Zum Auswerfen den PC anhalten.' : 'Stop the PC before ejecting.', display.ejectDiskette)}>
@@ -215,14 +246,12 @@ export function Wired386DXPicture({display, lang, fit = false}) {
         </>}
       </div>}
       {display.onPaper && <PrinterPanel display={display} de={de} saveImage={saveImage}
-        insert={action => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
-          'Stop the PC before inserting the demo.', action)} />}
+        insert={insertDemo} />}
       {display.onNetwork && <NetworkPanel display={display} de={de} automatic={networkDemo}
-        insert={action => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
-          'Stop the PC before inserting the demo.', action)} />}
-      {demo && <div style={{marginBottom: 4}}>{de ?
-        'VGA-Farbbalken · Start drücken, ins Bild klicken und eine Taste für neue Farben drücken. Esc hält an.' :
-        'VGA color bars · Run, click the screen and press a key to change colors. Esc halts.'}</div>}
+        insert={insertDemo} />}
+      {demo && <div style={{marginBottom: 4}}>{adapter}{de ?
+        '-Farbbalken · Start drücken, ins Bild klicken und eine Taste für neue Farben drücken. Esc hält an.' :
+        ' color bars · Run, click the screen and press a key to change colors. Esc halts.'}</div>}
       <canvas ref={canvasRef} width={320} height={200} role="img" data-wired-386dx-picture
         aria-label={!pc ? de ? 'Bild der Grafikkarte' : 'Picture of the graphics card' :
           de ? 'Bildschirm des PCs. Tasten und Maus gehen an den PC, Umschalt+Tab verlässt ihn.' :
