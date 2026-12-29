@@ -31,10 +31,6 @@ start; move it to `HISTORY.md` when it lands.
   repo). Use them as evidence for conventions, via
   `scripts/golden-panel-stats.mjs`.
 
-- **W386 Controller input** Codex from a9e59256, perf/wired-viewer-1229.
-  Own pc-screen-input, pc-keyboard and pc-input tests for fractional moves,
-  capture fallback and keyboard focus transitions.
-
 ## Next schematic tasks, in order
 
 Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.

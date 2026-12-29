@@ -214,9 +214,12 @@ test('the wired mouse reports a down packet and a separate release after lost ca
     return byte;
   }
   assert.equal(receive(), 0xfa);
-  const {canvas, fire, press, input} = screen(t);
+  const {canvas, host, fire, press, input} = screen(t);
   press();
-  fire(canvas, 'pointermove', {pointerId: 7, buttons: 1, movementX: 6, movementY: 3});
+  fire(canvas, 'pointermove', {pointerId: 7, buttons: 1, movementX: 5, movementY: 2});
+  for (let i = 0; i < 4; i++) {
+    fire(host, 'pointermove', {pointerId: 7, buttons: 1, movementX: 0.25, movementY: 0.25});
+  }
   fire(canvas, 'lostpointercapture', {pointerId: 7});
   const runner = {mouseIn({dx, dy, buttons}) {
     port.moveMouse(dx, dy, buttons, phase);
@@ -347,4 +350,76 @@ test('context recovery respects document visibility and a stopped screen can rep
   detach();
   fire(canvas, 'contextrestored');
   assert.equal(watching(), false);
+});
+
+test('slow subpixel motion reaches the PC without drift in either direction', t => {
+  const {canvas, fire, input} = screen(t);
+  canvas.focus();
+  for (const step of [0.25, -0.25, 0.75, -0.75]) {
+    for (let i = 0; i < 4; i++) fire(canvas, 'pointermove',
+      {pointerId: 7, movementX: step, movementY: -step});
+    assert.deepEqual(drain(input).motions, [{buttons: 0, dx: 4 * step, dy: 4 * step}]);
+  }
+});
+
+test('zero movement fields fall back to client coordinates and retain fractions', t => {
+  const {canvas, fire, press, input} = screen(t);
+  press();
+  for (let i = 1; i <= 4; i++) fire(canvas, 'pointermove',
+    {pointerId: 7, buttons: 1, movementX: 0, movementY: 0, clientX: 20 + i / 4, clientY: 30 - i / 4});
+  assert.deepEqual(drain(input).motions, [{buttons: 1, dx: 1, dy: 1}]);
+});
+
+test('capture fallback tracks only the active drag outside the screen', t => {
+  const {host, fire, press, input} = screen(t);
+  press();
+  const move = pointerId => fire(host, 'pointermove', {pointerId, buttons: 1, movementX: 3, movementY: 1});
+  move(9);
+  move(7);
+  fire(host, 'pointerup', {pointerId: 7});
+  move(7);
+  assert.deepEqual(drain(input, 3).motions, [{buttons: 1, dx: 3, dy: -1}, {buttons: 0, dx: 0, dy: 0}]);
+});
+
+test('hover fractions never leak to a different pointer or across focus loss', t => {
+  const {canvas, fire, input} = screen(t);
+  canvas.focus();
+  const move = pointerId => fire(canvas, 'pointermove', {pointerId, movementX: 0.375});
+  move(1);
+  move(2);
+  fire(canvas, 'blur');
+  move(2);
+  assert.deepEqual(drain(input).motions, []);
+});
+
+test('a stopped guest cannot trap Tab or swallow a host shortcut', () => {
+  const keyboard = createPCKeyboard(() => false);
+  for (const code of ['Tab', 'KeyS', 'Pause']) {
+    assert.equal(keyboard.onKey({type: 'keydown', code}), false);
+    assert.equal(keyboard.onKey({type: 'keyup', code}), false);
+  }
+});
+
+test('key repeats stay captured during backpressure and the original press is released', () => {
+  const keys = [];
+  const keyboard = createPCKeyboard((bytes, repeat) => !repeat && !!keys.push(bytes));
+  for (const repeat of [false, true]) assert.ok(keyboard.onKey({type: 'keydown', code: 'KeyA', repeat}));
+  keyboard.release();
+  assert.deepEqual(keys, [[30], [158]]);
+});
+
+test('returning to the canvas does not count movement over the rest of the window', t => {
+  const {canvas, fire, input} = screen(t);
+  canvas.focus();
+  const hover = clientX => fire(canvas, 'pointermove', {pointerId: 1, clientX, clientY: 10});
+  hover(40);
+  fire(canvas, 'pointerleave', {pointerId: 1});
+  hover(400);
+  hover(401);
+  assert.deepEqual(drain(input).motions, [{buttons: 0, dx: 1, dy: 0}]);
+});
+
+test('macOS lock events remain available to the host when the guest refuses input', () => {
+  const keyboard = createPCKeyboard(() => false, {lockEvents: true});
+  for (const type of ['keydown', 'keyup']) assert.equal(keyboard.onKey({type, code: 'CapsLock'}), false);
 });

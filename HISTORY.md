@@ -4,6 +4,17 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX Controller input (2026-12-29)
+
+The screen carries fractional movement between events, uses client positions
+when relative movement reads zero, and follows a drag outside the canvas
+when capture fails. Returning after hover, blur or a pointer change starts
+with fresh coordinates. A stopped guest leaves Tab and shortcuts to the host.
+A running guest still owns repeats of a held key while its queue is busy.
+
+All 32 pc-input tests passed with cw-board 3f884c85. The port check reads
+the combined drag and release as separate PS/2 packets through port 60h.
+
 ## Wired 386DX Controller subscriptions (2026-12-29)
 
 The PC and CGA runners defer screen reads while their Controller has no

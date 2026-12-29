@@ -32,27 +32,34 @@ export function bindPCScreenInput(canvas, display) {
     canvas.focus();
     if (!focused() || !display.moveMouse({buttons: event.buttons & 7})) return;
     owner = event.pointerId;
-    point = {id: owner, x: event.clientX, y: event.clientY};
+    point = {id: owner, x: event.clientX, y: event.clientY, rx: 0, ry: 0};
     try { canvas.setPointerCapture?.(owner); } catch { /* Window listeners still see releases. */ }
   };
+  // Some WebViews report zero movement even during a drag. Use client
+  // coordinates on that axis, carrying fractional CSS pixels between packets.
+  const delta = (movement, distance) => Number.isFinite(movement) && movement ? movement :
+    Number.isFinite(distance) ? distance : 0;
   const move = event => {
     if (!focused() || (owner !== null && event.pointerId !== owner)) return;
     const buttons = owner === null ? 0 : event.buttons & 7;
     if (owner !== null && !buttons) return end(event);
-    const previous = point;
-    point = {id: event.pointerId, x: event.clientX, y: event.clientY};
-    const delta = (movement, axis) => {
-      if (Number.isFinite(movement)) return Math.round(movement);
-      const distance = previous?.id === point.id ? point[axis] - previous[axis] : 0;
-      return Number.isFinite(distance) ? Math.round(distance) : 0;
-    };
-    const dx = delta(event.movementX, 'x'), dy = -delta(event.movementY, 'y');
-    if (owner !== null || dx || dy) display.moveMouse({dx, dy, buttons});
+    const previous = point?.id === event.pointerId ? point : null;
+    const x = delta(event.movementX, event.clientX - previous?.x) + (previous?.rx ?? 0);
+    const y = delta(event.movementY, event.clientY - previous?.y) + (previous?.ry ?? 0);
+    const dx = Math.trunc(x), dy = Math.trunc(y);
+    point = {id: event.pointerId, x: event.clientX, y: event.clientY, rx: x - dx, ry: y - dy};
+    if (owner !== null || dx || dy) display.moveMouse({dx: dx || 0, dy: -dy || 0, buttons});
   };
+  const outside = event => {
+    // Capture can fail. The window also sees events destined for the canvas.
+    if (owner !== null && event.target !== canvas) move(event);
+  };
+  const leave = () => { if (owner === null) point = null; };
   const visibility = () => { if (doc.hidden) release(); };
   const listeners = [
     [canvas, 'keydown', key], [canvas, 'keyup', key], [canvas, 'blur', release],
     [canvas, 'pointerdown', down], [canvas, 'pointermove', move], [canvas, 'lostpointercapture', end],
+    [canvas, 'pointerleave', leave], [host, 'pointermove', outside],
     [host, 'pointerup', end], [host, 'pointercancel', end], [host, 'blur', release],
     [host, 'pagehide', release], [doc, 'visibilitychange', visibility]
   ];
