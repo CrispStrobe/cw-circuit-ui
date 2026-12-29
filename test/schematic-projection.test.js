@@ -1571,3 +1571,37 @@ test('independent LED outputs stay together without losing direct wires or movin
     }
   }
 });
+
+test('pipeline shunts sharing a driver keep distinct rows even without room beside the pin', async () => {
+  // Reduced from R6 and C6 in lab-vhf-tracking-superhet. The two parallel
+  // branches must stay distinct even before the pendant pass seats them.
+  const { renderSchematicSvgFromProjection } = await import('../src/model/schematic-svg.js');
+  const { checkSchematicSvg } = await import('../scripts/schematic-svg-readback.mjs');
+  const { schematicSvgKey } = await import('../scripts/schematic-svg-key.mjs');
+  const parts = [
+    {id: 'sw', kind: 'button', terminals: ['a', 'b']},
+    ...['A', 'B', 'C'].map(id => ({id, kind: 'generic_ic', terminals: ['in', 'out', 'vcc', 'gnd']})),
+    {id: 'R', kind: 'resistor', terminals: ['a', 'b']},
+    {id: 'C1', kind: 'capacitor', terminals: ['a', 'b']},
+    {id: 'LED', kind: 'led', terminals: ['anode', 'cathode']},
+    {id: 'g', kind: 'gnd', terminals: ['gnd']},
+    {id: 'v', kind: 'vcc', terminals: ['vcc']},
+  ].map(p => ({...p, params: {}}));
+  const nets = Object.entries({
+    supply: 'v.vcc sw.a A.vcc B.vcc C.vcc', ground: 'g.gnd A.gnd B.gnd C.gnd LED.cathode R.b C1.b',
+    input: 'sw.b A.in', filtered: 'A.out B.in R.a C1.a', next: 'B.out C.in', output: 'C.out LED.anode',
+  }).map(([id, line]) => ({id, terminals: line.split(' ').map(item => {
+    const [part, terminal] = item.split('.');
+    return {part, terminal};
+  })}));
+  for (const pendant of [false, true]) {
+    const p = projectSchematic(parts, nets, {noUnits: true, layout: {pipeline: true, pendant, multiPendant: true}});
+    assert.ok(p._flags.pipeline);
+    const rendered = renderSchematicSvgFromProjection(p);
+    assert.deepEqual(rendered.symbolOverlaps, []);
+    assert.deepEqual(rendered.wireSymbolCrossings, []);
+    const readback = checkSchematicSvg(rendered.svg, schematicSvgKey({parts, resolvedNets: nets}, p));
+    assert.deepEqual(readback.errors, []);
+    assert.equal(readback.connected, 20);
+  }
+});

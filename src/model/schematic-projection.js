@@ -2440,6 +2440,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
         const t = (netPins.get(n) ?? []).find(x => x.part === q);
         if (t) pipeShunt.set(id, t);
       }
+      // Two shunts on one driver pin would start at the same coordinates.
+      // If neither can move beside the pin, both need a real packed row.
+      const drivers = new Set(), shared = new Set();
+      for (const pin of pipeShunt.values()) {
+        if (drivers.has(pin)) shared.add(pin);
+        drivers.add(pin);
+      }
+      for (const [id, pin] of pipeShunt) if (shared.has(pin)) pipeShunt.delete(id);
       const maxL = Math.max(...layers.values());
       for (const p of placeable) if (!layers.has(p.id)) layers.set(p.id, maxL + 1); // unreached: right of everything
       const byCol = new Map();
