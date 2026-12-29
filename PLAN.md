@@ -26,10 +26,6 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
-- **W386 display subscribers** Codex from bb809fc2, perf/wired-viewer-1229.
-  Defer wired PC and CGA scanout while the Controller is detached. Own
-  session, execution, hook and focused display tests.
-
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
   repo). Use them as evidence for conventions, via

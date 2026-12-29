@@ -68,6 +68,12 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     }
     hardDisk.current.image = image;
   });
+  // Before a media change releases a stopped board, preserve its final
+  // frame for a later subscriber. A new Run explicitly clears this cache.
+  function releaseRunner() {
+    current.stop?.refreshPicture?.();
+    current.stop = null;
+  }
   // The next Run boots from it, and a running PC finds it in the drive.
   const changeDiskette = (image, take) => {
     disketteGeometry(image);
@@ -76,7 +82,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       if (!current.stop.changeDiskette(image)) return false;
     } else {
       if (keepHardDisk() === false) return false;
-      current.stop = null;
+      releaseRunner();
     }
     take();
     return true;
@@ -91,7 +97,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       previousDisks.delete(hardDisk);
     } else if (!next.image) return false;
     hardDisk.current = next;
-    current.stop = null;
+    releaseRunner();
     return true;
   }
   const listeners = new Set();
@@ -123,9 +129,11 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       current.stop?.({silent: true});
       const saved = current.keepDisks();
       current.stop = null;
+      lastPicture = null;
       return saved;
     },
     publishSerial(byte) { for (const listener of listeners) listener(byte); },
+    pictureOptions: () => hasDisplay ? {onPicture: current.publishPicture, wantsPicture: () => viewers.size > 0} : {},
     publishPicture(picture) {
       lastPicture = picture;
       for (const viewer of viewers) viewer(picture);
@@ -147,6 +155,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
   current.display = hasDisplay ? {
     onPicture(viewer) {
       // A static screen may never produce another frame after remount.
+      if (!viewers.size) current.stop?.refreshPicture?.();
       if (lastPicture) viewer(lastPicture);
       viewers.add(viewer);
       return () => viewers.delete(viewer);
@@ -197,7 +206,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       ejectDiskette() {
         if (ownsDrives()) return false;
         if (!current.keepDisks()) return false;
-        current.stop = null;
+        releaseRunner();
         diskettes.eject();
         return true;
       },

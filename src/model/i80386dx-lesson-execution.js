@@ -1,4 +1,4 @@
-import {advanceWired386DX, createWired386DXClock, phaseDetail} from './i80386dx-clock.js';
+import {advanceWired386DX, createWired386DXClock, createWired386DXScanout, phaseDetail} from './i80386dx-clock.js';
 import {
   createI80386DXLessonRunner, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_IRQ, isWired386DXPCProfile, wired386DXProfile
 } from './i80386dx-wired-lesson.js';
@@ -30,7 +30,7 @@ export function startI80386DXLessonExecution(document, createBoard, publish, opt
 
 function startLesson(document, createBoard, publish, {
   schedule = callback => setTimeout(callback, 0), cancel = clearTimeout, createEchoROM, createInterruptROM, createCGAROM,
-  createCircuitBoard, onSerial, onPicture, workNow, clocked = false, startPaused = false, netBackend = 'compiled'
+  createCircuitBoard, onSerial, onPicture, wantsPicture, workNow, clocked = false, startPaused = false, netBackend = 'compiled'
 }) {
   let runner;
   // The runner advances only here. Reuse its last phase count instead of
@@ -43,12 +43,6 @@ function startLesson(document, createBoard, publish, {
   const cga = profile === WIRED_386DX_CGA;
   const slicePhases = cga ? PICTURE_SLICE_PHASES : SLICE_PHASES;
   const maxPhases = cga ? PICTURE_MAX_PHASES : MAX_PHASES;
-  let shown;
-  const showPicture = () => {
-    const picture = cga && onPicture ? runner.renderDisplay() : null;
-    if (picture && picture !== shown) onPicture(picture);
-    shown = picture;
-  };
   const input = [];
   let receiveDeadline = null;
   const report = (status, error, event, silent) => {
@@ -68,6 +62,7 @@ function startLesson(document, createBoard, publish, {
     ready: () => !com1 || receiveDeadline !== null || input.length > 0
   });
   const {stop} = clock;
+  const showPicture = createWired386DXScanout(clock, () => runner.renderDisplay(), onPicture, wantsPicture);
   function advance(manualBudget) {
     // Preserve the UART sampling interval while letting the board skip
     // quiet samples. A line paste yields to the editor between short bursts.
@@ -101,7 +96,7 @@ function startLesson(document, createBoard, publish, {
       advanceWired386DX(runner, manualBudget, budget, workNow, clocked);
     const snapshot = event.state;
     phases = snapshot.phases;
-    showPicture();
+    if (cga) showPicture();
     if (com1 && runner.serialPending !== false) {
       const output = runner.drainSerial();
       if (output.length) {

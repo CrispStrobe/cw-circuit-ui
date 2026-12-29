@@ -47,7 +47,7 @@ export function useWired386DXLesson(circuit, revision, externalBoard, createBoar
     session.stop = startI80386DXLessonExecution(circuit.toJSON(), createBoard, setReceipt, {
       workNow: () => performance.now(), clocked, startPaused, netBackend, createEchoROM, createInterruptROM, createCircuitBoard, createCGAROM,
       ...session.printerOptions(),
-      onSerial: session.publishSerial, onPicture: session.publishPicture,
+      onSerial: session.publishSerial, ...session.pictureOptions(),
       ...session.networkOptions(),
       diskette: diskettes.image, hardDisk: drive?.current.image,
       onTone: tone => updateBuzzerAudio('wired-386dx-speaker', tone)

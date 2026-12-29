@@ -4,6 +4,20 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX Controller subscriptions (2026-12-29)
+
+The PC and CGA runners defer screen reads while their Controller has no
+subscribers. The first viewer refreshes the latest frame before replay,
+including on pause and halt. Removing a drive preserves a stopped board's
+last display without retaining the board. A display that loses its picture
+clears the old image, and a failed deferred read reports a machine fault.
+Direct consumers without a visibility callback still receive each change.
+
+In deterministic tests each of the three display profiles advanced ten
+slices with zero hidden reads. The first viewer caused one read. A second
+viewer received the cached frame. These counts measure work avoided in
+the runner and do not measure browser or guest throughput.
+
 ## Wired 386DX serial and frame pacing (2026-12-29)
 
 The compiled COM1 lesson samples every 16 phases in the Board and hands

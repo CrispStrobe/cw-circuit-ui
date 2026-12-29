@@ -1,5 +1,5 @@
 import {createPCInputQueue} from './pc-input-queue.js';
-import {advanceWired386DX, createWired386DXClock, phaseDetail} from './i80386dx-clock.js';
+import {advanceWired386DX, createWired386DXClock, createWired386DXScanout, phaseDetail} from './i80386dx-clock.js';
 import {createI80386DXLessonRunner, hasWired386DXNetwork} from './i80386dx-wired-lesson.js';
 import {connectWired386DXNetwork, createNetworkDiskette} from './i80386dx-network.js';
 
@@ -14,7 +14,7 @@ const SILENCE_PHASES = 50 * PHASES_PER_MS;
 /** Run the drawn PC in real time until it halts for good, faults or is stopped. */
 export function startI80386DXPC(document, createBoard, publish, {
   schedule, cancel = clearTimeout, now = () => performance.now(),
-  createCircuitBoard, diskette, hardDisk, onPicture, onTone, printer, onPrint, onNetwork, networkConnected = true, workNow, clocked = false, startPaused = false
+  createCircuitBoard, diskette, hardDisk, onPicture, wantsPicture, onTone, printer, onPrint, onNetwork, networkConnected = true, workNow, clocked = false, startPaused = false
 } = {}) {
   let runner;
   let link;
@@ -23,7 +23,6 @@ export function startI80386DXPC(document, createBoard, publish, {
   // cloning device state just to read the clock before every slice.
   let phases = 0;
   let last;
-  let shown;
   let receipt = {status: 'running', phases: 0, postByte: null};
   const input = createPCInputQueue();
   const speaker = {rise: -Infinity, period: Infinity, hz: 0};
@@ -60,6 +59,7 @@ export function startI80386DXPC(document, createBoard, publish, {
     onResume: () => { last = now(); }
   });
   const {stop} = clock;
+  const showPicture = createWired386DXScanout(clock, () => runner.renderDisplay(), onPicture, wantsPicture);
   function advance(manualBudget) {
     let budget = MAX_SLICE_PHASES;
     if (!manualBudget) {
@@ -81,9 +81,7 @@ export function startI80386DXPC(document, createBoard, publish, {
     }
     link?.update(true, snapshot.network);
     if (!manualBudget) reportTone(snapshot.phases);
-    const picture = onPicture && runner.renderDisplay();
-    if (picture && picture !== shown) onPicture(picture);
-    shown = picture;
+    showPicture();
     if (snapshot.cpu.status === 'shutdown') return {event, status: 'faulted', error: '386DX CPU shutdown.'};
     // A restart also halts the CPU, but its phases go on.
     if (event.reason === 'halted' || (snapshot.cpu.status === 'halted' && snapshot.phases === before)) {
