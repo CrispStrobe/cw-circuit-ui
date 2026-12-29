@@ -2858,3 +2858,105 @@ DAC uses both switch throws and its SVG was byte-identical to the control.
 One uncached run on a loaded Mac at low priority took 28.28 s for pc118,
 8.13 s for pc117 and 21.09 s for pc110. Process CPU times were 4.13,
 1.96 and 1.68 s respectively. The three reference rows did not change.
+
+## 2026-12-29 · Supply leads, bank spacing and translated SVG leads
+
+### Switch clearance and indicator placement
+
+The board-free Z80 bench has 36 px between rows and 44 px resistor
+bodies. The old bank placement reserved room only for the short labels.
+Trying the adjacent column on the same net removed three body overlaps.
+All 246 connected pins passed independent SVG readback. The trial at
+d59b4914 used the alternate layout on five sheets. PC106 lost three
+labels and gained four bends. PC99 gained thirteen bends. Total layouts
+rose from 28,973 to 28,981.
+
+The pin balancer moved one LED across the controller to even out the
+sides. Trial 061c82d4 keeps independent resistor and LED branches
+together. The search tried 29,124 layouts and selected the bank on
+150 sheets. Labels held at 20,203. Bends rose from 17,731 to 17,836
+with 103 sheets gaining bends and 25 losing them. The 14 changed
+reference drawings put the outlying LED back with its neighbours.
+All 474 connected pins passed SVG readback. The same 14 files rendered
+identically at f5f46ca4. No source connections were reordered.
+
+Each trial used the 2,547 reference sheets from the 6f5b93da comparison.
+Both kept structural and fixable defects at zero on every sheet.
+Backtracks, long pairs and distant units held at 86, 15 and 11. The
+truth audit passed and Q2 was unchanged. All 50 goldens remained
+electrically equivalent with 81% mean agreement. Each suite passed
+243 tests with one skip because the copied corpus lacked a Git revision.
+The standalone comparison against the committed thresholds passed.
+
+Two shunts at a single pipeline output shared a fallback position on
+the VHF receiver. Giving each its own packed row separated R6 and C6.
+All 73 connected pins passed SVG readback. For residual crowding we
+tried opening a strip before routing. This lost direct wires on the
+two-bit DAC. Retrying just one row retained the wires. On 20 affected
+app drawings the retry removed 27 overlaps with all 986 connected pins
+verified. In a separate check all six switched supply and DAC inputs
+passed readback on 322 connected pins. Both DAC throws remained wired.
+
+One uncached low-priority run of f5f46ca4 on the Mac took 3.57 s on
+pc118, 1.97 s on pc117 and 2.18 s on pc110. Process CPU times were
+2.88, 1.41 and 1.17 s.
+
+The combined trial at 6d1564b1 scored all 2,547 sheets. No defects
+appeared. The three watch counts stayed at 86, 15 and 11. The search
+tried 29,148 layouts. Labels fell by 32 on 13 sheets, with no increases.
+Bends rose by 145 overall. All 34 SVGs matched the previously reviewed
+switch and LED trials. All 50 goldens remained electrically equivalent
+with 81% agreement. The suite passed 248 tests with one skip because
+the copied corpus lacked a Git revision. The standalone comparison
+against the committed thresholds passed.
+
+### Split supply placement
+
+In the nine flagged layouts, the 11 distant sections held supply pins
+or spare gate inputs tied to the supply rails. They had power ports on
+every pin and no routed wires on those nets. The trial at 5f5b7a8d
+checked the space around each logic section after routing. It moved
+each eligible supply box and its ports as one object. No wire or
+junction moved, the number of labels stayed fixed and all 1,457
+connected pins passed independent SVG readback. The distance to the
+nearest section fell from 408–1,362 px to 72–150 px. This trial used
+the saved layout choices from the switch bank audit.
+
+### Registered gallery and source paths
+
+A rail symbol alone gave correct connectivity but left V1 detached on
+IR Beam Alarm. Try the whole positive rail, then a short feed to a load.
+For a crowded loop, try the return or extend an exposed load pin into
+free space after routing. Preserve the rail label on the battery.
+Moving a source already wired at a labelled junction opened the return
+on Leaky Integrator. The final pass excludes wired terminals. A tap to
+another battery left two split supplies visually isolated in the DAC
+and op-amp sheets. Partial taps now target non-source pins. Disabling
+the pass failed both the IR and split-supply tests.
+
+The full app gallery at 56a612c38d covers 3,023 inputs with registered
+devices. The first run exposed rounding at two translated symbol leads
+and a crowded resistor bank. At 08095980 all 68,710 connected pins
+passed saved SVG readback with no body overlaps or wire/body hits.
+Tracing actual wire segments in 528 drawings found paths from all 565
+sources to component pins, including the AM detector series chain.
+Separately, 20 generated calculator variants put both switch contacts
+on one net. The renderer preserves that input for the generator to fix.
+
+### Reference gate
+
+Compared with 6f5b93da, all 2,547 sheets stayed at zero defects in
+every scored class. No sheet worsened. Backtracks stayed at 86 and
+long pairs at 15. Distant units fell from 11 to zero on nine sheets.
+Labels fell from 20,203 to 19,987 on 113 sheets with no increases.
+The extra wires cost bends (17,731 to 18,244, 27 sheets lower and
+210 higher) and layouts (28,973 to 29,410). The 50 goldens retained
+electrical equivalence and O3 averaged 81%. The truth audit passed
+with unchanged Q2 and 48,285 pins checked. All 34 baseline images
+matched the e888684c run. The suite passed 256 tests and skipped the
+Git revision check on the unpacked corpus. A separate comparison of
+all 2,547 rows passed the committed limits.
+
+One cold local projection with the cache disabled took 6,648 ms on
+pc118, 2,639 ms on pc117 and 3,088 ms on pc110. Process CPU times
+were 3,626, 1,768 and 1,470 ms respectively.

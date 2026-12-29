@@ -4,6 +4,14 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Supply leads and crowded banks (2026-12-29)
+
+DC sources now connect visibly to a load when routing preserves existing
+signals. Split supplies reach separate loads. Supply sections sit closer
+to their chip, switch banks leave room for resistors, and LED groups
+follow bit order. Saved SVG readback tolerates rounding at translated
+lead endpoints. See the schematic ledger for measurements and limits.
+
 ## Switched supplies on small schematics (2026-12-29)
 
 Alarm Sounder now shows the wire from SW1 to the timing resistor and

@@ -125,3 +125,19 @@ test('fully wired, coil-only and unfamiliar relay connections retain a pin-label
   }
   assert.equal(relayDrawing(['coil_a','coil_b','com','no'], {noRelayArt:true}).relay.generic, true);
 });
+
+test('independently translated pin and lead agree within rounding error only', () => {
+  // Night Light positions the potentiometer and its left pin separately.
+  const x = 137.39999999999998;
+  const symbols = [{id:'pot', label:'pot', x, y:97, pins:[{name:'a', x:107.39999999999999, y:97}]}];
+  const check = end => checkSchematicSvg(
+    `<g transform="translate(${symbols[0].x} 97)"><path d="M 0 0 L ${end} 0"/><text x="0" y="-24">pot</text></g>`,
+    {symbols, parts:[], resolvedNets:[]}).errors;
+  assert.deepEqual(check(-30), []);
+  assert.match(check(-29.99999999).join(), /missing lead/);
+  // A mirrored relay-bank lead was translated twice before export.
+  symbols[0].x = 392.8000000000002;
+  symbols[0].pins[0].x = 422.8000000000004;
+  assert.deepEqual(check(30), []);
+  assert.match(check(30.00000001).join(), /missing lead/);
+});

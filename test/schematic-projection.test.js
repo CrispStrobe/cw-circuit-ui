@@ -728,6 +728,27 @@ test('stage 11n: a switch bank spreads to 36 px and every pull-down sits in its 
   assert.ok(oneLine.length >= 4, `${oneLine.length} pull-downs with name and value on one line`);
 });
 
+test('the board-free Z80 switch bank clears all four pull-down bodies', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'z80-pd-bench/circuit-flat.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { renderSchematicSvgFromProjection } = await import('../src/model/schematic-svg.js');
+  resetIds();
+  const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+  const proj = projectSchematic(c.parts, c.resolvedNets);
+  const svg = renderSchematicSvgFromProjection(proj);
+  assert.deepEqual(svg.symbolOverlaps, []);
+  assert.deepEqual(svg.wireSymbolCrossings, []);
+  for (const id of ['pd0', 'pd1', 'pd2', 'pd3']) {
+    const resistor = proj.symbols.find(s => s.id === id);
+    assert.ok(resistor, id);
+    const pin = resistor.pins.find(p => p.name === 'a');
+    assert.ok(proj.wires.some(w => w.netId === pin.netId &&
+      w.segments?.some(seg => seg.some(q => q.x === pin.x && q.y === pin.y))), id + ' is wired');
+  }
+});
+
 test('stage 11o: no trunk runs between a pull-down and its pin; a failed net keeps its legs', async (t) => {
   const { findCorpus } = await import('./corpus-root.mjs');
   const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
@@ -1521,4 +1542,229 @@ test('supply feed: wire the relay common and coil switch to the positive source 
   assert.equal(rail.length, 3);
   assert.ok(rail.every(pin => touches(on, pin)));
   assert.ok(!on.netLabels.some(l => l.text === 'VSW'), 'the DC source itself is unswitched');
+});
+
+test('independent LED outputs stay together without losing direct wires or moving the tilt input', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  if (!root) return t.skip('no example corpus');
+  const { scoreSchematic, DEFECT_KEYS, WATCH_KEYS } = await import('../src/model/schematic-score.js');
+  const { renderSchematicSvgFromProjection } = await import('../src/model/schematic-svg.js');
+  for (const file of ['arduino-05-arrays/circuit.json', 'arduino-05-for-loop/circuit-flat.pico.json',
+    'arduino-05-switch-case-2/circuit.pico.json', 'arduino-sk-p08-hourglass/circuit.json']) {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(path.join(root, file), 'utf8')));
+    const p = projectSchematic(c.parts, c.resolvedNets);
+    const leds = p.symbols.filter(s => s.kind === 'led');
+    assert.equal(leds.length, 6, file);
+    assert.equal(new Set(leds.map(s => s.x)).size, 1, file);
+    assert.equal(new Set(leds.map(s => s.y)).size, 6, file);
+    assert.ok(p.netLabels.every(l => l.port), file + ' signal wires stay direct');
+    const score = scoreSchematic(p);
+    for (const k of [...DEFECT_KEYS, ...WATCH_KEYS]) assert.equal(score[k], 0, file + ' ' + k);
+    const svg = renderSchematicSvgFromProjection(p);
+    assert.deepEqual(svg.symbolOverlaps, [], file);
+    assert.deepEqual(svg.wireSymbolCrossings, [], file);
+    if (file.includes('hourglass')) {
+      const mcu = p.symbols.find(s => s.id === 'MCU');
+      assert.ok(p.symbols.find(s => s.id === 'TILT_tilt').x < mcu.x && mcu.x < leds[0].x);
+    }
+  }
+});
+
+test('pipeline shunts sharing a driver keep distinct rows even without room beside the pin', async () => {
+  // Reduced from R6 and C6 in lab-vhf-tracking-superhet. The two parallel
+  // branches must stay distinct even before the pendant pass seats them.
+  const { renderSchematicSvgFromProjection } = await import('../src/model/schematic-svg.js');
+  const { checkSchematicSvg } = await import('../scripts/schematic-svg-readback.mjs');
+  const { schematicSvgKey } = await import('../scripts/schematic-svg-key.mjs');
+  const parts = [
+    {id: 'sw', kind: 'button', terminals: ['a', 'b']},
+    ...['A', 'B', 'C'].map(id => ({id, kind: 'generic_ic', terminals: ['in', 'out', 'vcc', 'gnd']})),
+    {id: 'R', kind: 'resistor', terminals: ['a', 'b']},
+    {id: 'C1', kind: 'capacitor', terminals: ['a', 'b']},
+    {id: 'LED', kind: 'led', terminals: ['anode', 'cathode']},
+    {id: 'g', kind: 'gnd', terminals: ['gnd']},
+    {id: 'v', kind: 'vcc', terminals: ['vcc']},
+  ].map(p => ({...p, params: {}}));
+  const nets = Object.entries({
+    supply: 'v.vcc sw.a A.vcc B.vcc C.vcc', ground: 'g.gnd A.gnd B.gnd C.gnd LED.cathode R.b C1.b',
+    input: 'sw.b A.in', filtered: 'A.out B.in R.a C1.a', next: 'B.out C.in', output: 'C.out LED.anode',
+  }).map(([id, line]) => ({id, terminals: line.split(' ').map(item => {
+    const [part, terminal] = item.split('.');
+    return {part, terminal};
+  })}));
+  for (const pendant of [false, true]) {
+    const p = projectSchematic(parts, nets, {noUnits: true, layout: {pipeline: true, pendant, multiPendant: true}});
+    assert.ok(p._flags.pipeline);
+    const rendered = renderSchematicSvgFromProjection(p);
+    assert.deepEqual(rendered.symbolOverlaps, []);
+    assert.deepEqual(rendered.wireSymbolCrossings, []);
+    const readback = checkSchematicSvg(rendered.svg, schematicSvgKey({parts, resolvedNets: nets}, p));
+    assert.deepEqual(readback.errors, []);
+    assert.equal(readback.connected, 20);
+  }
+});
+
+test('clear overlapping detector and split op-amp symbols without losing wires', async t => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  if (!root) return t.skip('no example corpus');
+  const { renderSchematicSvgFromProjection } = await import('../src/model/schematic-svg.js');
+  const { checkSchematicSvg } = await import('../scripts/schematic-svg-readback.mjs');
+  const { schematicSvgKey } = await import('../scripts/schematic-svg-key.mjs');
+  const { scoreSchematic, DEFECT_KEYS, WATCH_KEYS } = await import('../src/model/schematic-score.js');
+  for (const id of ['lab-am-detector', 'lab-opamp-gain', 'lab-2bit-dac']) {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(path.join(root, id, 'circuit.json'), 'utf8')));
+    const p = projectSchematic(c.parts, c.resolvedNets);
+    const svg = renderSchematicSvgFromProjection(p);
+    assert.deepEqual(svg.symbolOverlaps, [], id);
+    assert.deepEqual(svg.wireSymbolCrossings, [], id);
+    const ink = checkSchematicSvg(svg.svg, schematicSvgKey(c, p));
+    assert.deepEqual(ink.errors, [], id);
+    assert.ok(ink.connected > 0, id);
+    const score = scoreSchematic(p);
+    for (const k of [...DEFECT_KEYS, ...WATCH_KEYS]) {
+      const limit = id === 'lab-2bit-dac' && k === 'backtracks' ? 2 : 0;
+      assert.ok(score[k] <= limit, id + ' ' + k);
+    }
+    if (id === 'lab-2bit-dac') assert.ok(p.netLabels.every(l => l.port), 'keep signal wires direct');
+  }
+});
+
+test('split supply ports move beside a gate without disturbing the 6502 bus', async t => {
+  const run = await corpusSheet(t, 'eater6502-bench/circuit.json');
+  if (!run) return;
+  const {scoreSchematic, DEFECT_KEYS, WATCH_KEYS} = await import('../src/model/schematic-score.js');
+  const layout = {noFace: true, noFlow: true, deferSort: true, upright: true,
+    toggleFlip: ['glue1:B', 'glue2:A'],
+    moveNear: [['glue2:A', 'glue2:C', 'a', 60], ['glue1:B', 'glue1:C', 'b', 60]],
+    unitsNear: true, unitsNearCol: true};
+  const before = run({noUnits: false, layout}, r => r);
+  const after = run({noUnits: false, layout: {...layout, seatSupplyPorts: true}}, r => r);
+  const a = scoreSchematic(before), b = scoreSchematic(after);
+  assert.equal(a.unitsApart, 1);
+  assert.equal(b.unitsApart, 0);
+  for (const k of [...DEFECT_KEYS, ...WATCH_KEYS]) assert.ok(b[k] <= a[k], k);
+  assert.deepEqual(after.wires, before.wires);
+  assert.deepEqual(after.junctions, before.junctions);
+  assert.equal(after.netLabels.length, before.netLabels.length);
+  const power = after.symbols.find(s => s.id === 'glue1:P');
+  for (const pin of power.pins) {
+    assert.ok(after.netLabels.some(l => l.port && l.netId === pin.netId &&
+      l.x1 === pin.x && l.y1 === pin.y), pin.name);
+  }
+});
+
+for (const [kind, data, clock, latch, bits] of [
+  ['shift_register', 'data', 'clock', 'latch', '01234567'],
+  ['74hc595', 'ser', 'srclk', 'rclk', 'abcdefgh'],
+]) test(`LED chaser with ${kind} keeps the bus upstream and the LEDs in bit order`, () => {
+  resetIds();
+  const c = new Circuit(5);
+  const ground = c.addPart('gnd', {}, 0, 0);
+  const controller = c.addPart('mcu', { pins: ['gp5', 'gp4', 'gp14'] }, 0, 0);
+  const shift = c.addPart(kind, {}, 0, 0);
+  c.addWire(controller.id, 'gp5', shift.id, data);
+  c.addWire(controller.id, 'gp4', shift.id, clock);
+  c.addWire(controller.id, 'gp14', shift.id, latch);
+  c.addWire(shift.id, 'oe', ground.id, 'gnd');
+  const ids = [];
+  for (let i = 0; i < 8; i++) {
+    const resistor = c.addPart('resistor', { ohms: 330 }, 0, 0);
+    const led = c.addPart('led', {}, 0, 0);
+    ids.push(led.id);
+    c.addWire(shift.id, 'q' + bits[i], resistor.id, 'a');
+    c.addWire(resistor.id, 'b', led.id, 'anode');
+    c.addWire(led.id, 'cathode', ground.id, 'gnd');
+  }
+  const p = projectSchematic(c.parts, c.resolvedNets);
+  const mcu = p.symbols.find(s => s.id === controller.id);
+  const driver = p.symbols.find(s => s.id === shift.id);
+  const leds = p.symbols.filter(s => s.kind === 'led').sort((a, b) => a.y - b.y);
+  assert.ok(mcu.x < driver.x);
+  assert.deepEqual(leds.map(s => s.id), ids);
+  assert.ok(leds.every(s => s.x === leds[0].x && s.x > driver.x));
+  const pitch = leds[1].y - leds[0].y;
+  assert.ok(pitch > 0 && leds.every((s, i) => s.y === leds[0].y + i * pitch));
+  assert.ok(p.netLabels.every(l => l.port));
+  assert.equal(p.wires.length, 19, 'three control lines and two wires per output');
+});
+
+test('switch banks can space adjacent pull-downs by three pin rows', async t => {
+  const run = await corpusSheet(t, 'pc96-four-bit-adder-74hc283/circuit.json');
+  if (!run) return;
+  const {renderSchematicSvgFromProjection} = await import('../src/model/schematic-svg.js');
+  const layout = {pendant: true, multiPendant: true, bank: true, noFlow: true};
+  const p = run({layout: {...layout, wideBank: true}}, result => result);
+  const resistors = p.symbols.filter(s => /^r[ab][0-3]$/.test(s.id));
+  assert.equal(resistors.length, 8);
+  for (const prefix of ['ra', 'rb']) {
+    const row = resistors.filter(s => s.id.startsWith(prefix)).sort((a, b) => a.y - b.y);
+    assert.ok(row.every((s, i) => s.x === row[0].x && s.y === row[0].y + 54 * i));
+  }
+  const svg = renderSchematicSvgFromProjection(p);
+  assert.deepEqual(svg.symbolOverlaps, []);
+  assert.deepEqual(svg.wireSymbolCrossings, []);
+});
+
+test('IR beam alarm connects a switchless 9V supply directly to a load', async () => {
+  const {renderSchematicSvgFromProjection} = await import('../src/model/schematic-svg.js');
+  const {checkSchematicSvg} = await import('../scripts/schematic-svg-readback.mjs');
+  const {schematicSvgKey} = await import('../scripts/schematic-svg-key.mjs');
+  const parts = [], byNet = new Map();
+  function add(id, kind, pins, params = {}) {
+    parts.push({id, kind, params, terminals: Object.keys(pins)});
+    for (const [terminal, net] of Object.entries(pins)) {
+      if (!byNet.has(net)) byNet.set(net, {id: net, terminals: []});
+      byNet.get(net).terminals.push({part: id, terminal});
+    }
+  }
+  add('bat', 'vsource', {pos:'rail', neg:'return'}, {volts:9});
+  add('r1', 'resistor', {a:'rail', b:'ir'}, {ohms:220});
+  add('tx', 'ir_transmitter', {anode:'ir', cathode:'return'});
+  add('rx', 'phototransistor', {collector:'rail', emitter:'sense'});
+  add('r2', 'resistor', {a:'sense', b:'return'}, {ohms:10000});
+  add('amp', 'lm386', {inn:'sense', inp:'feedback', gnd:'return', vout:'out', vs:'rail'});
+  add('c1', 'capacitor', {a:'out', b:'feedback'}, {farads:47e-9});
+  add('r3', 'resistor', {a:'feedback', b:'return'}, {ohms:22000});
+  add('c2', 'polarized_cap', {pos:'out', neg:'audio'}, {farads:100e-6});
+  add('speaker', 'speaker', {a:'audio', b:'return'}, {ohms:8});
+  add('beam', 'light_path', {}, {from:'tx', to:'rx', medium:'air'});
+  const resolvedNets = [...byNet.values()];
+  const p = projectSchematic(parts, resolvedNets);
+  const rail = p.symbols.flatMap(s => s.pins.filter(q => q.netId === 'rail'));
+  assert.equal(rail.length, 4);
+  assert.ok(touches(p, p.symbols.find(s => s.id === 'bat').pins.find(q => q.name === 'pos')));
+  assert.ok(rail.filter(q => touches(p, q)).length >= 2);
+  assert.ok(p.netLabels.filter(l => l.netId === 'rail').every(l => l.text === '+9V'));
+  const svg = renderSchematicSvgFromProjection(p);
+  assert.deepEqual(svg.symbolOverlaps, []);
+  assert.deepEqual(svg.wireSymbolCrossings, []);
+  assert.deepEqual(checkSchematicSvg(svg.svg, schematicSvgKey({parts, resolvedNets}, p)), {connected:23, errors:[]});
+
+  // Exercise the fixed-layout fallback separately. Repeating the move
+  // must leave an already attached source and its old wire intact.
+  const base = projectSchematic(parts, resolvedNets, {noSupplyFeed: true, noCache: true});
+  const fixed = projectSchematic(parts, resolvedNets, {
+    layout: {...base._layoutOpts, extendSupplies: ['bat', 'bat']}, noCache: true,
+  });
+  assert.ok(fixed.symbols.find(s => s.id === 'bat').pins.some(q => touches(fixed, q)));
+  const saved = renderSchematicSvgFromProjection(fixed);
+  assert.deepEqual(saved.symbolOverlaps, []);
+  assert.deepEqual(saved.wireSymbolCrossings, []);
+  assert.deepEqual(checkSchematicSvg(saved.svg, schematicSvgKey({parts, resolvedNets}, fixed)), {connected:23, errors:[]});
+});
+
+test('both batteries of a split supply reach loads instead of only one another', async t => {
+  const run = await corpusSheet(t, 'lab-opamp-gain/circuit.json');
+  if (!run) return;
+  const p = run({noUnits: false}, result => result);
+  const batteries = p.symbols.filter(s => s.kind === 'vsource');
+  assert.equal(batteries.length, 2);
+  for (const source of batteries) {
+    assert.ok(source.pins.some(q => touches(p, q) && p.symbols.some(s =>
+      !batteries.includes(s) && s.pins.some(pin => pin.netId === q.netId && touches(p, pin)))), source.id);
+  }
 });

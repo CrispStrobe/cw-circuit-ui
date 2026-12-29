@@ -6,15 +6,15 @@ schematic and interop lanes (oracles, gate, landing rules) is `AGENTS.md`;
 machine paths are in the gitignored `DEV.md`. Claim a lane here before you
 start; move it to `HISTORY.md` when it lands.
 
-## State (2026-12-28)
+## State (2026-12-29)
 
 - **Schematics** have zero scored readability defects on all 2,547
-  gallery sheets. The full gate on `2971a484` checked 48,285 connected
+  gallery sheets. The full gate on `08095980` checked 48,285 connected
   pins in exported SVGs. It passed the truth audit with the same Q2
   census (89 leads on 71 sheets) and all 50 electrical comparisons.
-  O3 agreement was 75%. The floor comparison counted zero defects on
+  O3 agreement was 81%. The floor comparison counted zero defects on
   generated drawings and 40 on the hand drawings. The watch counts
-  are 107 backtracks, 20 long pairs and 15 separated units.
+  are 86 backtracks, 15 long pairs and zero separated units.
   The #322 survey included followers and comparators. It found
   52 / 55 op-amp shapes and
   435 / 626 shapes overall. See the [ledger](docs/SCHEMATIC-READABILITY-PLAN.md)
@@ -30,14 +30,6 @@ start; move it to `HISTORY.md` when it lands.
   Add an interactive empty-drive CGA boot in scheduled PC execution,
   expose the CGA and VGA demos from the drive controls, verify user media
   priority, and update the wired PC guide.
-
-- **SCHEM indicator banks** Codex from 888cb281, fix/indicator-banks-1229.
-  Keep parallel LED outputs together where a controller can drive the
-  whole bank on one side. Preserve direct wires and check both layouts.
-
-- **SCHEM bank clearance** Codex from e8575d35, fix/bank-clearance-1229.
-  Separate pull-down resistor bodies in dense switch banks, including
-  the board-free Z80 bench. Preserve the mechanical overlap check.
 
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this

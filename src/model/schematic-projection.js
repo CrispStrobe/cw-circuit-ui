@@ -19,7 +19,7 @@
 
 import { machineGrid, CELL_WIDTH, CELL_HEIGHT } from './schematic-grid.js';
 import { PIN_PITCH, symbolBodyBounds, shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShape } from './schematic-symbols.js';
-import { scoreSchematic, watchNets, DEFECT_KEYS, WATCH_KEYS } from './schematic-score.js';
+import { copperOf, scoreSchematic, watchNets, DEFECT_KEYS, WATCH_KEYS } from './schematic-score.js';
 import { dist } from './exact-hypot.js';
 import { findIdioms } from './schematic-idioms.js';
 import { splitUnits, restoreUnits, unitLabel } from './schematic-units.js';
@@ -168,8 +168,295 @@ let machineBase = null;
 const GRID_MAX_SYMBOLS = 128;
 const GRID_FOREST_BUDGET = 420;
 function projectSchematicUncached(parts, nets, options = {}) {
-  const r = projectSchematicCore(parts, nets, options);
-  return options.layout || options.noFlowMirror ? r : flowMirrored(r);
+  let r = projectSchematicCore(parts, nets, options);
+  // Preserve the selected routing on already-clear sheets. Staggering
+  // every switch bank can break direct connections on dense adders.
+  if (!options.layout && !options.noBankClearance && r._layoutOpts?.bank && crowdedBank(r)) {
+    const candidate = projectFromBase(parts, nets, {...options, noUnits: !r.symbols.some(s => s.unit),
+      layout: {...r._layoutOpts, bankClearance: true}}, null);
+    const before = scoreSchematic(r), after = scoreSchematic(candidate);
+    if (!crowdedBank(candidate) && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k]) &&
+        textLabels(candidate) <= textLabels(r)) r = candidate;
+  }
+  if (!options.layout && !options.noIndicatorBank && r._flags?.splitIndicators && r._layoutOpts) {
+    const candidate = projectFromBase(parts, nets, {...options, noUnits: !r.symbols.some(s => s.unit),
+      layout: {...r._layoutOpts, indicatorBank: true}}, null);
+    const before = scoreSchematic(r), after = scoreSchematic(candidate);
+    if (candidate._flags?.groupedIndicators && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k]) &&
+        textLabels(candidate) <= textLabels(r)) r = candidate;
+  }
+  if (!options.layout && !options.noBodyClearance && r._layoutOpts &&
+      r.symbols.length <= GRID_MAX_SYMBOLS && bodyConflict(r.symbols)) {
+    const before = scoreSchematic(r);
+    for (const clearance of ['band', 'low', 'high']) {
+      const candidate = projectFromBase(parts, nets, {...options, noUnits: !r.symbols.some(s => s.unit),
+        layout: {...r._layoutOpts, clearBodies: clearance}}, null);
+      const after = scoreSchematic(candidate);
+      if (!bodyConflict(candidate.symbols) && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k]) &&
+          textLabels(candidate) <= textLabels(r)) {
+        r = candidate;
+        break;
+      }
+    }
+  }
+  // If staggering or moving the row would break other connections, give
+  // each switch three pin slots (54 px). The old swaps and forced label
+  // pairs solved the narrower routing problem, so let the router retry them.
+  if (!options.layout && !options.noBankClearance && r._layoutOpts?.bank &&
+      r.symbols.length <= GRID_MAX_SYMBOLS && crowdedBank(r)) {
+    const layout = {...r._layoutOpts, wideBank: true};
+    delete layout.swapPos;
+    delete layout.unwire;
+    const candidate = projectFromBase(parts, nets, {...options, noUnits: !r.symbols.some(s => s.unit), layout}, null);
+    const before = scoreSchematic(r), after = scoreSchematic(candidate);
+    if (!bodyConflict(candidate.symbols) && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k]) &&
+        textLabels(candidate) <= textLabels(r)) r = candidate;
+  }
+  for (const id of options.layout?.extendSupplies ?? []) extendSupply(r, r.symbols.find(s => s.id === id));
+  if (options.layout && !options.layout.seatSupplyPorts) return r;
+  if (!options.layout && !options.noSupplyFeed) r = connectSource(r, parts, nets, options);
+  const final = options.layout || options.noFlowMirror ? r : flowMirrored(r);
+  return options.noSeatSupplyPorts ? final : seatSupplyPorts(final);
+}
+
+// Port-only batteries look detached. Prefer the whole positive rail, then
+// a branch to one actual load. A split supply can have a second battery
+// whose positive end is the common return. Keep both rail identities.
+function connectSource(r, parts, nets, options) {
+  if (!r._layoutOpts) return r;
+  const drivers = r.symbols.filter(s => (s.kind === 'vsource' || s.kind === 'battery') &&
+    s.pins.length === 2 && (!s.params?.wave || ['dc', 'spice-pwl'].includes(s.params.wave)));
+  for (const {id} of drivers) {
+    const source = r.symbols.find(s => s.id === id);
+    if (!source || !source.pins.every(p => r.netLabels.some(l => l.port &&
+        l.netId === p.netId && l.x1 === p.x && l.y1 === p.y))) continue;
+    const pos = source.pins.find(p => /^(pos|plus|\+|p)$/i.test(p.name));
+    if (!pos) continue;
+    const terminal = r.netLabels.some(l => l.port === 'vcc' && l.netId === pos.netId)
+      ? pos : source.pins.find(p => p !== pos);
+    if (!terminal || terminal.netId === r._layoutOpts.feed?.id) continue;
+    const next = trySourceBranch(r, parts, nets, options, source, terminal);
+    // If the positive pin is enclosed, try a visible return to the load.
+    r = next === r ? trySourceBranch(r, parts, nets, options, source,
+      source.pins.find(p => p !== terminal)) : next;
+  }
+  for (const {id} of drivers) {
+    if (extendSupply(r, r.symbols.find(s => s.id === id))) {
+      Object.defineProperty(r, '_layoutOpts', {configurable: true,
+        value: {...r._layoutOpts, extendSupplies: [...(r._layoutOpts.extendSupplies ?? []), id]}});
+    }
+  }
+  return r;
+}
+
+// When moving the supply before routing would disturb a feedback loop,
+// extend a free load pin into empty space after routing. Keep both rail
+// glyphs at the battery and meet its lead at right angles.
+function extendSupply(r, source) {
+  if (!source) return false;
+  const port = p => r.netLabels.find(l => l.port && l.netId === p.netId && l.x1 === p.x && l.y1 === p.y);
+  const own = source.pins.map(port);
+  // A tapped rail has a glyph AND copper at its driver. Moving it
+  // would leave the original wire behind.
+  const lines = copperOf(r);
+  const wired = p => lines.some(({a, b}) => [a, b].some(t => p.x === t.x && p.y === t.y));
+  if (!own.every(Boolean) || source.pins.some(wired)) return false;
+  const before = scoreSchematic(r);
+  const rect = (x, y, u = x, v = y, pad = 0) => ({
+    left: Math.min(x, u) - pad, right: Math.max(x, u) + pad,
+    top: Math.min(y, v) - pad, bottom: Math.max(y, v) + pad,
+  });
+  const copper = lines.map(({a, b}) => rect(a.x, a.y, b.x, b.y, 4));
+  const others = r.symbols.filter(s => s !== source);
+  const bodies = others.map(symbolBodyBounds);
+  const pins = others.flatMap(s => s.pins);
+  for (const q of source.pins) {
+    const vertical = q.side === 'top' || q.side === 'bottom';
+    for (const s of others) {
+      if (s.kind === 'vsource' || s.kind === 'battery') continue;
+      for (const p of s.pins) {
+        if (p.netId !== q.netId) continue;
+        const load = port(p);
+        if (!load || wired(p)) continue;
+        const obstacles = [...bodies, ...copper];
+        for (const t of pins) if (t !== p) obstacles.push(rect(t.x, t.y, t.x, t.y, 5));
+        for (const l of r.netLabels) if (l !== load && !own.includes(l)) {
+          obstacles.push(rect(l.x1, l.y1, l.x2, l.y2, 8), rect(l.x, l.y, l.x, l.y, 5 * l.text.length));
+        }
+        const blocked = b => obstacles.some(o => o.left <= b.right && o.right >= b.left && o.top <= b.bottom && o.bottom >= b.top);
+        const start = {x: p.x, y: p.y};
+        const vx = Number(p.side === 'right') - Number(p.side === 'left');
+        const vy = Number(p.side === 'bottom') - Number(p.side === 'top');
+        for (const d of [36, 60, 90, 120]) {
+          const bend = {x: p.x + vx * d, y: p.y + vy * d};
+          if (blocked(rect(p.x, p.y, bend.x, bend.y))) continue;
+          for (const offset of (vertical ? vx : vy) ? [0] : [42, -42, 72, -72, 108, -108]) {
+            const end = {x: bend.x + (vertical ? offset : 0), y: bend.y + (vertical ? 0 : offset)};
+            const dx = end.x - q.x, dy = end.y - q.y;
+            const move = t => ({...t, x: t.x + dx, y: t.y + dy});
+            const box = move(source);
+            const area = rect(box.x - (vertical ? 36 : 65), box.y - (vertical ? 65 : 36),
+              box.x + (vertical ? 36 : 65), box.y + (vertical ? 65 : 36));
+            if (area.left < 0 || area.top < 0 || blocked(area) || blocked(rect(bend.x, bend.y, end.x, end.y))) continue;
+            const symbols = r.symbols.map(t => t === source ? {...box, pins: source.pins.map(move)} : t);
+            const netLabels = r.netLabels.filter(l => l !== load).map(l => own.includes(l) ? {...move(l),
+              x1: l.x1 + dx, y1: l.y1 + dy, x2: l.x2 + dx, y2: l.y2 + dy} : l);
+            const wires = [...r.wires, {netId: p.netId, segments: offset ? [[start, bend], [{...bend}, end]] : [[start, end]]}];
+            const junctions = [...r.junctions, {...end, netId: p.netId}];
+            const after = scoreSchematic({...r, symbols, netLabels, wires, junctions});
+            if (![...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k])) continue;
+            Object.assign(r, {symbols, netLabels, wires, junctions,
+              width: Math.max(r.width, area.right + 20), height: Math.max(r.height, area.bottom + 20)});
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function trySourceBranch(r, parts, nets, options, source, terminal) {
+  const id = terminal.netId;
+  const loads = r.symbols.filter(s => s !== source).flatMap(s =>
+    s.pins.filter(p => p.netId === id).map(p => ({s, p, d: Math.abs(p.x - terminal.x) + Math.abs(p.y - terminal.y)})));
+  if (!loads.length || r._layoutOpts.feed?.id === id || r._layoutOpts.branches?.some(b => b.id === id)) return r;
+  // Unit pins carry package names after projection and local names while routing.
+  // Joining just the two batteries of a split supply leaves the pair
+  // stranded. A partial branch must reach a non-source terminal.
+  const taps = loads.filter(({s}) => s.kind !== 'vsource' && s.kind !== 'battery')
+    .sort((a, b) => a.d - b.d).slice(0, 5)
+    .map(({s, p}) => ({tap: [s.id, s.unit ? (p.display ?? p.name) : p.name], pin: p}));
+  const posted = parts.some(p => ['vcc', 'gnd'].includes(p.kind) &&
+    nets.some(n => n.id === id && n.terminals.some(t => t.part === p.id)));
+  const tries = [...taps];
+  if (!posted && loads.length < TREE_MAX_PINS && r.netLabels.some(l => l.netId === id && l.port === 'vcc')) tries.unshift({tap: null});
+  for (const target of taps.slice(0, 3)) tries.push({...target, move: true});
+  const before = scoreSchematic(r);
+  for (const {tap, pin, move} of tries) {
+    const branch = {id, driver: source.id, tap};
+    const layout = {...r._layoutOpts, branches: [...(r._layoutOpts.branches ?? []), branch]};
+    if (move) {
+      const stack = pin.side === 'top' || pin.side === 'bottom';
+      if (!stack && terminal.side === pin.side) {
+        const flips = new Set(layout.toggleFlip);
+        if (!flips.delete(source.id)) flips.add(source.id);
+        layout.toggleFlip = [...flips];
+      }
+      layout.moveNear = [...(layout.moveNear ?? []), [source.id, ...tap, 36, stack ? 'stack' : 'hang']];
+    }
+    const next = projectFromBase(parts, nets, {...options, noUnits: !r.symbols.some(s => s.unit), layout}, null);
+    if (layout.branches.some(b => !next.wires.some(w => w.netId === b.id)) ||
+        textLabels(next) > textLabels(r) || bodyConflict(next.symbols)) continue;
+    const after = scoreSchematic(next);
+    if ([...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k])) return next;
+  }
+  return r;
+}
+
+// Some split packages have a separate supply section with only power
+// ports. Move that whole island after routing, keeping every wire fixed.
+// Searching near every gate also covers a crowded first gate.
+function seatSupplyPorts(r) {
+  if (!r.symbols.some(s => s.unit === 'P') || r.opticalLinks?.length) return r;
+  const apart = new Set(watchNets(r).unitsApart);
+  if (!apart.size) return r;
+  const rect = (x, y, x2 = x, y2 = y, pad = 0) => ({
+    left: Math.min(x, x2) - pad, right: Math.max(x, x2) + pad,
+    top: Math.min(y, y2) - pad, bottom: Math.max(y, y2) + pad,
+  });
+  const copper = copperOf(r).map(({a, b}) => rect(a.x, a.y, b.x, b.y));
+  for (const box of r.symbols.filter(s => s.unit === 'P' && apart.has(s.part))) {
+    const ports = box.pins.map(p => r.netLabels.find(l =>
+      l.port && l.netId === p.netId && l.x1 === p.x && l.y1 === p.y));
+    if (!ports.length || ports.some(l => !l) || r.wires.some(w => ports.some(l => l.netId === w.netId))) continue;
+    const obstacles = [...copper];
+    for (const s of r.symbols) if (s !== box) {
+      obstacles.push(symbolBodyBounds(s));
+      for (const p of s.pins) obstacles.push(rect(p.x, p.y));
+    }
+    for (const l of r.netLabels) if (!ports.includes(l)) {
+      obstacles.push(rect(l.x1, l.y1, l.x2, l.y2, 10), rect(l.x, l.y, l.x, l.y, 6 * l.text.length));
+    }
+    const body = symbolBodyBounds(box);
+    const halfW = Math.max(box.x - body.left, body.right - box.x,
+      ...ports.map(l => Math.abs(l.x - box.x) + 6 * l.text.length)) + 12;
+    const halfH = Math.max(box.y - body.top + 16, body.bottom - box.y,
+      ...ports.map(l => Math.abs(l.y2 - box.y) + 12)) + 8;
+    const gates = r.symbols.filter(s => s.part === box.part && s !== box);
+    const spots = [];
+    for (const gate of gates) {
+      for (let dx = -300; dx <= 300; dx += COL_W / 2) {
+        for (let dy = -360; dy <= 360; dy += 36) {
+          const d = Math.abs(dx) + Math.abs(dy);
+          if (d && d <= UNIT_NEAR_PX) spots.push({x: gate.x + dx, y: gate.y + dy, d});
+        }
+      }
+    }
+    spots.sort((a, b) => a.d - b.d);
+    const before = scoreSchematic(r);
+    for (const {x, y} of spots) {
+      if (x < halfW || y < halfH || x + halfW > r.width || y + halfH > r.height) continue;
+      if (obstacles.some(o => o.left <= x + halfW && o.right >= x - halfW &&
+          o.top <= y + halfH && o.bottom >= y - halfH)) continue;
+      const dx = x - box.x, dy = y - box.y;
+      const move = p => ({...p, x: p.x + dx, y: p.y + dy});
+      const symbols = r.symbols.map(s => s === box ? {...move(s), pins: s.pins.map(move)} : s);
+      const netLabels = r.netLabels.map(l => ports.includes(l) ? {...move(l),
+        x1: l.x1 + dx, y1: l.y1 + dy, x2: l.x2 + dx, y2: l.y2 + dy} : l);
+      const after = scoreSchematic({...r, symbols, netLabels});
+      if (after.unitsApart < before.unitsApart && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k])) {
+        r.symbols = symbols;
+        r.netLabels = netLabels;
+        if (r._layoutOpts) Object.defineProperty(r, '_layoutOpts', {
+          value: {...r._layoutOpts, seatSupplyPorts: true}, configurable: true,
+        });
+      }
+      break;
+    }
+  }
+  return r;
+}
+
+// Use the same body boxes as the SVG export. The readability scorer
+// counts text and routing defects but does not detect overlapping bodies.
+function bodyConflict(symbols) {
+  const boxes = symbols.map(symbolBodyBounds);
+  for (let i = 0; i < boxes.length; i++) {
+    const a = boxes[i];
+    for (let j = i + 1; j < boxes.length; j++) {
+      const b = boxes[j];
+      const dx = Math.min(a.right - b.left, b.right - a.left);
+      const dy = Math.min(a.bottom - b.top, b.bottom - a.top);
+      if (dx > 0 && dy > 0) return {a: symbols[i], b: symbols[j], dx, dy};
+    }
+  }
+}
+
+function crowdedBank(r) {
+  return !!bodyConflict(r.symbols.filter(s => s.bankText));
+}
+
+// Open a strip before routing. If shifting the whole band adds labels
+// (lab-2bit-dac), try just one of the two rows or columns instead.
+// Cap the retries so a crowded row cannot bounce between neighbours.
+function clearBodies(symbols, mode) {
+  for (let i = 0; i < symbols.length; i++) {
+    const hit = bodyConflict(symbols);
+    if (!hit) break;
+    const {a, b, dx, dy} = hit;
+    const axis = (dx < dy && a.x !== b.x) || a.y === b.y ? 'x' : 'y';
+    if (a[axis] === b[axis]) break;
+    const pivot = Math.max(a[axis], b[axis]);
+    const distance = Math.ceil(axis === 'x' ? dx : dy) + 2;
+    const edge = mode === 'low' ? Math.min(a[axis], b[axis]) : pivot;
+    const delta = mode === 'low' ? -distance : distance;
+    for (const s of symbols) {
+      if (mode === 'band' ? s[axis] < pivot : s[axis] !== edge) continue;
+      s[axis] += delta;
+      for (const pin of s.pins) pin[axis] += delta;
+    }
+  }
 }
 
 // Stage 12a, signal flow on the whole sheet: people draw inputs and sources
@@ -2069,9 +2356,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     }
     return out;
   })());
+  const bankStep = opts.wideBank ? 3 : 2;
   const bankPre = {has: (id) => !!opts.bank && bankParts().has(id)};
   const halfHeight = p => {
-    const perSide = Math.max(1, bankPre.has(p.id) && !pinSides.has(p.id) ? 2 * boxPerSide(p) - 1 : boxPerSide(p));
+    const perSide = Math.max(1, bankPre.has(p.id) && !pinSides.has(p.id) ? bankStep * (boxPerSide(p) - 1) + 1 : boxPerSide(p));
     return Math.max(20, ((perSide - 1) * PIN_PITCH) / 2 + 16);
   };
   const rowOf = new Map();
@@ -2204,6 +2492,23 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(name);
     });
+    // A row of independent resistor/LED outputs belongs together. The
+    // normal balance rule can push the last one across the controller.
+    // Leave shared data lines, multiplexed displays and inputs alone.
+    const indicators = [];
+    if (!opts.noFlow && groups.size > FLOW_SLACK + 1) {
+      const kinds = new Map();
+      for (const [id, root] of comp) {
+        if (!kinds.has(root)) kinds.set(root, []);
+        kinds.get(root).push(partById.get(id)?.kind);
+      }
+      for (const [root, names] of groups) {
+        const branch = kinds.get(root);
+        if (names.length === 1 && branch?.length === 2 && branch.includes('led') &&
+            branch.includes('resistor')) indicators.push(names);
+      }
+    }
+    const bank = indicators.length > FLOW_SLACK + 1 && indicators.length <= 8;
     const left = [], right = [];
     const order = [...groups.values()].sort((a, b) => b.length - a.length || terms.indexOf(a[0]) - terms.indexOf(b[0]));
     // Stage 7b, signal flow: inputs come in on the left, outputs leave on
@@ -2225,14 +2530,24 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       }
       return Math.sign(n);
     };
+    // With one control bus and a bank of indicators, the unclassified
+    // bus otherwise wins the first tie on the right, between two outputs.
+    const singleBus = bank && opts.indicatorBank && groups.size === indicators.length + 1;
     for (const g of order) {
       const want = opts.noFlow ? 0 : lean(g);
       const emptier = left.length < right.length ? left : right;
       let side = want > 0 ? right : want < 0 ? left : emptier;
       const other = side === left ? right : left;
-      if (side.length > other.length + FLOW_SLACK) side = other;
+      if (bank && opts.indicatorBank && indicators.includes(g)) side = right;
+      else if (singleBus && g.length > 1 && want === 0) side = left;
+      else if (side.length > other.length + FLOW_SLACK) side = other;
       if (opts.noFlow) side = left.length <= right.length ? left : right;
       side.push(...g);
+    }
+    if (bank) {
+      const n = indicators.filter(g => right.includes(g[0])).length;
+      if (n > 0 && n < indicators.length) flags.splitIndicators = true;
+      if (n === indicators.length) flags.groupedIndicators = true;
     }
     const byTerm = (a, b) => terms.indexOf(a) - terms.indexOf(b);
     // keep each side in original order, groups contiguous by first terminal
@@ -2260,6 +2575,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       return gs.map(g => [...g].sort(byPartner)).flat();
     };
     const L = sortSide(left), R = sortSide(right);
+    // A complete parallel display reads in bit order. The 595 package
+    // starts at QB and wraps round to QA on the opposite edge.
+    if (singleBus && R.length === 8 && R.every(name => /^q[a-h]$/.test(name))) R.sort();
     for (const name of vcc) (L.length <= R.length ? L : R).unshift(name);
     for (const name of gnd) (L.length <= R.length ? L : R).push(name);
     // Facing pin names share one row of the box: at the smallest pin-name
@@ -2395,6 +2713,14 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
         const t = (netPins.get(n) ?? []).find(x => x.part === q);
         if (t) pipeShunt.set(id, t);
       }
+      // Two shunts on one driver pin would start at the same coordinates.
+      // If neither can move beside the pin, both need a real packed row.
+      const drivers = new Set(), shared = new Set();
+      for (const pin of pipeShunt.values()) {
+        if (drivers.has(pin)) shared.add(pin);
+        drivers.add(pin);
+      }
+      for (const [id, pin] of pipeShunt) if (shared.has(pin)) pipeShunt.delete(id);
       const maxL = Math.max(...layers.values());
       for (const p of placeable) if (!layers.has(p.id)) layers.set(p.id, maxL + 1); // unreached: right of everything
       const byCol = new Map();
@@ -2910,11 +3236,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     // islands with labels.
     const per = Math.max(1, L.length, R.length);
     const bankSide = (side) => side.filter(t => !t.supply && shuntNets.has(findPinNet(nets, p.id, t.name))).length >= 2;
-    const bank = bankPre.has(p.id) && per >= 2 && (bankSide(L) || bankSide(R)) && roomFor(2 * per - 1);
+    const bank = bankPre.has(p.id) && per >= 2 && (bankSide(L) || bankSide(R)) && roomFor(bankStep * (per - 1) + 1);
     const m = new Map();
-    L.forEach((t, index) => m.set(t.name, {side: 'left', index: bank ? 2 * index : index}));
-    R.forEach((t, index) => m.set(t.name, {side: 'right', index: bank ? 2 * index : index}));
-    m.perSide = bank ? 2 * per - 1 : per;
+    L.forEach((t, index) => m.set(t.name, {side: 'left', index: bank ? bankStep * index : index}));
+    R.forEach((t, index) => m.set(t.name, {side: 'right', index: bank ? bankStep * index : index}));
+    m.perSide = bank ? bankStep * (per - 1) + 1 : per;
     if (bank) m.bank = true;
     pinSides.set(p.id, m);
   }
@@ -3144,9 +3470,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     const idealPin = (id) => {
       if (powerBelow(id) !== null) return powerBelow(id);
       if (pipeShunt.has(id)) {
-        // (a bank's pins stand two pitches apart)
+        // (use the switch bank spacing for its pull-downs)
         const t = pipeShunt.get(id);
-        return ys.has(t.part) ? ys.get(t.part) + pinOff(t.part, t.terminal) * (bankPre.has(t.part) ? 2 : 1) : ys.get(id);
+        return ys.has(t.part) ? ys.get(t.part) + pinOff(t.part, t.terminal) * (bankPre.has(t.part) ? bankStep : 1) : ys.get(id);
       }
       const vals = [];
       for (const e of padj.get(id) ?? []) {
@@ -3315,6 +3641,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       const xs = [s.x - PIN_HALF, s.x + PIN_HALF, ...s.pins.map(p => p.x)];
       const ys = s.pins.map(p => p.y);
       // stage 11n: a bank shunt writes name and value on one line above it
+      if (s.bankText && opts.bankClearance) {
+        const {top, bottom} = symbolBodyBounds(s);
+        return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4,
+          t: Math.min(top, s.y - BANK_TEXT_UP), b: bottom};
+      }
       if (s.bankText) return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4, t: s.y - BANK_TEXT_UP, b: s.y + 8};
       const half = s.pins.length > 2 ? Math.max(20, ((s.pinsPerSide || 1) - 1) * PIN_PITCH / 2 + 16) : 14;
       return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4,
@@ -3422,8 +3753,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       // neighbour's; step out along the pin's own row, one part length at a
       // time. As a default it cost four small sheets a defect each
       // (lab-metal-detector, pc105), so it is judged per sheet.
-      const steps = onNet.length > 2 && opts.stagger ? [0, 1, 2] : [0];
-      for (const q of targets.flatMap(q => steps.map(k => [q, k]))) {
+      // Even with single-line labels the 44 px bodies cannot share a
+      // column at 36 px pitch. Try the next column along the same net.
+      const steps = q => onNet.length > 2 && opts.stagger ? [0, 1, 2] : opts.bankClearance && onBank(q) ? [0, 1] : [0];
+      for (const q of targets.flatMap(q => steps(q).map(k => [q, k]))) {
         const [qq, k] = q;
         want = qq.side === 'left' ? 'right' : 'left';
         const out = PENDANT_LINK + PIN_HALF + k * (2 * PIN_HALF + PENDANT_LINK);
@@ -3434,7 +3767,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
           return {...p, side, x: nx + (side === 'left' ? -PIN_HALF : PIN_HALF), y: ny};
         })};
         const tgt = symbols.find(o => o.pins.includes(qq));
-        if (tgt?.bank && k === 0) m.bankText = true;
+        if (tgt?.bank && (k === 0 || opts.bankClearance)) m.bankText = true;
         const mb = boxOf(m);
         // (a pipeline's shunts not yet seated are no obstacle: each moves
         // to its own pin)
@@ -4524,6 +4857,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     symbols.splice(0, symbols.length, ...grid);
     flags.machineGrid = true;
   }
+  if (opts.clearBodies) clearBodies(symbols, opts.clearBodies);
   flags.bank = bankParts().size > 0;
   let routeKey;
   if (routes && denseDrawing(symbols)) {
@@ -5771,20 +6105,21 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   // Ports FIRST: a glyph reserves its box, and only routes committed AFTER
   // the reservation can see it. Placed in net order alongside the routes,
   // 137 ports across 65 circuits had a foreign wire through their glyph.
-  let feed = null;
+  const feeds = [];
   for (const r of routed) {
     const port = supplyKindOf(r.netId);
     if (!port) continue;
     const text = routeName.get(r.netId);
-    if (opts.feed?.id === r.netId) {
+    const branch = opts.feed?.id === r.netId ? opts.feed : opts.branches?.find(b => b.id === r.netId);
+    if (branch) {
       // A distributed rail keeps its other glyphs in the usual routing
       // order. Removing them even temporarily opens false signal lanes.
-      const {driver, tap} = opts.feed;
+      const {driver, tap} = branch;
       const pin = symbols.find(s => s.id === driver)?.pins.find(p => p.netId === r.netId);
       const load = tap && symbols.find(s => s.id === tap[0])?.pins.find(p => p.name === tap[1] && p.netId === r.netId);
       if (pin && (!tap || load)) {
         const pins = tap ? [pin, load] : r.pins;
-        feed = {netId: r.netId, pins, tap};
+        feeds.push({netId: r.netId, pins, tap, port});
         for (const p of r.pins) if (!pins.includes(p)) labelPin(r, text, p, port);
         continue;
       }
@@ -6195,10 +6530,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     }
   }
 
-  // Route the feed last so no existing signal has to cross it. A large
-  // rail keeps its repeated ports, with one on the new copper branch.
-  if (feed) {
-    const {netId, pins, tap} = feed;
+  // Usually route the supply last so existing signals keep priority.
+  for (const feed of feeds) {
+    const {netId, pins, tap, port} = feed;
     const tree = detourTree(feed);
     if (tree && tree.legs.every(leg => !leg.crossings)) {
       for (const segments of tree.legs) {
@@ -6208,11 +6542,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       }
       for (const {x, y} of tree.junctions) junctions.push({x, y, netId});
       if (tap) {
-        labelPin(feed, routeName.get(netId), {...pins[0], side: 'top'}, 'vcc', true);
+        labelPin(feed, routeName.get(netId), {...pins[0], side: port === 'gnd' ? 'bottom' : 'top'}, port, true);
         junctions.push({x: pins[0].x, y: pins[0].y, netId});
       }
     } else {
-      for (const p of pins) labelPin(feed, routeName.get(netId), p, 'vcc');
+      for (const p of pins) labelPin(feed, routeName.get(netId), p, port);
     }
   }
 

@@ -22,7 +22,7 @@
     "watch": {
       "backtracks": 86,
       "longPairs": 15,
-      "unitsApart": 11
+      "unitsApart": 0
     }
   },
   "sheets": {}

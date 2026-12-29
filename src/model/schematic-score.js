@@ -66,7 +66,7 @@ const CHAR_W = 0.6; // monospace advance, in font-size units
 const key = (x, y) => Math.round(x) + ',' + Math.round(y);
 
 /** All drawn copper of one projection as [{net, a, b}] axis-aligned segments. */
-function copperOf(proj) {
+export function copperOf(proj) {
   const segs = [];
   for (const w of proj.wires) {
     const polys = w.segments
