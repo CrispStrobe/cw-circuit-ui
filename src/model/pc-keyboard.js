@@ -34,14 +34,19 @@ export function createPCKeyboard(send, {lockEvents = false} = {}) {
       const codes = pcScanCodes(code, released);
       if (!codes) return false;
       if (lockEvents && code === 'CapsLock') {
-        if (send(pcScanCodes(code), false)) send(pcScanCodes(code, true), false);
+        if (!send(pcScanCodes(code), false)) return false;
+        send(pcScanCodes(code, true), false);
         return true;
       }
       if (released) {
         if (!held.delete(code)) return false;
         if (codes.length) send(codes, false);
       } else if (code !== 'Pause' || !held.has(code)) {
-        if (send(codes, held.has(code))) held.add(code);
+        // A stopped PC should leave shortcuts and focus navigation to
+        // the host. A busy PC still owns repeats of an accepted press.
+        const repeated = held.has(code);
+        if (!send(codes, repeated)) return repeated;
+        held.add(code);
       }
       return true;
     },

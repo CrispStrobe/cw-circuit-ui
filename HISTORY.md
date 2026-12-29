@@ -4,6 +4,37 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX Controller input (2026-12-29)
+
+The screen carries fractional movement between events, uses client positions
+when relative movement reads zero, and follows a drag outside the canvas
+when capture fails. Returning after hover, blur or a pointer change starts
+with fresh coordinates. A stopped guest leaves Tab and shortcuts to the host.
+A running guest still owns repeats of a held key while its queue is busy.
+
+All 32 pc-input tests passed with cw-board 3f884c85. The port check reads
+the combined drag and release as separate PS/2 packets through port 60h.
+
+## Wired 386DX Controller subscriptions (2026-12-29)
+
+The PC and CGA runners defer screen reads while their Controller has no
+subscribers. The first viewer refreshes the latest frame before replay,
+including on pause and halt. Removing a drive preserves a stopped board's
+last display without retaining the board. A display that loses its picture
+clears the old image, and a failed deferred read reports a machine fault.
+Direct consumers without a visibility callback still receive each change.
+
+The Controller detaches on document hide, page cache entry and canvas
+context loss. It resubscribes when the page and surface are both ready.
+The canvas wraps the original RGBA byte range for synchronous painting.
+For a 720 × 400 frame this avoids a 1,152,000-byte JavaScript copy.
+Canvas transfer and browser compositing still have their own costs.
+
+In deterministic tests each of the three display profiles advanced ten
+slices with zero hidden reads. The first viewer caused one read. A second
+viewer received the cached frame. These counts measure work avoided in
+the runner and do not measure browser or guest throughput.
+
 ## Wired 386DX serial and frame pacing (2026-12-29)
 
 The compiled COM1 lesson samples every 16 phases in the Board and hands

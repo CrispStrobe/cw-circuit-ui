@@ -4,6 +4,9 @@ import {pcScanCodes} from '../src/model/pc-scan-codes.js';
 import {createPCKeyboard} from '../src/model/pc-keyboard.js';
 
 import {createPCInputQueue} from '../src/model/pc-input-queue.js';
+import {bindPCScreenOutput} from '../src/model/pc-screen-output.js';
+import {createWired386DXSession} from '../src/model/i80386dx-session.js';
+import {WIRED_386DX_CGA} from '../src/model/i80386dx-wired-lesson.js';
 import {bindPCScreenInput} from '../src/model/pc-screen-input.js';
 
 function keyboard() {
@@ -211,9 +214,12 @@ test('the wired mouse reports a down packet and a separate release after lost ca
     return byte;
   }
   assert.equal(receive(), 0xfa);
-  const {canvas, fire, press, input} = screen(t);
+  const {canvas, host, fire, press, input} = screen(t);
   press();
-  fire(canvas, 'pointermove', {pointerId: 7, buttons: 1, movementX: 6, movementY: 3});
+  fire(canvas, 'pointermove', {pointerId: 7, buttons: 1, movementX: 5, movementY: 2});
+  for (let i = 0; i < 4; i++) {
+    fire(host, 'pointermove', {pointerId: 7, buttons: 1, movementX: 0.25, movementY: 0.25});
+  }
   fire(canvas, 'lostpointercapture', {pointerId: 7});
   const runner = {mouseIn({dx, dy, buttons}) {
     port.moveMouse(dx, dy, buttons, phase);
@@ -248,4 +254,172 @@ test('a raw key repeat cannot delay a new key after a stalled device resumes', (
   assert.equal(input.sendKey([30], true), false);
   assert.ok(input.sendKey([48]));
   assert.deepEqual(drain(input).keys, [[30], [48]]);
+});
+
+function outputScreen(hidden = false) {
+  const host = new EventTarget();
+  host.ImageData = class {
+    constructor(data, width, height) {
+      assert.ok(data instanceof Uint8ClampedArray);
+      assert.equal(data.length, width * height * 4);
+      Object.assign(this, {data, width, height});
+    }
+  };
+  const doc = Object.assign(new EventTarget(), {defaultView: host, hidden});
+  const frames = [];
+  const context = {
+    clearRect() { frames.push(null); },
+    putImageData(image) { frames.push(image); }
+  };
+  const canvas = Object.assign(new EventTarget(), {ownerDocument: doc, getContext: () => context});
+  const session = createWired386DXSession(WIRED_386DX_CGA, null, null);
+  const fire = (target, type) => target.dispatchEvent(new Event(type));
+  const visible = value => {
+    doc.hidden = !value;
+    fire(doc, 'visibilitychange');
+  };
+  const paint = (value, width = 1) => {
+    const rgba = new Uint8Array(new ArrayBuffer(width * 4 + 8), 4, width * 4).fill(value);
+    session.publishPicture({rgba, width, height: 1});
+    return rgba;
+  };
+  return {host, canvas, frames, context, session, fire, visible, paint,
+    bind: () => bindPCScreenOutput(canvas, session.display), watching: session.pictureOptions().wantsPicture};
+}
+
+test('the wired canvas uses the exact byte range and storage of a sliced frame', () => {
+  const {bind, paint, frames, canvas, session} = outputScreen();
+  const detach = bind();
+  const bytes = paint(37, 320);
+  const {data} = frames.at(-1);
+  assert.equal(data.buffer, bytes.buffer);
+  assert.equal(data.byteOffset, 4);
+  assert.equal(data.length, 1280);
+  assert.equal(data[0], 37);
+  assert.equal(canvas.width, 320);
+  paint(9, 640);
+  assert.equal(canvas.width, 640);
+  session.publishPicture(null);
+  assert.equal(frames.at(-1), null);
+  detach();
+});
+
+test('hidden and cached pages stop watching and repaint only the latest display', () => {
+  const {bind, paint, visible, fire, host, watching, frames} = outputScreen(true);
+  const detach = bind();
+  paint(1);
+  assert.equal(watching(), false);
+  assert.equal(frames.length, 0);
+  visible(true);
+  visible(true);
+  assert.equal(frames.length, 2);
+  assert.equal(frames.at(-1).data[0], 1);
+  fire(host, 'pagehide');
+  visible(false);
+  paint(2);
+  visible(true);
+  assert.equal(watching(), false);
+  paint(3);
+  assert.equal(frames.length, 2);
+  fire(host, 'pageshow');
+  assert.equal(frames.at(-1).data[0], 3);
+  visible(false);
+  assert.equal(watching(), false);
+  detach();
+  visible(true);
+  fire(host, 'pageshow');
+  assert.equal(watching(), false);
+});
+
+test('context recovery respects document visibility and a stopped screen can replay', () => {
+  const {bind, paint, visible, fire, canvas, watching, frames, session} = outputScreen();
+  const detach = bind();
+  paint(1);
+  fire(canvas, 'contextlost');
+  assert.equal(watching(), false);
+  visible(false);
+  paint(2);
+  fire(canvas, 'contextrestored');
+  assert.equal(watching(), false);
+  visible(true);
+  assert.equal(frames.at(-1).data[0], 2);
+  fire(canvas, 'contextlost');
+  session.publishPicture(null);
+  fire(canvas, 'contextrestored');
+  assert.equal(frames.at(-1), null);
+  detach();
+  fire(canvas, 'contextrestored');
+  assert.equal(watching(), false);
+});
+
+test('slow subpixel motion reaches the PC without drift in either direction', t => {
+  const {canvas, fire, input} = screen(t);
+  canvas.focus();
+  for (const step of [0.25, -0.25, 0.75, -0.75]) {
+    for (let i = 0; i < 4; i++) fire(canvas, 'pointermove',
+      {pointerId: 7, movementX: step, movementY: -step});
+    assert.deepEqual(drain(input).motions, [{buttons: 0, dx: 4 * step, dy: 4 * step}]);
+  }
+});
+
+test('zero movement fields fall back to client coordinates and retain fractions', t => {
+  const {canvas, fire, press, input} = screen(t);
+  press();
+  for (let i = 1; i <= 4; i++) fire(canvas, 'pointermove',
+    {pointerId: 7, buttons: 1, movementX: 0, movementY: 0, clientX: 20 + i / 4, clientY: 30 - i / 4});
+  assert.deepEqual(drain(input).motions, [{buttons: 1, dx: 1, dy: 1}]);
+});
+
+test('capture fallback tracks only the active drag outside the screen', t => {
+  const {host, fire, press, input} = screen(t);
+  press();
+  const move = pointerId => fire(host, 'pointermove', {pointerId, buttons: 1, movementX: 3, movementY: 1});
+  move(9);
+  move(7);
+  fire(host, 'pointerup', {pointerId: 7});
+  move(7);
+  assert.deepEqual(drain(input, 3).motions, [{buttons: 1, dx: 3, dy: -1}, {buttons: 0, dx: 0, dy: 0}]);
+});
+
+test('hover fractions never leak to a different pointer or across focus loss', t => {
+  const {canvas, fire, input} = screen(t);
+  canvas.focus();
+  const move = pointerId => fire(canvas, 'pointermove', {pointerId, movementX: 0.375});
+  move(1);
+  move(2);
+  fire(canvas, 'blur');
+  move(2);
+  assert.deepEqual(drain(input).motions, []);
+});
+
+test('a stopped guest cannot trap Tab or swallow a host shortcut', () => {
+  const keyboard = createPCKeyboard(() => false);
+  for (const code of ['Tab', 'KeyS', 'Pause']) {
+    assert.equal(keyboard.onKey({type: 'keydown', code}), false);
+    assert.equal(keyboard.onKey({type: 'keyup', code}), false);
+  }
+});
+
+test('key repeats stay captured during backpressure and the original press is released', () => {
+  const keys = [];
+  const keyboard = createPCKeyboard((bytes, repeat) => !repeat && !!keys.push(bytes));
+  for (const repeat of [false, true]) assert.ok(keyboard.onKey({type: 'keydown', code: 'KeyA', repeat}));
+  keyboard.release();
+  assert.deepEqual(keys, [[30], [158]]);
+});
+
+test('returning to the canvas does not count movement over the rest of the window', t => {
+  const {canvas, fire, input} = screen(t);
+  canvas.focus();
+  const hover = clientX => fire(canvas, 'pointermove', {pointerId: 1, clientX, clientY: 10});
+  hover(40);
+  fire(canvas, 'pointerleave', {pointerId: 1});
+  hover(400);
+  hover(401);
+  assert.deepEqual(drain(input).motions, [{buttons: 0, dx: 1, dy: 0}]);
+});
+
+test('macOS lock events remain available to the host when the guest refuses input', () => {
+  const keyboard = createPCKeyboard(() => false, {lockEvents: true});
+  for (const type of ['keydown', 'keyup']) assert.equal(keyboard.onKey({type, code: 'CapsLock'}), false);
 });

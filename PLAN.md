@@ -39,18 +39,10 @@ start; move it to `HISTORY.md` when it lands.
   schematics. Check separate input and switched rails, pin connectivity,
   readability and export on Alarm Sounder and related circuits.
 
-- **W386 display subscribers** Codex from bb809fc2, perf/wired-viewer-1229.
-  Defer wired PC and CGA scanout while the Controller is detached. Own
-  session, execution, hook and focused display tests.
-
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
   repo). Use them as evidence for conventions, via
   `scripts/golden-panel-stats.mjs`.
-
-- **W386 Controller input** Codex from a9e59256, perf/wired-viewer-1229.
-  Own pc-screen-input, pc-keyboard and pc-input tests for fractional moves,
-  capture fallback and keyboard focus transitions.
 
 ## Next schematic tasks, in order
 

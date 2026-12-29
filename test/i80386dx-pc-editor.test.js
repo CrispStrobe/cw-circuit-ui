@@ -5,7 +5,7 @@ import * as wiredBoard from 'cw-board/experimental/i80386dx-memory-board.js';
 import {partBounds} from '../src/interaction/hittest.js';
 import {Circuit} from '../src/model/circuit.js';
 import {createPrinterPaper} from '../src/model/i80386dx-printer.js';
-import {hasWired386DXPrinter, createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, hardDiskGeometry, WIRED_386DX_PC, WIRED_386DX_VGA_PC} from '../src/model/i80386dx-wired-lesson.js';
+import {hasWired386DXPrinter, createI80386DXLesson, createI80386DXLessonRunner, disketteGeometry, hardDiskGeometry, WIRED_386DX_CGA, WIRED_386DX_PC, WIRED_386DX_VGA_PC} from '../src/model/i80386dx-wired-lesson.js';
 import {startI80386DXLessonExecution} from '../src/model/i80386dx-lesson-execution.js';
 import {createWired386DXSession} from '../src/model/i80386dx-session.js';
 import {createDisketteBox} from '../src/model/diskette-box.js';
@@ -319,7 +319,7 @@ test('a VGA demo survives panel remount and Stop followed by Run', () => {
     const frames = [];
     const detach = session.display.onPicture(frame => frames.push(frame));
     assert.equal(frames.length, 0);
-    const run = launch(document, {diskette: box.image, hardDisk: drive.current.image, onPicture: session.publishPicture});
+    const run = launch(document, {diskette: box.image, hardDisk: drive.current.image, ...session.pictureOptions()});
     session.stop = run.stop;
     run.until(() => run.receipts.at(-1).postByte === 1 && frames.at(-1)?.width === 320);
     detach();
@@ -842,4 +842,107 @@ test('drive changes on legacy PCs never substitute the mounted file for a failed
   edited[5] = 123;
   stopped.exportHardDisk = () => edited;
   assert.ok(session.display.exportHardDisk() === edited);
+});
+
+for (const profile of [WIRED_386DX_PC, WIRED_386DX_VGA_PC, WIRED_386DX_CGA]) {
+  test(`defer hidden display slices and replay the latest ${profile} frame once`, () => {
+    const session = createWired386DXSession(profile, createDisketteBox(), null);
+    const document = {vcc: 5, wires: [], parts: [
+      {kind: 'i80386dx_pga', params: {wired386dx: profile}},
+      {kind: 'i80386dx_fixture', id: 'vga'}
+    ]};
+    let reads = 0, phases = 1, image = {number: 1}, halt = false;
+    const snapshot = () => ({phases, cpu: {status: halt ? 'halted' : 'running'}});
+    const board = {
+      stepPhase() {},
+      runPhases() { phases++; return snapshot(); },
+      snapshot, serialPending: false,
+      renderDisplay() { reads++; return image; }
+    };
+    const run = launch(document, {
+      ...session.pictureOptions(), createCGAROM: () => new Uint8Array(1),
+      createCircuitBoard: () => ({board, options: {vga: true}})
+    });
+    session.stop = run.stop;
+    for (let i = 0; i < 10; i++) run.ticks.shift()();
+    assert.equal(phases, 11);
+    assert.equal(reads, 0);
+    const frames = [];
+    const detach = session.display.onPicture(picture => frames.push(picture));
+    assert.deepEqual(frames, [image]);
+    assert.equal(reads, 1);
+    const second = [];
+    const close = session.display.onPicture(picture => second.push(picture));
+    assert.equal(reads, 1);
+    run.ticks.shift()();
+    assert.equal(frames.length, 1);
+    image = null;
+    run.ticks.shift()();
+    assert.equal(frames[1], null);
+    assert.deepEqual(second, frames);
+    close();
+    detach();
+    const before = reads;
+    image = {number: 2};
+    run.ticks.shift()();
+    halt = true;
+    run.ticks.shift()();
+    if (profile === WIRED_386DX_CGA) assert.equal(run.receipts.at(-1).status, 'halted');
+    else run.stop();
+    assert.equal(reads, before);
+    const replay = [];
+    session.display.onPicture(picture => replay.push(picture))();
+    session.display.onPicture(picture => replay.push(picture))();
+    assert.equal(reads, before + 1);
+    assert.deepEqual(replay, [image, image]);
+    assert.ok(session.finishRun());
+    session.display.onPicture(() => assert.fail('stale frame after teardown'))();
+  });
+}
+
+test('a pending PC frame survives pause and media ejection without retaining the board', () => {
+  const box = createDisketteBox();
+  const session = createWired386DXSession(WIRED_386DX_PC, box, null);
+  const document = {vcc: 5, wires: [], parts: [{kind: 'i80386dx_pga', params: {wired386dx: WIRED_386DX_PC}}]};
+  let reads = 0, phases = 1;
+  const snapshot = () => ({phases, cpu: {status: 'running'}});
+  const board = {
+    stepPhase() {}, snapshot, serialPending: false,
+    runPhases() { phases++; return snapshot(); },
+    renderDisplay() { reads++; return {phases}; }
+  };
+  const run = launch(document, {...session.pictureOptions(), createCircuitBoard: () => ({board})});
+  session.stop = run.stop;
+  run.ticks.shift()();
+  run.stop.pause();
+  const frames = [];
+  session.display.onPicture(picture => frames.push(picture))();
+  assert.deepEqual(frames, [{phases: 2}]);
+  run.stop.resume();
+  run.ticks.shift()(); // cancelled callback
+  run.ticks.shift()();
+  run.stop();
+  assert.equal(reads, 1);
+  assert.ok(session.display.ejectDiskette());
+  assert.equal(session.stop, null);
+  session.display.onPicture(picture => frames.push(picture))();
+  assert.deepEqual(frames, [{phases: 2}, {phases: 3}]);
+  assert.equal(reads, 2);
+});
+
+test('a deferred screen fault is reported to the editor instead of throwing on mount', () => {
+  const session = createWired386DXSession(WIRED_386DX_PC, createDisketteBox(), null);
+  const document = {vcc: 5, wires: [], parts: [{kind: 'i80386dx_pga', params: {wired386dx: WIRED_386DX_PC}}]};
+  const snapshot = () => ({phases: 2, cpu: {status: 'running'}});
+  const board = {
+    stepPhase() {}, snapshot, serialPending: false, runPhases: snapshot,
+    renderDisplay() { throw new Error('device disconnected'); }
+  };
+  const run = launch(document, {...session.pictureOptions(), createCircuitBoard: () => ({board})});
+  session.stop = run.stop;
+  run.ticks.shift()();
+  session.display.onPicture(() => assert.fail('no frame on fault'))();
+  assert.equal(run.receipts.at(-1).status, 'faulted');
+  assert.match(run.receipts.at(-1).error, /device disconnected/);
+  assert.equal(run.stop.isActive(), false);
 });
