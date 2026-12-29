@@ -1,7 +1,7 @@
 import {createIRQ7Diskette, createPrinterDiskette, createPrinterPaper} from './i80386dx-printer.js';
 import {createNetworkDiskette} from './i80386dx-network.js';
 import {
-  createVGAColorDiskette, disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
+  createCGAColorDiskette, createVGAColorDiskette, disketteGeometry, hardDiskGeometry, isWired386DXPCProfile, WIRED_386DX_CGA, WIRED_386DX_COM1, WIRED_386DX_VGA_PC
 } from './i80386dx-wired-lesson.js';
 
 // Only reuse media created by us, including after a wiring edit.
@@ -34,7 +34,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
 
   const vga = profile === WIRED_386DX_VGA_PC;
   const defaultBoot = () => diskettes.image || hardDisk?.current.image ? null :
-    pc && hasNetwork ? 'network' : vga ? 'color' : null;
+    pc && hasNetwork ? 'network' : pc ? 'color' : null;
   const com1 = profile === WIRED_386DX_COM1;
   const hasDisplay = pc || profile === WIRED_386DX_CGA;
   const ownsDrives = () => current.stop?.isActive?.() ?? current.stop?.isRunning?.();
@@ -59,7 +59,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
     const image = run.exportHardDisk?.();
     if (!image) return !tracked && !hardDisk.current.image && !pendingSnapshots.has(hardDisk);
     if (tracked) savedRevisions.set(run, revision);
-    if (!tracked && (vga || hasNetwork) && !hardDisk.current.image) {
+    if (!tracked && !hardDisk.current.image) {
       // A diskette can partition the blank drive. Retain even a single
       // write, but ejecting a read-only demo must restore the default boot.
       let i = 0;
@@ -188,11 +188,13 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
         current.publishNetwork(lastNetwork);
         return true;
       },
-      ...(vga && {insertColorDemo: () => insertDemo('VGA.img', createVGAColorDiskette)}),
       insertNetworkDemo: () => insertDemo('NE2000.img', createNetworkDiskette),
       sendNetworkTestFrame: () => current.stop?.sendNetworkTestFrame?.() ?? false
     }),
     ...(pc && {
+      colorAdapter: vga ? 'VGA' : 'CGA',
+      insertColorDemo: () => vga ? insertDemo('VGA.img', createVGAColorDiskette) :
+        insertDemo('CGA.img', createCGAColorDiskette),
       sendKey: (codes, repeated) => current.stop?.sendKey?.(codes, repeated) ?? false,
       moveMouse: motion => current.stop?.moveMouse?.(motion) ?? false,
       disks: () => ({

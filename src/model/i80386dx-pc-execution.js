@@ -1,6 +1,6 @@
 import {createPCInputQueue} from './pc-input-queue.js';
 import {advanceWired386DX, createWired386DXClock, createWired386DXScanout, phaseDetail} from './i80386dx-clock.js';
-import {createI80386DXLessonRunner, hasWired386DXNetwork} from './i80386dx-wired-lesson.js';
+import {createCGAColorDiskette, createI80386DXLessonRunner, hasWired386DXNetwork, wired386DXProfile, WIRED_386DX_PC} from './i80386dx-wired-lesson.js';
 import {connectWired386DXNetwork, createNetworkDiskette} from './i80386dx-network.js';
 
 // Eight bus phases for each tick of the 1.193182 MHz timer.
@@ -92,7 +92,11 @@ export function startI80386DXPC(document, createBoard, publish, {
   try {
     // A boot fallback belongs to this run. Never insert it into the editor's
     // persistent drive box or let it follow the user to another drawing.
-    if (!diskette && !hardDisk && hasWired386DXNetwork(document?.parts ?? [])) diskette = createNetworkDiskette();
+    if (!diskette && !hardDisk) {
+      const parts = document?.parts ?? [];
+      if (hasWired386DXNetwork(parts)) diskette = createNetworkDiskette();
+      else if (wired386DXProfile(parts) === WIRED_386DX_PC) diskette = createCGAColorDiskette();
+    }
     runner = createI80386DXLessonRunner(document, createBoard, {netBackend: 'compiled', createCircuitBoard, diskette, hardDisk, onSpeaker});
     runner.stepPhase({reset: true});
     if (printer && !runner.setPrinter?.(printer)) throw new Error('The wired PC has no LPT1 printer.');

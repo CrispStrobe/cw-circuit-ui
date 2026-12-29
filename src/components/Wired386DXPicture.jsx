@@ -65,8 +65,6 @@ function NetworkPanel({display, de, insert, automatic}) {
         </label>}
         <button type="button" onClick={() => insert(display.insertNetworkDemo)}>
           {de ? 'Netzwerkdemo' : 'Network demo'}</button>
-        {display.insertColorDemo && <button type="button" onClick={() => insert(display.insertColorDemo)}>
-          {de ? 'VGA-Farbbalken' : 'VGA color bars'}</button>}
         <button type="button" disabled={!connected || !network?.active || !network.running || network.waiting > 0}
           onClick={display.sendNetworkTestFrame}>{de ? 'Testframe senden' : 'Send test frame'}</button>
         <span>300h · IRQ3{network && ` · ${network.mac}`}</span>
@@ -141,6 +139,9 @@ export function Wired386DXPicture({display, lang, fit = false}) {
     }
   };
   const busy = de ? 'Das Laufwerk ist beschäftigt.' : 'The drive is busy.';
+  const insertDemo = action => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
+    'Stop the PC before inserting the demo.', action);
+  const adapter = display.colorAdapter ?? 'VGA';
   const chooseDiskette = chooseImage('diskette', display.insertDiskette, busy);
   const full = Boolean(previousHardDisk && hasHardDiskImage);
   const fullMessage = de ? 'Zuerst die vorige Festplatte entfernen.' : 'Forget the previous disk first.';
@@ -183,6 +184,9 @@ export function Wired386DXPicture({display, lang, fit = false}) {
           {!diskette && <option value="" disabled>{de ? 'Keine Diskette' : 'No diskette'}</option>}
           {diskettes.map(name => <option key={name}>{name}</option>)}
         </select>}
+        {display.insertColorDemo && <button type="button" onClick={() => insertDemo(display.insertColorDemo)}
+          title={de ? 'Demo als Diskette einlegen' : 'Insert demo as a diskette'}>
+          {adapter}{de ? '-Farbbalken' : ' color bars'}</button>}
         {diskette && <button type="button" onClick={saveDiskette}>{de ? 'Diskette speichern' : 'Save diskette'}</button>}
         {diskette && <button type="button" onClick={() => change('diskette',
           de ? 'Zum Auswerfen den PC anhalten.' : 'Stop the PC before ejecting.', display.ejectDiskette)}>
@@ -215,14 +219,12 @@ export function Wired386DXPicture({display, lang, fit = false}) {
         </>}
       </div>}
       {display.onPaper && <PrinterPanel display={display} de={de} saveImage={saveImage}
-        insert={action => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
-          'Stop the PC before inserting the demo.', action)} />}
+        insert={insertDemo} />}
       {display.onNetwork && <NetworkPanel display={display} de={de} automatic={networkDemo}
-        insert={action => change('diskette', de ? 'Zum Einlegen der Demo den PC stoppen.' :
-          'Stop the PC before inserting the demo.', action)} />}
-      {demo && <div style={{marginBottom: 4}}>{de ?
-        'VGA-Farbbalken · Start drücken, ins Bild klicken und eine Taste für neue Farben drücken. Esc hält an.' :
-        'VGA color bars · Run, click the screen and press a key to change colors. Esc halts.'}</div>}
+        insert={insertDemo} />}
+      {demo && <div style={{marginBottom: 4}}>{adapter}{de ?
+        '-Farbbalken · Start drücken, ins Bild klicken und eine Taste für neue Farben drücken. Esc hält an.' :
+        ' color bars · Run, click the screen and press a key to change colors. Esc halts.'}</div>}
       <canvas ref={canvasRef} width={320} height={200} role="img" data-wired-386dx-picture
         aria-label={!pc ? de ? 'Bild der Grafikkarte' : 'Picture of the graphics card' :
           de ? 'Bildschirm des PCs. Tasten und Maus gehen an den PC, Umschalt+Tab verlässt ihn.' :

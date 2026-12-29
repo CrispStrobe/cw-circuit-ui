@@ -946,3 +946,56 @@ test('a deferred screen fault is reported to the editor instead of throwing on m
   assert.match(run.receipts.at(-1).error, /device disconnected/);
   assert.equal(run.stop.isActive(), false);
 });
+
+test('CGA automatic boot draws eight bands, rotates from the keyboard and halts', () => {
+  const doc = createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC});
+  const run = launch(doc, {diskette: null});
+  assert.equal(run.receipts.at(-1).error, undefined);
+  run.until(() => run.receipts.at(-1).postByte === 1);
+  const bands = () => {
+    const {width, height, rgba} = run.picture;
+    assert.deepEqual([width, height], [640, 200]);
+    const pixels = new Uint32Array(rgba.buffer, rgba.byteOffset, width * height);
+    return Array.from({length: 8}, (_, i) => {
+      const start = i * 24 * width;
+      const color = pixels[start];
+      assert.ok(pixels.subarray(start, start + 24 * width).every(pixel => pixel === color));
+      return color;
+    });
+  };
+  const initial = bands();
+  assert.equal(new Set(initial).size, 8);
+  for (const up of [false, true]) assert.ok(run.stop.sendKey(pcScanCodes('KeyA', up)));
+  run.until(() => run.receipts.at(-1).postByte === 2);
+  assert.deepEqual(bands(), [...initial.slice(1), initial[0]]);
+  assert.ok(run.stop.sendKey(pcScanCodes('Escape')));
+  run.until(() => run.receipts.at(-1).status === 'halted');
+});
+
+for (const [profile, adapter] of [[WIRED_386DX_PC, 'CGA'], [WIRED_386DX_VGA_PC, 'VGA']]) {
+  test(adapter + ' color disk is available without Ethernet and respects same-name user media', () => {
+    const box = createDisketteBox();
+    const wire = () => createWired386DXSession(profile, box, null);
+    const session = wire();
+    const {display} = session;
+    assert.equal(display.disks().demo, true);
+    assert.deepEqual(box.names, []);
+    const user = diskette(0x41);
+    assert.ok(display.insertDiskette(user, adapter + '.img'));
+    assert.equal(display.disks().demo, false);
+    session.stop = {isActive: () => true};
+    assert.equal(display.insertColorDemo(), false);
+    assert.equal(box.image, user);
+    session.stop = null;
+    assert.ok(display.insertColorDemo());
+    assert.equal(box.inserted, adapter + '.img (2)');
+    assert.deepEqual([...box.image.slice(510, 512)], [0x55, 0xaa]);
+    box.image[1024] = 123;
+    assert.ok(display.ejectDiskette());
+    assert.equal(display.disks().demo, true);
+    assert.ok(wire().display.insertColorDemo());
+    assert.equal(box.image[1024], 123);
+    assert.equal(box.imageOf(adapter + '.img'), user);
+    assert.equal(box.names.length, 2);
+  });
+}

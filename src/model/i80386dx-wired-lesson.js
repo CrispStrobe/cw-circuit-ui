@@ -159,6 +159,34 @@ export function createI80386DXLesson(createBoard, {profile = WIRED_386DX_MEMORY,
   };
 }
 
+// A CGA text page has room for eight bands of three rows and a spare
+// bottom row. Use the background of each space so this exercises the
+// guest's text SRAM, attribute blink setting and cursor registers.
+export function createCGAColorDiskette() {
+  const image = new Uint8Array(368640);
+  const bytes = [
+    0xfb, 0xfc,                   // STI, CLD
+    0xb8, 3, 0, 0xcd, 0x10,      // mode 3, 80 columns
+    0xb4, 1, 0xb9, 0, 0x20, 0xcd, 0x10, // hide cursor
+    0xb8, 0, 0xb8, 0x8e, 0xc0,   // ES = B800h
+    0xb3, 1                      // BL = first color
+  ];
+  const frame = bytes.length;
+  bytes.push(
+    0x31, 0xff, 0x88, 0xdc,       // DI = 0, AH = BL
+    0xb1, 4, 0xd2, 0xe4,         // SHL AH, CL into the background field
+    0xb0, 0x20, 0xb2, 8          // AL = space, DL = band count
+  );
+  const band = bytes.length;
+  bytes.push(
+    0x80, 0xe4, 0x70,            // wrap the background and disable blink
+    0xb9, 240, 0, 0xf3, 0xab,    // REP STOSW, three rows
+    0x80, 0xc4, 0x10, 0xfe, 0xca // next background, DEC DL
+  );
+  bytes.push(0x75, band - bytes.length - 2);
+  return finishColorDiskette(image, bytes, frame);
+}
+
 // A small original boot sector for the VGA PC. The guest draws eight
 // 320 x 25 bands through A000:0000. INT 16h waits for a key between
 // frames. The POST latch shows the first palette index of each frame.
@@ -179,6 +207,10 @@ export function createVGAColorDiskette() {
     0xfe, 0xc0, 0xfe, 0xca        // INC AL, DEC DL
   );
   bytes.push(0x75, band - bytes.length - 2); // JNZ band
+  return finishColorDiskette(image, bytes, frame);
+}
+
+function finishColorDiskette(image, bytes, frame) {
   bytes.push(
     0x88, 0xd8, 0xe6, 0x80,       // POST the first color
     0x53, 0x31, 0xc0, 0xcd, 0x16, 0x5b, // save BX, wait for a key, restore BX

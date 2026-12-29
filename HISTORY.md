@@ -4,6 +4,20 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Wired 386DX CGA boot (2026-12-29)
+
+The scheduled CGA PC boots an interactive color diskette when both
+drives are empty. It leaves the diskette box untouched. An NE2000
+still starts its network demo when there is no user media. Both PCs
+offer their own color diskette in the drive controls, independently of
+the Ethernet panel. The low-level CGA board builder still needs media.
+
+All 22 selected drive and boot tests passed on the pinned engine.
+Three new checks reproduced the empty-drive failure or missing controls
+on the parent. Eight server-rendered English and German combinations
+checked the buttons and disk labels for CGA and VGA with and without
+Ethernet. See the [wired PC guide](docs/I80386DX-WIRED-LESSON.md).
+
 ## Wired 386DX Controller input (2026-12-29)
 
 The screen carries fractional movement between events, uses client positions

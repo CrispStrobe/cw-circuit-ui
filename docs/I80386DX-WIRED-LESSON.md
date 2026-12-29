@@ -136,8 +136,17 @@ the circuit. Reopening the display restores the last frame.
 two interrupt and two DMA controllers, a timer and a clock. It also
 includes a keyboard controller with keyboard and mouse, a floppy
 controller, a hard disk, a speaker, a graphics card, an LPT1 adapter
-and a printer. Choose a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette,
-press Run and click the screen to type. Shift+Tab leaves the screen. The `pc-v1` profile needs
+and a printer. With empty drives, press **Run** and click the screen.
+The guest writes eight bands of spaces with different background colors
+to CGA text memory at B800h. Press a key to rotate the colors or Esc to
+halt. The automatic demo leaves the drive list empty. A PC with an NE2000
+boots its network demo instead.
+
+To keep a copy, stop the PC, choose **CGA color bars** or **VGA color bars**
+beside the drive, then choose **Save diskette**. The demo keeps its own
+name if a user disk has the same name. To boot your own program, choose
+a raw 360 KB, 720 KB, 1.2 MB or 1.44 MB diskette, press Run and click
+the screen to type. Shift+Tab leaves the screen. The `pc-v1` profile needs
 `createI80386DXCircuitBoard`, as the hardware comes from the drawing.
 
 The PC runs in real time where the host is fast enough, and slower otherwise.
@@ -155,7 +164,7 @@ like the diskette, and **Save hard disk** downloads it. Stop the PC before chang
 in memory. **Restore disk** puts it back. If another disk is mounted, use
 **Swap disks** to exchange them. To make room for a third disk, use
 **Save previous** and then **Forget previous…**. Closing the editor loses
-unsaved images. With both drives empty, Run returns to the automatic VGA or
+unsaved images. With both drives empty, Run returns to the automatic CGA, VGA or
 network demo on PCs that include one. Without an image the PC
 has an empty disk of about 20 MB, which `FDISK` and `FORMAT` can prepare.
 
