@@ -168,8 +168,23 @@ let machineBase = null;
 const GRID_MAX_SYMBOLS = 128;
 const GRID_FOREST_BUDGET = 420;
 function projectSchematicUncached(parts, nets, options = {}) {
-  const r = projectSchematicCore(parts, nets, options);
+  let r = projectSchematicCore(parts, nets, options);
+  // Preserve the selected routing on already-clear sheets. Staggering
+  // every switch bank can break direct connections on dense adders.
+  if (!options.layout && !options.noBankClearance && r._layoutOpts?.bank && crowdedBank(r)) {
+    const candidate = projectFromBase(parts, nets, {...options, noUnits: !r.symbols.some(s => s.unit),
+      layout: {...r._layoutOpts, bankClearance: true}}, null);
+    const before = scoreSchematic(r), after = scoreSchematic(candidate);
+    if (!crowdedBank(candidate) && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k]) &&
+        textLabels(candidate) <= textLabels(r)) r = candidate;
+  }
   return options.layout || options.noFlowMirror ? r : flowMirrored(r);
+}
+
+function crowdedBank(r) {
+  const boxes = r.symbols.filter(s => s.bankText).map(symbolBodyBounds);
+  return boxes.some((a, i) => boxes.some((b, j) => j > i &&
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top));
 }
 
 // Stage 12a, signal flow on the whole sheet: people draw inputs and sources
@@ -3315,6 +3330,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       const xs = [s.x - PIN_HALF, s.x + PIN_HALF, ...s.pins.map(p => p.x)];
       const ys = s.pins.map(p => p.y);
       // stage 11n: a bank shunt writes name and value on one line above it
+      if (s.bankText && opts.bankClearance) {
+        const {top, bottom} = symbolBodyBounds(s);
+        return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4,
+          t: Math.min(top, s.y - BANK_TEXT_UP), b: bottom};
+      }
       if (s.bankText) return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4, t: s.y - BANK_TEXT_UP, b: s.y + 8};
       const half = s.pins.length > 2 ? Math.max(20, ((s.pinsPerSide || 1) - 1) * PIN_PITCH / 2 + 16) : 14;
       return {l: Math.min(...xs) - 4, r: Math.max(...xs) + 4,
@@ -3422,8 +3442,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       // neighbour's; step out along the pin's own row, one part length at a
       // time. As a default it cost four small sheets a defect each
       // (lab-metal-detector, pc105), so it is judged per sheet.
-      const steps = onNet.length > 2 && opts.stagger ? [0, 1, 2] : [0];
-      for (const q of targets.flatMap(q => steps.map(k => [q, k]))) {
+      // Even with single-line labels the 44 px bodies cannot share a
+      // column at 36 px pitch. Try the next column along the same net.
+      const steps = q => onNet.length > 2 && opts.stagger ? [0, 1, 2] : opts.bankClearance && onBank(q) ? [0, 1] : [0];
+      for (const q of targets.flatMap(q => steps(q).map(k => [q, k]))) {
         const [qq, k] = q;
         want = qq.side === 'left' ? 'right' : 'left';
         const out = PENDANT_LINK + PIN_HALF + k * (2 * PIN_HALF + PENDANT_LINK);
@@ -3434,7 +3456,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
           return {...p, side, x: nx + (side === 'left' ? -PIN_HALF : PIN_HALF), y: ny};
         })};
         const tgt = symbols.find(o => o.pins.includes(qq));
-        if (tgt?.bank && k === 0) m.bankText = true;
+        if (tgt?.bank && (k === 0 || opts.bankClearance)) m.bankText = true;
         const mb = boxOf(m);
         // (a pipeline's shunts not yet seated are no obstacle: each moves
         // to its own pin)
