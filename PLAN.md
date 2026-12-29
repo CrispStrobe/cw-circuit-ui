@@ -31,6 +31,11 @@ start; move it to `HISTORY.md` when it lands.
   to a matching gate. Check saved connections, label counts, clearance
   and time on the nine flagged sheets and the full reference set.
 
+- **Wired CGA PC boot** Codex from 96aa54ec in /private/tmp/cw-cga-boot-1229.
+  Add an interactive empty-drive CGA boot in scheduled PC execution,
+  expose the CGA and VGA demos from the drive controls, verify user media
+  priority, and update the wired PC guide.
+
 - **SCHEM indicator banks** Codex from 888cb281, fix/indicator-banks-1229.
   Keep parallel LED outputs together where a controller can drive the
   whole bank on one side. Preserve direct wires and check both layouts.
