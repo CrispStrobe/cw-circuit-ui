@@ -172,6 +172,12 @@ The four AS6C4008 chips hold the memory above 1 MB, behind the A20 gate and port
 Programs reach it as on an AT, through a driver such as `HIMEMX`. FreeDOS can
 then load high and give its own drivers upper memory.
 
+While the PC is running or paused, swap diskettes of the same size
+when the drive is idle. Stop the PC before changing diskette formats.
+The BIOS uses the format selected at boot, including the 360 KiB color
+demo. If the run or selected drive changes during a file read, choose
+the file again.
+
 Click the PC screen to use the keyboard and mouse. Shift+Tab leaves the
 screen. Changing windows or hiding the tab releases held keys and buttons.
 On touch screens or keyboards with reserved shortcuts, choose a PC key

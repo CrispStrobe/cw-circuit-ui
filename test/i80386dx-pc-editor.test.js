@@ -1004,3 +1004,47 @@ for (const [profile, adapter] of [[WIRED_386DX_PC, 'CGA'], [WIRED_386DX_VGA_PC, 
     assert.equal(box.names.length, 2);
   });
 }
+
+test('drive format preflight follows the boot disk and protects live writes', needsPC, () => {
+  const box = createDisketteBox();
+  const session = createWired386DXSession(WIRED_386DX_PC, box);
+  const {display} = session;
+  const large = new Uint8Array(1474560);
+  assert.ok(display.insertDiskette(large, 'large.img'));
+  assert.ok(display.ejectDiskette());
+  const document = createI80386DXLesson(createBoard, {profile: WIRED_386DX_PC});
+  const run = launch(document, {diskette: null, startPaused: true});
+  session.stop = run.stop;
+  try {
+    assert.equal(run.stop.floppySize, 368640);
+    assert.throws(() => display.checkDiskette({size: large.length}), /360 KiB.*Stop the PC/);
+    assert.throws(() => display.reinsertDiskette('large.img', true), /360 KiB.*stoppen/);
+    assert.throws(() => display.insertDiskette(large, 'wrong.img'), /360 KiB/);
+    assert.deepEqual(box.names, ['large.img']);
+    assert.equal(box.inserted, null);
+    display.checkDiskette({size: 368640});
+    assert.ok(display.insertDiskette(diskette(0x41), 'small.img'));
+    assert.equal(box.inserted, 'small.img');
+  } finally { run.stop(); }
+  assert.ok(display.reinsertDiskette('large.img'));
+  assert.equal(box.inserted, 'large.img');
+  assert.equal(box.imageOf('small.img')[0], diskette(0x41)[0]);
+});
+
+test('pending file reads expire on run replacement, halt and same-drive changes', () => {
+  const session = createWired386DXSession(WIRED_386DX_PC, createDisketteBox());
+  const {mediaVersion, insertDiskette} = session.display;
+  const before = mediaVersion('diskette');
+  let active = true;
+  session.stop = {isActive: () => active};
+  const started = mediaVersion('diskette');
+  active = false;
+  assert.notEqual(started, mediaVersion('diskette'));
+  session.stop = null;
+  const stopped = mediaVersion('diskette');
+  assert.notEqual(stopped, before);
+  const other = mediaVersion('hardDisk');
+  insertDiskette(diskette(0x41), 'small.img');
+  assert.notEqual(stopped, mediaVersion('diskette'));
+  assert.equal(other, mediaVersion('hardDisk'));
+});

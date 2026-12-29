@@ -304,7 +304,7 @@ function authoredWires(document, manifest, profile) {
  * Without it only the stock parts with direct wires run.
  */
 export function createI80386DXLessonRunner(document, createBoard, {
-  netBackend = 'reference', createEchoROM, createInterruptROM, createCGAROM, createCircuitBoard, diskette, hardDisk, onSpeaker
+  netBackend = 'reference', createEchoROM, createInterruptROM, createCGAROM, createCircuitBoard, diskette, hardDisk, onSpeaker, onFloppySize
 } = {}) {
   const drawn = typeof createCircuitBoard === 'function';
   if (document?.vcc !== 5 || !Array.isArray(document.parts) || !Array.isArray(document.wires) ||
@@ -351,6 +351,7 @@ export function createI80386DXLessonRunner(document, createBoard, {
     if (hasWired386DXNetwork(document.parts) && !built.board.networkCard) {
       throw new Error('The board lacks the 386DX NE2000 interface.');
     }
+    onFloppySize?.(floppyImage.byteLength);
     return built.board;
   }
   let runner;

@@ -127,11 +127,12 @@ export function Wired386DXPicture({display, lang, fit = false}) {
     event.target.value = '';
     if (!file) return;
     // A previous file can finish loading after eject, rewiring or another selection.
+    const version = display.mediaVersion?.(drive);
     const request = {};
     reads.current[drive] = request;
     try {
       // Reject a wrong-size file before allocating an entire image in the WebView.
-      if (drive === 'diskette') disketteGeometry(file);
+      if (drive === 'diskette') (display.checkDiskette ?? disketteGeometry)(file, de);
       else {
         if (display.hardDiskBusy()) throw new Error(stopMessage);
         if (full) throw new Error(fullMessage);
@@ -139,6 +140,8 @@ export function Wired386DXPicture({display, lang, fit = false}) {
       }
       const image = new Uint8Array(await file.arrayBuffer());
       if (reads.current[drive] !== request) return;
+      if (version !== display.mediaVersion?.(drive)) throw new Error(de ?
+        'PC oder Laufwerk geändert. Datei erneut wählen.' : 'PC or drive changed. Select the file again.');
       if (image.byteLength !== file.size) throw new Error(de ?
         'Abbild unvollständig gelesen.' : 'Incomplete disk image read.');
       change(drive, refusal, () => insert(image, file.name));
@@ -204,7 +207,7 @@ export function Wired386DXPicture({display, lang, fit = false}) {
           <input type="file" accept=".img,.ima,.flp,.vfd" onChange={chooseDiskette} />
         </label>
         {diskettes.length > 0 && <select value={diskette ?? ''} aria-label={de ? 'Diskette im Laufwerk' : 'Diskette in the drive'}
-          onChange={event => change('diskette', busy, () => display.reinsertDiskette(event.target.value))}>
+          onChange={event => change('diskette', busy, () => display.reinsertDiskette(event.target.value, de))}>
           {!diskette && <option value="" disabled>{de ? 'Keine Diskette' : 'No diskette'}</option>}
           {diskettes.map(name => <option key={name}>{name}</option>)}
         </select>}

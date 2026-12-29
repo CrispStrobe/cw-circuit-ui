@@ -12,6 +12,10 @@ still starts its network demo when there is no user media. Both PCs
 offer their own color diskette in the drive controls, independently of
 the Ethernet panel. The low-level CGA board builder still needs media.
 
+The wired PC checks the boot diskette format before reading a replacement
+file. A late file read cannot replace a newer drive selection or follow a
+restart. Fifteen focused boot and media tests passed on the pinned engine.
+
 Both PC displays now offer 30 guest keys and shortcuts beside the drives.
 The queue reserves space for the entire press and release. Tests on the
 pinned engine exercised Enter on VGA and Esc on both color demos. The
