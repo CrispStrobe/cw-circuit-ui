@@ -248,7 +248,10 @@ function trySourceBranch(r, parts, nets, options, source, terminal) {
     s.pins.filter(p => p.netId === id).map(p => ({s, p, d: Math.abs(p.x - terminal.x) + Math.abs(p.y - terminal.y)})));
   if (!loads.length || r._layoutOpts.feed?.id === id || r._layoutOpts.branches?.some(b => b.id === id)) return r;
   // Unit pins carry package names after projection and local names while routing.
-  const taps = loads.sort((a, b) => a.d - b.d).slice(0, 5)
+  // Joining just the two batteries of a split supply leaves the pair
+  // stranded. A partial branch must reach a non-source terminal.
+  const taps = loads.filter(({s}) => s.kind !== 'vsource' && s.kind !== 'battery')
+    .sort((a, b) => a.d - b.d).slice(0, 5)
     .map(({s, p}) => ({tap: [s.id, p.display ?? p.name], pin: p}));
   const posted = parts.some(p => ['vcc', 'gnd'].includes(p.kind) &&
     nets.some(n => n.id === id && n.terminals.some(t => t.part === p.id)));

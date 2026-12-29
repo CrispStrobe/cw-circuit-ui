@@ -1744,3 +1744,15 @@ test('IR beam alarm connects a switchless 9V supply directly to a load', async (
   assert.deepEqual(svg.wireSymbolCrossings, []);
   assert.deepEqual(checkSchematicSvg(svg.svg, schematicSvgKey({parts, resolvedNets}, p)), {connected:23, errors:[]});
 });
+
+test('both batteries of a split supply reach loads instead of only one another', async t => {
+  const run = await corpusSheet(t, 'lab-opamp-gain/circuit.json');
+  if (!run) return;
+  const p = run({noUnits: false}, result => result);
+  const batteries = p.symbols.filter(s => s.kind === 'vsource');
+  assert.equal(batteries.length, 2);
+  for (const source of batteries) {
+    assert.ok(source.pins.some(q => touches(p, q) && p.symbols.some(s =>
+      !batteries.includes(s) && s.pins.some(pin => pin.netId === q.netId && touches(p, pin)))), source.id);
+  }
+});
