@@ -26,6 +26,11 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM split chip supply placement** Codex from f5f46ca4,
+  fix/power-unit-distance-1229. Bring isolated supply sections closer
+  to a matching gate. Check saved connections, label counts, clearance
+  and time on the nine flagged sheets and the full reference set.
+
 - **SCHEM indicator banks** Codex from 888cb281, fix/indicator-banks-1229.
   Keep parallel LED outputs together where a controller can drive the
   whole bank on one side. Preserve direct wires and check both layouts.
