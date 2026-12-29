@@ -26,6 +26,11 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM switched supplies** Codex from 4f69cb7a, fix/switched-supply-1229.
+  Connect detached supply switches to the loads they feed in small
+  schematics. Check separate input and switched rails, pin connectivity,
+  readability and export on Alarm Sounder and related circuits.
+
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this
   repo). Use them as evidence for conventions, via
