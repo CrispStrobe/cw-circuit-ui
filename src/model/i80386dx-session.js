@@ -195,6 +195,7 @@ export function createWired386DXSession(profile, diskettes, hardDisk, hasPrinter
       colorAdapter: vga ? 'VGA' : 'CGA',
       insertColorDemo: () => vga ? insertDemo('VGA.img', createVGAColorDiskette) :
         insertDemo('CGA.img', createCGAColorDiskette),
+      tapKey: code => current.stop?.tapKey?.(code) ?? false,
       sendKey: (codes, repeated) => current.stop?.sendKey?.(codes, repeated) ?? false,
       moveMouse: motion => current.stop?.moveMouse?.(motion) ?? false,
       disks: () => ({

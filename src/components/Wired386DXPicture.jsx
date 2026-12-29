@@ -3,6 +3,15 @@ import {disketteGeometry, hardDiskGeometry} from '../model/i80386dx-wired-lesson
 import {bindPCScreenOutput} from '../model/pc-screen-output.js';
 import {bindPCScreenInput} from '../model/pc-screen-input.js';
 
+const specialKeys = [
+  ['Enter', 'Enter'], ['Escape', 'Esc'], ['Space', 'Space', 'Leertaste'], ['Tab', 'Tab'],
+  ['ArrowLeft', '←'], ['ArrowRight', '→'], ['ArrowUp', '↑'], ['ArrowDown', '↓'],
+  ['Home', 'Home', 'Pos1'], ['End', 'End', 'Ende'], ['PageUp', 'PgUp', 'Bild ↑'], ['PageDown', 'PgDn', 'Bild ↓'],
+  ['Backspace', 'Backspace', 'Rücktaste'], ['Insert', 'Ins', 'Einfg'], ['Delete', 'Del', 'Entf'],
+  ...Array.from({length: 12}, (_, i) => ['F' + (i + 1), 'F' + (i + 1)]),
+  ['PrintScreen', 'Print Screen', 'Druck'], ['Pause', 'Pause'], ['CtrlAltDelete', 'Ctrl+Alt+Del', 'Strg+Alt+Entf']
+];
+
 function PrinterPanel({display, de, saveImage, insert}) {
   const [sheet, setSheet] = useState(null);
   const preview = useRef(null);
@@ -84,6 +93,7 @@ function NetworkPanel({display, de, insert, automatic}) {
 /** The picture which the wired 386DX draws, and the keyboard, mouse and disks of the PC. */
 export function Wired386DXPicture({display, lang, fit = false}) {
   const de = /^de/i.test(lang);
+  const keyRef = useRef(null);
   const canvasRef = useRef(null);
   const [errors, setErrors] = useState({});
   const [confirmForget, setConfirmForget] = useState(false);
@@ -176,6 +186,20 @@ export function Wired386DXPicture({display, lang, fit = false}) {
   return (
     <section aria-label={de ? 'Bildschirm' : 'Screen'} style={{padding: '0 8px 8px', fontSize: 12, flex: 'none'}}>
       {pc && <div style={{display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4}}>
+        {display.tapKey && <span style={{display: 'inline-flex', gap: 4}}>
+          <select ref={keyRef} aria-label={de ? 'PC-Taste' : 'PC key'}>
+            {specialKeys.map(([code, label, german]) =>
+              <option key={code} value={code}>{de && german ? german : label}</option>)}
+          </select>
+          <button type="button" onClick={() => {
+            const sent = display.tapKey(keyRef.current.value);
+            setErrors(previous => ({...previous, key: sent ? null : de ?
+              'PC starten, Tasten loslassen und erneut versuchen.' :
+              'Start the PC, release held keys and try again.'}));
+            if (sent) canvasRef.current.focus({preventScroll: true});
+          }}>{de ? 'Taste senden' : 'Send key'}</button>
+        </span>}
+        {errors.key && <span role="alert">{errors.key}</span>}
         <label>{de ? 'Diskettenabbild öffnen ' : 'Open diskette image '}
           <input type="file" accept=".img,.ima,.flp,.vfd" onChange={chooseDiskette} />
         </label>

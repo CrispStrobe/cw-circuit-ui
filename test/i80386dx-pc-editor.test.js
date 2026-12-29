@@ -275,11 +275,15 @@ test('the VGA PC boots its color bars after reload, takes a key and stops on Esc
   const colors = Array.from({length: 8}, (_, i) => pixel(0, 25 * i));
   assert.equal(new Set(colors.map(String)).size, 8);
   for (let i = 0; i < 8; i++) assert.deepEqual(pixel(319, 25 * i + 24), colors[i]);
-  for (const up of [false, true]) assert.ok(run.stop.sendKey(pcScanCodes('KeyA', up)));
+  const session = createWired386DXSession(WIRED_386DX_VGA_PC, createDisketteBox());
+  assert.equal(session.display.tapKey('Enter'), false);
+  session.stop = run.stop;
+  assert.ok(session.display.tapKey('Enter'));
   run.until(() => run.receipts.at(-1).postByte === 2);
   assert.deepEqual(pixel(0, 0), colors[1]);
-  assert.ok(run.stop.sendKey(pcScanCodes('Escape')));
+  assert.ok(run.stop.tapKey('Escape'));
   run.until(() => run.receipts.at(-1).status === 'halted');
+  assert.equal(run.stop.tapKey('Enter'), false);
   assert.equal(run.stop.sendKey(pcScanCodes('KeyA')), false);
 });
 
@@ -968,8 +972,9 @@ test('CGA automatic boot draws eight bands, rotates from the keyboard and halts'
   for (const up of [false, true]) assert.ok(run.stop.sendKey(pcScanCodes('KeyA', up)));
   run.until(() => run.receipts.at(-1).postByte === 2);
   assert.deepEqual(bands(), [...initial.slice(1), initial[0]]);
-  assert.ok(run.stop.sendKey(pcScanCodes('Escape')));
+  assert.ok(run.stop.tapKey('Escape'));
   run.until(() => run.receipts.at(-1).status === 'halted');
+  assert.equal(run.stop.tapKey('Enter'), false);
 });
 
 for (const [profile, adapter] of [[WIRED_386DX_PC, 'CGA'], [WIRED_386DX_VGA_PC, 'VGA']]) {

@@ -12,6 +12,11 @@ still starts its network demo when there is no user media. Both PCs
 offer their own color diskette in the drive controls, independently of
 the Ethernet panel. The low-level CGA board builder still needs media.
 
+Both PC displays now offer 30 guest keys and shortcuts beside the drives.
+The queue reserves space for the entire press and release. Tests on the
+pinned engine exercised Enter on VGA and Esc on both color demos. The
+34 input tests passed, including a stalled controller and a full queue.
+
 All 22 selected drive and boot tests passed on the pinned engine.
 Three new checks reproduced the empty-drive failure or missing controls
 on the parent. Eight server-rendered English and German combinations

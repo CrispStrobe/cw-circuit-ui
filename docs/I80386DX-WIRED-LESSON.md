@@ -174,6 +174,11 @@ then load high and give its own drivers upper memory.
 
 Click the PC screen to use the keyboard and mouse. Shift+Tab leaves the
 screen. Changing windows or hiding the tab releases held keys and buttons.
+On touch screens or keyboards with reserved shortcuts, choose a PC key
+beside the drive controls and press **Send key**. Selection alone sends
+nothing. Each press queues both make and break codes and returns focus
+to the screen. Ctrl+Alt+Del sends the chord to the guest. The guest
+decides how to respond. Release any held keys before sending a shortcut.
 The keyboard sends the full AT sequences for Print Screen and Pause.
 DOS programs need a mouse driver, as on a real PC. The speaker plays the tone of
 its last full wave, so music sounds right and sampled speech does not.

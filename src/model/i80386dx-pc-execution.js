@@ -112,6 +112,7 @@ export function startI80386DXPC(document, createBoard, publish, {
   stop.setPrinter = settings => stop.isActive() && (runner.setPrinter?.(settings) ?? false);
   stop.setNetworkConnected = value => stop.isActive() && (link?.setConnected(value) ?? false);
   stop.sendNetworkTestFrame = () => stop.isActive() && (link?.sendTestFrame() ?? false);
+  stop.tapKey = code => stop.isActive() && input.tapKey(code);
   stop.sendKey = (codes, repeated) => stop.isActive() && input.sendKey(codes, repeated);
   stop.moveMouse = motion => stop.isActive() && input.moveMouse(motion);
   /** Change the diskette of a running PC; false if the drive is busy. */
