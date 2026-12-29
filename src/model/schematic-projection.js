@@ -199,6 +199,19 @@ function projectSchematicUncached(parts, nets, options = {}) {
       }
     }
   }
+  // If staggering or moving the row would break other connections, give
+  // each switch three pin slots (54 px). The old swaps and forced label
+  // pairs solved the narrower routing problem, so let the router retry them.
+  if (!options.layout && !options.noBankClearance && r._layoutOpts?.bank &&
+      r.symbols.length <= GRID_MAX_SYMBOLS && crowdedBank(r)) {
+    const layout = {...r._layoutOpts, wideBank: true};
+    delete layout.swapPos;
+    delete layout.unwire;
+    const candidate = projectFromBase(parts, nets, {...options, noUnits: !r.symbols.some(s => s.unit), layout}, null);
+    const before = scoreSchematic(r), after = scoreSchematic(candidate);
+    if (!bodyConflict(candidate.symbols) && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k]) &&
+        textLabels(candidate) <= textLabels(r)) r = candidate;
+  }
   if (options.layout && !options.layout.seatSupplyPorts) return r;
   const final = options.layout || options.noFlowMirror ? r : flowMirrored(r);
   return options.noSeatSupplyPorts ? final : seatSupplyPorts(final);
@@ -2206,9 +2219,10 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     }
     return out;
   })());
+  const bankStep = opts.wideBank ? 3 : 2;
   const bankPre = {has: (id) => !!opts.bank && bankParts().has(id)};
   const halfHeight = p => {
-    const perSide = Math.max(1, bankPre.has(p.id) && !pinSides.has(p.id) ? 2 * boxPerSide(p) - 1 : boxPerSide(p));
+    const perSide = Math.max(1, bankPre.has(p.id) && !pinSides.has(p.id) ? bankStep * (boxPerSide(p) - 1) + 1 : boxPerSide(p));
     return Math.max(20, ((perSide - 1) * PIN_PITCH) / 2 + 16);
   };
   const rowOf = new Map();
@@ -3085,11 +3099,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     // islands with labels.
     const per = Math.max(1, L.length, R.length);
     const bankSide = (side) => side.filter(t => !t.supply && shuntNets.has(findPinNet(nets, p.id, t.name))).length >= 2;
-    const bank = bankPre.has(p.id) && per >= 2 && (bankSide(L) || bankSide(R)) && roomFor(2 * per - 1);
+    const bank = bankPre.has(p.id) && per >= 2 && (bankSide(L) || bankSide(R)) && roomFor(bankStep * (per - 1) + 1);
     const m = new Map();
-    L.forEach((t, index) => m.set(t.name, {side: 'left', index: bank ? 2 * index : index}));
-    R.forEach((t, index) => m.set(t.name, {side: 'right', index: bank ? 2 * index : index}));
-    m.perSide = bank ? 2 * per - 1 : per;
+    L.forEach((t, index) => m.set(t.name, {side: 'left', index: bank ? bankStep * index : index}));
+    R.forEach((t, index) => m.set(t.name, {side: 'right', index: bank ? bankStep * index : index}));
+    m.perSide = bank ? bankStep * (per - 1) + 1 : per;
     if (bank) m.bank = true;
     pinSides.set(p.id, m);
   }
@@ -3319,9 +3333,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     const idealPin = (id) => {
       if (powerBelow(id) !== null) return powerBelow(id);
       if (pipeShunt.has(id)) {
-        // (a bank's pins stand two pitches apart)
+        // (use the switch bank spacing for its pull-downs)
         const t = pipeShunt.get(id);
-        return ys.has(t.part) ? ys.get(t.part) + pinOff(t.part, t.terminal) * (bankPre.has(t.part) ? 2 : 1) : ys.get(id);
+        return ys.has(t.part) ? ys.get(t.part) + pinOff(t.part, t.terminal) * (bankPre.has(t.part) ? bankStep : 1) : ys.get(id);
       }
       const vals = [];
       for (const e of padj.get(id) ?? []) {

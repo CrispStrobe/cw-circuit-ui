@@ -1691,3 +1691,20 @@ for (const [kind, data, clock, latch, bits] of [
   assert.ok(p.netLabels.every(l => l.port));
   assert.equal(p.wires.length, 19, 'three control lines and two wires per output');
 });
+
+test('switch banks can space adjacent pull-downs by three pin rows', async t => {
+  const run = await corpusSheet(t, 'pc96-four-bit-adder-74hc283/circuit.json');
+  if (!run) return;
+  const {renderSchematicSvgFromProjection} = await import('../src/model/schematic-svg.js');
+  const layout = {pendant: true, multiPendant: true, bank: true, noFlow: true};
+  const p = run({layout: {...layout, wideBank: true}}, result => result);
+  const resistors = p.symbols.filter(s => /^r[ab][0-3]$/.test(s.id));
+  assert.equal(resistors.length, 8);
+  for (const prefix of ['ra', 'rb']) {
+    const row = resistors.filter(s => s.id.startsWith(prefix)).sort((a, b) => a.y - b.y);
+    assert.ok(row.every((s, i) => s.x === row[0].x && s.y === row[0].y + 54 * i));
+  }
+  const svg = renderSchematicSvgFromProjection(p);
+  assert.deepEqual(svg.symbolOverlaps, []);
+  assert.deepEqual(svg.wireSymbolCrossings, []);
+});
