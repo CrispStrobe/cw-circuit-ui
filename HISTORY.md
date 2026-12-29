@@ -13,6 +13,12 @@ last display without retaining the board. A display that loses its picture
 clears the old image, and a failed deferred read reports a machine fault.
 Direct consumers without a visibility callback still receive each change.
 
+The Controller detaches on document hide, page cache entry and canvas
+context loss. It resubscribes when the page and surface are both ready.
+The canvas wraps the original RGBA byte range for synchronous painting.
+For a 720 × 400 frame this avoids a 1,152,000-byte JavaScript copy.
+Canvas transfer and browser compositing still have their own costs.
+
 In deterministic tests each of the three display profiles advanced ten
 slices with zero hidden reads. The first viewer caused one read. A second
 viewer received the cached frame. These counts measure work avoided in

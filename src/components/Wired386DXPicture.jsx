@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {disketteGeometry, hardDiskGeometry} from '../model/i80386dx-wired-lesson.js';
+import {bindPCScreenOutput} from '../model/pc-screen-output.js';
 import {bindPCScreenInput} from '../model/pc-screen-input.js';
 
 function PrinterPanel({display, de, saveImage, insert}) {
@@ -91,20 +92,7 @@ export function Wired386DXPicture({display, lang, fit = false}) {
   const reads = useRef({});
   const pc = typeof display.sendKey === 'function';
   const {diskettes, diskette, hardDisk, hasHardDiskImage, previousHardDisk, demo, networkDemo} = pc ? display.disks() : {};
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const context = canvas.getContext('2d');
-    context.clearRect(0, 0, canvas.width, canvas.height);
-    return display.onPicture(picture => {
-      if (!picture) {
-        context.clearRect(0, 0, canvas.width, canvas.height);
-        return;
-      }
-      const {width, height, rgba} = picture;
-      if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, {width, height});
-      context.putImageData(new ImageData(new Uint8ClampedArray(rgba), width, height), 0, 0);
-    });
-  }, [display]);
+  React.useLayoutEffect(() => bindPCScreenOutput(canvasRef.current, display), [display]);
   React.useLayoutEffect(() => {
     setErrors({});
     setConfirmForget(false);

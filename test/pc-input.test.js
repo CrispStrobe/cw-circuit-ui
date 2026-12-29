@@ -4,6 +4,9 @@ import {pcScanCodes} from '../src/model/pc-scan-codes.js';
 import {createPCKeyboard} from '../src/model/pc-keyboard.js';
 
 import {createPCInputQueue} from '../src/model/pc-input-queue.js';
+import {bindPCScreenOutput} from '../src/model/pc-screen-output.js';
+import {createWired386DXSession} from '../src/model/i80386dx-session.js';
+import {WIRED_386DX_CGA} from '../src/model/i80386dx-wired-lesson.js';
 import {bindPCScreenInput} from '../src/model/pc-screen-input.js';
 
 function keyboard() {
@@ -248,4 +251,100 @@ test('a raw key repeat cannot delay a new key after a stalled device resumes', (
   assert.equal(input.sendKey([30], true), false);
   assert.ok(input.sendKey([48]));
   assert.deepEqual(drain(input).keys, [[30], [48]]);
+});
+
+function outputScreen(hidden = false) {
+  const host = new EventTarget();
+  host.ImageData = class {
+    constructor(data, width, height) {
+      assert.ok(data instanceof Uint8ClampedArray);
+      assert.equal(data.length, width * height * 4);
+      Object.assign(this, {data, width, height});
+    }
+  };
+  const doc = Object.assign(new EventTarget(), {defaultView: host, hidden});
+  const frames = [];
+  const context = {
+    clearRect() { frames.push(null); },
+    putImageData(image) { frames.push(image); }
+  };
+  const canvas = Object.assign(new EventTarget(), {ownerDocument: doc, getContext: () => context});
+  const session = createWired386DXSession(WIRED_386DX_CGA, null, null);
+  const fire = (target, type) => target.dispatchEvent(new Event(type));
+  const visible = value => {
+    doc.hidden = !value;
+    fire(doc, 'visibilitychange');
+  };
+  const paint = (value, width = 1) => {
+    const rgba = new Uint8Array(new ArrayBuffer(width * 4 + 8), 4, width * 4).fill(value);
+    session.publishPicture({rgba, width, height: 1});
+    return rgba;
+  };
+  return {host, canvas, frames, context, session, fire, visible, paint,
+    bind: () => bindPCScreenOutput(canvas, session.display), watching: session.pictureOptions().wantsPicture};
+}
+
+test('the wired canvas uses the exact byte range and storage of a sliced frame', () => {
+  const {bind, paint, frames, canvas, session} = outputScreen();
+  const detach = bind();
+  const bytes = paint(37, 320);
+  const {data} = frames.at(-1);
+  assert.equal(data.buffer, bytes.buffer);
+  assert.equal(data.byteOffset, 4);
+  assert.equal(data.length, 1280);
+  assert.equal(data[0], 37);
+  assert.equal(canvas.width, 320);
+  paint(9, 640);
+  assert.equal(canvas.width, 640);
+  session.publishPicture(null);
+  assert.equal(frames.at(-1), null);
+  detach();
+});
+
+test('hidden and cached pages stop watching and repaint only the latest display', () => {
+  const {bind, paint, visible, fire, host, watching, frames} = outputScreen(true);
+  const detach = bind();
+  paint(1);
+  assert.equal(watching(), false);
+  assert.equal(frames.length, 0);
+  visible(true);
+  visible(true);
+  assert.equal(frames.length, 2);
+  assert.equal(frames.at(-1).data[0], 1);
+  fire(host, 'pagehide');
+  visible(false);
+  paint(2);
+  visible(true);
+  assert.equal(watching(), false);
+  paint(3);
+  assert.equal(frames.length, 2);
+  fire(host, 'pageshow');
+  assert.equal(frames.at(-1).data[0], 3);
+  visible(false);
+  assert.equal(watching(), false);
+  detach();
+  visible(true);
+  fire(host, 'pageshow');
+  assert.equal(watching(), false);
+});
+
+test('context recovery respects document visibility and a stopped screen can replay', () => {
+  const {bind, paint, visible, fire, canvas, watching, frames, session} = outputScreen();
+  const detach = bind();
+  paint(1);
+  fire(canvas, 'contextlost');
+  assert.equal(watching(), false);
+  visible(false);
+  paint(2);
+  fire(canvas, 'contextrestored');
+  assert.equal(watching(), false);
+  visible(true);
+  assert.equal(frames.at(-1).data[0], 2);
+  fire(canvas, 'contextlost');
+  session.publishPicture(null);
+  fire(canvas, 'contextrestored');
+  assert.equal(frames.at(-1), null);
+  detach();
+  fire(canvas, 'contextrestored');
+  assert.equal(watching(), false);
 });
