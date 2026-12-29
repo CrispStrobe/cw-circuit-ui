@@ -26,6 +26,9 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM switched rail extension** Codex from 5d739ef0. Route a visible
+  lead from isolated supply switches on corrected calculator benches.
+
 - **Wired CGA PC boot** Codex from 96aa54ec in /private/tmp/cw-cga-boot-1229.
   Add an interactive empty-drive CGA boot in scheduled PC execution,
   expose the CGA and VGA demos from the drive controls, verify user media
