@@ -213,8 +213,68 @@ function projectSchematicUncached(parts, nets, options = {}) {
         textLabels(candidate) <= textLabels(r)) r = candidate;
   }
   if (options.layout && !options.layout.seatSupplyPorts) return r;
+  if (!options.layout && !options.noSupplyFeed) r = connectSource(r, parts, nets, options);
   const final = options.layout || options.noFlowMirror ? r : flowMirrored(r);
   return options.noSeatSupplyPorts ? final : seatSupplyPorts(final);
+}
+
+// Port-only batteries look detached. Prefer the whole positive rail, then
+// a branch to one actual load. A split supply can have a second battery
+// whose positive end is the common return. Keep both rail identities.
+function connectSource(r, parts, nets, options) {
+  if (!r._layoutOpts) return r;
+  const drivers = r.symbols.filter(s => (s.kind === 'vsource' || s.kind === 'battery') &&
+    s.pins.length === 2 && (!s.params?.wave || ['dc', 'spice-pwl'].includes(s.params.wave)));
+  for (const {id} of drivers) {
+    const source = r.symbols.find(s => s.id === id);
+    if (!source || !source.pins.every(p => r.netLabels.some(l => l.port &&
+        l.netId === p.netId && l.x1 === p.x && l.y1 === p.y))) continue;
+    const pos = source.pins.find(p => /^(pos|plus|\+|p)$/i.test(p.name));
+    if (!pos) continue;
+    const terminal = r.netLabels.some(l => l.port === 'vcc' && l.netId === pos.netId)
+      ? pos : source.pins.find(p => p !== pos);
+    if (!terminal || terminal.netId === r._layoutOpts.feed?.id) continue;
+    const next = trySourceBranch(r, parts, nets, options, source, terminal);
+    // If the positive pin is enclosed, try a visible return to the load.
+    r = next === r ? trySourceBranch(r, parts, nets, options, source,
+      source.pins.find(p => p !== terminal)) : next;
+  }
+  return r;
+}
+
+function trySourceBranch(r, parts, nets, options, source, terminal) {
+  const id = terminal.netId;
+  const loads = r.symbols.filter(s => s !== source).flatMap(s =>
+    s.pins.filter(p => p.netId === id).map(p => ({s, p, d: Math.abs(p.x - terminal.x) + Math.abs(p.y - terminal.y)})));
+  if (!loads.length || r._layoutOpts.feed?.id === id || r._layoutOpts.branches?.some(b => b.id === id)) return r;
+  // Unit pins carry package names after projection and local names while routing.
+  const taps = loads.sort((a, b) => a.d - b.d).slice(0, 5)
+    .map(({s, p}) => ({tap: [s.id, p.display ?? p.name], pin: p}));
+  const posted = parts.some(p => ['vcc', 'gnd'].includes(p.kind) &&
+    nets.some(n => n.id === id && n.terminals.some(t => t.part === p.id)));
+  const tries = [...taps];
+  if (!posted && loads.length < TREE_MAX_PINS && r.netLabels.some(l => l.netId === id && l.port === 'vcc')) tries.unshift({tap: null});
+  for (const target of taps.slice(0, 3)) tries.push({...target, move: true});
+  const before = scoreSchematic(r);
+  for (const {tap, pin, move} of tries) {
+    const branch = {id, driver: source.id, tap};
+    const layout = {...r._layoutOpts, branches: [...(r._layoutOpts.branches ?? []), branch]};
+    if (move) {
+      const stack = pin.side === 'top' || pin.side === 'bottom';
+      if (!stack && terminal.side === pin.side) {
+        const flips = new Set(layout.toggleFlip);
+        if (!flips.delete(source.id)) flips.add(source.id);
+        layout.toggleFlip = [...flips];
+      }
+      layout.moveNear = [...(layout.moveNear ?? []), [source.id, ...tap, 36, stack ? 'stack' : 'hang']];
+    }
+    const next = projectFromBase(parts, nets, {...options, noUnits: !r.symbols.some(s => s.unit), layout}, null);
+    if (layout.branches.some(b => !next.wires.some(w => w.netId === b.id)) ||
+        textLabels(next) > textLabels(r) || bodyConflict(next.symbols)) continue;
+    const after = scoreSchematic(next);
+    if ([...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k])) return next;
+  }
+  return r;
 }
 
 // Some split packages have a separate supply section with only power
@@ -5968,20 +6028,21 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   // Ports FIRST: a glyph reserves its box, and only routes committed AFTER
   // the reservation can see it. Placed in net order alongside the routes,
   // 137 ports across 65 circuits had a foreign wire through their glyph.
-  let feed = null;
+  const feeds = [];
   for (const r of routed) {
     const port = supplyKindOf(r.netId);
     if (!port) continue;
     const text = routeName.get(r.netId);
-    if (opts.feed?.id === r.netId) {
+    const branch = opts.feed?.id === r.netId ? opts.feed : opts.branches?.find(b => b.id === r.netId);
+    if (branch) {
       // A distributed rail keeps its other glyphs in the usual routing
       // order. Removing them even temporarily opens false signal lanes.
-      const {driver, tap} = opts.feed;
+      const {driver, tap} = branch;
       const pin = symbols.find(s => s.id === driver)?.pins.find(p => p.netId === r.netId);
       const load = tap && symbols.find(s => s.id === tap[0])?.pins.find(p => p.name === tap[1] && p.netId === r.netId);
       if (pin && (!tap || load)) {
         const pins = tap ? [pin, load] : r.pins;
-        feed = {netId: r.netId, pins, tap};
+        feeds.push({netId: r.netId, pins, tap, port});
         for (const p of r.pins) if (!pins.includes(p)) labelPin(r, text, p, port);
         continue;
       }
@@ -6392,10 +6453,9 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     }
   }
 
-  // Route the feed last so no existing signal has to cross it. A large
-  // rail keeps its repeated ports, with one on the new copper branch.
-  if (feed) {
-    const {netId, pins, tap} = feed;
+  // Usually route the supply last so existing signals keep priority.
+  for (const feed of feeds) {
+    const {netId, pins, tap, port} = feed;
     const tree = detourTree(feed);
     if (tree && tree.legs.every(leg => !leg.crossings)) {
       for (const segments of tree.legs) {
@@ -6405,11 +6465,11 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       }
       for (const {x, y} of tree.junctions) junctions.push({x, y, netId});
       if (tap) {
-        labelPin(feed, routeName.get(netId), {...pins[0], side: 'top'}, 'vcc', true);
+        labelPin(feed, routeName.get(netId), {...pins[0], side: port === 'gnd' ? 'bottom' : 'top'}, port, true);
         junctions.push({x: pins[0].x, y: pins[0].y, netId});
       }
     } else {
-      for (const p of pins) labelPin(feed, routeName.get(netId), p, 'vcc');
+      for (const p of pins) labelPin(feed, routeName.get(netId), p, port);
     }
   }
 

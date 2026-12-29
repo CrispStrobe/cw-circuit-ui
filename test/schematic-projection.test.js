@@ -1708,3 +1708,39 @@ test('switch banks can space adjacent pull-downs by three pin rows', async t => 
   assert.deepEqual(svg.symbolOverlaps, []);
   assert.deepEqual(svg.wireSymbolCrossings, []);
 });
+
+test('IR beam alarm connects a switchless 9V supply directly to a load', async () => {
+  const {renderSchematicSvgFromProjection} = await import('../src/model/schematic-svg.js');
+  const {checkSchematicSvg} = await import('../scripts/schematic-svg-readback.mjs');
+  const {schematicSvgKey} = await import('../scripts/schematic-svg-key.mjs');
+  const parts = [], byNet = new Map();
+  function add(id, kind, pins, params = {}) {
+    parts.push({id, kind, params, terminals: Object.keys(pins)});
+    for (const [terminal, net] of Object.entries(pins)) {
+      if (!byNet.has(net)) byNet.set(net, {id: net, terminals: []});
+      byNet.get(net).terminals.push({part: id, terminal});
+    }
+  }
+  add('bat', 'vsource', {pos:'rail', neg:'return'}, {volts:9});
+  add('r1', 'resistor', {a:'rail', b:'ir'}, {ohms:220});
+  add('tx', 'ir_transmitter', {anode:'ir', cathode:'return'});
+  add('rx', 'phototransistor', {collector:'rail', emitter:'sense'});
+  add('r2', 'resistor', {a:'sense', b:'return'}, {ohms:10000});
+  add('amp', 'lm386', {inn:'sense', inp:'feedback', gnd:'return', vout:'out', vs:'rail'});
+  add('c1', 'capacitor', {a:'out', b:'feedback'}, {farads:47e-9});
+  add('r3', 'resistor', {a:'feedback', b:'return'}, {ohms:22000});
+  add('c2', 'polarized_cap', {pos:'out', neg:'audio'}, {farads:100e-6});
+  add('speaker', 'speaker', {a:'audio', b:'return'}, {ohms:8});
+  add('beam', 'light_path', {}, {from:'tx', to:'rx', medium:'air'});
+  const resolvedNets = [...byNet.values()];
+  const p = projectSchematic(parts, resolvedNets);
+  const rail = p.symbols.flatMap(s => s.pins.filter(q => q.netId === 'rail'));
+  assert.equal(rail.length, 4);
+  assert.ok(touches(p, p.symbols.find(s => s.id === 'bat').pins.find(q => q.name === 'pos')));
+  assert.ok(rail.filter(q => touches(p, q)).length >= 2);
+  assert.ok(p.netLabels.filter(l => l.netId === 'rail').every(l => l.text === '+9V'));
+  const svg = renderSchematicSvgFromProjection(p);
+  assert.deepEqual(svg.symbolOverlaps, []);
+  assert.deepEqual(svg.wireSymbolCrossings, []);
+  assert.deepEqual(checkSchematicSvg(svg.svg, schematicSvgKey({parts, resolvedNets}, p)), {connected:23, errors:[]});
+});
