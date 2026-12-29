@@ -212,6 +212,7 @@ function projectSchematicUncached(parts, nets, options = {}) {
     if (!bodyConflict(candidate.symbols) && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k]) &&
         textLabels(candidate) <= textLabels(r)) r = candidate;
   }
+  for (const id of options.layout?.extendSupplies ?? []) extendSupply(r, r.symbols.find(s => s.id === id));
   if (options.layout && !options.layout.seatSupplyPorts) return r;
   if (!options.layout && !options.noSupplyFeed) r = connectSource(r, parts, nets, options);
   const final = options.layout || options.noFlowMirror ? r : flowMirrored(r);
@@ -239,7 +240,80 @@ function connectSource(r, parts, nets, options) {
     r = next === r ? trySourceBranch(r, parts, nets, options, source,
       source.pins.find(p => p !== terminal)) : next;
   }
+  for (const {id} of drivers) {
+    if (extendSupply(r, r.symbols.find(s => s.id === id))) {
+      Object.defineProperty(r, '_layoutOpts', {configurable: true,
+        value: {...r._layoutOpts, extendSupplies: [...(r._layoutOpts.extendSupplies ?? []), id]}});
+    }
+  }
   return r;
+}
+
+// When moving the supply before routing would disturb a feedback loop,
+// extend a free load pin into empty space after routing. Keep both rail
+// glyphs at the battery and meet its lead at right angles.
+function extendSupply(r, source) {
+  if (!source) return false;
+  const port = p => r.netLabels.find(l => l.port && l.netId === p.netId && l.x1 === p.x && l.y1 === p.y);
+  const own = source.pins.map(port);
+  // A tapped rail has a glyph AND copper at its driver. Moving it
+  // would leave the original wire behind.
+  const lines = copperOf(r);
+  const wired = p => lines.some(({a, b}) => [a, b].some(t => p.x === t.x && p.y === t.y));
+  if (!own.every(Boolean) || source.pins.some(wired)) return false;
+  const before = scoreSchematic(r);
+  const rect = (x, y, u = x, v = y, pad = 0) => ({
+    left: Math.min(x, u) - pad, right: Math.max(x, u) + pad,
+    top: Math.min(y, v) - pad, bottom: Math.max(y, v) + pad,
+  });
+  const copper = lines.map(({a, b}) => rect(a.x, a.y, b.x, b.y, 4));
+  const others = r.symbols.filter(s => s !== source);
+  const bodies = others.map(symbolBodyBounds);
+  const pins = others.flatMap(s => s.pins);
+  for (const q of source.pins) {
+    const vertical = q.side === 'top' || q.side === 'bottom';
+    for (const s of others) {
+      if (s.kind === 'vsource' || s.kind === 'battery') continue;
+      for (const p of s.pins) {
+        if (p.netId !== q.netId) continue;
+        const load = port(p);
+        if (!load || wired(p)) continue;
+        const obstacles = [...bodies, ...copper];
+        for (const t of pins) if (t !== p) obstacles.push(rect(t.x, t.y, t.x, t.y, 5));
+        for (const l of r.netLabels) if (l !== load && !own.includes(l)) {
+          obstacles.push(rect(l.x1, l.y1, l.x2, l.y2, 8), rect(l.x, l.y, l.x, l.y, 5 * l.text.length));
+        }
+        const blocked = b => obstacles.some(o => o.left <= b.right && o.right >= b.left && o.top <= b.bottom && o.bottom >= b.top);
+        const start = {x: p.x, y: p.y};
+        const vx = Number(p.side === 'right') - Number(p.side === 'left');
+        const vy = Number(p.side === 'bottom') - Number(p.side === 'top');
+        for (const d of [36, 60, 90, 120]) {
+          const bend = {x: p.x + vx * d, y: p.y + vy * d};
+          if (blocked(rect(p.x, p.y, bend.x, bend.y))) continue;
+          for (const offset of (vertical ? vx : vy) ? [0] : [42, -42, 72, -72, 108, -108]) {
+            const end = {x: bend.x + (vertical ? offset : 0), y: bend.y + (vertical ? 0 : offset)};
+            const dx = end.x - q.x, dy = end.y - q.y;
+            const move = t => ({...t, x: t.x + dx, y: t.y + dy});
+            const box = move(source);
+            const area = rect(box.x - (vertical ? 36 : 65), box.y - (vertical ? 65 : 36),
+              box.x + (vertical ? 36 : 65), box.y + (vertical ? 65 : 36));
+            if (area.left < 0 || area.top < 0 || blocked(area) || blocked(rect(bend.x, bend.y, end.x, end.y))) continue;
+            const symbols = r.symbols.map(t => t === source ? {...box, pins: source.pins.map(move)} : t);
+            const netLabels = r.netLabels.filter(l => l !== load).map(l => own.includes(l) ? {...move(l),
+              x1: l.x1 + dx, y1: l.y1 + dy, x2: l.x2 + dx, y2: l.y2 + dy} : l);
+            const wires = [...r.wires, {netId: p.netId, segments: offset ? [[start, bend], [{...bend}, end]] : [[start, end]]}];
+            const junctions = [...r.junctions, {...end, netId: p.netId}];
+            const after = scoreSchematic({...r, symbols, netLabels, wires, junctions});
+            if (![...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k])) continue;
+            Object.assign(r, {symbols, netLabels, wires, junctions,
+              width: Math.max(r.width, area.right + 20), height: Math.max(r.height, area.bottom + 20)});
+            return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
 }
 
 function trySourceBranch(r, parts, nets, options, source, terminal) {
@@ -252,7 +326,7 @@ function trySourceBranch(r, parts, nets, options, source, terminal) {
   // stranded. A partial branch must reach a non-source terminal.
   const taps = loads.filter(({s}) => s.kind !== 'vsource' && s.kind !== 'battery')
     .sort((a, b) => a.d - b.d).slice(0, 5)
-    .map(({s, p}) => ({tap: [s.id, p.display ?? p.name], pin: p}));
+    .map(({s, p}) => ({tap: [s.id, s.unit ? (p.display ?? p.name) : p.name], pin: p}));
   const posted = parts.some(p => ['vcc', 'gnd'].includes(p.kind) &&
     nets.some(n => n.id === id && n.terminals.some(t => t.part === p.id)));
   const tries = [...taps];

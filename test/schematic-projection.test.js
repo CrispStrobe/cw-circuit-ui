@@ -1743,6 +1743,18 @@ test('IR beam alarm connects a switchless 9V supply directly to a load', async (
   assert.deepEqual(svg.symbolOverlaps, []);
   assert.deepEqual(svg.wireSymbolCrossings, []);
   assert.deepEqual(checkSchematicSvg(svg.svg, schematicSvgKey({parts, resolvedNets}, p)), {connected:23, errors:[]});
+
+  // Exercise the fixed-layout fallback separately. Repeating the move
+  // must leave an already attached source and its old wire intact.
+  const base = projectSchematic(parts, resolvedNets, {noSupplyFeed: true, noCache: true});
+  const fixed = projectSchematic(parts, resolvedNets, {
+    layout: {...base._layoutOpts, extendSupplies: ['bat', 'bat']}, noCache: true,
+  });
+  assert.ok(fixed.symbols.find(s => s.id === 'bat').pins.some(q => touches(fixed, q)));
+  const saved = renderSchematicSvgFromProjection(fixed);
+  assert.deepEqual(saved.symbolOverlaps, []);
+  assert.deepEqual(saved.wireSymbolCrossings, []);
+  assert.deepEqual(checkSchematicSvg(saved.svg, schematicSvgKey({parts, resolvedNets}, fixed)), {connected:23, errors:[]});
 });
 
 test('both batteries of a split supply reach loads instead of only one another', async t => {
