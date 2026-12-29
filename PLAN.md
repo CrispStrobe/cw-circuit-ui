@@ -35,6 +35,8 @@ start; move it to `HISTORY.md` when it lands.
   the board-free Z80 bench. Preserve the mechanical overlap check.
   Integration follow-up in integration/schematic-1229 includes shunts
   sharing a pipeline driver terminal on the VHF tracking receiver.
+  Measure residual symbol clearance in fix/shunt-spacing-1229 on app
+  sheets including feedback resistors, banks and detector capacitors.
 
 - **SCHEM-EXT-GOLDENS** *(oracle only, done)* — 58 open-hardware KiCad
   sheets as reference drawings in the private oracle corpus (never in this

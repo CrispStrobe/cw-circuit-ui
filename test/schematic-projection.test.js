@@ -1605,3 +1605,30 @@ test('pipeline shunts sharing a driver keep distinct rows even without room besi
     assert.equal(readback.connected, 20);
   }
 });
+
+test('clear overlapping detector and split op-amp symbols without losing wires', async t => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  if (!root) return t.skip('no example corpus');
+  const { renderSchematicSvgFromProjection } = await import('../src/model/schematic-svg.js');
+  const { checkSchematicSvg } = await import('../scripts/schematic-svg-readback.mjs');
+  const { schematicSvgKey } = await import('../scripts/schematic-svg-key.mjs');
+  const { scoreSchematic, DEFECT_KEYS, WATCH_KEYS } = await import('../src/model/schematic-score.js');
+  for (const id of ['lab-am-detector', 'lab-opamp-gain', 'lab-2bit-dac']) {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(path.join(root, id, 'circuit.json'), 'utf8')));
+    const p = projectSchematic(c.parts, c.resolvedNets);
+    const svg = renderSchematicSvgFromProjection(p);
+    assert.deepEqual(svg.symbolOverlaps, [], id);
+    assert.deepEqual(svg.wireSymbolCrossings, [], id);
+    const ink = checkSchematicSvg(svg.svg, schematicSvgKey(c, p));
+    assert.deepEqual(ink.errors, [], id);
+    assert.ok(ink.connected > 0, id);
+    const score = scoreSchematic(p);
+    for (const k of [...DEFECT_KEYS, ...WATCH_KEYS]) {
+      const limit = id === 'lab-2bit-dac' && k === 'backtracks' ? 2 : 0;
+      assert.ok(score[k] <= limit, id + ' ' + k);
+    }
+    if (id === 'lab-2bit-dac') assert.ok(p.netLabels.every(l => l.port), 'keep signal wires direct');
+  }
+});

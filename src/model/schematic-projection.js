@@ -185,13 +185,62 @@ function projectSchematicUncached(parts, nets, options = {}) {
     if (candidate._flags?.groupedIndicators && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k]) &&
         textLabels(candidate) <= textLabels(r)) r = candidate;
   }
+  if (!options.layout && !options.noBodyClearance && r._layoutOpts &&
+      r.symbols.length <= GRID_MAX_SYMBOLS && bodyConflict(r.symbols)) {
+    const before = scoreSchematic(r);
+    for (const clearance of ['band', 'low', 'high']) {
+      const candidate = projectFromBase(parts, nets, {...options, noUnits: !r.symbols.some(s => s.unit),
+        layout: {...r._layoutOpts, clearBodies: clearance}}, null);
+      const after = scoreSchematic(candidate);
+      if (!bodyConflict(candidate.symbols) && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k]) &&
+          textLabels(candidate) <= textLabels(r)) {
+        r = candidate;
+        break;
+      }
+    }
+  }
   return options.layout || options.noFlowMirror ? r : flowMirrored(r);
 }
 
+// Use the same body boxes as the SVG export. The readability scorer
+// counts text and routing defects but does not detect overlapping bodies.
+function bodyConflict(symbols) {
+  const boxes = symbols.map(symbolBodyBounds);
+  for (let i = 0; i < boxes.length; i++) {
+    const a = boxes[i];
+    for (let j = i + 1; j < boxes.length; j++) {
+      const b = boxes[j];
+      const dx = Math.min(a.right - b.left, b.right - a.left);
+      const dy = Math.min(a.bottom - b.top, b.bottom - a.top);
+      if (dx > 0 && dy > 0) return {a: symbols[i], b: symbols[j], dx, dy};
+    }
+  }
+}
+
 function crowdedBank(r) {
-  const boxes = r.symbols.filter(s => s.bankText).map(symbolBodyBounds);
-  return boxes.some((a, i) => boxes.some((b, j) => j > i &&
-    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top));
+  return !!bodyConflict(r.symbols.filter(s => s.bankText));
+}
+
+// Open a strip before routing. If shifting the whole band adds labels
+// (lab-2bit-dac), try just one of the two rows or columns instead.
+// Cap the retries so a crowded row cannot bounce between neighbours.
+function clearBodies(symbols, mode) {
+  for (let i = 0; i < symbols.length; i++) {
+    const hit = bodyConflict(symbols);
+    if (!hit) break;
+    const {a, b, dx, dy} = hit;
+    const axis = (dx < dy && a.x !== b.x) || a.y === b.y ? 'x' : 'y';
+    if (a[axis] === b[axis]) break;
+    const pivot = Math.max(a[axis], b[axis]);
+    const distance = Math.ceil(axis === 'x' ? dx : dy) + 2;
+    const edge = mode === 'low' ? Math.min(a[axis], b[axis]) : pivot;
+    const delta = mode === 'low' ? -distance : distance;
+    for (const s of symbols) {
+      if (mode === 'band' ? s[axis] < pivot : s[axis] !== edge) continue;
+      s[axis] += delta;
+      for (const pin of s.pins) pin[axis] += delta;
+    }
+  }
 }
 
 // Stage 12a, signal flow on the whole sheet: people draw inputs and sources
@@ -4584,6 +4633,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     symbols.splice(0, symbols.length, ...grid);
     flags.machineGrid = true;
   }
+  if (opts.clearBodies) clearBodies(symbols, opts.clearBodies);
   flags.bank = bankParts().size > 0;
   let routeKey;
   if (routes && denseDrawing(symbols)) {
