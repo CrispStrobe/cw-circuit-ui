@@ -26,6 +26,11 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM app gallery leads and clearance** Codex from 8d0fdec2,
+  fix/gallery-leads-1229. Check translated lead endpoints on Night Light
+  and CP1 and separate resistor bodies on the four-bit adder. Verify
+  both the reference corpus and the registered app examples.
+
 - **SCHEM shift-register inputs** Codex from 5f5b7a8d,
   fix/bank-input-side-1229. Check whether a controller between LED
   branches can sit on the input side of a shift register. Measure
