@@ -758,7 +758,58 @@ function projectChosen(parts, nets, options) {
     }
     if (won !== was) Object.defineProperty(won, '_prePipe', {value: was._prePipe ?? was._preFinal ?? was._layoutOpts, enumerable: false, configurable: true});
   }
-  return won;
+  return options.noSupplyFeed ? won : supplyFeed(won, parts, nets);
+}
+
+// A switch between two positive rails has no signal pin. Repeating port
+// glyphs on both sides leaves it detached, even on a seven-symbol sheet.
+// Try copper on the load side only, keeping the incoming supply distinct.
+// A source feeding both a switch and its load has the same problem.
+const FEED_SWITCHES = new Set(['button', 'switch', 'slide_switch']);
+function supplyFeed(r, parts, nets) {
+  if (!r._layoutOpts || r.symbols.length > CANDIDATE_MAX_SYMBOLS) return r;
+  const switches = r.symbols.filter(s => FEED_SWITCHES.has(s.kind) && s.pins.length === 2);
+  if (!switches.length) return r;
+  const positive = new Set(r.netLabels.filter(l => l.port === 'vcc').map(l => l.netId));
+  const sources = new Set(parts.filter(p => p.kind === 'vcc').map(p => p.id));
+  const posted = new Set(nets.filter(n => n.terminals.some(t => sources.has(t.part))).map(n => n.id));
+  const source = r.symbols.find(s => ['vsource', 'battery'].includes(s.kind) &&
+    s.pins.every(p => r.netLabels.some(l => l.port && l.netId === p.netId)) &&
+    s.pins.some(p => positive.has(p.netId) && switches.some(sw => sw.pins.some(q => q.netId === p.netId))));
+  const sw = switches.find(s => s.pins.every(p => positive.has(p.netId)) &&
+    s.pins.some(p => posted.has(p.netId)) && s.pins.some(p => !posted.has(p.netId)));
+  const driver = sw ?? source;
+  const output = driver?.pins.find(p => positive.has(p.netId) && !posted.has(p.netId));
+  if (!output) return r;
+  const id = output.netId;
+  const loads = r.symbols.filter(s => s !== driver).flatMap(s =>
+    s.pins.filter(p => p.netId === id).map(p => ({s, p, d: Math.abs(p.x - output.x) + Math.abs(p.y - output.y)})));
+  if (!loads.length) return r;
+  // Only a switch's output gets a switched name. Never rename another
+  // source or expose an unused throw, and leave shared power buses alone.
+  if (sw && loads.some(({s}) => ['vsource', 'battery'].includes(s.kind))) return r;
+  if (!sw && loads.length !== 2) return r;
+  const opts = {...r._layoutOpts, feed: {id, driver: driver.id, switched: !!sw}};
+  const nearest = loads.sort((a, b) => a.d - b.d)[0];
+  if (sw && !sw.rot && (nearest.p.x - output.x) * (output.x - sw.x) < 0) {
+    const flips = new Set(opts.toggleFlip);
+    if (!flips.delete(sw.id)) flips.add(sw.id);
+    opts.toggleFlip = [...flips];
+  }
+  if (loads.length >= TREE_MAX_PINS) {
+    if (!sw || nearest.d > PAIR_REACH) return r;
+    opts.feed.tap = [nearest.s.id, nearest.p.name];
+    opts.moveNear = [...(opts.moveNear ?? []), [sw.id, nearest.s.id, nearest.p.name, 54]];
+  }
+  const attempt = layoutWithWidening(parts, nets, opts);
+  if (!attempt.wires.some(w => w.netId === id) || textLabels(attempt) > textLabels(r)) return r;
+  const labels = new Map();
+  for (const l of attempt.netLabels) {
+    if (labels.has(l.text) && labels.get(l.text) !== l.netId) return r;
+    labels.set(l.text, l.netId);
+  }
+  const before = scoreSchematic(r), after = scoreSchematic(attempt);
+  return [...DEFECT_KEYS, ...WATCH_KEYS].some(k => after[k] > before[k]) ? r : attempt;
 }
 let stageChainsOn = true;
 // Stage 12e: consecutive stages of the chain drawn right to left (12 px slack)
@@ -4599,6 +4650,7 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   const netName = (r, index) => {
     const kind = supplyKindOf(r.netId);
     if (kind === 'gnd') return 'GND';
+    if (kind === 'vcc' && opts.feed?.id === r.netId && opts.feed.switched) return 'VSW';
     if (kind === 'vcc') return sourceRailName(r.netId) ?? 'VCC';
     return `N${String(index + 1).padStart(2, '0')}`;
   };
@@ -5719,10 +5771,24 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
   // Ports FIRST: a glyph reserves its box, and only routes committed AFTER
   // the reservation can see it. Placed in net order alongside the routes,
   // 137 ports across 65 circuits had a foreign wire through their glyph.
+  let feed = null;
   for (const r of routed) {
     const port = supplyKindOf(r.netId);
     if (!port) continue;
     const text = routeName.get(r.netId);
+    if (opts.feed?.id === r.netId) {
+      // A distributed rail keeps its other glyphs in the usual routing
+      // order. Removing them even temporarily opens false signal lanes.
+      const {driver, tap} = opts.feed;
+      const pin = symbols.find(s => s.id === driver)?.pins.find(p => p.netId === r.netId);
+      const load = tap && symbols.find(s => s.id === tap[0])?.pins.find(p => p.name === tap[1] && p.netId === r.netId);
+      if (pin && (!tap || load)) {
+        const pins = tap ? [pin, load] : r.pins;
+        feed = {netId: r.netId, pins, tap};
+        for (const p of r.pins) if (!pins.includes(p)) labelPin(r, text, p, port);
+        continue;
+      }
+    }
     for (const pin of r.pins) labelPin(r, text, pin, port);
   }
   // A dense sheet labels its nets, but a two-pin net between neighbours is
@@ -6126,6 +6192,27 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
     for (const [i, pin] of r.pins.entries()) {
       if (pieces) { if (done.has(pieces[i])) continue; done.add(pieces[i]); }
       labelPin(r, text, pin);
+    }
+  }
+
+  // Route the feed last so no existing signal has to cross it. A large
+  // rail keeps its repeated ports, with one on the new copper branch.
+  if (feed) {
+    const {netId, pins, tap} = feed;
+    const tree = detourTree(feed);
+    if (tree && tree.legs.every(leg => !leg.crossings)) {
+      for (const segments of tree.legs) {
+        const wire = {netId, segments};
+        wires.push(wire);
+        registerRoute(wire);
+      }
+      for (const {x, y} of tree.junctions) junctions.push({x, y, netId});
+      if (tap) {
+        labelPin(feed, routeName.get(netId), {...pins[0], side: 'top'}, 'vcc', true);
+        junctions.push({x: pins[0].x, y: pins[0].y, netId});
+      }
+    } else {
+      for (const p of pins) labelPin(feed, routeName.get(netId), p, 'vcc');
     }
   }
 
