@@ -26,6 +26,10 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM visible DC rails** Codex from e888684c, fix/visible-source-1229.
+  Audit every app circuit for sources drawn only with ports. Attach DC
+  supplies visibly to real loads and verify saved electrical connectivity.
+
 - **SCHEM app gallery leads and clearance** Codex from 8d0fdec2,
   fix/gallery-leads-1229. Check translated lead endpoints on Night Light
   and CP1 and separate resistor bodies on the four-bit adder. Verify
