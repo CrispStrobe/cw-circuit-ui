@@ -54,10 +54,28 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    of the controller from the rest of the bank. Compare a single bank
    against the existing drawing. Preserve direct wires, zero defects
    and watch counts. Check bus shapes and label changes as well.
-3. **Dense imports.** Worker previews are live. Reduce time to the
+3. **How people draw: agreement with the hand drawings (O3).** The
+   defect count is near zero; O3 is not. Stage 12a mirrors a sheet drawn
+   backwards; stage 12c stands rail chains as columns over the pin they
+   feed (O3 on the goldens 76.2 -> 79.6, orient 71 -> 79 %). Stage 12b,
+   a convention tie-break, was dropped (no golden gained, one sheet worse).
+   Measured on the goldens: rail parts upright with the supply end outward
+   (180 / 240, none reversed), flow left to right (34 / 35), batteries
+   left of the outputs (17 / 17), depth already matched.
+   Stage 12d draws a pipeline sheet (chips in 3+ stage columns) in
+   columns by signal depth (pc114 h 33 -> 87 %, lab-counter-timer 58 ->
+   75 %; goldens pair-weighted h 52.7 -> 60.6 %, panel unchanged).
+   Stage 12e seats chains of transistor stages left to right in chain
+   order (lab-noise-drum h 24 -> 76 %, lab-motorboat 36 -> 64 %; goldens
+   O3 79.6 -> 80.6, lab-astable-tone 1 -> 0 defects).
+   Open: sibling order at one depth (lab-schmitt-clap's input network);
+   motorboat's bias resistors under their transistors (orient). Judge
+   every change on the 58 external KiCad sheets too (SCHEM-EXT-GOLDENS:
+   O3 64 %, h only 26-29 %), so the 50 goldens are not overfitted.
+4. **Dense imports.** Worker previews are live. Reduce time to the
    final drawing for wide connectors. Compare median and tail latency
    separately and keep checking [saved connections](docs/SCHEMATIC-AUDIT.md#saved-svg-readback).
-4. **Multi-unit chips: the rest (stage 11t landed the split).**
+5. **Multi-unit chips: the rest (stage 11t landed the split).**
    `src/model/schematic-units.js` draws each fully wired section as its own
    triangle or gate (U1A, U1B), the supply on unit A of an op-amp or on a
    rest box `:P` of a gate chip, as a candidate the cost judges. Open:
@@ -71,7 +89,7 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
      JSON one schematic_component per unit on the chip's source_component;
      the 10 goldens with such chips are redrawn per unit and golden-check
      projects them per unit. Open: golden-panel-stats still pairs by id.
-5. **Op-amp idioms: seat them during placement.** The inverting /
+6. **Op-amp idioms: seat them during placement.** The inverting /
    non-inverting templates (11t) work where there is room (lab-opamp-gain
    u1A); on a crowded sheet every offset collides (its u1B). Seat an
    idiom's parts as one cluster in the grid instead of moving them after;
@@ -83,12 +101,12 @@ Each task is one stage of the `AGENTS.md` loop: measure, gate, test, ledger.
    chains now hang off a `u1A.-` label pair instead of the feedback loop
    (0 defects either way, but the label reads worse: count label pairs
    that a short wire could replace).
-6. **More idiom templates where the survey shows misses**: 555 astable
+7. **More idiom templates where the survey shows misses**: 555 astable
    without Rb or with a potentiometer as Ra (lab-hearing-sweep,
    lab-pitch-probe); the switch's load above the collector costs a defect
    on most sheets, so look at which route it costs first (contact sheet).
 
-7. **Found on the contact sheet, scored 0 by every metric** (visual review
+8. **Found on the contact sheet, scored 0 by every metric** (visual review
    of 8 random clean sheets, 2026-12-24):
    - `earth` now has its glyph (11t), but on the ground net it also gets a
      GND port on its own lead. Dropping that port needs the three read-back

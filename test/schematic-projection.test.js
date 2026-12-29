@@ -4,7 +4,7 @@ import './_setup.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Circuit, resetIds, terminalsForKind } from '../src/model/circuit.js';
-import { projectSchematic, layoutCount, routeCount } from '../src/model/schematic-projection.js';
+import { projectSchematic, layoutCount, routeCount, mirrorProjection } from '../src/model/schematic-projection.js';
 import { FOOTPRINTS, computeLeadMap } from '../src/model/footprints.js';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1322,4 +1322,156 @@ test('faceTurn: a wiper pointing away from its partner is turned to face it', as
   const an = placedShape(pot).anchors.wiper;
   assert.equal(w.side, 'bottom');
   assert.deepEqual([pot.x + an.x, pot.y + an.y, an.side], [w.x, w.y, w.side], 'the art meets the pin');
+});
+
+test('stage 12a: a sheet drawn backwards is mirrored whole; the mirror is exact', async () => {
+  const { scoreSchematic } = await import('../src/model/schematic-score.js');
+  const { placedShape } = await import('../src/model/schematic-symbols.js');
+  // battery -> switch -> resistor -> LED -> ground: the switch (an input) is
+  // drawn left of the LED (a sink), whatever the placement chose
+  const parts = [{id: 'b1', kind: 'vsource', terminals: ['pos', 'neg']}, {id: 'sw', kind: 'switch', terminals: ['a', 'b']},
+    {id: 'r1', kind: 'resistor', terminals: ['a', 'b']}, {id: 'd1', kind: 'led', terminals: ['anode', 'cathode']},
+    {id: 'q1', kind: 'npn', terminals: ['c', 'b', 'e']}, {id: 'r2', kind: 'resistor', terminals: ['a', 'b']}];
+  const t = (part, terminal) => ({part, terminal});
+  const nets = [
+    {id: 'p', terminals: [t('b1', 'pos'), t('sw', 'a'), t('d1', 'anode')]},
+    {id: 's', terminals: [t('sw', 'b'), t('r2', 'a')]},
+    {id: 'base', terminals: [t('r2', 'b'), t('q1', 'b')]},
+    {id: 'k', terminals: [t('d1', 'cathode'), t('r1', 'a')]},
+    {id: 'c', terminals: [t('r1', 'b'), t('q1', 'c')]},
+    {id: 'g', terminals: [t('b1', 'neg'), t('q1', 'e')]}];
+  const p = projectSchematic(parts, nets);
+  const x = (id) => p.symbols.find(s => s.id === id).x;
+  assert.ok(x('d1') >= x('sw') - 20, `the LED is not left of the switch (${x('d1')} vs ${x('sw')})`);
+  // the mirror itself: twice is the same drawing, once scores the same and
+  // every part's art still meets its pins
+  const m = mirrorProjection(p);
+  assert.deepEqual(JSON.parse(JSON.stringify(mirrorProjection(m))), JSON.parse(JSON.stringify(p)));
+  const a = scoreSchematic(p), b = scoreSchematic(m);
+  for (const k of ['islands', 'brokenPairs', 'crossings', 'backtracks', 'longPairs']) assert.equal(b[k], a[k], k);
+  for (const s of m.symbols) {
+    if (s.generic) continue;
+    const art = placedShape(s);
+    for (const pin of s.pins) {
+      const an = art?.anchors?.[String(pin.name).toLowerCase()];
+      if (an) assert.deepEqual([s.x + an.x, s.y + an.y], [pin.x, pin.y], `${s.id}.${pin.name} meets its art`);
+    }
+  }
+});
+
+test('stage 12c: a rail chain stands as one column over the pin it feeds', async () => {
+  const { scoreSchematic, DEFECT_KEYS } = await import('../src/model/schematic-score.js');
+  const { placedShape } = await import('../src/model/schematic-symbols.js');
+  // VCC -> r1 -> LED -> the transistor's collector (lab-touch-darlington's
+  // first stage); the base resistor and switch are a second chain
+  const parts = [{id: 'v', kind: 'vcc', terminals: ['vcc']}, {id: 'g', kind: 'gnd', terminals: ['gnd']},
+    {id: 'r1', kind: 'resistor', terminals: ['a', 'b']}, {id: 'd1', kind: 'led', terminals: ['anode', 'cathode']},
+    {id: 'q1', kind: 'npn', terminals: ['collector', 'base', 'emitter']}, {id: 'rb', kind: 'resistor', terminals: ['a', 'b']},
+    {id: 'sw', kind: 'button', terminals: ['a', 'b']}];
+  const t = (part, terminal) => ({part, terminal});
+  const nets = [
+    {id: 'vcc', terminals: [t('v', 'vcc'), t('r1', 'a'), t('sw', 'a')]},
+    {id: 'k', terminals: [t('r1', 'b'), t('d1', 'anode')]},
+    {id: 'c', terminals: [t('d1', 'cathode'), t('q1', 'collector')]},
+    {id: 's', terminals: [t('sw', 'b'), t('rb', 'a')]},
+    {id: 'b', terminals: [t('rb', 'b'), t('q1', 'base')]},
+    {id: 'gnd', terminals: [t('g', 'gnd'), t('q1', 'emitter')]}];
+  const cost = (p) => { const m = scoreSchematic(p); return DEFECT_KEYS.reduce((a, k) => a + m[k], 0); };
+  const p = projectSchematic(parts, nets, {noCache: true});
+  const off = projectSchematic(parts, nets, {noCache: true, noRailChains: true});
+  assert.ok(cost(p) <= cost(off), `the column costs no defect (${cost(p)} vs ${cost(off)})`);
+  const sym = (id) => p.symbols.find(s => s.id === id);
+  const pin = (id, name) => sym(id).pins.find(q => q.name === name);
+  const r1 = sym('r1'), d1 = sym('d1');
+  assert.ok([90, 270].includes(r1.rot) && [90, 270].includes(d1.rot), 'both stand');
+  assert.equal(r1.x, d1.x, 'in one column');
+  assert.ok(pin('r1', 'a').y < pin('r1', 'b').y && pin('r1', 'b').y < pin('d1', 'anode').y && pin('d1', 'anode').y < pin('d1', 'cathode').y,
+    'VCC on top, then r1, then the LED, anode up');
+  const c = pin('q1', 'collector');
+  assert.ok(pin('d1', 'cathode').y < c.y && Math.abs(d1.x - c.x) <= 3 * 18 + 6, 'directly above the collector');
+  for (const s of [r1, d1]) {
+    const art = placedShape(s);
+    for (const q of s.pins) {
+      const an = art?.anchors?.[String(q.name).toLowerCase()];
+      if (an) assert.deepEqual([s.x + an.x, s.y + an.y], [q.x, q.y], `${s.id}.${q.name} meets its art`);
+    }
+  }
+  // the option off: the chain is not seated as a column
+  const o1 = off.symbols.find(s => s.id === 'r1'), o2 = off.symbols.find(s => s.id === 'd1');
+  assert.ok(o1.x !== o2.x || !o1.rot || !o2.rot, 'noRailChains leaves the chain to the other stages');
+});
+
+test('stage 12d: a pipeline sheet is drawn in stage columns', async () => {
+  const { scoreSchematic, DEFECT_KEYS } = await import('../src/model/schematic-score.js');
+  // two switches with pull-downs | an XOR | an adder | a compare chip | its
+  // LED (pc114-alu-flags in small): the adder touches the switches too, but
+  // it drives the compare chip, so it stands a stage further
+  const t = (part, terminal) => ({part, terminal});
+  const parts = [{id: 'v', kind: 'vcc', terminals: ['vcc']}, {id: 'g', kind: 'gnd', terminals: ['gnd']},
+    {id: 'sa', kind: 'switch', terminals: ['a', 'b']}, {id: 'sb', kind: 'switch', terminals: ['a', 'b']},
+    {id: 'ra', kind: 'resistor', terminals: ['a', 'b']}, {id: 'rb', kind: 'resistor', terminals: ['a', 'b']},
+    {id: 'x', kind: '74hc86', terminals: ['1a', '1b', '1y', 'vcc', 'gnd']},
+    {id: 'add', kind: '74hc283', terminals: ['a0', 'b0', 's0', 'vcc', 'gnd']},
+    {id: 'cmp', kind: '74hc688', terminals: ['p0', 'q0', 'pqb', 'vcc', 'gnd']},
+    {id: 'led', kind: 'led', terminals: ['anode', 'cathode']}, {id: 'rl', kind: 'resistor', terminals: ['a', 'b']}];
+  const nets = [
+    {id: 'vcc', terminals: [t('v', 'vcc'), t('sa', 'a'), t('sb', 'a'), t('x', 'vcc'), t('add', 'vcc'), t('cmp', 'vcc'), t('rl', 'a')]},
+    {id: 'gnd', terminals: [t('g', 'gnd'), t('ra', 'b'), t('rb', 'b'), t('x', 'gnd'), t('add', 'gnd'), t('cmp', 'gnd'), t('cmp', 'q0')]},
+    {id: 'A', terminals: [t('sa', 'b'), t('ra', 'a'), t('add', 'a0')]},
+    {id: 'B', terminals: [t('sb', 'b'), t('rb', 'a'), t('x', '1a')]},
+    {id: 'M', terminals: [t('sa', 'b'), t('x', '1b')]},
+    {id: 'Y', terminals: [t('x', '1y'), t('add', 'b0')]},
+    {id: 'S', terminals: [t('add', 's0'), t('cmp', 'p0')]},
+    {id: 'Z', terminals: [t('cmp', 'pqb'), t('led', 'cathode')]},
+    {id: 'L', terminals: [t('led', 'anode'), t('rl', 'b')]}];
+  // (A and M are one net: sa.b feeds the adder and the XOR)
+  nets[2].terminals.push(...nets[4].terminals.slice(1)); nets.splice(4, 1);
+  const p = projectSchematic(parts, nets, {noCache: true, noUnits: true, layout: {pipeline: true, multiPendant: true}});
+  assert.ok(p._flags?.pipeline, 'the sheet is flagged a pipeline');
+  const x = (id) => p.symbols.find(s => s.id === id).x;
+  assert.ok(x('sa') < x('x') && x('sb') < x('x'), 'the switches first');
+  assert.ok(x('x') < x('add'), 'the XOR before the adder it feeds');
+  assert.ok(x('add') < x('cmp'), 'the adder before the compare chip');
+  assert.ok(x('cmp') < x('led'), 'the LED last');
+  const led = p.symbols.find(s => s.id === 'led');
+  const pin = (name) => led.pins.find(q => q.name === name);
+  assert.ok(pin('cathode').x < pin('anode').x, 'the LED turns its cathode toward the compare chip');
+  const cost = (r) => { const m = scoreSchematic(r); return DEFECT_KEYS.reduce((a, k) => a + m[k], 0); };
+  assert.equal(cost(p), 0, 'the columns draw clean');
+  // without the option the sheet keeps its hub drawing
+  const h = projectSchematic(parts, nets, {noCache: true, noUnits: true, layout: {multiPendant: true}});
+  assert.ok(h._flags?.pipeline && !h._layoutOpts?.pipeline, 'the flag alone moves nothing');
+});
+
+test('stage 12e: transistor stages in series stand left to right in chain order', async () => {
+  const { scoreSchematic, DEFECT_KEYS } = await import('../src/model/schematic-score.js');
+  // three common-emitter stages (lab-motorboat's shape): a collector
+  // resistor to VCC, a collector-base bias resistor, a coupling cap to the
+  // next base; the last drives a speaker. Ids out of chain order on purpose.
+  const t = (part, terminal) => ({part, terminal});
+  const ids = ['qz', 'qa', 'qm']; // chain order: qz -> qa -> qm
+  const parts = [{id: 'v', kind: 'vcc', terminals: ['vcc']}, {id: 'g', kind: 'gnd', terminals: ['gnd']},
+    {id: 'ls', kind: 'speaker', terminals: ['a', 'b']}];
+  const nets = [{id: 'vcc', terminals: [t('v', 'vcc'), t('ls', 'a')]}, {id: 'gnd', terminals: [t('g', 'gnd')]}];
+  ids.forEach((q, i) => {
+    parts.push({id: q, kind: 'npn', terminals: ['base', 'collector', 'emitter']},
+      {id: `rb${i}`, kind: 'resistor', terminals: ['a', 'b']});
+    if (i < 2) parts.push({id: `rc${i}`, kind: 'resistor', terminals: ['a', 'b']}, {id: `c${i}`, kind: 'capacitor', terminals: ['a', 'b']});
+    nets[0].terminals.push(...(i < 2 ? [t(`rc${i}`, 'a')] : []));
+    nets[1].terminals.push(t(q, 'emitter'));
+    nets.push({id: `b${i}`, terminals: [t(q, 'base'), t(`rb${i}`, 'a'), ...(i > 0 ? [t(`c${i - 1}`, 'b')] : [])]});
+    nets.push({id: `k${i}`, terminals: [t(q, 'collector'), t(`rb${i}`, 'b'), ...(i < 2 ? [t(`rc${i}`, 'b'), t(`c${i}`, 'a')] : [t('ls', 'b')])]});
+  });
+  const p = projectSchematic(parts, nets, {noCache: true, layout: {stageChain: true}});
+  assert.deepEqual(p._flags?.stageChainIds, ids, 'the chain is found in signal order');
+  const x = (id) => p.symbols.find(s => s.id === id).x;
+  assert.ok(x('qz') < x('c0') && x('c0') < x('qa') && x('qa') < x('c1') && x('c1') < x('qm'), 'stages and coupling caps left to right');
+  const rb = p.symbols.find(s => s.id === 'rb1');
+  const pin = (name) => rb.pins.find(q => q.name === name);
+  assert.ok(pin('a').x < pin('b').x, 'the bias resistor has its base lead left');
+  for (const s of p.symbols) assert.ok(Number.isInteger(s.x) && Number.isInteger(s.y), `${s.id} on whole coordinates`);
+  const cost = (r) => { const m = scoreSchematic(r); return DEFECT_KEYS.reduce((a, k) => a + m[k], 0); };
+  const full = projectSchematic(parts, nets, {noCache: true});
+  const off = projectSchematic(parts, nets, {noCache: true, noStageChains: true});
+  assert.ok(cost(full) <= cost(off), `the candidate costs no defect (${cost(full)} vs ${cost(off)})`);
 });
