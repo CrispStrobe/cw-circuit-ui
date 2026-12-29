@@ -26,6 +26,10 @@ start; move it to `HISTORY.md` when it lands.
 
 ## Lanes in progress
 
+- **SCHEM indicator banks** Codex from 888cb281, fix/indicator-banks-1229.
+  Keep parallel LED outputs together where a controller can drive the
+  whole bank on one side. Preserve direct wires and check both layouts.
+
 - **SCHEM bank clearance** Codex from e8575d35, fix/bank-clearance-1229.
   Separate pull-down resistor bodies in dense switch banks, including
   the board-free Z80 bench. Preserve the mechanical overlap check.
