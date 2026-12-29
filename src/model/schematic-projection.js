@@ -240,7 +240,12 @@ function connectSource(r, parts, nets, options) {
     r = next === r ? trySourceBranch(r, parts, nets, options, source,
       source.pins.find(p => p !== terminal)) : next;
   }
-  for (const {id} of drivers) {
+  // A large switched rail can exhaust the normal routing budget.
+  // Never imply a working switch when its contacts are shorted.
+  const switches = r.symbols.filter(s => FEED_SWITCHES.has(s.kind) && s.pins.length === 2 &&
+    s.pins[0].netId !== s.pins[1].netId && s.pins.every(p =>
+      r.netLabels.some(l => l.netId === p.netId && l.port === 'vcc' && l.x1 === p.x && l.y1 === p.y)));
+  for (const {id} of [...drivers, ...switches]) {
     if (extendSupply(r, r.symbols.find(s => s.id === id))) {
       Object.defineProperty(r, '_layoutOpts', {configurable: true,
         value: {...r._layoutOpts, extendSupplies: [...(r._layoutOpts.extendSupplies ?? []), id]}});
