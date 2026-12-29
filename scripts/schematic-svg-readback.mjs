@@ -102,6 +102,14 @@ function trace({wires, dots, labels}, pins) {
   return root;
 }
 
+// Positioning a symbol and its pin separately can round the translation
+// differently. Allow roundoff here only, never when joining wires in trace.
+function reachesAnchor(origin, offset, anchor) {
+  const scale = Math.max(Math.abs(origin), Math.abs(offset), Math.abs(anchor));
+  // Mirroring and shifting the whole sheet add two more roundings.
+  return Math.abs(origin + offset - anchor) <= Math.min(1e-10, 4 * Number.EPSILON * scale);
+}
+
 function readPins(bodies, symbols, errors) {
   const pins = new Map();
   for (const s of symbols) {
@@ -126,7 +134,7 @@ function readPins(bodies, symbols, errors) {
       } else {
         // Apply the SVG translation in drawing order. Subtracting the
         // origin from a fractional pin can turn 30 into 30.00000000000003.
-        const reaches = ([x, y]) => s.x + x === pin.x && s.y + y === pin.y;
+        const reaches = ([x, y]) => reachesAnchor(s.x, x, pin.x) && reachesAnchor(s.y, y, pin.y);
         if (!paths.some(path => path.some(reaches))) errors.push('missing lead ' + id);
       }
     }
