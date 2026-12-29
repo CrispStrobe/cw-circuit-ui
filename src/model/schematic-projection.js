@@ -19,7 +19,7 @@
 
 import { machineGrid, CELL_WIDTH, CELL_HEIGHT } from './schematic-grid.js';
 import { PIN_PITCH, symbolBodyBounds, shapeFor, artReachesPins, artCopper, portGlyph, mirrorShape, placedShape } from './schematic-symbols.js';
-import { scoreSchematic, watchNets, DEFECT_KEYS, WATCH_KEYS } from './schematic-score.js';
+import { copperOf, scoreSchematic, watchNets, DEFECT_KEYS, WATCH_KEYS } from './schematic-score.js';
 import { dist } from './exact-hypot.js';
 import { findIdioms } from './schematic-idioms.js';
 import { splitUnits, restoreUnits, unitLabel } from './schematic-units.js';
@@ -199,7 +199,73 @@ function projectSchematicUncached(parts, nets, options = {}) {
       }
     }
   }
-  return options.layout || options.noFlowMirror ? r : flowMirrored(r);
+  if (options.layout && !options.layout.seatSupplyPorts) return r;
+  const final = options.layout || options.noFlowMirror ? r : flowMirrored(r);
+  return options.noSeatSupplyPorts ? final : seatSupplyPorts(final);
+}
+
+// Some split packages have a separate supply section with only power
+// ports. Move that whole island after routing, keeping every wire fixed.
+// Searching near every gate also covers a crowded first gate.
+function seatSupplyPorts(r) {
+  if (!r.symbols.some(s => s.unit === 'P') || r.opticalLinks?.length) return r;
+  const apart = new Set(watchNets(r).unitsApart);
+  if (!apart.size) return r;
+  const rect = (x, y, x2 = x, y2 = y, pad = 0) => ({
+    left: Math.min(x, x2) - pad, right: Math.max(x, x2) + pad,
+    top: Math.min(y, y2) - pad, bottom: Math.max(y, y2) + pad,
+  });
+  const copper = copperOf(r).map(({a, b}) => rect(a.x, a.y, b.x, b.y));
+  for (const box of r.symbols.filter(s => s.unit === 'P' && apart.has(s.part))) {
+    const ports = box.pins.map(p => r.netLabels.find(l =>
+      l.port && l.netId === p.netId && l.x1 === p.x && l.y1 === p.y));
+    if (!ports.length || ports.some(l => !l) || r.wires.some(w => ports.some(l => l.netId === w.netId))) continue;
+    const obstacles = [...copper];
+    for (const s of r.symbols) if (s !== box) {
+      obstacles.push(symbolBodyBounds(s));
+      for (const p of s.pins) obstacles.push(rect(p.x, p.y));
+    }
+    for (const l of r.netLabels) if (!ports.includes(l)) {
+      obstacles.push(rect(l.x1, l.y1, l.x2, l.y2, 10), rect(l.x, l.y, l.x, l.y, 6 * l.text.length));
+    }
+    const body = symbolBodyBounds(box);
+    const halfW = Math.max(box.x - body.left, body.right - box.x,
+      ...ports.map(l => Math.abs(l.x - box.x) + 6 * l.text.length)) + 12;
+    const halfH = Math.max(box.y - body.top + 16, body.bottom - box.y,
+      ...ports.map(l => Math.abs(l.y2 - box.y) + 12)) + 8;
+    const gates = r.symbols.filter(s => s.part === box.part && s !== box);
+    const spots = [];
+    for (const gate of gates) {
+      for (let dx = -300; dx <= 300; dx += COL_W / 2) {
+        for (let dy = -360; dy <= 360; dy += 36) {
+          const d = Math.abs(dx) + Math.abs(dy);
+          if (d && d <= UNIT_NEAR_PX) spots.push({x: gate.x + dx, y: gate.y + dy, d});
+        }
+      }
+    }
+    spots.sort((a, b) => a.d - b.d);
+    const before = scoreSchematic(r);
+    for (const {x, y} of spots) {
+      if (x < halfW || y < halfH || x + halfW > r.width || y + halfH > r.height) continue;
+      if (obstacles.some(o => o.left <= x + halfW && o.right >= x - halfW &&
+          o.top <= y + halfH && o.bottom >= y - halfH)) continue;
+      const dx = x - box.x, dy = y - box.y;
+      const move = p => ({...p, x: p.x + dx, y: p.y + dy});
+      const symbols = r.symbols.map(s => s === box ? {...move(s), pins: s.pins.map(move)} : s);
+      const netLabels = r.netLabels.map(l => ports.includes(l) ? {...move(l),
+        x1: l.x1 + dx, y1: l.y1 + dy, x2: l.x2 + dx, y2: l.y2 + dy} : l);
+      const after = scoreSchematic({...r, symbols, netLabels});
+      if (after.unitsApart < before.unitsApart && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k])) {
+        r.symbols = symbols;
+        r.netLabels = netLabels;
+        if (r._layoutOpts) Object.defineProperty(r, '_layoutOpts', {
+          value: {...r._layoutOpts, seatSupplyPorts: true}, configurable: true,
+        });
+      }
+      break;
+    }
+  }
+  return r;
 }
 
 // Use the same body boxes as the SVG export. The readability scorer

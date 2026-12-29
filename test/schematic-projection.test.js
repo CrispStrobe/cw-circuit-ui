@@ -1632,3 +1632,27 @@ test('clear overlapping detector and split op-amp symbols without losing wires',
     if (id === 'lab-2bit-dac') assert.ok(p.netLabels.every(l => l.port), 'keep signal wires direct');
   }
 });
+
+test('split supply ports move beside a gate without disturbing the 6502 bus', async t => {
+  const run = await corpusSheet(t, 'eater6502-bench/circuit.json');
+  if (!run) return;
+  const {scoreSchematic, DEFECT_KEYS, WATCH_KEYS} = await import('../src/model/schematic-score.js');
+  const layout = {noFace: true, noFlow: true, deferSort: true, upright: true,
+    toggleFlip: ['glue1:B', 'glue2:A'],
+    moveNear: [['glue2:A', 'glue2:C', 'a', 60], ['glue1:B', 'glue1:C', 'b', 60]],
+    unitsNear: true, unitsNearCol: true};
+  const before = run({noUnits: false, layout}, r => r);
+  const after = run({noUnits: false, layout: {...layout, seatSupplyPorts: true}}, r => r);
+  const a = scoreSchematic(before), b = scoreSchematic(after);
+  assert.equal(a.unitsApart, 1);
+  assert.equal(b.unitsApart, 0);
+  for (const k of [...DEFECT_KEYS, ...WATCH_KEYS]) assert.ok(b[k] <= a[k], k);
+  assert.deepEqual(after.wires, before.wires);
+  assert.deepEqual(after.junctions, before.junctions);
+  assert.equal(after.netLabels.length, before.netLabels.length);
+  const power = after.symbols.find(s => s.id === 'glue1:P');
+  for (const pin of power.pins) {
+    assert.ok(after.netLabels.some(l => l.port && l.netId === pin.netId &&
+      l.x1 === pin.x && l.y1 === pin.y), pin.name);
+  }
+});
