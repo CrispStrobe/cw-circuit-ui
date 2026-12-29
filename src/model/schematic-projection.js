@@ -2379,12 +2379,16 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       }
       return Math.sign(n);
     };
+    // With one control bus and a bank of indicators, the unclassified
+    // bus otherwise wins the first tie on the right, between two outputs.
+    const singleBus = bank && opts.indicatorBank && groups.size === indicators.length + 1;
     for (const g of order) {
       const want = opts.noFlow ? 0 : lean(g);
       const emptier = left.length < right.length ? left : right;
       let side = want > 0 ? right : want < 0 ? left : emptier;
       const other = side === left ? right : left;
       if (bank && opts.indicatorBank && indicators.includes(g)) side = right;
+      else if (singleBus && g.length > 1 && want === 0) side = left;
       else if (side.length > other.length + FLOW_SLACK) side = other;
       if (opts.noFlow) side = left.length <= right.length ? left : right;
       side.push(...g);
