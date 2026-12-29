@@ -168,7 +168,14 @@ let machineBase = null;
 const GRID_MAX_SYMBOLS = 128;
 const GRID_FOREST_BUDGET = 420;
 function projectSchematicUncached(parts, nets, options = {}) {
-  const r = projectSchematicCore(parts, nets, options);
+  let r = projectSchematicCore(parts, nets, options);
+  if (!options.layout && !options.noIndicatorBank && r._flags?.splitIndicators && r._layoutOpts) {
+    const candidate = projectFromBase(parts, nets, {...options, noUnits: !r.symbols.some(s => s.unit),
+      layout: {...r._layoutOpts, indicatorBank: true}}, null);
+    const before = scoreSchematic(r), after = scoreSchematic(candidate);
+    if (candidate._flags?.groupedIndicators && [...DEFECT_KEYS, ...WATCH_KEYS].every(k => after[k] <= before[k]) &&
+        textLabels(candidate) <= textLabels(r)) r = candidate;
+  }
   return options.layout || options.noFlowMirror ? r : flowMirrored(r);
 }
 
@@ -2153,6 +2160,23 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(name);
     });
+    // A row of independent resistor/LED outputs belongs together. The
+    // normal balance rule can push the last one across the controller.
+    // Leave shared data lines, multiplexed displays and inputs alone.
+    const indicators = [];
+    if (!opts.noFlow && groups.size > FLOW_SLACK + 1) {
+      const kinds = new Map();
+      for (const [id, root] of comp) {
+        if (!kinds.has(root)) kinds.set(root, []);
+        kinds.get(root).push(partById.get(id)?.kind);
+      }
+      for (const [root, names] of groups) {
+        const branch = kinds.get(root);
+        if (names.length === 1 && branch?.length === 2 && branch.includes('led') &&
+            branch.includes('resistor')) indicators.push(names);
+      }
+    }
+    const bank = indicators.length > FLOW_SLACK + 1 && indicators.length <= 8;
     const left = [], right = [];
     const order = [...groups.values()].sort((a, b) => b.length - a.length || terms.indexOf(a[0]) - terms.indexOf(b[0]));
     // Stage 7b, signal flow: inputs come in on the left, outputs leave on
@@ -2179,9 +2203,15 @@ function projectOnce(parts, nets, gapExtra, opts = {}, routes) {
       const emptier = left.length < right.length ? left : right;
       let side = want > 0 ? right : want < 0 ? left : emptier;
       const other = side === left ? right : left;
-      if (side.length > other.length + FLOW_SLACK) side = other;
+      if (bank && opts.indicatorBank && indicators.includes(g)) side = right;
+      else if (side.length > other.length + FLOW_SLACK) side = other;
       if (opts.noFlow) side = left.length <= right.length ? left : right;
       side.push(...g);
+    }
+    if (bank) {
+      const n = indicators.filter(g => right.includes(g[0])).length;
+      if (n > 0 && n < indicators.length) flags.splitIndicators = true;
+      if (n === indicators.length) flags.groupedIndicators = true;
     }
     const byTerm = (a, b) => terms.indexOf(a) - terms.indexOf(b);
     // keep each side in original order, groups contiguous by first terminal

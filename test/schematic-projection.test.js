@@ -1475,3 +1475,31 @@ test('stage 12e: transistor stages in series stand left to right in chain order'
   const off = projectSchematic(parts, nets, {noCache: true, noStageChains: true});
   assert.ok(cost(full) <= cost(off), `the candidate costs no defect (${cost(full)} vs ${cost(off)})`);
 });
+
+test('independent LED outputs stay together without losing direct wires or moving the tilt input', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  if (!root) return t.skip('no example corpus');
+  const { scoreSchematic, DEFECT_KEYS, WATCH_KEYS } = await import('../src/model/schematic-score.js');
+  const { renderSchematicSvgFromProjection } = await import('../src/model/schematic-svg.js');
+  for (const file of ['arduino-05-arrays/circuit.json', 'arduino-05-for-loop/circuit-flat.pico.json',
+    'arduino-05-switch-case-2/circuit.pico.json', 'arduino-sk-p08-hourglass/circuit.json']) {
+    resetIds();
+    const c = Circuit.fromJSON(JSON.parse(readFileSync(path.join(root, file), 'utf8')));
+    const p = projectSchematic(c.parts, c.resolvedNets);
+    const leds = p.symbols.filter(s => s.kind === 'led');
+    assert.equal(leds.length, 6, file);
+    assert.equal(new Set(leds.map(s => s.x)).size, 1, file);
+    assert.equal(new Set(leds.map(s => s.y)).size, 6, file);
+    assert.ok(p.netLabels.every(l => l.port), file + ' signal wires stay direct');
+    const score = scoreSchematic(p);
+    for (const k of [...DEFECT_KEYS, ...WATCH_KEYS]) assert.equal(score[k], 0, file + ' ' + k);
+    const svg = renderSchematicSvgFromProjection(p);
+    assert.deepEqual(svg.symbolOverlaps, [], file);
+    assert.deepEqual(svg.wireSymbolCrossings, [], file);
+    if (file.includes('hourglass')) {
+      const mcu = p.symbols.find(s => s.id === 'MCU');
+      assert.ok(p.symbols.find(s => s.id === 'TILT_tilt').x < mcu.x && mcu.x < leds[0].x);
+    }
+  }
+});
