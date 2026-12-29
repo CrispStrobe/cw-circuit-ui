@@ -728,6 +728,27 @@ test('stage 11n: a switch bank spreads to 36 px and every pull-down sits in its 
   assert.ok(oneLine.length >= 4, `${oneLine.length} pull-downs with name and value on one line`);
 });
 
+test('the board-free Z80 switch bank clears all four pull-down bodies', async (t) => {
+  const { findCorpus } = await import('./corpus-root.mjs');
+  const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
+  const file = root && path.join(root, 'z80-pd-bench/circuit-flat.json');
+  if (!file || !existsSync(file)) { t.skip('no example corpus'); return; }
+  const { renderSchematicSvgFromProjection } = await import('../src/model/schematic-svg.js');
+  resetIds();
+  const c = Circuit.fromJSON(JSON.parse(readFileSync(file, 'utf8')));
+  const proj = projectSchematic(c.parts, c.resolvedNets);
+  const svg = renderSchematicSvgFromProjection(proj);
+  assert.deepEqual(svg.symbolOverlaps, []);
+  assert.deepEqual(svg.wireSymbolCrossings, []);
+  for (const id of ['pd0', 'pd1', 'pd2', 'pd3']) {
+    const resistor = proj.symbols.find(s => s.id === id);
+    assert.ok(resistor, id);
+    const pin = resistor.pins.find(p => p.name === 'a');
+    assert.ok(proj.wires.some(w => w.netId === pin.netId &&
+      w.segments?.some(seg => seg.some(q => q.x === pin.x && q.y === pin.y))), id + ' is wired');
+  }
+});
+
 test('stage 11o: no trunk runs between a pull-down and its pin; a failed net keeps its legs', async (t) => {
   const { findCorpus } = await import('./corpus-root.mjs');
   const root = findCorpus(path.dirname(fileURLToPath(import.meta.url)));
