@@ -4,6 +4,12 @@ Finished work moved out of `PLAN.md` (newest first within each section).
 `PLAN.md` holds only what is open; `docs/SCHEMATIC-READABILITY-PLAN.md`
 keeps the full per-stage schematic ledger.
 
+## Switches on crowded keypad rails (2026-12-30)
+
+When a two-terminal switch has distinct positive rails and no drawn
+wire, the supply extension pass now attempts a lead to a free load pin.
+The calculator benches from sb3-creator #337 exercise this case.
+
 ## Supply leads and crowded banks (2026-12-29)
 
 DC sources now connect visibly to a load when routing preserves existing

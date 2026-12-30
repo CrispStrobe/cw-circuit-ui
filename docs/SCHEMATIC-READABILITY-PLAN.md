@@ -2960,3 +2960,24 @@ all 2,547 rows passed the committed limits.
 One cold local projection with the cache disabled took 6,648 ms on
 pc118, 2,639 ms on pc117 and 3,088 ms on pc110. Process CPU times
 were 3,626, 1,768 and 1,470 ms respectively.
+
+## 2026-12-30 · Switch leads on crowded keypad supplies
+
+Retargeting a Pico had joined both contacts of the calculator switch.
+The gallery generator separates them in sb3-creator #337. That exposed
+a second problem. With 17 extra pull-downs, the normal supply router
+could leave both contacts attached only to rail glyphs. Extend a free
+load pin to such a switch after routing. A shorted switch is ineligible.
+The synthetic keypad test failed on 5d739ef0 and passed on 2a194299.
+
+The registered gallery at 32edfa73 passed all 3,023 default layouts
+and 68,714 connected pins, with no wire/body hits or overlapping symbols.
+All 565 supply paths reached loads and the port-only switch count fell
+from 20 to zero. Against 08095980 all 2,547 reference sheets stayed at
+zero defects in every class. No sheet worsened. Watch counts stayed
+at 86 backtracks, 15 long pairs and zero separated units. All 34 SVGs
+and the ratchet were unchanged. The truth audit passed with unchanged
+Q2 and all 50 goldens retained electrical equivalence. O3 averaged 81%.
+The suite passed 257 tests. The unpacked corpus skipped the Git revision
+check and the independent per-sheet ratchet passed. Cold local projection
+times for pc118, pc117 and pc110 were 2,003, 841 and 874 ms respectively.

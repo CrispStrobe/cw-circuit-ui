@@ -1768,3 +1768,28 @@ test('both batteries of a split supply reach loads instead of only one another',
       !batteries.includes(s) && s.pins.some(pin => pin.netId === q.netId && touches(p, pin)))), source.id);
   }
 });
+
+test('supply feed: a large switched keypad gets a visible lead even when the nearest load is crowded', () => {
+  const parts = [], byNet = new Map();
+  function add(id, kind, pins) {
+    parts.push({id, kind, params: {}, terminals: Object.keys(pins)});
+    for (const [terminal, net] of Object.entries(pins)) {
+      if (!byNet.has(net)) byNet.set(net, {id: net, terminals: []});
+      byNet.get(net).terminals.push({part: id, terminal});
+    }
+  }
+  add('post', 'vcc', {vcc: 'input'});
+  add('ground', 'gnd', {gnd: 'return'});
+  add('pwr', 'slide_switch', {a: 'input', com: 'switched'});
+  const pins = {'5v':'switched', gnd:'return', d20:'sda', d21:'scl'};
+  for (let i = 0; i < 17; i++) pins['d' + (22 + i)] = 'key' + i;
+  add('mega', 'arduino_mega', pins);
+  add('screen', 'ssd1306', {vcc:'switched', gnd:'return', sda:'sda', scl:'scl'});
+  for (const line of ['sda', 'scl']) add('pull_' + line, 'resistor', {a:'switched', b:line});
+  for (let i = 0; i < 17; i++) add('button' + i, 'button', {a:'key' + i, b:'switched'});
+  for (let i = 0; i < 17; i++) add('pd' + i, 'resistor', {a:'key' + i, b:'return'});
+  const p = projectSchematic(parts, [...byNet.values()]);
+  const sw = p.symbols.find(s => s.id === 'pwr');
+  assert.ok(touches(p, sw.pins.find(q => q.name === 'com')));
+  assert.ok(p.symbols.some(s => s !== sw && s.pins.some(q => q.netId === 'switched' && touches(p, q))));
+});
